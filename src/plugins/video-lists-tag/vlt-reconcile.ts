@@ -12,7 +12,8 @@ import { enqueueAssociationTask, listAssociationKey } from './vlt-lock-queue';
 import {
     getListInfo,
     getMovieInfo,
-    setListDisplayedCount
+    setListDisplayedCount,
+    withListPanelPending
 } from './vlt-helpers';
 import { postJavdbListMutation } from './server/vlt-server-api';
 import { fetchCompleteListSnapshot } from './server/vlt-reconcile-snapshot';
@@ -217,7 +218,8 @@ async function pushLocalOnlyAssociation(listId: string, designation: string): Pr
     const listInfo = getListInfo(listId);
     if (!movieInfo || !listInfo.info.name) return;
 
-    await enqueueAssociationTask(listAssociationKey(videoId, listId), async () => {
+    await withListPanelPending(listId, () =>
+        enqueueAssociationTask(listAssociationKey(videoId, listId), async () => {
         try {
             // 进入锁前的 DOM/本地快照可能已经过期，不能据此反向重放旧关联。
             const latest = readCurrentListIntent(videoId, listId);
@@ -246,7 +248,8 @@ async function pushLocalOnlyAssociation(listId: string, designation: string): Pr
             console.error(`${LOG_PREFIX} 补推本地独有关联失败：${designation} → ${listId}`, error);
             showToast(`⚠ [${designation}] 补推至「${listInfo.info.name}」失败：${message}`, 'warning');
         }
-    });
+        })
+    );
 }
 
 async function runAutomaticReconciliation(designation: string): Promise<void> {
@@ -275,12 +278,14 @@ async function runAutomaticReconciliation(designation: string): Promise<void> {
                     `${LOG_PREFIX} 页面加载发现差异「${getDisplayedListName(input)}」 ` +
                         `local=${state.actualCount} server=${serverCount}`
                 );
-                await reconcileListWithJavdb(listId, {
-                    expectedCount: serverCount,
-                    designation,
-                    checked: input.checked,
-                    quiet: true
-                });
+                await withListPanelPending(listId, () =>
+                    reconcileListWithJavdb(listId, {
+                        expectedCount: serverCount,
+                        designation,
+                        checked: input.checked,
+                        quiet: true
+                    })
+                );
                 continue;
             }
 
@@ -305,12 +310,14 @@ async function runAutomaticReconciliation(designation: string): Promise<void> {
                 `${LOG_PREFIX} 页面加载发现差异「${getDisplayedListName(input)}」 ` +
                     `local=${state.actualCount} server=${serverCount}`
             );
-            await reconcileListWithJavdb(listId, {
-                expectedCount: serverCount,
-                designation,
-                checked: input.checked,
-                quiet: true
-            });
+            await withListPanelPending(listId, () =>
+                reconcileListWithJavdb(listId, {
+                    expectedCount: serverCount,
+                    designation,
+                    checked: input.checked,
+                    quiet: true
+                })
+            );
         }
     } finally {
         automaticReconciliationRunning = false;

@@ -56,6 +56,10 @@ vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => 
 });
 
 import { enqueueServerCheckboxMutation } from '../src/plugins/video-lists-tag/vlt-server';
+import {
+    __resetListPanelStateForTesting,
+    isListPanelPending
+} from '../src/plugins/video-lists-tag/vlt-helpers';
 
 const movie = {
     designation: 'TEST-001',
@@ -87,6 +91,7 @@ function inputs(): { modal: HTMLInputElement; panel: HTMLInputElement } {
 }
 
 beforeEach(() => {
+    __resetListPanelStateForTesting();
     document.body.innerHTML = `<div id="modal-save-list"><label>清单一
         <input type="checkbox" data-list-id="L1" data-action="change->list#listCheckboxChanged" value="v1">
     </label></div>
@@ -127,6 +132,7 @@ describe('清单变更进行中保持原勾选态', () => {
         expect(inputs().panel.checked).toBe(false);
         expect(inputs().modal.disabled).toBe(true);
         expect(inputs().panel.disabled).toBe(true);
+        expect(isListPanelPending('L1')).toBe(true);
 
         gate.resolve({ kind: 'confirmed', message: 'ok' });
         await run;
@@ -134,6 +140,7 @@ describe('清单变更进行中保持原勾选态', () => {
         expect(inputs().modal.checked).toBe(true);
         expect(inputs().panel.checked).toBe(true);
         expect(inputs().modal.disabled).toBe(false);
+        expect(isListPanelPending('L1')).toBe(false);
         expect(m.flash).toHaveBeenCalledWith('L1', 'done', true);
     });
 
@@ -145,6 +152,7 @@ describe('清单变更进行中保持原勾选态', () => {
         expect(inputs().modal.checked).toBe(false);
         expect(inputs().panel.checked).toBe(false);
         expect(inputs().modal.disabled).toBe(false);
+        expect(isListPanelPending('L1')).toBe(false);
         expect(m.flash).toHaveBeenCalledWith('L1', 'failed', true);
     });
 });

@@ -91,8 +91,8 @@
 | [`74-missav-filter-sync-and-nord-layout.md`](74-missav-filter-sync-and-nord-layout.md) | 变更 | v1.52.0 | MissAV 状态筛选同步 JavDB 三态交互（左键包含/右键排除/左右键双击单选/空白区双击全清/零计数保活/键盘无障碍），并按 Nord 暗色无背板风格升级布局与窄屏触控适配 |
 | [`75-missav-vlt-lists-and-native-saved.md`](75-missav-vlt-lists-and-native-saved.md) | 变更 | v1.53.0 | MissAV 跨站同步并独立区展示 JavDB 归属清单（不盖封面）+ 识别同步 MissAV 原生收藏状态（支持 `/saved` 同源分页、详情页与 iframe 预览弹窗实时联动）+ 顶部三栏无框筛选栈（状态 / MissAV / 清单交集） |
 | [`76-filter-live-sync-and-status-list-linkage.md`](76-filter-live-sync-and-status-list-linkage.md) | 变更 | v1.53.1 | 筛选状态在内容更新时保活（零计数选中芯片保留）、状态栏刷新触发面补全（标签移除/`data-hide`/跨页 `car_list`）、预加载计数随他栏重算、`filterMovieList` 显隐改走交集裁决；`getCar` 去整表深拷贝、已读移出清单去 3 秒空等、自动收藏事件兜底与「想看/已看」基线重取 |
-| [`77-list-panel-pending-state.md`](77-list-panel-pending-state.md) | 变更 | v1.53.3 | 详情页清单面板加入/移除期间的中间态（保持操作前勾选态 + 勾选框降权 + 旋转小圈「处理中…」）与结束回执（已加入/已移除/未生效，短时显示且面板重建后保留） |
-| [`78-visit-history-mirror-refresh.md`](78-visit-history-mirror-refresh.md) | 变更 | v1.53.3 | 访问记录单条写入 + 后端回读（hover/pageshow）；容器走注册表 + 事件委托；结尾斜杠等价匹配，修复「访问过却无记录」 |
+| [`77-list-panel-pending-state.md`](77-list-panel-pending-state.md) | 变更 | v1.53.4 | 详情页清单面板加入/移除期间的中间态（保持操作前勾选态 + 勾选框降权 + 旋转小圈「处理中…」）与结束回执（已加入/已移除/未生效，短时显示且面板重建后保留） |
+| [`78-visit-history-mirror-refresh.md`](78-visit-history-mirror-refresh.md) | 变更 | v1.53.4 | 访问记录单条写入 + 后端回读（hover/pageshow）；容器走注册表 + 事件委托；结尾斜杠等价匹配，修复「访问过却无记录」 |
 
 ### 1.2 站点参考文档（固定名称，持续维护）
 

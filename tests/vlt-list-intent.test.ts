@@ -43,7 +43,8 @@ vi.mock('../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: vi.fn() 
 vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     setListCheckboxState: vi.fn(), setListCheckboxBusy: vi.fn(), setListDisplayedCount: vi.fn(),
-    flashListPanelResult: vi.fn(), markListPanelPending: vi.fn()
+    flashListPanelResult: vi.fn(), markListPanelPending: vi.fn(),
+    withListPanelPending: (_listId: string, task: () => Promise<unknown>) => task()
 }));
 vi.mock('../src/plugins/video-lists-tag/vlt-lock-queue', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),

@@ -72,17 +72,63 @@ export function lookupVisitTime(history: Record<string, number>, path: string): 
     return best;
 }
 
-/** 时间分级（与 formatVisitTime 阈值一致）。 */
-type VisitTier = 'none' | 'sec' | 'min' | 'hour' | 'day' | 'old';
+/**
+ * 时间分级：一天内=安全（safe），三天内=警告（warn1），一周内=更深警告（warn2），
+ * 一个月内=更深（warn3），更久=最严重（danger）；none 表示无访问记录。
+ */
+export type VisitTier = 'none' | 'safe' | 'warn1' | 'warn2' | 'warn3' | 'danger';
 
 const TIER_CLASS: Record<VisitTier, string> = {
     none: 'jhs-visit-tooltip--none',
-    sec: 'jhs-visit-tooltip--sec',
-    min: 'jhs-visit-tooltip--min',
-    hour: 'jhs-visit-tooltip--hour',
-    day: 'jhs-visit-tooltip--day',
-    old: 'jhs-visit-tooltip--old'
+    safe: 'jhs-visit-tooltip--safe',
+    warn1: 'jhs-visit-tooltip--warn1',
+    warn2: 'jhs-visit-tooltip--warn2',
+    warn3: 'jhs-visit-tooltip--warn3',
+    danger: 'jhs-visit-tooltip--danger'
 };
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
+/**
+ * 按「距今多久」给出访问记录文案与告警等级（纯函数，便于边界测试）。
+ *
+ * - <1 天：safe（秒/分钟/小时前）
+ * - <3 天：warn1
+ * - <7 天：warn2
+ * - <30 天：warn3
+ * - ≥30 天：danger（显示具体日期）
+ *
+ * @param visitedAt 访问时间戳（ms）
+ * @param now 当前时间戳（ms，默认 Date.now，便于测试注入）
+ */
+export function describeVisitAge(
+    visitedAt: number,
+    now: number = Date.now()
+): { text: string; tier: Exclude<VisitTier, 'none'> } {
+    const diff = Math.max(0, now - visitedAt);
+    if (diff < DAY_MS) {
+        if (diff < MINUTE_MS) {
+            return { text: `${Math.max(1, Math.floor(diff / 1000))}秒前打开过`, tier: 'safe' };
+        }
+        if (diff < HOUR_MS) {
+            return { text: `${Math.floor(diff / MINUTE_MS)}分钟前打开过`, tier: 'safe' };
+        }
+        return { text: `${Math.floor(diff / HOUR_MS)}小时前打开过`, tier: 'safe' };
+    }
+    const days = Math.floor(diff / DAY_MS);
+    // 非安全档统一加「⚠」前置符号：颜色变深之外再给一条非颜色线索。
+    if (diff < 3 * DAY_MS) return { text: `⚠ ${days}天前打开过`, tier: 'warn1' };
+    if (diff < 7 * DAY_MS) return { text: `⚠ ${days}天前打开过`, tier: 'warn2' };
+    if (diff < 30 * DAY_MS) return { text: `⚠ ${days}天前打开过`, tier: 'warn3' };
+    const d = new Date(visitedAt);
+    const p = (n: number): string => String(n).padStart(2, '0');
+    return {
+        text: `⚠ ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} 打开过`,
+        tier: 'danger'
+    };
+}
 
 const ALL_TIER_CLASSES = Object.values(TIER_CLASS).join(' ');
 
@@ -302,7 +348,7 @@ export class VisitHistoryPlugin extends BasePlugin {
                 this.applyTier(el, 'none');
                 el.textContent = '无访问记录';
             } else {
-                const { text, tier } = this.formatVisitTime(ts);
+                const { text, tier } = describeVisitAge(ts);
                 this.applyTier(el, tier);
                 el.textContent = text;
             }
@@ -340,47 +386,5 @@ export class VisitHistoryPlugin extends BasePlugin {
 
     destroy(): void {
         this.supervisor.abort();
-    }
-
-    /**
-     * 相对时间文案 + 分级（阈值与文案规则一致）。
-     * sec / min / hour / day / old → 安全→危险配色。
-     */
-    private formatVisitTime(ts: number): { text: string; tier: VisitTier } {
-        const diff = Date.now() - ts;
-        if (diff < 60000) {
-            return {
-                text: `${Math.max(1, Math.floor(diff / 1000))}秒前打开过`,
-                tier: 'sec'
-            };
-        }
-        if (diff < 3600000) {
-            return {
-                text: `${Math.floor(diff / 60000)}分钟前打开过`,
-                tier: 'min'
-            };
-        }
-        if (diff < 86400000) {
-            return {
-                text: `${Math.floor(diff / 3600000)}小时前打开过`,
-                tier: 'hour'
-            };
-        }
-        if (diff < 604800000) {
-            return {
-                text: `${Math.floor(diff / 86400000)}天前打开过`,
-                tier: 'day'
-            };
-        }
-        return {
-            text: `${this.formatDate(ts)} 打开过`,
-            tier: 'old'
-        };
-    }
-
-    private formatDate(ts: number): string {
-        const d = new Date(ts);
-        const p = (n: number) => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
     }
 }

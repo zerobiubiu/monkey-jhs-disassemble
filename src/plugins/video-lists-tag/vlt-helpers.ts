@@ -362,7 +362,11 @@ export function readListPanelResult(listId: string): ListPanelResult | null {
 
 // ── 进行中的清单操作（供面板与合并行统一显示中间态） ─────────────────────
 
-const listPanelPending = new Set<string>();
+/*
+ * 引用计数：同一清单可能被用户点击、自动对账、自动补推、恢复等同时持有标记，
+ * 任一方清除不能提前结束其他持有者的进行中状态。
+ */
+const listPanelPending = new Map<string, number>();
 
 /**
  * 标记/清除某个清单的进行中状态。
@@ -375,18 +379,17 @@ const listPanelPending = new Set<string>();
  */
 export function markListPanelPending(listId: string, pending: boolean): void {
     if (!listId) return;
-    if (pending) {
-        if (listPanelPending.has(listId)) return;
-        listPanelPending.add(listId);
-    } else if (!listPanelPending.delete(listId)) {
-        return;
-    }
+    const current = listPanelPending.get(listId) ?? 0;
+    const next = pending ? current + 1 : Math.max(0, current - 1);
+    if (next === current) return;
+    if (next === 0) listPanelPending.delete(listId);
+    else listPanelPending.set(listId, next);
     refreshListPanel();
 }
 
 /** 该清单是否处于进行中（面板渲染时读取）。 */
 export function isListPanelPending(listId: string): boolean {
-    return listPanelPending.has(listId);
+    return (listPanelPending.get(listId) ?? 0) > 0;
 }
 
 /** 仅测试用：清空清单回执与进行中标记（模块级状态不随用例自动重置）。 */
@@ -395,4 +398,22 @@ export function __resetListPanelStateForTesting(): void {
     listPanelResultTimers.clear();
     listPanelResults.clear();
     listPanelPending.clear();
+}
+
+/**
+ * 在任务执行期间把清单标为进行中（自动对账、自动补推、恢复等非点击路径用）。
+ *
+ * 与点击路径共用同一进行中标记，面板行/合并行据此显示「处理中…」，
+ * 任务结束后清除；不产生 done/failed 回执（这些是后台动作）。
+ */
+export async function withListPanelPending<T>(
+    listId: string,
+    task: () => Promise<T>
+): Promise<T> {
+    markListPanelPending(listId, true);
+    try {
+        return await task();
+    } finally {
+        markListPanelPending(listId, false);
+    }
 }

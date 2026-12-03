@@ -1,4 +1,14 @@
-/* 访问记录悬浮提示：时间分级配色（由近=安全 → 远=危险） */
+/* 访问记录悬浮提示：时间分级配色（近=安全 → 远=更严重警告）
+ *
+ * 分级与 describeVisitAge 阈值一致：
+ *   <1 天 safe  → 绿
+ *   <3 天 warn1 → 黄
+ *   <7 天 warn2 → 琥珀/橙
+ *   <30 天 warn3 → 深橙/砖红
+ *   ≥30 天 danger → 红
+ * 背景逐档加压（amber-100 → orange-100 → orange-200 → red-100），
+ * 并统一用「⚠」前置符号提供非颜色线索；文本对比度 6.37:1–7.29:1（无记录 4.76:1）。
+ */
 .jhs-visit-tooltip {
     position: fixed;
     padding: 8px 12px;
@@ -15,7 +25,7 @@
     border: 1px solid transparent;
 }
 
-/* 无访问记录：白底灰字 */
+/* 无访问记录：白底灰字（4.76:1） */
 .jhs-visit-tooltip--none {
     background: #fff;
     color: #64748b;
@@ -24,37 +34,38 @@
     font-weight: 500;
 }
 
-/* <1 分钟：最安全 · 翠绿 */
-.jhs-visit-tooltip--sec {
+/* <1 天：安全 · 绿（7.29:1） */
+.jhs-visit-tooltip--safe {
     background: #ecfdf5;
-    color: #047857;
+    color: #065f46;
     border-color: #6ee7b7;
 }
 
-/* <1 小时：安全 · 青绿 */
-.jhs-visit-tooltip--min {
-    background: #f0fdf4;
-    color: #15803d;
-    border-color: #86efac;
+/* <3 天：警告 · 琥珀（6.37:1） */
+.jhs-visit-tooltip--warn1 {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #fbbf24;
 }
 
-/* <1 天：留意 · 琥珀 */
-.jhs-visit-tooltip--hour {
-    background: #fffbeb;
-    color: #b45309;
-    border-color: #fcd34d;
+/* <7 天：更深警告 · 橙（6.38:1） */
+.jhs-visit-tooltip--warn2 {
+    background: #ffedd5;
+    color: #9a3412;
+    border-color: #fb923c;
 }
 
-/* <1 周：警告 · 橙 */
-.jhs-visit-tooltip--day {
-    background: #fff7ed;
-    color: #c2410c;
-    border-color: #fdba74;
+/* <30 天：更深 · 深橙（6.92:1） */
+.jhs-visit-tooltip--warn3 {
+    background: #fed7aa;
+    color: #7c2d12;
+    border-color: #f97316;
 }
 
-/* ≥1 周：危险 · 红 */
-.jhs-visit-tooltip--old {
-    background: #fef2f2;
-    color: #b91c1c;
-    border-color: #fca5a5;
+/* ≥30 天：最严重 · 红（6.80:1） */
+.jhs-visit-tooltip--danger {
+    background: #fee2e2;
+    color: #991b1b;
+    border-color: #f87171;
+    box-shadow: 0 6px 20px rgb(153, 27, 27, 0.18);
 }

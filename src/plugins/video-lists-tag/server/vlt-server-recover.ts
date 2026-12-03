@@ -14,7 +14,8 @@ import { enqueueAssociationTask, listAssociationKey } from '../vlt-lock-queue';
 import {
     LOG_PREFIX,
     setListCheckboxState,
-    setListDisplayedCount
+    setListDisplayedCount,
+    withListPanelPending
 } from '../vlt-helpers';
 import type { ListInfo } from '../vlt-helpers';
 import {
@@ -140,7 +141,8 @@ export async function recoverPendingServerSyncs(): Promise<void> {
     // 尚无权威记录的升级场景先恢复最新日志，再让旧日志服从最新意图。
     for (const { key, entry } of readPendingJournals().slice().reverse()) {
         const associationKey = listAssociationKey(entry.videoId, entry.listInfo.list_id);
-        await enqueueAssociationTask(associationKey, async () => {
+        await withListPanelPending(entry.listInfo.list_id, () =>
+            enqueueAssociationTask(associationKey, async () => {
             // 枚举后可能等待另一个标签页的新操作，必须在关联锁内重新确认最新身份。
             entry.intentId ||= `legacy:${key}`;
             publishListIntent(entry.videoId, entry.listInfo.list_id, entry.intentId, entry.createdAt, entry.desiredChecked);
@@ -167,6 +169,7 @@ export async function recoverPendingServerSyncs(): Promise<void> {
                         `${entry.movieInfo.designation} ${entry.listInfo.list_id}`
                 );
             }
-        });
+            })
+        );
     }
 }

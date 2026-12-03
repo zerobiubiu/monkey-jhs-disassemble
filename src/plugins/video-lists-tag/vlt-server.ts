@@ -59,8 +59,6 @@ async function performServerCheckboxMutation(
     // 若此刻就显示目标态，用户会把「正在处理」误读成「已完成」，失败回退时更困惑。
     setListCheckboxState(listId, checkedBeforeMutation);
     setListCheckboxBusy(listId, true);
-    // 面板以该标记为中间态权威：合并行、重建行和自动移出清单都能显示「处理中…」
-    markListPanelPending(listId, true);
 
     try {
         if (input) {
@@ -164,7 +162,6 @@ async function performServerCheckboxMutation(
         );
     } finally {
         setListCheckboxBusy(listId, false);
-        markListPanelPending(listId, false);
     }
 }
 
@@ -180,6 +177,8 @@ export function enqueueServerCheckboxMutation(
     // 点击时即确定顺序；等待关联锁期间不能把旧操作重新标为比后来的操作更新。
     const createdAt = Date.now();
     const intentId = crypto.randomUUID();
+    // 进行中标记在同步入口登记、随任务结束清除（唯一持有者，避免监听器与 perform 各记一次）。
+    markListPanelPending(listInfo.list_id, true);
     return enqueueAssociationTask(key, () =>
         performServerCheckboxMutation(
             movieInfo,
@@ -190,7 +189,9 @@ export function enqueueServerCheckboxMutation(
             createdAt,
             intentId
         )
-    );
+    ).finally(() => {
+        markListPanelPending(listInfo.list_id, false);
+    });
 }
 
 /**
@@ -228,7 +229,6 @@ export function setupCheckboxListener(): void {
                 return;
             }
 
-            markListPanelPending(listInfo.list_id, true);
             enqueueServerCheckboxMutation(
                 movieInfo,
                 listInfo,
