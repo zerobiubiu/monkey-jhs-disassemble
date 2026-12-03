@@ -72,3 +72,22 @@ describe('lookupVisitTime 边界', () => {
         expect(lookupVisitTime(history, '/actors/a')).toBeUndefined();
     });
 });
+
+describe('lookupVisitTime 结尾斜杠等价', () => {
+    it('链接无斜杠而记录有斜杠时命中', () => {
+        expect(lookupVisitTime({ '/series/x/': 100 }, '/series/x')).toBe(100);
+    });
+
+    it('链接有斜杠而记录无斜杠时命中', () => {
+        expect(lookupVisitTime({ '/series/x': 100 }, '/series/x/')).toBe(100);
+    });
+
+    it('带参变体与斜杠变体组合仍取最新记录', () => {
+        const history = { '/actors/a/': 100, '/actors/a?page=2': 300 };
+        expect(lookupVisitTime(history, '/actors/a')).toBe(300);
+    });
+
+    it('根路径不生成双斜杠候选', () => {
+        expect(lookupVisitTime({ srcset: 1 }, '/')).toBeUndefined();
+    });
+});

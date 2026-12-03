@@ -42,7 +42,8 @@ vi.mock('../src/plugins/video-lists-tag/vlt-reconcile', () => ({
 vi.mock('../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: vi.fn() }));
 vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
-    setListCheckboxState: vi.fn(), setListCheckboxBusy: vi.fn(), setListDisplayedCount: vi.fn()
+    setListCheckboxState: vi.fn(), setListCheckboxBusy: vi.fn(), setListDisplayedCount: vi.fn(),
+    flashListPanelResult: vi.fn(), markListPanelPending: vi.fn()
 }));
 vi.mock('../src/plugins/video-lists-tag/vlt-lock-queue', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
@@ -249,10 +250,10 @@ describe('原生预写与批量意图双向覆盖', () => {
     it('直接提交旧 token 也不得重推或写入；目标不存在不提交移出', async () => {
         const pending = entry({ intentId: 'old' });
         publishListIntent('v1', 'L1', 'new', stamp, false, { explicit: true });
-        expect(await commitAuthoritativeState(pending, authoritative(false), false)).toBe(false);
+        expect(await commitAuthoritativeState(pending, authoritative(false), false)).toBe('failed');
         expect(postJavdbListMutation).not.toHaveBeenCalled();
         expect(handleCheckboxChange).not.toHaveBeenCalled();
-        expect(await commitAuthoritativeState(entry({ intentId: 'new', desiredChecked: false }), { checked: false, count: null, name: null }, false)).toBe(false);
+        expect(await commitAuthoritativeState(entry({ intentId: 'new', desiredChecked: false }), { checked: false, count: null, name: null }, false)).toBe('failed');
     });
 
     it('无权威的升级恢复先执行最新日志，旧日志不产生临时反向写', async () => {

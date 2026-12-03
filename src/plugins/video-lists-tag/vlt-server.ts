@@ -22,7 +22,9 @@ import { handleCheckboxChange } from './vlt-checkbox';
 import {
     getListInfo,
     getMovieInfo,
+    flashListPanelResult,
     LOG_PREFIX,
+    markListPanelPending,
     setListCheckboxBusy,
     setListCheckboxState,
     setListDisplayedCount
@@ -53,8 +55,12 @@ async function performServerCheckboxMutation(
 ): Promise<void> {
     const listId = listInfo.list_id;
     let confirmedChecked: boolean | null = null;
-    setListCheckboxState(listId, checked);
+    // 进行中保持操作前的勾选态：目标态只在终态（权威提交/服务端回执/回退）落地。
+    // 若此刻就显示目标态，用户会把「正在处理」误读成「已完成」，失败回退时更困惑。
+    setListCheckboxState(listId, checkedBeforeMutation);
     setListCheckboxBusy(listId, true);
+    // 面板以该标记为中间态权威：合并行、重建行和自动移出清单都能显示「处理中…」
+    markListPanelPending(listId, true);
 
     try {
         if (input) {
@@ -79,6 +85,7 @@ async function performServerCheckboxMutation(
         if (serverResult.kind === 'rejected') {
             removePendingJournal(journalKey);
             setListCheckboxState(listId, checkedBeforeMutation);
+            flashListPanelResult(listId, 'failed', checked);
             showToast(`✗ JavDB 清单更新失败：${serverResult.message}`, 'error');
             return;
         }
@@ -89,6 +96,7 @@ async function performServerCheckboxMutation(
             if (observed?.count !== null && observed?.count !== undefined) {
                 setListDisplayedCount(listId, observed.count);
             }
+            flashListPanelResult(listId, 'failed', checked);
             showToast(
                 `⚠ 无法确认 JavDB 最终状态（${serverResult.message}），本地未改动；下次打开页面会自动核对`,
                 'warning'
@@ -100,9 +108,16 @@ async function performServerCheckboxMutation(
         const authoritative = await fetchAuthoritativeCheckboxState(pending.videoId, listId);
         if (authoritative) {
             confirmedChecked = authoritative.checked;
-            if (await commitAuthoritativeState(pending, authoritative, true)) {
+            const outcome = await commitAuthoritativeState(pending, authoritative, true);
+            if (outcome === 'applied') {
                 removePendingJournal(journalKey);
+                flashListPanelResult(listId, 'done', authoritative.checked);
+            } else if (outcome === 'pending-calibration') {
+                // 服务端与当前影片归属已落地，仅整表数量待校准 —— 不能显示「未生效」。
+                flashListPanelResult(listId, 'done', authoritative.checked);
+                showToast('⚠ JavDB 已更新，本地清单数量将在下次打开页面时继续校准', 'warning');
             } else {
+                flashListPanelResult(listId, 'failed', checked);
                 showToast(
                     '⚠ JavDB 已更新，本地完整清单将在下次打开页面时继续校准',
                     'warning'
@@ -125,7 +140,9 @@ async function performServerCheckboxMutation(
             : null;
         if (result) {
             removePendingJournal(journalKey);
+            flashListPanelResult(listId, 'done', checked);
         } else {
+            flashListPanelResult(listId, 'failed', checked);
             showToast(
                 '⚠ JavDB 已更新，但暂时无法复核最终清单；恢复日志已保留',
                 'warning'
@@ -136,6 +153,7 @@ async function performServerCheckboxMutation(
             listId,
             confirmedChecked === null ? checkedBeforeMutation : confirmedChecked
         );
+        flashListPanelResult(listId, 'failed', checked);
         const message = error instanceof Error ? error.message : String(error);
         console.error(`${LOG_PREFIX} JavDB 清单同步失败`, error);
         showToast(
@@ -146,6 +164,7 @@ async function performServerCheckboxMutation(
         );
     } finally {
         setListCheckboxBusy(listId, false);
+        markListPanelPending(listId, false);
     }
 }
 
@@ -209,6 +228,7 @@ export function setupCheckboxListener(): void {
                 return;
             }
 
+            markListPanelPending(listInfo.list_id, true);
             enqueueServerCheckboxMutation(
                 movieInfo,
                 listInfo,

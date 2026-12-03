@@ -306,3 +306,93 @@ export function refreshListPanel(): void {
         items.appendChild(child.cloneNode(true));
     });
 }
+
+// ── 清单操作结果提示（中间态之后的成功/未生效回执） ─────────────────────
+
+/** 结果提示展示时长（毫秒）。 */
+const LIST_PANEL_RESULT_TTL = { done: 1500, failed: 2400 } as const;
+
+/** 清单操作结果类型：done=已确认生效；failed=未确认/失败。 */
+export type ListPanelOutcome = keyof typeof LIST_PANEL_RESULT_TTL;
+
+/** 单条清单操作结果回执。 */
+export interface ListPanelResult {
+    outcome: ListPanelOutcome;
+    /** 目标勾选态（用于「已加入」/「已移除」文案）。 */
+    checked: boolean;
+}
+
+const listPanelResults = new Map<string, ListPanelResult>();
+const listPanelResultTimers = new Map<string, number>();
+
+/**
+ * 记录一次清单操作结果并触发面板刷新展示（短时回执，随后自动清除）。
+ *
+ * 中间态（`data-vlt-was-disabled` + busy 芯片）在请求期间显示；本回执补上
+ * 「是否成功」的最终反馈，避免勾选框翻转后无从判断结果。
+ *
+ * @param listId 清单 ID
+ * @param outcome 结果类型
+ * @param checked 目标勾选态
+ */
+export function flashListPanelResult(
+    listId: string,
+    outcome: ListPanelOutcome,
+    checked: boolean
+): void {
+    if (!listId) return;
+    listPanelResults.set(listId, { outcome, checked });
+    const prev = listPanelResultTimers.get(listId);
+    if (prev !== undefined) clearTimeout(prev);
+    listPanelResultTimers.set(
+        listId,
+        setTimeout(() => {
+            listPanelResultTimers.delete(listId);
+            listPanelResults.delete(listId);
+            refreshListPanel();
+        }, LIST_PANEL_RESULT_TTL[outcome])
+    );
+    refreshListPanel();
+}
+
+/** 读取清单的未过期结果回执（面板重建时据此显示回执芯片）。 */
+export function readListPanelResult(listId: string): ListPanelResult | null {
+    return listPanelResults.get(listId) ?? null;
+}
+
+// ── 进行中的清单操作（供面板与合并行统一显示中间态） ─────────────────────
+
+const listPanelPending = new Set<string>();
+
+/**
+ * 标记/清除某个清单的进行中状态。
+ *
+ * 面板逐条行与合并行都以此为权威（`data-vlt-was-disabled` 只覆盖原生勾选框
+ * 仍存在的场景）；收藏/已看切换触发的自动移出清单同样经服务端管线标记。
+ *
+ * @param listId 清单 ID
+ * @param pending 是否进行中
+ */
+export function markListPanelPending(listId: string, pending: boolean): void {
+    if (!listId) return;
+    if (pending) {
+        if (listPanelPending.has(listId)) return;
+        listPanelPending.add(listId);
+    } else if (!listPanelPending.delete(listId)) {
+        return;
+    }
+    refreshListPanel();
+}
+
+/** 该清单是否处于进行中（面板渲染时读取）。 */
+export function isListPanelPending(listId: string): boolean {
+    return listPanelPending.has(listId);
+}
+
+/** 仅测试用：清空清单回执与进行中标记（模块级状态不随用例自动重置）。 */
+export function __resetListPanelStateForTesting(): void {
+    for (const timer of listPanelResultTimers.values()) clearTimeout(timer);
+    listPanelResultTimers.clear();
+    listPanelResults.clear();
+    listPanelPending.clear();
+}

@@ -343,7 +343,11 @@ export class DetailPageButtonPlugin extends BasePlugin {
             ) {
                 return;
             }
-            void this.quickConvertToFav();
+            this._setRatingBusy(true);
+            void this.quickConvertToFav().finally(() => {
+                this._setRatingBusy(false);
+                void this.showStatus(currentCarNum);
+            });
         });
     }
 

@@ -14,13 +14,7 @@ import { VltDb } from './vlt-db';
 import type { SyncResult } from './vlt-db';
 import { showToast } from './vlt-toast';
 import { broadcastSyncComplete } from './vlt-broadcast';
-import {
-    AUTO_FAVORITE_KEYWORD,
-    getListName,
-    getMovieInfo,
-    LOG_PREFIX,
-    setListCheckboxState
-} from './vlt-helpers';
+import { AUTO_FAVORITE_KEYWORD, getListName, getMovieInfo, LOG_PREFIX } from './vlt-helpers';
 import type { ListInfo, MovieInfo } from './vlt-helpers';
 import { enqueueServerCheckboxMutation } from './vlt-server';
 
@@ -242,7 +236,6 @@ export async function removeFromNonProtectedListsOnWatch(): Promise<void> {
         for (const item of pending) {
             const movieInfo = getMovieInfo(item.videoId);
             if (!movieInfo) continue;
-            setListCheckboxState(item.listId, false);
             enqueueServerCheckboxMutation(
                 movieInfo,
                 { list_id: item.listId, info: { url: item.url, name: item.name } },
@@ -282,11 +275,13 @@ function uncheckListsMatching(predicate: (name: string) => boolean): number {
         count++;
         input.checked = false;
         input.dispatchEvent(new Event('change', { bubbles: true }));
-
+        // 中间态保持「操作前」勾选态：派发后立即恢复，最终态由服务端管线落地。
+        // 否则派发到 perform 置回之间会闪现一帧「已取消」。
+        input.checked = true;
         const panelCb = document.querySelector(
             `.jhs-list-panel input[data-list-id="${listId}"]`
         ) as HTMLInputElement | null;
-        if (panelCb) panelCb.checked = false;
+        if (panelCb) panelCb.checked = true;
 
         console.log(`${LOG_PREFIX} 取消勾选「${name}」(listId=${listId})`);
     }

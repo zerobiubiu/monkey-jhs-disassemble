@@ -22,6 +22,8 @@ export interface PersistentDataMeta {
 
 export interface PersistentDataBackend {
     loadRecords(): Promise<PersistentDataRecord[]>;
+    /** 可选：按 namespace 索引读取，避免全库扫描（大库回读用）。 */
+    loadNamespaceRecords?(namespace: string): Promise<PersistentDataRecord[]>;
     putRecords(records: PersistentDataRecord[]): Promise<void>;
     putRecord(record: PersistentDataRecord): Promise<void>;
     deleteRecord(id: string): Promise<void>;
@@ -61,6 +63,19 @@ export class IndexedDbBackend implements PersistentDataBackend {
             request.onblocked = () => reject(new Error('持久数据数据库升级被其他标签页阻塞'));
         });
         return this.dbPromise;
+    }
+
+    async loadNamespaceRecords(namespace: string): Promise<PersistentDataRecord[]> {
+        const db = await this.open();
+        return await new Promise<PersistentDataRecord[]>((resolve, reject) => {
+            const tx = db.transaction(PERSISTENT_DATA_RECORD_STORE, 'readonly');
+            const request = tx
+                .objectStore(PERSISTENT_DATA_RECORD_STORE)
+                .index('namespace')
+                .getAll(namespace);
+            request.onsuccess = () => resolve(request.result as PersistentDataRecord[]);
+            request.onerror = () => reject(request.error ?? new Error('按命名空间读取持久数据失败'));
+        });
     }
 
     async loadRecords(): Promise<PersistentDataRecord[]> {

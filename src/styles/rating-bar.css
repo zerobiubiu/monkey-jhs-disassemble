@@ -441,6 +441,48 @@
     color: #725500;
 }
 
+/* 进行中：小转圈 + 处理中文案，避免只有勾选/未勾选两种观感 */
+.jhs-list-item__status[data-state='busy']::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin-right: 3px;
+    border: 1.5px solid currentcolor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: jhs-list-panel-spin 0.7s linear infinite;
+}
+
+@keyframes jhs-list-panel-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jhs-list-item__status[data-state='busy']::before {
+        animation: none;
+    }
+}
+
+/* 进行中：勾选框降权，表示当前勾选尚未落定 */
+.jhs-list-panel
+    .jhs-list-item:has(input[data-vlt-was-disabled])
+    .jhs-list-item__label
+    input[type='checkbox'] {
+    opacity: 0.45;
+}
+
+.jhs-list-item__status[data-state='done'] {
+    background: #e6f7ec;
+    color: #1f6b3b;
+}
+
+.jhs-list-item__status[data-state='failed'] {
+    background: #fde8e8;
+    color: #8d2929;
+}
+
 .jhs-list-item__status[data-state='full'],
 .jhs-list-item__status[data-state='unavailable'] {
     background: #f8e2e2;

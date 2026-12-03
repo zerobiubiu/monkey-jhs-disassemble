@@ -5,6 +5,7 @@
 import { jsxToString } from '../../core/jsx-to-string';
 
 import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
+import { isListPanelPending, readListPanelResult } from '../video-lists-tag/vlt-helpers';
 import {
     buildListPanelRows,
     forwardListGroupChange,
@@ -285,14 +286,18 @@ export function updateListPanelEntryState(input: HTMLInputElement): void {
     const countText = label.querySelector('.jhs-list-item__count')?.textContent || '';
     const countMatch = countText.match(/\d+/);
     const count = countMatch ? Number(countMatch[0]) : null;
-    const busy = input.dataset.vltWasDisabled !== undefined;
-    const state = busy
+    const listId = input.dataset.listId || '';
+    const busy = input.dataset.vltWasDisabled !== undefined || isListPanelPending(listId);
+    let state: 'busy' | 'full' | 'unavailable' | 'done' | 'failed' | null = busy
         ? 'busy'
         : input.disabled && count !== null && count >= 501 && !input.checked
           ? 'full'
           : input.disabled
             ? 'unavailable'
             : null;
+    // 请求结束后的短时回执：明确告知「已生效 / 未生效」，避免只看到勾选框翻转
+    const result = state === null && listId ? readListPanelResult(listId) : null;
+    if (result) state = result.outcome;
 
     label.removeAttribute('title');
     status.hidden = state === null;
@@ -302,7 +307,17 @@ export function updateListPanelEntryState(input: HTMLInputElement): void {
     } else {
         status.dataset.state = state;
         status.textContent =
-            state === 'busy' ? '同步中' : state === 'full' ? '已满' : '不可用';
+            state === 'busy'
+                ? '处理中…'
+                : state === 'full'
+                  ? '已满'
+                  : state === 'unavailable'
+                    ? '不可用'
+                    : state === 'done'
+                      ? result?.checked
+                          ? '已加入'
+                          : '已移除'
+                      : '未生效';
     }
 }
 
