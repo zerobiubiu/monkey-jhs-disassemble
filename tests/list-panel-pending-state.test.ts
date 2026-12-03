@@ -14,7 +14,8 @@ import {
     flashListPanelResult,
     isListPanelPending,
     markListPanelPending,
-    readListPanelResult
+    readListPanelResult,
+    withListPanelPending
 } from '../src/plugins/video-lists-tag/vlt-helpers';
 
 const LIST_ID = 'L1';
@@ -143,5 +144,29 @@ describe('进行中标记（含自动移出清单与合并行）', () => {
         refreshMergedRowDisplay(group);
         expect(status.hidden).toBe(true);
         expect(checkbox.disabled).toBe(false);
+    });
+});
+
+describe('withListPanelPending 后台任务标记', () => {
+    it('任务执行期间标记，结束后清除', async () => {
+        let during = false;
+        const value = await withListPanelPending(LIST_ID, async () => {
+            during = isListPanelPending(LIST_ID);
+            return 42;
+        });
+        expect(during).toBe(true);
+        expect(value).toBe(42);
+        expect(isListPanelPending(LIST_ID)).toBe(false);
+    });
+});
+
+describe('进行中标记引用计数', () => {
+    it('两个持有者时先清除一个仍保持进行中', () => {
+        markListPanelPending(LIST_ID, true);
+        markListPanelPending(LIST_ID, true);
+        markListPanelPending(LIST_ID, false);
+        expect(isListPanelPending(LIST_ID)).toBe(true);
+        markListPanelPending(LIST_ID, false);
+        expect(isListPanelPending(LIST_ID)).toBe(false);
     });
 });
