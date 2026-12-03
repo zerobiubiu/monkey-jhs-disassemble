@@ -18,6 +18,7 @@ import {
 
 import { featureFlags } from '../../core/feature-flags';
 import { jsxToString } from '../../core/jsx-to-string';
+import { reconcileFilterVisibility } from '../../core/util/site/filter-scope';
 import { siteSelector } from '../../core/util/site/selectors';
 import {
     STATUS_TAG_CONFIG,
@@ -40,12 +41,8 @@ import { PageCountTable } from '../../components/misc/page-count-table';
  */
 export async function renderItemStatusTag(item: HTMLElement, carNum: string): Promise<void> {
     try {
-        const $item = $(item);
         const carInfo = await storageManager.getCar(carNum);
         const status = carInfo ? carInfo.status : '';
-        // 移除旧 status-tag
-        $item.find('.status-tag').remove();
-        // 根据 JHS 状态决定新 tag
         let tagConfig: StatusTagConfig | null = null;
         if (status === FAVORITE_ACTION) {
             tagConfig = STATUS_TAG_CONFIG.IS_FAVORITE;
@@ -54,20 +51,26 @@ export async function renderItemStatusTag(item: HTMLElement, carNum: string): Pr
         } else if (status === FILTER_ACTION) {
             tagConfig = STATUS_TAG_CONFIG.IS_FILTERED;
         }
+        const $item = $(item);
         if (!tagConfig || !tagConfig.text) {
+            $item.find('.status-tag').remove();
             return;
         }
-        // 与 filterMovieList 中保持一致的注入逻辑
-        const tagPosition = (await storageManager.getSetting()).tagPosition || 'rightTop';
-        const positionStyle = getStatusTagPositionStyle(tagPosition);
-        const tagHtml = buildStatusTagHtml(
-            'render',
-            tagConfig.text,
-            tagConfig.color,
-            tagConfig.reasonType,
-            positionStyle
+        // 读完设置后再一次性替换标签：避免「已移除旧标签、新标签尚未注入」的空档
+        // 被状态筛选 observer 捕获（计数抖动/标签重复）。
+        const setting = await storageManager.getSetting();
+        const positionStyle = getStatusTagPositionStyle(setting?.tagPosition || 'rightTop');
+        $item.find('.status-tag').remove();
+        injectStatusTag(
+            $item,
+            buildStatusTagHtml(
+                'render',
+                tagConfig.text,
+                tagConfig.color,
+                tagConfig.reasonType,
+                positionStyle
+            )
         );
-        injectStatusTag($item, tagHtml);
     } catch (err) {
         clog.error('[JHS-想看/观看] renderItemStatusTag 失败', err);
     }
@@ -197,7 +200,13 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
                     $item.css('border', '');
                     $item.children().css('visibility', '');
                     $item.removeAttr('data-hide');
-                    $item.show();
+                    // hide 模式统一交给多栏交集裁决：不能直接 show()，
+                    // 否则会把状态/清单/原生标签/预加载筛选栏设置的隐藏标记冲掉。
+                    if (movieShowType === 'hide') {
+                        reconcileFilterVisibility(itemEl);
+                    } else {
+                        $item.show();
+                    }
                 }
                 const isHidden = $item.attr('data-hide') === YES;
                 if (showAllItem === YES) {
@@ -210,11 +219,7 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
                         $item.removeAttr('data-hide');
                     }
                     if (movieShowType === 'hide') {
-                        if (shouldHide) {
-                            $item.hide();
-                        } else {
-                            $item.show();
-                        }
+                        reconcileFilterVisibility(itemEl);
                     } else if (movieShowType === 'visibility') {
                         const borderStyle = shouldHide
                             ? '1px solid rgb(192 176 176)'

@@ -10,7 +10,7 @@
  * 本用例固化修复后的行为：**三条路径与读取路径同口径**，并验证开关关闭时
  * 退回精确匹配（保持开关语义完整）。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HAS_WATCH_ACTION } from '../src/constants/status';
 import { featureFlags } from '../src/core/feature-flags';
@@ -161,5 +161,26 @@ describe('开关关闭时退回精确匹配（开关语义完整）', () => {
 
         expect(await sm.removeCar('ABC-1')).toBe(true);
         expect(await listOf(forage)).toHaveLength(0);
+    });
+});
+describe('getCar 单条查询不复制整表（联动提速）', () => {
+    it('缓存命中时只返回单条副本，不触发整表深拷贝', async () => {
+        const { sm } = setup();
+        // 首次读取填充缓存（这一次允许整表读取）
+        expect((await sm.getCar('ABC-1'))?.carNum).toBe('ABC-1');
+        const cached = sm.cacheCarList!;
+        expect(cached).toHaveLength(1);
+
+        const copySpy = vi.fn((value: unknown) => structuredClone(value));
+        (globalThis as unknown as { utils: { copyObj: unknown } }).utils.copyObj = copySpy;
+
+        const found = await sm.getCar('abc-1');
+
+        expect(copySpy).not.toHaveBeenCalled();
+        expect(found?.carNum).toBe('ABC-1');
+        // 返回值是副本：外部修改不能污染缓存
+        expect(found).not.toBe(cached[0]);
+        found!.names = 'mutated';
+        expect(cached[0].names).toBe('');
     });
 });

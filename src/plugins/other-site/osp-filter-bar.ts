@@ -3,6 +3,7 @@ import type { FilterScope } from '../../types/filter-scope';
 import {
     bindFilterBarInteraction,
     collectChipStates,
+    FILTER_CHANGE_EVENT,
     hasActiveSelections,
     initFilterChip,
     matchesIncludeExclude,
@@ -147,6 +148,19 @@ export function buildFilterBar(plugin: OtherSitePlugin, scope?: FilterScope): HT
     // 按优先级入栈：顺序由 FILTER_BAR_PRIORITY 决定（doc/50），不再各自找邻接栏
     if (!mountScopedFilterBar(bar, FILTER_BAR_PRIORITY.preload, scope)) return null;
     barRefreshers.set(bar, { plugin, refresh: refreshChips });
+
+    // 主列表：其他筛选栏的包含/排除会改变「被其他栏隐藏」的卡片集合，本栏计数随之变化。
+    // 这里只重算计数、不动自身选择；推荐浮层由 weekly-recommend-filters 统一调度。
+    if (!scope) {
+        const container = bar.parentElement;
+        if (container) {
+            plugin.supervisor.addEventListener(container, FILTER_CHANGE_EVENT, (event: Event) => {
+                const detail = (event as CustomEvent<{ bar?: Element }>).detail;
+                if (detail?.bar === bar) return;
+                refreshChips();
+            });
+        }
+    }
     return bar;
 }
 

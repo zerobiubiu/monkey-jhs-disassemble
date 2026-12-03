@@ -24,7 +24,7 @@ export function hookWantAndWatchedButtons(plugin: DetailPageButtonPlugin): void 
     // 等待 .review-buttons 出现
     const ensure = () => {
         const container = document.querySelector(
-            'body > section > div > div.video-detail > div.video-meta-panel > div > div:nth-child(2) > nav > div.review-buttons'
+            REVIEW_BUTTONS_SELECTOR
         ) as (Element & { __jhsObserved?: boolean }) | null;
         if (!container) {
             setTimeout(ensure, 200);
@@ -58,6 +58,7 @@ export function hookWantAndWatchedButtons(plugin: DetailPageButtonPlugin): void 
                     self._lastWantState = currentState;
                 } finally {
                     self._wantWatchedSyncing = false;
+                    refreshWantWatchedBaseline(self);
                 }
             }, 150);
         });
@@ -86,6 +87,23 @@ export function detectWantWatchedState(container: Element): WantWatchedState {
         want: !!wantTag,
         watched: !!watchedTag
     };
+}
+
+/** 详情页 .review-buttons 容器选择器（观察与基线刷新共用，取自注册表）。 */
+const REVIEW_BUTTONS_SELECTOR = siteSelector('detailReviewContainer');
+
+/**
+ * 同步/推送完成后重取基线。
+ *
+ * 程序化写入会改动 `.review-buttons`，但观察器在 `_wantWatchedSyncing` 期间刻意跳过，
+ * 若不同步基线，用户下一次点击原生「想看/看過」时差异比对会以过期状态为准而漏判
+ * （例如站点已变为已看、脚本本地记录无法撤销）。
+ */
+export function refreshWantWatchedBaseline(plugin: DetailPageButtonPlugin): void {
+    if (!isJavdbSite) return;
+    const container = document.querySelector(REVIEW_BUTTONS_SELECTOR);
+    if (!container) return;
+    plugin._lastWantState = plugin.detectWantWatchedState(container);
 }
 
 /**

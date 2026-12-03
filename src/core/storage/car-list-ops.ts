@@ -165,10 +165,25 @@ export async function getCarList(sm: StorageManager): Promise<CarRecord[]> {
     return (await sm.forage.getItem(sm.car_list_key)) || [];
 }
 
-/** 按番号查询单条记录。 @param carNum 番号 @returns 命中记录或 undefined */
+/**
+ * 按番号查询单条记录。
+ *
+ * 单条查询不复制整表：缓存已就绪时直接在缓存里查找，只对命中的那条记录做浅拷贝
+ * （字段全为基本类型）。详情页/列表页联动一次事件常要查多张卡片，避免每次
+ * `getCar` 都 `JSON.parse(JSON.stringify(整表))` 造成明显延迟。
+ *
+ * @param carNum 番号
+ * @returns 命中记录（副本）或 undefined
+ */
 export async function getCar(sm: StorageManager, carNum: string): Promise<CarRecord | undefined> {
-    const list = await getCarList(sm);
-    return list.find((car) => carNumEquals(car.carNum, carNum, featureFlags.caseInsensitiveCarNum));
+    const list =
+        featureFlags.storageCacheDeepCopy && sm.cacheCarList
+            ? sm.cacheCarList
+            : await getCarList(sm);
+    const found = list.find((car) =>
+        carNumEquals(car.carNum, carNum, featureFlags.caseInsensitiveCarNum)
+    );
+    return found ? { ...found } : undefined;
 }
 
 /**

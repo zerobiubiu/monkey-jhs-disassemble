@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+/**
+ * 「收藏 → 已读」自动移出非保护清单的联动回归：
+ * DOM 勾选框不可用时应直接用本地关联记录走服务端移除（清单名来自 VltDb），
+ * 不再空等约 3 秒轮询；并立即把已渲染的勾选框置为未勾选。
+ */
+import type * as VltHelpers from '../src/plugins/video-lists-tag/vlt-helpers';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+    queryMoviesLists: vi.fn(),
+    enqueueServerCheckboxMutation: vi.fn()
+}));
+
+vi.mock('../src/plugins/video-lists-tag/vlt-db', () => ({
+    VltDb: { queryMoviesLists: mocks.queryMoviesLists }
+}));
+vi.mock('../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: vi.fn() }));
+vi.mock('../src/plugins/video-lists-tag/vlt-broadcast', () => ({
+    broadcastSyncComplete: vi.fn()
+}));
+vi.mock('../src/plugins/video-lists-tag/vlt-server', () => ({
+    enqueueServerCheckboxMutation: mocks.enqueueServerCheckboxMutation
+}));
+vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => {
+    const actual = await importOriginal<typeof VltHelpers>();
+    return {
+        ...actual,
+        getMovieInfo: () => ({
+            designation: 'ABC-001',
+            info: {
+                href: 'https://javdb.com/v/VID1',
+                title: '',
+                release_date: '',
+                cover_src: '',
+                score: 0,
+                series: 'ABC',
+                code: '001'
+            }
+        })
+    };
+});
+
+import { removeFromNonProtectedListsOnWatch } from '../src/plugins/video-lists-tag/vlt-checkbox';
+
+beforeEach(() => {
+    document.body.replaceChildren();
+    history.replaceState({}, '', '/v/VID1');
+    mocks.queryMoviesLists.mockReset().mockResolvedValue({
+        'ABC-001': [
+            { name: '清单甲', url: 'https://javdb.com/lists/L1?locale=zh', style: null }
+        ]
+    });
+    mocks.enqueueServerCheckboxMutation.mockReset().mockResolvedValue(undefined);
+    (globalThis as unknown as Record<string, unknown>).clog = {
+        log: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn()
+    };
+});
+
+describe('已读后的清单联动', () => {
+    it('面板未加载时直接按本地关联移除，并用 VltDb 清单名提交', async () => {
+        document.body.innerHTML =
+            '<div class="jhs-list-panel"><input type="checkbox" data-list-id="L1" checked></div>';
+
+        await removeFromNonProtectedListsOnWatch();
+
+        expect(mocks.enqueueServerCheckboxMutation).toHaveBeenCalledTimes(1);
+        const call = mocks.enqueueServerCheckboxMutation.mock.calls[0];
+        expect(call[1]).toMatchObject({
+            list_id: 'L1',
+            info: { name: '清单甲' }
+        });
+        expect(call[2]).toBe(false);
+        expect(document.querySelector<HTMLInputElement>('input[data-list-id="L1"]')!.checked).toBe(
+            false
+        );
+    });
+
+    it('清单面板已加载时只触发一次原生取消勾选，不再走服务端兜底', async () => {
+        document.body.innerHTML = `<div id="modal-save-list"><input type="checkbox" data-list-id="L1"
+            data-action="change->list#listCheckboxChanged" checked></div>`;
+
+        await removeFromNonProtectedListsOnWatch();
+
+        const modalInput = document.querySelector<HTMLInputElement>(
+            '#modal-save-list input[data-list-id="L1"]'
+        )!;
+        expect(modalInput.checked).toBe(false);
+        expect(mocks.enqueueServerCheckboxMutation).not.toHaveBeenCalled();
+    });
+});

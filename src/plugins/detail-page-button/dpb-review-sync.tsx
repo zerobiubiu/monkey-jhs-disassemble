@@ -312,6 +312,7 @@ function enqueuePush(
                     );
                 } finally {
                     plugin._wantWatchedSyncing = false;
+                    plugin.refreshWantWatchedBaseline();
                 }
             })
             .catch(() => {})
