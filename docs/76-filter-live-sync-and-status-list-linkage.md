@@ -39,7 +39,7 @@
 - `src/plugins/status-tag-filter/stf-render.ts`：`renderMissingStatusTags` → `syncStatusTagsWithCarList`（补缺失 + 清过期，按卡片计数变更）。
 - `src/plugins/status-tag-filter-plugin.ts`：observer 覆盖移除节点与 `data-hide` 属性；订阅 `storageRevision.onRemoteChange` 防抖重建索引并校准标签。
 - `src/plugins/other-site/osp-filter-bar.ts`：主页面在筛选栈监听 `FILTER_CHANGE_EVENT`，其他栏变化时重算预加载计数。
-- `src/plugins/list-page/lp-filter.tsx`：`renderItemStatusTag` 先并行读数据再一次性替换标签；`filterMovieList` 在 hide 模式改用 `reconcileFilterVisibility`。
+- `src/plugins/list-page/lp-filter.tsx`：`renderItemStatusTag` 先读记录判定标签类型，需要注入时才读设置，全部读取完成后再一次性替换标签；`filterMovieList` 在 hide 模式改用 `reconcileFilterVisibility`。
 - `src/plugins/video-lists-tag/vlt-checkbox.ts`：已读后移出清单不再空轮询，DOM 不可用时按 `VltDb` 关联直接服务端移除并即时置灰勾选框；评分条缺失时派发 `jhs:convert-to-fav` 兜底。
 - `src/plugins/detail-page-button/dpb-want-watched.ts`、`dpb-rating-api.tsx`、`dpb-review-sync.tsx`、`detail-page-button-plugin.tsx`：新增 `refreshWantWatchedBaseline` 并在推送/自动校验结束后重取基线；监听 `jhs:convert-to-fav` 走 `quickConvertToFav`。
 - `src/constants/status.ts`：新增 `DETAIL_CONVERT_TO_FAV_EVENT`。

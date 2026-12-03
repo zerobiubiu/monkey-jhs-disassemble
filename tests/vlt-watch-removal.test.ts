@@ -75,8 +75,9 @@ describe('已读后的清单联动', () => {
             info: { name: '清单甲' }
         });
         expect(call[2]).toBe(false);
+        // 中间态保持原勾选态：最终移除由服务端管线落地，不在 enqueue 前提前置未勾选
         expect(document.querySelector<HTMLInputElement>('input[data-list-id="L1"]')!.checked).toBe(
-            false
+            true
         );
     });
 
@@ -89,7 +90,8 @@ describe('已读后的清单联动', () => {
         const modalInput = document.querySelector<HTMLInputElement>(
             '#modal-save-list input[data-list-id="L1"]'
         )!;
-        expect(modalInput.checked).toBe(false);
+        // 派发后立即恢复原态（中间态显示「处理中…」而非「已取消」）
+        expect(modalInput.checked).toBe(true);
         expect(mocks.enqueueServerCheckboxMutation).not.toHaveBeenCalled();
     });
 });

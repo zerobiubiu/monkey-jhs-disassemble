@@ -196,6 +196,31 @@ export class PersistentDataStore {
         await this.replaceNamespace(namespace, {});
     }
 
+    /**
+     * 从持久后端回读某个 namespace 并替换内存镜像。
+     *
+     * 跨标签页访问或 bfcache 前进/后退后，本页内存镜像可能落后于后端；
+     * 调用方（如访问记录 hover）按需刷新即可拿到其他页面写入的最新数据。
+     * 先 flush 本页待写队列，避免用旧的后端内容覆盖尚未落盘的本地条目。
+     *
+     * @param namespace 命名空间
+     * @returns 刷新后的镜像副本
+     */
+    async refreshNamespace<T>(namespace: string): Promise<Record<string, T>> {
+        this.assertInitialized();
+        await this.flush();
+        const records = this.backend.loadNamespaceRecords
+            ? await this.backend.loadNamespaceRecords(namespace)
+            : await this.backend.loadRecords();
+        for (const record of [...this.records.values()]) {
+            if (record.namespace === namespace) this.records.delete(record.id);
+        }
+        for (const record of records) {
+            if (record.namespace === namespace) this.records.set(record.id, record);
+        }
+        return this.getNamespace<T>(namespace);
+    }
+
     exportNamespaces(namespaces: readonly PersistentNamespace[]): Record<string, Record<string, unknown>> {
         this.assertInitialized();
         const result: Record<string, Record<string, unknown>> = {};

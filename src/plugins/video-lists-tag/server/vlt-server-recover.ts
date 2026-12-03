@@ -26,13 +26,21 @@ import {
 import type { AuthoritativeCheckboxState, PendingServerSync } from './vlt-server-api';
 import { isCurrentListIntent, publishListIntent } from './vlt-intent';
 
+/**
+ * 权威状态提交结果：
+ * - `applied`：服务端状态与本地镜像均已落地；
+ * - `pending-calibration`：服务端与当前影片归属已落地，仅整表数量校准未完成；
+ * - `failed`：未提交（意图已被替代、权威校验失败或本地写入失败）。
+ */
+export type AuthoritativeCommitResult = 'applied' | 'pending-calibration' | 'failed';
+
 export async function commitAuthoritativeState(
     entry: PendingServerSync,
     authoritative: AuthoritativeCheckboxState,
     notify: boolean
-): Promise<boolean> {
-    if (!entry.intentId || !isCurrentListIntent(entry.videoId, entry.listInfo.list_id, entry.intentId)) return false;
-    if (!authoritative.name) return false;
+): Promise<AuthoritativeCommitResult> {
+    if (!entry.intentId || !isCurrentListIntent(entry.videoId, entry.listInfo.list_id, entry.intentId)) return 'failed';
+    if (!authoritative.name) return 'failed';
     // doc/234：权威状态与用户期望相反 → 服务器大概率未写入该变更（网络抖动等），
     // 按「脚本记录优先」重试推送用户期望状态；重推确认后才以期望状态提交本地。
     if (authoritative.checked !== entry.desiredChecked) {
@@ -46,7 +54,7 @@ export async function commitAuthoritativeState(
                 `${LOG_PREFIX} 权威状态与期望相反且重推未确认，保留恢复日志：` +
                     `${entry.movieInfo.designation} ${entry.listInfo.list_id}`
             );
-            return false;
+            return 'failed';
         }
         const recheck = await fetchAuthoritativeCheckboxState(entry.videoId, entry.listInfo.list_id);
         if (!recheck?.name || recheck.checked !== entry.desiredChecked) {
@@ -54,7 +62,7 @@ export async function commitAuthoritativeState(
                 `${LOG_PREFIX} 重推后仍无法确认期望状态，保留恢复日志：` +
                     `${entry.movieInfo.designation} ${entry.listInfo.list_id}`
             );
-            return false;
+            return 'failed';
         }
         authoritative = recheck;
     }
@@ -86,11 +94,11 @@ export async function commitAuthoritativeState(
                 checked: authoritative.checked,
                 quiet: !notify
             });
-            if (!reconciledBeforeCommit) return false;
+            if (!reconciledBeforeCommit) return 'failed';
         }
     }
 
-    if (!isCurrentListIntent(entry.videoId, entry.listInfo.list_id, entry.intentId)) return false;
+    if (!isCurrentListIntent(entry.videoId, entry.listInfo.list_id, entry.intentId)) return 'failed';
     const result = await handleCheckboxChange(
         entry.movieInfo,
         listInfo,
@@ -101,7 +109,7 @@ export async function commitAuthoritativeState(
             skipAutomation: !notify
         }
     );
-    if (!result) return false;
+    if (!result) return 'failed';
 
     setListCheckboxState(entry.listInfo.list_id, authoritative.checked);
     if (authoritative.count !== null) {
@@ -115,15 +123,17 @@ export async function commitAuthoritativeState(
             (state.actualCount !== authoritative.count ||
                 state.hasDesignation !== authoritative.checked)
         ) {
-            return reconcileListWithJavdb(entry.listInfo.list_id, {
+            // 服务端与本片归属已落地，仅整表数量校准未完成 —— 不能当作「未生效」。
+            const calibrated = await reconcileListWithJavdb(entry.listInfo.list_id, {
                 expectedCount: authoritative.count,
                 designation: entry.movieInfo.designation,
                 checked: authoritative.checked,
                 quiet: !notify
             });
+            return calibrated ? 'applied' : 'pending-calibration';
         }
     }
-    return true;
+    return 'applied';
 }
 
 export async function recoverPendingServerSyncs(): Promise<void> {
@@ -143,11 +153,18 @@ export async function recoverPendingServerSyncs(): Promise<void> {
                 entry.listInfo.list_id
             );
             if (!authoritative) return;
-            if (await commitAuthoritativeState(entry, authoritative, false)) {
+            const outcome = await commitAuthoritativeState(entry, authoritative, false);
+            if (outcome === 'applied') {
                 removePendingJournal(key);
                 console.log(
                     `${LOG_PREFIX} 已恢复未完成清单同步：${entry.movieInfo.designation} ` +
                         `${authoritative.checked ? 'add' : 'remove'} ${entry.listInfo.list_id}`
+                );
+            } else if (outcome === 'pending-calibration') {
+                // 服务端与归属已落地，仅整表数量待校准：保留日志留待下次继续核对。
+                console.log(
+                    `${LOG_PREFIX} 清单数量待校准，保留恢复日志：` +
+                        `${entry.movieInfo.designation} ${entry.listInfo.list_id}`
                 );
             }
         });

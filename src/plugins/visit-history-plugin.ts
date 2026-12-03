@@ -3,10 +3,12 @@
  * 详情页的元数据面板（番號/導演/片商/系列/類別/演員 等可跳转链接）上悬浮显示
  * 「最近打开时间」，且悬浮期间**实时跳动**（秒级刷新）。
  *
- * - 记录：每次页面加载 + pageshow(bfcache 恢复) 记录当前页 path → 时间戳到
- *   持久数据 `jhs_visit_history`，不设条目上限。
- * - 显示：详情页元数据链接绑 mouseenter/mouseleave；**每次 hover 重新读
- *   持久数据**取最新 ts；有记录按时间分级配色（近=安全→远=危险）；
+ * - 记录：每次页面加载 + pageshow(bfcache 恢复) 以**单条写入**记录当前页 path → 时间戳到
+ *   持久数据 `jhs_visit_history`（不整表替换，避免用过期镜像抹掉其他页写入），不设条目上限。
+ * - 同步：hover / pageshow 时从持久后端回读该 namespace，修正跨标签页与 bfcache
+ *   场景下本页内存镜像的滞后。
+ * - 显示：详情页元数据面板以事件委托处理 hover（后加的链接同样生效）；每次 hover 先回读
+ *   持久数据再取最新 ts；有记录按时间分级配色（近=安全→远=危险）；
  *   无记录显示白底「无访问记录」。查询时精确匹配（pathname+search）优先，
  *   未命中回退同 pathname 任意 search 的最新记录（覆盖翻页/筛选参数不一致）。
  * - 相对时间：<1 分秒前 / <1 时分钟前 / <1 天小时前 / <1 周天前 / 更久日期。
@@ -17,7 +19,12 @@
 import { isJavdbSite } from '../constants/site';
 
 import { TaskSupervisor } from '../core/task-supervisor';
-import { readPersistentMap, replacePersistentMap } from '../core/storage/persistent-data-store';
+import {
+    persistentDataStore,
+    readPersistentMap,
+    writePersistentEntry
+} from '../core/storage/persistent-data-store';
+import { siteSelector } from '../core/util/site/selectors';
 
 import { BasePlugin } from './base-plugin';
 
@@ -27,6 +34,8 @@ import visitHistoryCssRaw from '../styles/visit-history-tooltip.css?raw';
 export const VISIT_HISTORY_STORAGE_KEY = 'jhs_visit_history';
 /** 悬浮文案刷新间隔（ms），秒级相对时间需 ≤1000。 */
 const TICK_MS = 500;
+/** 同一 namespace 的最小回读间隔（ms）：hover 连刷时避免反复全量回读。 */
+const HISTORY_REFRESH_MIN_MS = 1500;
 
 /**
  * 查询某 path 的访问时间：精确匹配（pathname+search 完全一致）优先；
@@ -37,15 +46,28 @@ const TICK_MS = 500;
 export function lookupVisitTime(history: Record<string, number>, path: string): number | undefined {
     const exact = history[path];
     if (exact !== undefined) return exact;
-    // pathname 边界：base 后必须紧跟 '?' 或结尾，避免 `/actors/a` 误匹配 `/actors/ab`
-    const qIndex = path.indexOf('?');
-    const base = qIndex === -1 ? path : path.slice(0, qIndex);
+
+    // 站点链接与 location.pathname 可能仅差一个结尾斜杠（/series/x 与 /series/x/），
+    // 两者视为同一路径；否则会出现「明明访问过却无记录」。
+    const forms = [path];
+    if (path.length > 1) {
+        forms.push(path.endsWith('/') ? path.slice(0, -1) : `${path}/`);
+    }
+
     let best: number | undefined;
-    for (const key in history) {
-        if (!key.startsWith(base)) continue;
-        if (key.length !== base.length && key.charAt(base.length) !== '?') continue;
-        const ts = history[key];
-        if (best === undefined || ts > best) best = ts;
+    const consider = (value: number | undefined): void => {
+        if (value !== undefined && (best === undefined || value > best)) best = value;
+    };
+    for (const form of forms) {
+        consider(history[form]);
+        // pathname 边界：base 后必须紧跟 '?' 或结尾，避免 `/actors/a` 误匹配 `/actors/ab`
+        const qIndex = form.indexOf('?');
+        const base = qIndex === -1 ? form : form.slice(0, qIndex);
+        for (const key in history) {
+            if (!key.startsWith(base)) continue;
+            if (key.length !== base.length && key.charAt(base.length) !== '?') continue;
+            consider(history[key]);
+        }
     }
     return best;
 }
@@ -67,11 +89,20 @@ const ALL_TIER_CLASSES = Object.values(TIER_CLASS).join(' ');
 export class VisitHistoryPlugin extends BasePlugin {
     private supervisor = new TaskSupervisor();
     private tooltipEl: HTMLElement | null = null;
-    private tooltipTimer: number | null = null;
+    private tooltipTimer: number | undefined = undefined;
     /** 当前悬浮的 path（定时器内重读 history 用）。 */
     private activePath: string | null = null;
     private dismissListenerBound = false;
+    /** pageshow（bfcache 恢复）监听是否已安装。 */
     private pageshowBound = false;
+    /** 是否正在从持久后端刷新访问记录（避免 hover 期间重复回读）。 */
+    private historyRefreshing = false;
+    /** 上次成功发起回读的时间戳（节流用）。 */
+    private lastHistoryRefreshAt = 0;
+    /** 等待回读完成后立即重绘的 hover 回调。 */
+    private historyRefreshWaiters: Array<() => void> = [];
+    /** Turbo 软导航监听是否已安装。 */
+    private softNavigationBound = false;
 
     getName(): string {
         return 'VisitHistoryPlugin';
@@ -85,6 +116,7 @@ export class VisitHistoryPlugin extends BasePlugin {
         if (!isJavdbSite) return;
         this.recordVisit();
         this.bindPageshow();
+        this.bindSoftNavigation();
         if (window.isDetailPage) {
             this.injectMetaLinkTooltips();
         }
@@ -99,17 +131,78 @@ export class VisitHistoryPlugin extends BasePlugin {
         this.supervisor.addEventListener(window, 'pageshow', (event: Event) => {
             if (!isJavdbSite) return;
             this.recordVisit();
+            // bfcache 恢复的旧文档镜像可能落后于后端（期间在其他页/标签访问过）
+            this.refreshHistory();
             if ((event as PageTransitionEvent).persisted && window.isDetailPage) {
-                this.injectMetaLinkTooltips(true);
+                this.injectMetaLinkTooltips();
             }
         });
     }
 
+    /**
+     * JavDB 使用 Turbo 软导航：不重跑 handle，需要补记访问并重挂 tooltip。
+     * 非详情页时注入函数因找不到容器而自然跳过。
+     */
+    private bindSoftNavigation(): void {
+        if (this.softNavigationBound) return;
+        this.softNavigationBound = true;
+        const onSoftNavigate = (): void => {
+            if (!isJavdbSite) return;
+            this.recordVisit();
+            this.refreshHistory();
+            this.injectMetaLinkTooltips();
+        };
+        this.supervisor.addEventListener(document, 'turbo:load', onSoftNavigate);
+        this.supervisor.addEventListener(window, 'popstate', onSoftNavigate);
+    }
+
     private recordVisit(): void {
         const path = location.pathname + location.search;
-        const history = this.readHistory();
-        history[path] = Date.now();
-        replacePersistentMap('visitHistory', VISIT_HISTORY_STORAGE_KEY, history);
+        // 单条写入而非整表替换：bfcache/多标签页下本页镜像可能过期，
+        // 用镜像整体覆盖会把其他页面刚写入的访问记录抹掉。
+        writePersistentEntry<number>('visitHistory', VISIT_HISTORY_STORAGE_KEY, path, Date.now());
+    }
+
+    /**
+     * 从持久后端回读访问记录，刷新本页内存镜像。
+     *
+     * 典型场景：详情页链接默认在新标签页打开、或从其他标签页访问过同一目标，
+     * 本页镜像不会自动收到对方写入；hover 时按需刷新即可正确显示访问时间。
+     */
+    private refreshHistory(onRefreshed?: () => void): void {
+        if (onRefreshed) this.historyRefreshWaiters.push(onRefreshed);
+        if (!persistentDataStore.isActive) {
+            // 旧 localStorage 路径本身跨标签同步，无需回读
+            this.flushHistoryWaiters();
+            return;
+        }
+        if (Date.now() - this.lastHistoryRefreshAt < HISTORY_REFRESH_MIN_MS) {
+            this.flushHistoryWaiters();
+            return;
+        }
+        if (this.historyRefreshing) return;
+        this.historyRefreshing = true;
+        this.lastHistoryRefreshAt = Date.now();
+        void persistentDataStore
+            .refreshNamespace<number>('visitHistory')
+            .then(() => undefined)
+            .catch((error: unknown) => {
+                clog.warn(
+                    '访问记录同步失败: ' + (error instanceof Error ? error.message : String(error))
+                );
+            })
+            .finally(() => {
+                this.historyRefreshing = false;
+                this.flushHistoryWaiters();
+            });
+    }
+
+    /** 回读完成（或跳过回读）后立即触发等待中的重绘。 */
+    private flushHistoryWaiters(): void {
+        if (this.historyRefreshWaiters.length === 0) return;
+        const waiters = this.historyRefreshWaiters;
+        this.historyRefreshWaiters = [];
+        for (const waiter of waiters) waiter();
     }
 
     private readHistory(): Record<string, number> {
@@ -117,42 +210,47 @@ export class VisitHistoryPlugin extends BasePlugin {
     }
 
     /**
-     * 为元数据链接绑定悬浮（所有链接都绑，不在注入时过滤是否已访问）。
-     * hover 时再读 localStorage；无记录也显示「无访问记录」。
-     * @param forceRebind 为 true 时移除旧监听再绑（bfcache 恢复）
+     * 在元数据面板上以事件委托处理悬浮：后续网站新增/替换的链接也能命中，
+     * 不依赖注入时的静态链接快照；hover 时先向后端回读一次访问记录。
      */
-    private injectMetaLinkTooltips(forceRebind = false): void {
-        const container =
-            (document.querySelector(
-                'body > section > div > div.video-detail > div.video-meta-panel > div > div:nth-child(2)'
-            ) as Element | null) || document.querySelector('.movie-panel-info');
+    private injectMetaLinkTooltips(): void {
+        const container = this.findMetaContainer();
         if (!container) return;
-        const links = container.querySelectorAll('.panel-block .value a[href]');
-        links.forEach((a: Element) => {
-            const href = a.getAttribute('href') || '';
-            const path = this.normalizePath(href);
+        const host = container as HTMLElement & { __jhsVisitDelegated?: boolean };
+        if (host.__jhsVisitDelegated) return;
+        host.__jhsVisitDelegated = true;
+
+        const findLink = (target: EventTarget | null): HTMLAnchorElement | null => {
+            if (!(target instanceof Element)) return null;
+            const link = target.closest<HTMLAnchorElement>('.panel-block .value a[href]');
+            return link && host.contains(link) ? link : null;
+        };
+
+        this.supervisor.addEventListener(host, 'mouseover', (event: Event) => {
+            const link = findLink(event.target);
+            if (!link) return;
+            const path = this.normalizePath(link.getAttribute('href') || '');
             if (!path) return;
-            const el = a as HTMLElement & {
-                __jhsVisitEnter?: (e: Event) => void;
-                __jhsVisitLeave?: (e: Event) => void;
-            };
-            if (forceRebind && el.__jhsVisitEnter) {
-                el.removeEventListener('mouseenter', el.__jhsVisitEnter);
-                el.removeEventListener('mouseleave', el.__jhsVisitLeave!);
-            }
-            if (el.__jhsVisitEnter && !forceRebind) return;
-            const onEnter = (): void => {
-                this.activePath = path;
-                this.showVisitTooltip(el);
-            };
-            const onLeave = (): void => {
-                this.hideVisitTooltip();
-            };
-            el.__jhsVisitEnter = onEnter;
-            el.__jhsVisitLeave = onLeave;
-            this.supervisor.addEventListener(el, 'mouseenter', onEnter);
-            this.supervisor.addEventListener(el, 'mouseleave', onLeave);
+            this.activePath = path;
+            this.refreshHistory();
+            this.showVisitTooltip(link);
         });
+        this.supervisor.addEventListener(host, 'mouseout', (event: Event) => {
+            const link = findLink(event.target);
+            if (!link) return;
+            const related = (event as MouseEvent).relatedTarget;
+            if (related instanceof Node && link.contains(related)) return;
+            this.hideVisitTooltip();
+        });
+    }
+
+    /** 元数据面板容器：注册表导航区 → 元数据面板 → 旧版 movie-panel-info。 */
+    private findMetaContainer(): HTMLElement | null {
+        return (
+            document.querySelector<HTMLElement>(siteSelector('detailReviewNav')) ??
+            document.querySelector<HTMLElement>(siteSelector('detailVideoMetaPanel')) ??
+            document.querySelector<HTMLElement>('.movie-panel-info')
+        );
     }
 
     private normalizePath(href: string): string | null {
@@ -193,10 +291,12 @@ export class VisitHistoryPlugin extends BasePlugin {
      */
     private showVisitTooltip(link: HTMLElement): void {
         const el = this.ensureTooltipEl();
+        const expectedPath = this.activePath;
+        /** 重算文案、配色与位置；回读完成后立即调用，不必等 tick。 */
         const update = (): void => {
             let ts: number | undefined;
-            if (this.activePath) {
-                ts = lookupVisitTime(this.readHistory(), this.activePath);
+            if (expectedPath) {
+                ts = lookupVisitTime(this.readHistory(), expectedPath);
             }
             if (!ts) {
                 this.applyTier(el, 'none');
@@ -212,26 +312,25 @@ export class VisitHistoryPlugin extends BasePlugin {
             if (left < 8) left = 8;
             if (left + tw > window.innerWidth - 8) left = window.innerWidth - tw - 8;
             el.style.left = `${Math.round(left)}px`;
+            const th = el.offsetHeight;
+            let top = rect.top - th - 6;
+            if (top < 8) top = rect.bottom + 6;
+            el.style.top = `${Math.round(top)}px`;
         };
         el.style.display = 'block';
         update();
-        const rect = link.getBoundingClientRect();
-        const th = el.offsetHeight;
-        let top = rect.top - th - 6;
-        if (top < 8) top = rect.bottom + 6;
-        el.style.top = `${Math.round(top)}px`;
-        // 首帧量宽后再夹紧水平（update 已设 left，文案变长时定时器会再调）
-        update();
-        if (this.tooltipTimer) clearInterval(this.tooltipTimer);
+        // 后端回读完成后重绘一次：避免先闪现「无访问记录」再等 500ms tick 纠正
+        this.refreshHistory(() => {
+            if (this.activePath === expectedPath) update();
+        });
+        clearInterval(this.tooltipTimer);
         this.tooltipTimer = this.supervisor.setInterval(update, TICK_MS);
     }
 
     private hideVisitTooltip(): void {
         this.activePath = null;
-        if (this.tooltipTimer) {
-            clearInterval(this.tooltipTimer);
-            this.tooltipTimer = null;
-        }
+        clearInterval(this.tooltipTimer);
+        this.tooltipTimer = undefined;
         if (this.tooltipEl) {
             this.tooltipEl.style.display = 'none';
             this.tooltipEl.textContent = '';

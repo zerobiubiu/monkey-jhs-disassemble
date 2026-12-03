@@ -18,7 +18,7 @@ import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
 import { createList } from '../video-lists-tag/vlt-create-list-api';
 import { VltDb } from '../video-lists-tag/vlt-db';
 import { enqueueServerCheckboxMutation } from '../video-lists-tag/vlt-server';
-import { getListInfo, getMovieInfo } from '../video-lists-tag/vlt-helpers';
+import { getListInfo, getMovieInfo, isListPanelPending } from '../video-lists-tag/vlt-helpers';
 import type { ListInfo, MovieInfo } from '../video-lists-tag/vlt-helpers';
 
 import type { DetailListEntry, DetailListPanelElement } from './dpb-list-panel';
@@ -226,8 +226,14 @@ export function refreshMergedRowDisplay(groupElement: HTMLElement): void {
     countElement.textContent = allKnown ? String(total) : '—';
     countElement.title = allKnown ? `组内共 ${total} 部影片` : '部分清单数量未知';
 
+    const memberBusy = members.some((m) => isListPanelPending(m.listId));
+    checkbox.disabled = memberBusy || groupElement.dataset.jhsBusy === '1';
     const allFull = members.length > 0 && members.every((m) => isMemberFull(m));
-    if (allFull && !state.checked) {
+    if (memberBusy) {
+        statusElement.hidden = false;
+        statusElement.dataset.state = 'busy';
+        statusElement.textContent = '处理中…';
+    } else if (allFull && !state.checked) {
         statusElement.hidden = false;
         statusElement.dataset.state = 'full';
         statusElement.textContent = '全满';
@@ -346,7 +352,7 @@ function setGroupBusy(groupElement: HTMLElement, busy: boolean): void {
     if (busy && status) {
         status.hidden = false;
         status.dataset.state = 'busy';
-        status.textContent = '处理中';
+        status.textContent = '处理中…';
     }
 }
 
