@@ -40,6 +40,7 @@ function queueRatingSync(
                     });
                 } finally {
                     plugin._wantWatchedSyncing = false;
+                    plugin.refreshWantWatchedBaseline();
                 }
             });
         })

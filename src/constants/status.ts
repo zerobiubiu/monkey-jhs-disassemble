@@ -50,3 +50,10 @@ export const HAS_DOWN_COLOR = '#7bc73b';
 export const NO = 'no';
 /** 原 _ */
 export const YES = 'yes';
+
+// 详情页快捷操作事件
+/**
+ * 清单自动收藏的兜底入口：评分条尚未注入（`.jhs-fav-btn` 不存在）时，
+ * 由 vlt-checkbox 派发该事件，DetailPageButtonPlugin 直接执行「转为收藏」。
+ */
+export const DETAIL_CONVERT_TO_FAV_EVENT = 'jhs:convert-to-fav';

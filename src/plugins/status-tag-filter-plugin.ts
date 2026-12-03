@@ -62,6 +62,7 @@ import { STATUS_FILTER_DATA_EVENT } from '../constants/weekly-recommend';
 
 import { isVideoListContext, type PageType } from '../core/page-context';
 import { normalizeCarNum } from '../core/domain/car-num';
+import { storageRevision } from '../core/storage-revision';
 import { TaskSupervisor } from '../core/task-supervisor';
 import { queryFilterControls } from '../core/util/site/filter-scope';
 import { ensureFilterStack, findListMountPoint, type ListMountPoint } from '../core/util/site/list-mount';
@@ -71,7 +72,7 @@ import { RatingCache } from './rating-display/rating-cache';
 import { applyFilter } from './status-tag-filter/stf-apply';
 import { doBuild, LOG, type StatusFilterBar } from './status-tag-filter/stf-ui';
 import { setCarRecords, setScoreFallbackResolver } from './status-tag-filter/stf-score';
-import { renderMissingStatusTags } from './status-tag-filter/stf-render';
+import { syncStatusTagsWithCarList } from './status-tag-filter/stf-render';
 
 import statusTagFilterCssRaw from '../styles/status-tag-filter-plugin.css?raw';
 
@@ -92,6 +93,10 @@ export class StatusTagFilterPlugin extends BasePlugin {
     private scoreRefreshDebounce = 0;
     /** 评分缓存监听注销函数（destroy 时调用）。 */
     private ratingCacheUnsubscribe: (() => void) | null = null;
+    /** 是否已订阅跨标签页 car_list 变更（只接一次）。 */
+    private remoteIndexSubscribed = false;
+    /** 远程 car_list 变更重建索引的防抖计时器。 */
+    private remoteIndexDebounce = 0;
 
     /**
      * 返回插件名，供 PluginManager 注册去重。
@@ -130,6 +135,27 @@ export class StatusTagFilterPlugin extends BasePlugin {
         this.init();
         // 预热本脚本评分索引（已读星级筛选用）；缓存未就绪时星级芯片不生成。
         await this.warmScoreIndex();
+        // 其他标签页 / 详情弹窗 iframe 写入 car_list 后重建索引，保证星级与状态芯片实时。
+        this.subscribeRemoteCarListChanges();
+    }
+
+    /**
+     * 订阅跨标签页 car_list 写入：远程修订号变化时重建状态/星级索引并刷新筛选栏。
+     *
+     * 详情弹窗（iframe）与另一标签页的收藏/已看/评分写入走的是同一份 car_list，
+     * 但本页 `carIndex` 只在初始化与批量操作后重建 —— 不订阅就会出现「卡片标签已换、
+     * 星级芯片计数仍是旧值」。重复触发按 120ms 合批。
+     */
+    private subscribeRemoteCarListChanges(): void {
+        if (this.remoteIndexSubscribed) return;
+        this.remoteIndexSubscribed = true;
+        storageRevision.onRemoteChange(() => {
+            if (this.supervisor.aborted) return;
+            clearTimeout(this.remoteIndexDebounce);
+            this.remoteIndexDebounce = this.supervisor.setTimeout(() => {
+                void this.warmScoreIndex();
+            }, 120);
+        });
     }
 
     /**
@@ -141,8 +167,8 @@ export class StatusTagFilterPlugin extends BasePlugin {
         try {
             await this.ensureRatingFallback();
             setCarRecords(await storageManager.getCarList());
-            // 从缓存补渲染缺失的状态标签（有 car_list 记录但页面未渲染的场景）
-            await renderMissingStatusTags();
+            // 以 car_list 为准补齐/清理卡片状态标签（跨标签页、详情弹窗写入后保持一致）
+            await syncStatusTagsWithCarList();
             this.updateFilterBar();
             document.dispatchEvent(new Event(STATUS_FILTER_DATA_EVENT));
         } catch (error: unknown) {
@@ -263,36 +289,57 @@ export class StatusTagFilterPlugin extends BasePlugin {
     }
 
     /**
-     * 启动内容 MutationObserver：监听新增 .item 及 status-tag 注入（jhs 异步添加）。
-     * 对应原 L243-261。防抖 150ms 后刷新筛选器。
+     * 启动内容 MutationObserver：监听新增/移除 .item 与 status-tag 注入/移除（jhs 异步改写）、
+     * 以及基础屏蔽 `data-hide` 变化，防抖 150ms 后刷新筛选器。
+     *
+     * 移除与属性变化同样要刷新：取消收藏/取消已读时站点标签只被移除不新增，
+     * 开关「显示已收藏/已观看」时会改写 `data-hide`，两者都会改变芯片计数与可见集合。
      */
     private startObserving(): void {
-        this.supervisor.observe(document.body, (mutations: MutationRecord[]) => {
-            let shouldRefresh = false;
-            for (const mutation of mutations) {
-                for (const node of mutation.addedNodes) {
-                    if (node.nodeType !== Node.ELEMENT_NODE) continue;
-                    const el = node as Element;
+        this.supervisor.observe(
+            document.body,
+            (mutations: MutationRecord[]) => {
+                let shouldRefresh = false;
+                for (const mutation of mutations) {
+                    if (mutation.type === 'attributes') {
+                        shouldRefresh = true;
+                        break;
+                    }
                     if (
-                        el.matches?.('.item') ||
-                        el.querySelectorAll?.('.item').length > 0 ||
-                        el.matches?.('.tag.is-success.status-tag') ||
-                        el.querySelectorAll?.('.tag.is-success.status-tag').length > 0
+                        this.touchesTrackedNodes(mutation.addedNodes) ||
+                        this.touchesTrackedNodes(mutation.removedNodes)
                     ) {
                         shouldRefresh = true;
                         break;
                     }
                 }
-                if (shouldRefresh) break;
-            }
 
-            if (shouldRefresh) {
-                clearTimeout(this.observerDebounce);
-                this.observerDebounce = this.supervisor.setTimeout(() => {
-                    this.updateFilterBar();
-                }, 150);
+                if (shouldRefresh) {
+                    clearTimeout(this.observerDebounce);
+                    this.observerDebounce = this.supervisor.setTimeout(() => {
+                        this.updateFilterBar();
+                    }, 150);
+                }
+            },
+            { childList: true, subtree: true, attributes: true, attributeFilter: ['data-hide'] }
+        );
+    }
+
+    /** 变动节点是否包含列表卡片或状态标签（新增与移除共用判定）。 */
+    private touchesTrackedNodes(nodes: NodeList): boolean {
+        for (const node of Array.from(nodes)) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            const el = node as Element;
+            if (
+                el.matches?.('.item') ||
+                el.querySelectorAll?.('.item').length > 0 ||
+                el.matches?.('.tag.is-success.status-tag') ||
+                el.querySelectorAll?.('.tag.is-success.status-tag').length > 0
+            ) {
+                return true;
             }
-        }, { childList: true, subtree: true });
+        }
+        return false;
     }
 
     /** 销毁插件：一次性清理所有 supervisor 管理的资源。 */

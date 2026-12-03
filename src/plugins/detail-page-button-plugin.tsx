@@ -30,10 +30,12 @@ import {
     FAVORITE_COLOR,
     WATCHED_TEXT,
     WATCHED_COLOR,
+    DETAIL_CONVERT_TO_FAV_EVENT,
     YES,
     NO
 } from '../constants/status';
 
+import { carNumEquals } from '../core/domain/car-num';
 import { featureFlags } from '../core/feature-flags';
 import type { PageType } from '../core/page-context';
 import { jsxToString } from '../core/jsx-to-string';
@@ -42,6 +44,7 @@ import { BasePlugin } from './base-plugin';
 import {
     hookWantAndWatchedButtons as _hookWantAndWatchedButtons,
     detectWantWatchedState as _detectWantWatchedState,
+    refreshWantWatchedBaseline as _refreshWantWatchedBaseline,
     onWantAdded as _onWantAdded,
     onWantRemoved as _onWantRemoved,
     onWatchedAdded as _onWatchedAdded,
@@ -144,6 +147,8 @@ export class DetailPageButtonPlugin extends BasePlugin {
     _reviewChain: Promise<void> | null = null;
     /** 评价状态自动校验是否已执行（setupAutoReviewSync 单页只校验一次）。 */
     _autoSyncChecked: boolean = false;
+    /** 「转为收藏」兜底事件是否已安装（vlt-checkbox 在评分条缺失时派发）。 */
+    _convertToFavListenerInstalled: boolean = false;
 
     /** 返回插件名，供 PluginManager 注册去重。对应原 L5119-5121。 */
     getName(): string {
@@ -195,6 +200,7 @@ export class DetailPageButtonPlugin extends BasePlugin {
             this.hookWantAndWatchedButtons();
             this.addQuickActionButtons();
             this.setupWantWatchedSyncListener();
+            this.setupConvertToFavFallback();
             // doc/234：打开页面时自动校验「评分/已读/收藏」脚本与服务器状态并同步（autoServerSync 开关）
             try {
                 const syncSettings = await storageManager.getSetting('autoServerSync', YES);
@@ -310,6 +316,7 @@ export class DetailPageButtonPlugin extends BasePlugin {
 
     hookWantAndWatchedButtons(): void { _hookWantAndWatchedButtons(this); }
     detectWantWatchedState(container: Element): WantWatchedState { return _detectWantWatchedState(container); }
+    refreshWantWatchedBaseline(): void { _refreshWantWatchedBaseline(this); }
     async onWantAdded(): Promise<void> { return _onWantAdded(this); }
     async onWantRemoved(): Promise<void> { return _onWantRemoved(this); }
     async onWatchedAdded(): Promise<void> { return _onWatchedAdded(this); }
@@ -318,6 +325,27 @@ export class DetailPageButtonPlugin extends BasePlugin {
     broadcastWantWatchedSync(payload: WantWatchedSyncPayload): void { _broadcastWantWatchedSync(payload); }
     setupWantWatchedSyncListener(): void { _setupWantWatchedSyncListener(this); }
     refreshItemStatusTag(carNum: string): void { _refreshItemStatusTag(this, carNum); }
+
+    /**
+     * 安装「转为收藏」兜底监听：清单自动收藏在评分条缺失时经自定义事件触发，
+     * 与点击 `.jhs-fav-btn` 等价（同一 `quickConvertToFav` 路径，含服务器状态校验）。
+     */
+    setupConvertToFavFallback(): void {
+        if (this._convertToFavListenerInstalled) return;
+        this._convertToFavListenerInstalled = true;
+        document.addEventListener(DETAIL_CONVERT_TO_FAV_EVENT, (event: Event) => {
+            const carNum = (event as CustomEvent<{ carNum?: string }>).detail?.carNum;
+            const currentCarNum = this.getPageInfo().carNum;
+            if (
+                !carNum ||
+                !currentCarNum ||
+                !carNumEquals(carNum, currentCarNum, featureFlags.caseInsensitiveCarNum)
+            ) {
+                return;
+            }
+            void this.quickConvertToFav();
+        });
+    }
 
     // ── 星星评分 + javdb 原生评价 API（dpb-rating.ts）─────────────────────
 

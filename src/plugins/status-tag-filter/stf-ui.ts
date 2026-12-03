@@ -106,11 +106,11 @@ export function doBuild(mount?: ListMountPoint, scope?: FilterScope): StatusFilt
         // 各状态标签芯片（根据页面实际内容动态生成，带计数）
         const allCounts = collectStatusTagCounts(scope);
         const tagNames = new Set(Object.keys(allCounts));
-        if (scope) {
-            selectedKeys.forEach((value) => {
-                if (value !== NO_TAG_VALUE && !value.startsWith(SCORE_VALUE_PREFIX)) tagNames.add(value);
-            });
-        }
+        // 已包含/已排除的标签即使当前页面计数归零也保留芯片，
+        // 保证瀑布流/跨页刷新等「页面内容更新」不会静默丢失筛选状态。
+        selectedKeys.forEach((value) => {
+            if (value !== NO_TAG_VALUE && !value.startsWith(SCORE_VALUE_PREFIX)) tagNames.add(value);
+        });
         const sortedTags = Array.from(tagNames).sort();
         sortedTags.forEach((tagName: string) => {
             const chip = createFilterChip(tagName, tagName, {

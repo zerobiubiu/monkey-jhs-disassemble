@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+/**
+ * 基础过滤与多栏筛选的显隐交集回归：
+ * `filterMovieList` 在 hide 模式下不得用 `show()` 冲掉其他筛选栏设置的隐藏标记，
+ * 否则列表重过滤（瀑布流/分页/跨页刷新）会把已筛选掉的卡片重新显示出来。
+ */
+import $ from 'jquery';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FAVORITE_ACTION } from '../src/constants/status';
+import { filterMovieList } from '../src/plugins/list-page/lp-filter';
+import type { ListPagePlugin } from '../src/plugins/list-page-plugin';
+
+function card(id: string, attrs = ''): string {
+    return `<div class="item" id="${id}" ${attrs}><a class="box" href="/v/${id}">
+        <div class="video-title"><strong>${id}</strong></div>
+        <div class="tags has-addons"></div>
+    </a></div>`;
+}
+
+beforeEach(() => {
+    (globalThis as unknown as Record<string, unknown>).$ = $;
+    (globalThis as unknown as Record<string, unknown>).clog = {
+        log: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn()
+    };
+    (globalThis as unknown as Record<string, unknown>).show = {
+        ok: vi.fn(),
+        error: vi.fn(),
+        info: vi.fn()
+    };
+    (globalThis as unknown as Record<string, unknown>).utils = {
+        time: (): number => 0,
+        getNowStr: (): string => '2026-01-01 00:00:00'
+    };
+    (globalThis as unknown as Record<string, unknown>).storageManager = {
+        getCarList: vi.fn(async () => [{ carNum: 'V-2', status: FAVORITE_ACTION }]),
+        getTitleFilterKeyword: vi.fn(async () => []),
+        getBlacklist: vi.fn(async () => []),
+        getBlacklistCarList: vi.fn(async () => []),
+        getSetting: vi.fn(async () => ({
+            showFilterItem: 'yes',
+            showFilterActorItem: 'yes',
+            showFilterKeywordItem: 'yes',
+            showFavoriteItem: 'no',
+            showHasWatchItem: 'yes',
+            showAllItem: 'no',
+            tagPosition: 'rightTop',
+            movieShowType: 'hide'
+        }))
+    };
+});
+
+afterEach(() => {
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+});
+
+describe('filterMovieList 与筛选栏显隐交集', () => {
+    it('保留筛选栏隐藏标记，基础过滤只追加自己的隐藏决定', async () => {
+        document.body.innerHTML = `<section><div><div class="movie-list">
+            ${card('V-1', 'data-video-lists-tag-hidden style="display:none"')}
+            ${card('V-2')}
+            ${card('V-3')}
+        </div></div></section>`;
+
+        const plugin = {
+            findCarNumAndHref: ($item: JQuery) => ({
+                carNum: ($item.find('.video-title strong').text() || '').trim(),
+                title: '',
+                aHref: '',
+                url: ''
+            }),
+            translate: async (): Promise<void> => {}
+        } as unknown as ListPagePlugin;
+
+        await filterMovieList(
+            plugin,
+            Array.from(document.querySelectorAll<HTMLElement>('.item')),
+            false
+        );
+
+        // 被清单筛选隐藏的卡片：重过滤后仍保持隐藏
+        expect(document.getElementById('V-1')!.style.display).toBe('none');
+        // 收藏项按设置隐藏
+        expect(document.getElementById('V-2')!.style.display).toBe('none');
+        // 普通卡片保持可见
+        expect(document.getElementById('V-3')!.style.display).toBe('');
+    });
+
+    it('无筛选标记时基础过滤正常恢复显示', async () => {
+        document.body.innerHTML = `<section><div><div class="movie-list">
+            ${card('V-1', 'data-hide="yes" style="display:none" data-movieShowType="hide"')}
+        </div></div></section>`;
+
+        const plugin = {
+            findCarNumAndHref: ($item: JQuery) => ({
+                carNum: ($item.find('.video-title strong').text() || '').trim(),
+                title: '',
+                aHref: '',
+                url: ''
+            }),
+            translate: async (): Promise<void> => {}
+        } as unknown as ListPagePlugin;
+
+        await filterMovieList(
+            plugin,
+            Array.from(document.querySelectorAll<HTMLElement>('.item')),
+            false
+        );
+
+        expect(document.getElementById('V-1')!.style.display).toBe('');
+        expect(document.getElementById('V-1')!.hasAttribute('data-hide')).toBe(false);
+    });
+});

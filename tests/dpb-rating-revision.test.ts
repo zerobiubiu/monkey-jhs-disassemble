@@ -48,6 +48,7 @@ function createPlugin(gate: ReturnType<typeof deferred>) {
             events.push('详情完成:收藏');
         }),
         _syncRatingBar: vi.fn(), broadcastWantWatchedSync: vi.fn(), _setRatingBusy: vi.fn(),
+        refreshWantWatchedBaseline: vi.fn(),
         _reviewChain: undefined as Promise<void> | undefined,
         getBean: () => null, showStatus: vi.fn(async () => {})
     };

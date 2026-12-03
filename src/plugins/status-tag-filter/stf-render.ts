@@ -1,15 +1,14 @@
 /**
- * 状态标签「从缓存补渲染」 —— 有 car_list 记录、但页面未渲染标签时补出标签。
+ * 状态标签与 `car_list` 的双向同步渲染 —— 以索引为准修正卡片上的状态标签。
  *
- * 背景（需求：doc/24 Q2a）：列表卡片的 status-tag 由 `list-page/lp-filter` 渲染，
- * 其落地点是 `$item.find('.tags').append(...)`。若卡片没有 `.tags` 容器、
- * 番号解析失败或渲染时序不对，就会出现「car_list 里明明有已读/收藏记录，
- * 卡片上却看不到标签」的情况。
+ * 背景：
+ * - 补渲染（doc/24 Q2a）：卡片有 car_list 记录、但页面未渲染标签（`.tags` 容器缺失、
+ *   番号解析失败、渲染时序）时补出标签。
+ * - 反向清理：跨标签页 / 详情弹窗 iframe 取消收藏或已读后，本页卡片可能仍留着旧标签，
+ *   只补不删会让状态筛选计数与列表显示长期不一致。
  *
- * 本模块以 `car_list` 索引为准，对缺失标签的卡片补渲染 —— 且注入点比原路径更宽
- * （复用 `injectStatusTag` 的三级回退：`.tags` → `.item-tag` → `.photo-info > span > div`）。
- *
- * **纯补充渲染**：不写 car_list、不改既有标签、不清除任何内容。
+ * **只处理本脚本由 car_list 派生的三类标签**（已收藏 / 已观看 / 已屏蔽），
+ * 关键词/演员屏蔽等由黑名单派生的标签不动。**纯补充渲染**：不写 car_list。
  */
 
 import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '../../constants/status';
@@ -20,57 +19,87 @@ import {
     injectStatusTag
 } from '../../core/util/util-status-tag';
 import type { StatusTagConfig } from '../../core/util/util-status-tag';
+import { queryFilterItems } from '../../core/util/site/filter-scope';
 
-import { collectMissingStatusTags } from './stf-score';
+import { JHS_HIDE_ATTR } from './stf-collect';
+import { collectMissingStatusTags, getItemCarNum, getStatus } from './stf-score';
 
 /** 状态 → 对应的渲染配置；无配置表示该状态不渲染标签。 */
-function tagConfigForStatus(status: string): StatusTagConfig | null {
+function tagConfigForStatus(status: string | null): StatusTagConfig | null {
     if (status === FAVORITE_ACTION) return STATUS_TAG_CONFIG.IS_FAVORITE;
     if (status === HAS_WATCH_ACTION) return STATUS_TAG_CONFIG.IS_HAS_WATCH;
     if (status === FILTER_ACTION) return STATUS_TAG_CONFIG.IS_FILTERED;
     return null;
 }
 
-/**
- * 对当前页缺失状态标签的卡片做补渲染。
- *
- * @returns 实际补渲染的卡片数
- */
-export async function renderMissingStatusTags(): Promise<number> {
-    let positionStyle: string;
+/** 由 car_list 派生、允许本模块清理的状态标签文案。 */
+const MANAGED_TEXTS = new Set(
+    [STATUS_TAG_CONFIG.IS_FAVORITE.text, STATUS_TAG_CONFIG.IS_HAS_WATCH.text, STATUS_TAG_CONFIG.IS_FILTERED.text].filter(
+        (text): text is string => Boolean(text)
+    )
+);
+
+/** 读取标签定位样式；读取失败回退默认。 */
+async function readPositionStyle(): Promise<string> {
     try {
         const setting = await storageManager.getSetting();
-        positionStyle = getStatusTagPositionStyle(setting?.tagPosition || 'rightTop');
+        return getStatusTagPositionStyle(setting?.tagPosition || 'rightTop');
     } catch (error: unknown) {
         clog.error('读取标签位置设置失败: ' + (error instanceof Error ? error.message : String(error)));
-        positionStyle = getStatusTagPositionStyle('rightTop');
+        return getStatusTagPositionStyle('rightTop');
+    }
+}
+
+/**
+ * 以当前 car_list 索引为准，补齐缺失标签并清理过期标签。
+ *
+ * @returns 实际发生变更的卡片数
+ */
+export async function syncStatusTagsWithCarList(): Promise<number> {
+    const positionStyle = await readPositionStyle();
+    const changedItems = new Set<Element>();
+
+    // 反向清理：car_list 无对应状态的卡片只移除本模块管理的过期标签
+    // （关键词/演员等黑名单派生标签保留，由 filterMovieList 按优先级整体重算）
+    for (const item of Array.from(queryFilterItems())) {
+        // 被基础屏蔽/其他逻辑隐藏的卡片不参与（显示时由 filterMovieList）。
+        if (item.hasAttribute(JHS_HIDE_ATTR)) continue;
+        if (tagConfigForStatus(getStatus(getItemCarNum(item)))?.text) continue;
+        item.querySelectorAll('.status-tag').forEach((tagEl) => {
+            const text = tagEl.textContent?.trim() ?? '';
+            if (MANAGED_TEXTS.has(text)) {
+                tagEl.remove();
+                changedItems.add(item);
+            }
+        });
     }
 
-    const missing = collectMissingStatusTags((item: Element, status: string): boolean => {
+    // 单标签不变式：与 filterMovieList / renderItemStatusTag 一致，优先级标签独占。
+    // 只有「恰好是期望标签」视为已对齐；其余（缺失、过期、混入黑名单标签）整体重写。
+    const missing = collectMissingStatusTags((item, status) => {
         const config = tagConfigForStatus(status);
         // 无可渲染配置 → 视为无需补渲染（跳过）
         if (!config || !config.text) return true;
-        return Array.from(item.querySelectorAll('.status-tag')).some(
-            (tagEl) => (tagEl.textContent?.trim() ?? '') === config.text
+        const texts = Array.from(
+            item.querySelectorAll('.status-tag'),
+            (tagEl) => tagEl.textContent?.trim() ?? ''
         );
+        return texts.length === 1 && texts[0] === config.text;
     });
-
-    let rendered = 0;
     for (const { item, status } of missing) {
         const config = tagConfigForStatus(status);
         if (!config || !config.text) continue;
-        const tagHtml = buildStatusTagHtml(
-            'render',
-            config.text,
-            config.color,
-            config.reasonType,
-            positionStyle
+        item.querySelectorAll('.status-tag').forEach((tagEl) => tagEl.remove());
+        injectStatusTag(
+            $(item),
+            buildStatusTagHtml('render', config.text, config.color, config.reasonType, positionStyle)
         );
-        injectStatusTag($(item), tagHtml);
-        rendered++;
+        changedItems.add(item);
     }
-    if (rendered > 0) {
-        clog.log(`[状态标签筛选] 从缓存补渲染 ${rendered} 个状态标签`);
+
+    const changed = changedItems.size;
+    if (changed > 0) {
+        clog.log(`[状态标签筛选] 按 car_list 校准 ${changed} 张卡片的状态标签`);
     }
-    return rendered;
+    return changed;
 }

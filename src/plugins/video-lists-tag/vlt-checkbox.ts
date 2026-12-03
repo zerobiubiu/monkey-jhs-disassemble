@@ -8,7 +8,7 @@
  * - autoFavoriteIfPendingUpdate：添加至「等待更新」清单时自动收藏
  */
 
-import { FAVORITE_ACTION } from '../../constants/status';
+import { DETAIL_CONVERT_TO_FAV_EVENT, FAVORITE_ACTION } from '../../constants/status';
 
 import { VltDb } from './vlt-db';
 import type { SyncResult } from './vlt-db';
@@ -18,7 +18,8 @@ import {
     AUTO_FAVORITE_KEYWORD,
     getListName,
     getMovieInfo,
-    LOG_PREFIX
+    LOG_PREFIX,
+    setListCheckboxState
 } from './vlt-helpers';
 import type { ListInfo, MovieInfo } from './vlt-helpers';
 import { enqueueServerCheckboxMutation } from './vlt-server';
@@ -139,11 +140,15 @@ async function autoFavoriteIfPendingUpdate(movieInfo: MovieInfo, lname: string):
     // triggerJavdbWantAndSyncRatingBar 因 pluginManager 非运行时全局而失效（doc/208 暴露）。
     // 须先确认无状态再点击，避免 quickConvertToFav 误判「已是已收藏」而跳过 JavDB 端。
     const favBtn = document.querySelector<HTMLButtonElement>('.jhs-fav-btn');
-    if (!favBtn) {
-        console.warn(`${LOG_PREFIX} 未找到收藏按钮，跳过自动收藏: ${des}`);
-        return;
+    if (favBtn) {
+        favBtn.click();
+    } else {
+        // 评分条可能尚未注入（Rails 替换 innerHTML / 慢加载）——派发详情页事件兜底，
+        // 避免「加入清单 → 自动收藏」这条联动静默丢失。
+        document.dispatchEvent(
+            new CustomEvent(DETAIL_CONVERT_TO_FAV_EVENT, { detail: { carNum: des } })
+        );
     }
-    favBtn.click();
     console.log(`${LOG_PREFIX} 自动收藏: ${des}（触发清单：${lname}）`);
 }
 
@@ -229,23 +234,27 @@ export async function removeFromNonProtectedListsOnWatch(): Promise<void> {
         const pending = await findCurrentMovieListsMatching((name) => !isProtectedList(name));
         if (pending.length === 0) return;
 
-        for (let i = 0; i < 15; i++) {
-            await new Promise((r) => setTimeout(r, 200));
-            if (uncheckNonProtectedListCheckboxes() > 0) return;
-        }
+        // 上面的 IDB 查询已给清单面板留出渲染时间，再试一次 DOM 勾选；
+        // 仍不可用就直接用本地关联记录走服务端移除（清单名/URL 来自 VltDb，
+        // 无需等待 DOM 渲染），并立即把已渲染的勾选框置为未勾选。
+        if (uncheckNonProtectedListCheckboxes() > 0) return;
 
-        // DOM 仍不可用：直接请求 JavDB 服务端移除
         for (const item of pending) {
             const movieInfo = getMovieInfo(item.videoId);
             if (!movieInfo) continue;
-            const listInfo = {
-                list_id: item.listId,
-                info: { url: item.url, name: item.name }
-            };
-            await enqueueServerCheckboxMutation(movieInfo, listInfo, false, null, true);
+            setListCheckboxState(item.listId, false);
+            enqueueServerCheckboxMutation(
+                movieInfo,
+                { list_id: item.listId, info: { url: item.url, name: item.name } },
+                false,
+                null,
+                true
+            ).catch((err: unknown) => {
+                clog.error(`${LOG_PREFIX} 移出清单失败「${item.name}」`, err);
+            });
         }
     } catch (err: unknown) {
-        clog.error(`${LOG_PREFIX} 评分后移出非受保护清单失败`, err);
+        clog.error(`${LOG_PREFIX} 评分后移出非保护清单失败`, err);
     }
 }
 
