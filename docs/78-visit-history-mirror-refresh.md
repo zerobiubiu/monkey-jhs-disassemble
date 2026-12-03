@@ -57,7 +57,7 @@ Windows x64、Bun 1.4.5、Vite 8.2.1、Vitest 4.1.10、ESLint 10.8.1、Stylelint
 ### 验证命令
 1. `bunx tsc -b`
 2. `bun run lint && bun run lint:css`
-3. `bunx vitest run tests/persistent-namespace-refresh.test.ts tests/visit-history-lookup.test.ts tests/list-panel-pending-state.test.ts tests/vlt-server-pending-state.test.ts tests/vlt-list-intent.test.ts tests/vlt-reconcile-intent.test.ts`
+3. `bunx vitest run tests/persistent-namespace-refresh.test.ts tests/visit-history-lookup.test.ts tests/visit-history-tiers.test.ts tests/list-panel-pending-state.test.ts tests/vlt-server-pending-state.test.ts tests/vlt-list-intent.test.ts tests/vlt-reconcile-intent.test.ts`
 4. `bun run build`
 5. `bun run check:version && bun run check:docs && bun run check:structure && bun run check:selectors`
 6. 定向回归后跑全量 `bun run test`
@@ -65,14 +65,16 @@ Windows x64、Bun 1.4.5、Vite 8.2.1、Vitest 4.1.10、ESLint 10.8.1、Stylelint
 ### 实际输出
 - `tsc -b`：通过（无输出）。
 - `lint` / `lint:css`：通过，0 errors / 0 warnings。
-- 定向测试：7 个文件 / 66 项通过（含新增 `tests/persistent-namespace-refresh.test.ts` 5 项、`tests/visit-history-tiers.test.ts` 6 项分级边界与 4 项斜杠等价用例）。
+- 定向测试：7 个文件 / 66 项通过（persistent-namespace-refresh 5 项、visit-history-tiers 6 项、visit-history-lookup 新增 4 项斜杠等价，其余为既有用例）。
 - 全量测试：87 文件 / 1012 项中 1010 项通过；仅 `tests/setting/backup-extra-restore.test.ts` 2 项失败，为 doc/70、doc/71 已记录的 Node v26 `localStorage` spy 差异（与本轮无关）。
 - `build`：通过，产物头部 `@version 1.53.4`。
 - `check:version`：OK（1.53.4 = 1.53.4）；`check:docs` / `check:structure` / `check:selectors`：OK（选择器字面量 240）。
 
-### 验证结论
+### 前端或调用方验证
 - 视觉核对：用真实 `visit-history-tooltip.css` 生成独立预览页（Chrome devtools MCP 截图），六种状态按 green → amber → orange → deep orange → red 递增呈现，四档非安全状态均带「⚠」且肉眼可区分；文本对比度 6.37:1–7.29:1（无记录 4.76:1）均 ≥4.5:1。
-- 写入不再整表覆盖、hover/pageshow 可回读后端、容器与链接绑定面扩大、斜杠变体归一；单元测试覆盖回读与查询口径。
+
+### 验证结论
+写入不再整表覆盖、hover/pageshow 可回读后端、容器与链接绑定面扩大、斜杠变体归一；单元测试覆盖回读与查询口径。
 
 ### 已知限制
 1. 未在真实登录态站点做多标签页/bfcache/Turbo 软导航手工链路验收；以单测覆盖回读与匹配逻辑。
