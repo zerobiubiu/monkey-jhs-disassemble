@@ -1,0 +1,98 @@
+/* 评价状态冲突选择弹窗（doc/79）。
+   选项按钮直接展示状态：主文案为状态本身，来源为小字标签；
+   左侧色条由组件按状态内联注入（收藏青 / 已看金 / 拉黑红，与状态标签同色系），
+   内联 border-left-color 优先级高于此处规则，hover 不会抹掉色条。 */
+
+.jhs-review-conflict {
+    padding: 8px 4px 4px;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--jhs-color-text);
+}
+
+.jhs-review-conflict__intro {
+    margin: 0 0 12px;
+}
+
+.jhs-review-conflict__choices {
+    display: flex;
+    gap: 12px;
+}
+
+/* 两个选项等权：同款中性卡片，状态文字做主层级，来源标签做次层级 */
+.jhs-review-conflict__choice {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--jhs-color-border);
+    border-left-width: 3px;
+    border-radius: 6px;
+    background: var(--jhs-color-bg);
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 150ms ease;
+}
+
+.jhs-review-conflict__choice:hover {
+    background: var(--jhs-color-bg-hover);
+}
+
+.jhs-review-conflict__choice:focus-visible {
+    outline: 2px solid var(--jhs-color-primary);
+    outline-offset: 2px;
+}
+
+.jhs-review-conflict__source {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--jhs-color-text-secondary);
+}
+
+.jhs-review-conflict__status {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--jhs-color-text);
+}
+
+.jhs-review-conflict__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.jhs-review-conflict__note {
+    margin: 0;
+    font-size: 12px;
+    color: var(--jhs-color-text-secondary);
+}
+
+/* 取消为第三层级：白底描边，不与两个状态选项争抢注意力 */
+.jhs-review-conflict__cancel {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border: 1px solid var(--jhs-color-border);
+    border-radius: 6px;
+    background: var(--jhs-color-bg);
+    color: var(--jhs-color-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
+}
+
+.jhs-review-conflict__cancel:hover {
+    background: var(--jhs-color-bg-hover);
+    color: var(--jhs-color-text);
+}
+
+.jhs-review-conflict__cancel:focus-visible {
+    outline: 2px solid var(--jhs-color-primary);
+    outline-offset: 2px;
+}
