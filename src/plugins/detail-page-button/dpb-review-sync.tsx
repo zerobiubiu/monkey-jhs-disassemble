@@ -19,6 +19,7 @@ import { withRatingVideoLock } from '../setting/jhs-sync/rating-locks';
 import { extractVideoId, fetchPageHtml } from '../setting/jhs-sync/sync-common';
 
 import { ReviewConflictDialog } from '../../components/dpb/review-conflict-dialog';
+import type { ReviewConflictChoice } from '../../components/dpb/review-conflict-dialog';
 
 /** 等待 .review-buttons 出现的最大时间（ms）。 */
 const REVIEW_SYNC_TIMEOUT_MS = 10000;
@@ -148,21 +149,21 @@ export async function autoSyncReviewState(plugin: DetailPageButtonPlugin): Promi
         return;
     }
 
-    // 方向 3：双方均有但状态不一致（冲突）→ 弹窗让用户选择以哪一侧为准（doc/235）
-    const localDesc =
+    // 方向 3：双方均有但状态不一致（冲突）→ 弹窗让用户直接点选要保留的状态（doc/235 → doc/79）
+    const localChoice: ReviewConflictChoice =
         localStatus === FAVORITE_ACTION
-            ? '⭐ 已收藏（想看）'
+            ? { desc: '⭐ 已收藏（想看）', tone: 'favorite' }
             : localStatus === HAS_WATCH_ACTION
-              ? `🔍 已看${localScore > 0 ? ` ${localScore} 星` : ''}`
+              ? { desc: `🔍 已看${localScore > 0 ? ` ${localScore} 星` : ''}`, tone: 'watched' }
               : localStatus === FILTER_ACTION
-                ? '🚫 已拉黑'
-                : localStatus || '无记录';
-    const serverDesc = server.want
-        ? '⭐ 想看'
+                ? { desc: '🚫 已拉黑', tone: 'blocked' }
+                : { desc: localStatus || '无记录', tone: 'none' };
+    const serverChoice: ReviewConflictChoice = server.want
+        ? { desc: '⭐ 想看', tone: 'favorite' }
         : server.watched
-          ? `🔍 已看${server.score > 0 ? ` ${server.score} 星` : ''}`
-          : '无评价';
-    const choice = await confirmReviewConflict(carNum, localDesc, serverDesc);
+          ? { desc: `🔍 已看${server.score > 0 ? ` ${server.score} 星` : ''}`, tone: 'watched' }
+          : { desc: '无评价', tone: 'none' };
+    const choice = await confirmReviewConflict(carNum, localChoice, serverChoice);
     if (choice === 'local') {
         // 使用脚本记录 → 推送脚本 → 服务器（拉黑映射为已读 0 星，同 quickBlock 语义）
         if (localStatus === FAVORITE_ACTION) {
@@ -212,18 +213,19 @@ export async function autoSyncReviewState(plugin: DetailPageButtonPlugin): Promi
 }
 
 /**
- * 弹出「脚本记录 vs 网站数据」冲突选择弹窗（doc/235）。
+ * 弹出「脚本记录 vs 网站数据」冲突选择弹窗（doc/235 → doc/79）。
+ * 选项按钮直接展示两侧状态，用户点选要保留的状态即完成选择。
  * layer.js 仅原生支持两个按钮回调，故用 type:1 内容弹窗 + success 回调绑定
  * 三个自绘按钮（data-conflict-choice 契约），关闭/ESC/遮罩均视为取消。
  * @param carNum 番号
- * @param localDesc 脚本记录描述
- * @param serverDesc 服务器状态描述
- * @returns 选择结果：'local' 使用脚本记录 / 'server' 使用网站数据 / null 取消
+ * @param local 脚本记录选项（状态描述 + 色调）
+ * @param server 服务器状态选项（状态描述 + 色调）
+ * @returns 选择结果：'local' 保留脚本记录状态 / 'server' 保留网站状态 / null 取消
  */
 function confirmReviewConflict(
     carNum: string,
-    localDesc: string,
-    serverDesc: string
+    local: ReviewConflictChoice,
+    server: ReviewConflictChoice
 ): Promise<'local' | 'server' | null> {
     return new Promise((resolve) => {
         let settled = false;
@@ -237,7 +239,7 @@ function confirmReviewConflict(
             title: `评价状态冲突 - ${carNum}`,
             area: ['520px', 'auto'],
             content: jsxToString(
-                <ReviewConflictDialog carNum={carNum} localDesc={localDesc} serverDesc={serverDesc} />
+                <ReviewConflictDialog carNum={carNum} local={local} server={server} />
             ),
             success: (layerEl: HTMLElement, layerIndex: number) => {
                 const $layer = $(layerEl);
@@ -254,8 +256,12 @@ function confirmReviewConflict(
                     settle(null);
                 });
             },
-            // 关闭钮 / ESC（layer 包装自动挂 setupEscClose）/ 遮罩关闭 → 视为取消
+            // 关闭钮 / ESC（layer 包装自动挂 setupEscClose）/ 遮罩关闭 → 视为取消。
+            // ESC 走 layer.close 不触发 cancel 回调，故再用 end 兜底结算，避免 Promise 永不 settle。
             cancel: () => {
+                settle(null);
+            },
+            end: () => {
                 settle(null);
             }
         });

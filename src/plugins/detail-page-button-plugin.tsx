@@ -102,6 +102,8 @@ import type { WantWatchedState, WantWatchedSyncPayload, ListDisplayConfig } from
 import { DetailMenuButtons } from '../components/dpb/detail-menu-buttons';
 import { MagnetHubMountBox } from '../components/magnet-hub/magnet-hub-mount-box';
 
+import reviewConflictCssRaw from '../styles/detail-page-button/review-conflict.css?raw';
+
 export class DetailPageButtonPlugin extends BasePlugin {
     /** .review-buttons MutationObserver 是否已安装（hookWantAndWatchedButtons）。 */
     _wantWatchedObserved: boolean = false;
@@ -158,6 +160,11 @@ export class DetailPageButtonPlugin extends BasePlugin {
     /** 仅在详情页激活（doc/140）。 */
     get pageTypes(): PageType[] {
         return ['detail'];
+    }
+
+    /** 注入评价状态冲突选择弹窗样式（doc/79）。 */
+    async initCss(): Promise<string> {
+        return reviewConflictCssRaw;
     }
 
     /**
