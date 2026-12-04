@@ -9,6 +9,15 @@
 
 ---
 
+## v1.53.8
+
+### 变更（FC2 常规化特殊测试版，doc/83）
+
+- **列表页/瀑布流 FC2 卡片不再特殊分流**：站点已放开 FC2 详情页权限，删除 `lp-dom.bindClick` 中 `carNum.includes('FC2-')` → `Fc2Plugin.openFc2Dialog`（移动端 API 弹窗）的两处分支；FC2 封面点击与常规视频同走 `utils.openPage` iframe 详情弹窗（`dialogOpenDetail` 关闭时走新标签）。
+- **标题点击委托整体移除**：该委托只为 FC2 拦截而存在，移除后所有视频标题点击恢复原生 `<a>` 导航。
+- **保留其余 FC2 入口**：`Fc2Plugin` 仍注册，访问记录跳转（history-plugin）与 `collection_codes` 页自动弹窗不变；待实机验证 iframe 内 FC2 详情页正常后再评估后续清理。
+- 新增 4 用例回归（`tests/lp-dom-fc2-normal.test.ts`）：FC2 封面走 openPage/新标签、标题不拦截、常规视频路径不变。
+
 ## v1.53.7
 
 ### 修复（按 doc/81 全量审计修复第一批：22 条 P1 全部 + 约 50 条 P2，doc/82）

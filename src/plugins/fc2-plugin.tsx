@@ -51,9 +51,10 @@ import fc2PluginCssRaw from '../styles/fc2-plugin.css?raw';
 /**
  * FC2 详情弹窗插件。
  *
- * 在 javdb 列表页点击 FC2 番号卡片时，由 list-page-plugin.bindClick 调用
- * `getBean('Fc2Plugin').openFc2Dialog(movieId, carNum, url)` 打开详情弹窗，
- * 展示电影信息 / 磁力 / 评论 / 相关 / 第三方资源跳转，并支持收藏/屏蔽/已看/已下载。
+ * 列表页/瀑布流卡片点击自 doc/83 起不再分流到本弹窗（站点已放开 FC2 详情页
+ * 权限，FC2 与常规视频同走 iframe 详情弹窗）。现存调用入口：history-plugin
+ * 访问记录跳转、collection_codes 页自动开弹窗（handle）。
+ * 弹窗展示电影信息 / 磁力 / 评论 / 相关 / 第三方资源跳转，并支持收藏/屏蔽/已看/已下载。
  */
 export class Fc2Plugin extends BasePlugin {
     getName(): string {
