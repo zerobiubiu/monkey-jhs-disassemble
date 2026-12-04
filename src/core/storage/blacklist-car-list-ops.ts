@@ -54,6 +54,8 @@ export async function batchSaveBlacklistCarList(sm: StorageManager, inputs: CarS
     }
     if (changed) {
         await sm.forage.setItem(sm.blacklist_car_list_key, cloned);
+        // 回写本地缓存：只广播不清缓存时，同页后续批量写会基于旧快照整体覆盖（doc/81 P1-04）
+        sm.cache_filter_actor_actress_car_list = cloned;
         storageRevision.increment();
         await sm.removeNewVideoList(newCarNums);
         window.cleanCache_filter_actor_actress_car_list();
@@ -66,6 +68,7 @@ export async function removeBlacklistCarList(sm: StorageManager, starId: string)
     const filtered = list.filter((item) => item.starId !== starId);
     if (filtered.length !== list.length) {
         await sm.forage.setItem(sm.blacklist_car_list_key, filtered);
+        sm.cache_filter_actor_actress_car_list = filtered;
         storageRevision.increment();
         window.cleanCache_filter_actor_actress_car_list();
     }

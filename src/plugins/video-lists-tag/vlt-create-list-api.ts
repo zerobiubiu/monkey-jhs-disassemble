@@ -95,6 +95,11 @@ export async function createList(listName: string): Promise<CreateListResult> {
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : '请稍后重试';
         console.error(`${LOG_PREFIX} 新增清单失败`, err);
+        // 超时/网络中断可能发生在服务端已创建之后：归为 unknown，禁止立即重试（复检 r2 P2）
+        if (/超时|timeout|network|网络|连不上|failed to fetch/i.test(message)) {
+            showToast('⚠ 新建清单请求超时，结果未知：请刷新清单列表确认后再试', 'warning', 6000);
+            return 'unknown';
+        }
         showToast(`✗ 新建清单失败：${message}`, 'error');
         return 'failed';
     }

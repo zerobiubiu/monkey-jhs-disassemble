@@ -119,7 +119,8 @@ export const VIEWER_CONFIG = (ctx: ViewerConfigContext): ViewerOptions => ({
         document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
         viewer.handleKeydown = function (event: KeyboardEvent) {
-            if (event.key === 'Escape' || event.key === ' ') {
+            // 空格不再关闭查看器：浏览页面时误按空格会导致图片被意外关闭（doc/81 P2-8）
+            if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
                 viewer.destroy();

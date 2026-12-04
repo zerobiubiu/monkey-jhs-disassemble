@@ -26,6 +26,8 @@
 /** 清理回调注册表条目。 */
 interface CleanupEntry {
     type: 'timer' | 'interval' | 'observer' | 'listener';
+    /** 定时器 ID（仅 timer 条目用于自然完成时精确移除；不能从 cleanup 源码文本反推）。 */
+    id?: number;
     cleanup: () => void;
 }
 
@@ -56,6 +58,7 @@ export class TaskSupervisor {
         }, ms);
         this.entries.push({
             type: 'timer',
+            id,
             cleanup: () => window.clearTimeout(id)
         });
         return id;
@@ -132,11 +135,9 @@ export class TaskSupervisor {
         this.entries.length = 0;
     }
 
-    /** 从注册表中移除已自然完成的条目。 */
+    /** 从注册表中移除已自然完成的条目（按注册时记录的 ID 精确匹配）。 */
     private removeEntry(id: number, type: CleanupEntry['type']): void {
-        const index = this.entries.findIndex(
-            (e) => e.type === type && e.cleanup.toString().includes(String(id))
-        );
+        const index = this.entries.findIndex((e) => e.type === type && e.id === id);
         if (index !== -1) this.entries.splice(index, 1);
     }
 }

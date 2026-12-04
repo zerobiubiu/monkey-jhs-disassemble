@@ -85,7 +85,7 @@
 
 ## 2. 核心模块 `src/core/`
 
-共 **70 个文件**：顶层 26 + `domain/`（领域层共享内核）1 + `storage/` 12 + `sync/` 4 + `util/` 27。`domain/`、`storage/`、`sync/`、`util/` 四个子目录按职责聚合，逐个文件的职责见下表；子目录内其余文件按同名模式归类。
+共 **71 个文件**：顶层 26 + `domain/`（领域层共享内核）1 + `storage/` 12 + `sync/` 4 + `util/` 27 + `auth/` 1。`domain/`、`storage/`、`sync/`、`util/`、`auth/` 五个子目录按职责聚合，逐个文件的职责见下表；子目录内其余文件按同名模式归类。
 
 | 文件 | 职责 |
 |------|------|
@@ -124,4 +124,5 @@
 | pagination-state.ts | 瀑布流分页状态机（idle/loading/error/exhausted + retry） |
 | storage-revision.ts | 跨标签页存储修订号追踪（BroadcastChannel 广播 + 缓存失效回调） |
 | sync/ | 4 个文件：withExclusiveLock（Web Locks 包装，降级直接执行）、KeyedQueue（键控串行队列）、sync-intent-journal（意图日志，崩溃后恢复消费）、index（barrel） |
+| auth/ | 1 个文件：app-auth（移动端 API 登录弹窗共享入口；/v1/sessions 提交流程，供 Top250 增强榜单与 FC2 详情弹窗复用，doc/80） |
 | util/ | 27 个文件：broadcast（三重广播总线，支持 AbortSignal）、back-to-top、tabulator-factory、util-async/clipboard/cookie/date/dom/download/misc/popup/retry/sort/status-tag/translate/url、site/selectors（站点原生选择器注册表）、site/actress-links（演员链接新旧结构兼容）、site/missav-paths（MissAV 视频页/收藏页路径判定、slug 提取与收藏页地址构造）、site/csrf（CSRF 令牌读取）、site/list-mount（列表页筛选栏挂载锚点与空白双击清空绑定）、site/filter-scope（主流与浮层筛选范围、挂载与隐藏交集）、site/filter-chips（四栏共享三态芯片包含/排除/双击单选与栈容器清空引擎）、esc-layer、logger-panel、util-simple-lists、util-fetch-html（同源 fetch 规避 Cloudflare 403） |

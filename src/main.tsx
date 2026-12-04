@@ -366,15 +366,21 @@ const pluginManager: PluginManager = (function () {
 
 // ===== 启动序列：页面判定（先于 CSS/插件）+ storage 迁移 + 插件执行 =====
 (async function () {
+  try {
     // 页面判定先于 processCss（doc/139 Runtime V2：PluginManager 按 pageType 过滤）
     const ctx = initPageContext();
     window.isDetailPage = ctx.isDetailPage;
     window.isListPage = ctx.isListPage;
     window.isFc2Page = ctx.isFc2Page;
     await pluginManager.processCss();
-    // 版本化数据迁移（doc/135）：首次升级执行全部迁移，后续启动仅读取版本号（~1ms）
+    // 版本化数据迁移（doc/135）：首次升级执行全部迁移，后续启动仅读取版本号（~1ms）。
+    // 迁移失败不能拖垮整个启动序列——否则所有插件都不会执行（doc/81 P2-7）。
     if (isJavdbSite) {
-        await storageManager.runMigrations();
+        try {
+            await storageManager.runMigrations();
+        } catch (error: unknown) {
+            window.clog.error('存储迁移失败，继续启动其余插件', error);
+        }
         try {
             await persistentDataStore.initialize();
             await migratePersistentData(persistentDataStore);
@@ -430,4 +436,8 @@ const pluginManager: PluginManager = (function () {
     registerDiagnosticsMenu(pluginManager);
     // 页面卸载时销毁所有插件资源（doc/139 Runtime V2）
     window.addEventListener('beforeunload', () => pluginManager.destroyAll());
+  } catch (error: unknown) {
+    // 启动序列总兜底：任何未预期异常都记录而非静默中断（doc/81 P2-7）
+    window.clog.error('启动序列未预期失败', error);
+  }
 })();

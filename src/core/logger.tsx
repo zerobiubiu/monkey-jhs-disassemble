@@ -159,14 +159,17 @@ export class Logger {
             id: Date.now() + Math.random()
         };
         this.logs.push(entry);
-        if (this.logs.length > this.maxLogCount) {
-            const firstEntry = this.logs[0];
-            if (initialized) {
+        // 淘汰与 DOM 是否存在解耦：面板折叠/过滤时条目不渲染 DOM，
+        // 但内存数组必须始终受 maxLogCount 约束（doc/81 P1-07）。
+        // 上限必须归一为正整数：负值/NaN（设置或备份可带入）会让 while 永不退出（复检 r1 P1）。
+        const limit = Math.max(1, Math.floor(Number(this.maxLogCount) || 0));
+        while (this.logs.length > limit) {
+            const firstEntry = this.logs.shift();
+            if (initialized && firstEntry) {
                 const oldEl = this.content.querySelector<HTMLDivElement>(
                     `.console-logger-entry[data-id="${firstEntry.id}"]`
                 );
                 if (oldEl) {
-                    this.logs.shift();
                     this.content.removeChild(oldEl);
                 }
             }

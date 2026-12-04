@@ -117,11 +117,16 @@ export function escapeAttr(s: string): string {
  * @returns 安全的 URL（危险协议返回 '#'）
  */
 export function sanitizeUrl(url: string): string {
-    const trimmed = url.trim().toLowerCase();
+    // 先去内部空白/控制字符再判协议：`java\tscript:` 等会被 HTML 解析器还原成
+    // 危险协议，只 trim 首尾不足以拦住（doc/81 P2-3）。
+    const normalized = Array.from(url.trim())
+        .filter((ch) => ch.charCodeAt(0) > 0x20 && ch.charCodeAt(0) !== 0x7f)
+        .join('')
+        .toLowerCase();
     if (
-        trimmed.startsWith('javascript:') ||
-        trimmed.startsWith('data:') ||
-        trimmed.startsWith('vbscript:')
+        normalized.startsWith('javascript:') ||
+        normalized.startsWith('data:') ||
+        normalized.startsWith('vbscript:')
     ) {
         return '#';
     }

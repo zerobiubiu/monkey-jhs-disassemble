@@ -123,6 +123,12 @@ function bindCreateListEvents(wrap: HTMLElement): void {
             _createListInFlight = false;
             setCreateListBusy(wrap, false);
         }
+        if (result === 'unknown') {
+            // 创建结果未知时服务端可能已建成功：不允许立即重试，避免重复创建同名清单（doc/81 P2-5）
+            showToast('⚠ 创建结果未知：请刷新清单列表确认是否已创建，避免重复新建', 'warning', 6000);
+            restoreCreateListUi();
+            return;
+        }
         if (result !== 'created') input.focus();
     });
 

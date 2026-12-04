@@ -99,7 +99,7 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                     <SettingInput id="httpTimeout" type="number" min="1000" max="10000" />
                 </SettingRow>
                 <SettingRow label="请求失败重试次数:">
-                    <SettingInput id="httpRetryCount" type="number" min="0" max="10" />
+                    <SettingInput id="httpRetryCount" type="number" min="1" max="10" />
                 </SettingRow>
                 <SettingRow
                     label="批量操作并发视频数:"

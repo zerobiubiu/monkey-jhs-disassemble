@@ -94,6 +94,12 @@ export async function filterActorVideo(
     starId: string | null,
     $dom?: JQuery
 ): Promise<void> {
+    // 仅在顶层入口重置分页链接：本函数会递归处理下一页，若每层都重置，
+    // 多页抓取完成后 lastPageLink 会被清空（复检 r2 回归）。
+    if (!$dom) {
+        plugin.lastPageLink = undefined;
+        plugin.nextPageLink = undefined;
+    }
     const { nextPageLink } = await parseAndSaveFilterInfo(plugin, $dom, name, starId);
     plugin.nextPageLink = nextPageLink;
     if (nextPageLink) {
@@ -152,10 +158,9 @@ export async function parseAndSaveFilterInfo(
         nextPageHref = $(plugin.getSelector().nextPageSelector).attr('href');
     }
     if (nextPageHref && items.length === 0) {
-        return {
-            nextPageLink: undefined,
-            lastPublishTime: null
-        };
+        // 有下一页链接却解析 0 条：说明本页解析失败（选择器/结构变化），
+        // 静默返回会让后续所有番页被漏抓且最终报成功（doc/81 G10 P2）。
+        throw new Error('当前页存在下一页链接但解析到 0 条影片，已中止以避免漏抓');
     }
     const carList: CarSaveInput[] = [];
     let lastPublishTime: string | null = null;

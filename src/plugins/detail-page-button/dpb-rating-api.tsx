@@ -165,6 +165,8 @@ export async function quickBlock(plugin: DetailPageButtonPlugin): Promise<void> 
             } catch (err: unknown) {
                 clog.error('[JHS-快键] 拉黑失败', err);
                 show.error('操作失败: ' + (err instanceof Error ? err.message : String(err)));
+                // 失败路径不能把评分条留在 busy（pointer-events:none 永久锁死，doc/81 P1-10）
+                plugin._setRatingBusy(false);
                 return;
             }
             // 3) javdb 原生端：设为已读0星（串行 + 阻断 observer）
@@ -178,6 +180,9 @@ export async function quickBlock(plugin: DetailPageButtonPlugin): Promise<void> 
             plugin.showStatus(pageInfo.carNum!).then();
             refresh();
             utils.closePage();
+            // 普通标签页 window.close() 会被浏览器拒绝、needClosePage=no 时也不会关页：
+            // 关页失败必须释放 busy，否则星级/已读/收藏/拉黑永久失效（doc/81 P1-10）。
+            plugin._setRatingBusy(false);
         }
     );
 }

@@ -167,6 +167,14 @@ export async function loadAllPages(plugin: AutoPagePlugin): Promise<void> {
     plugin.isLoadingAll = true;
     plugin.updateLoadAllBtn('加载中...', true);
     try {
+        // ① 在途自动加载尚未结束时先等它落地：否则 loadNextPage 因 canLoad=false
+        //    立即返回，循环检测到无进展会误报「已全部加载」并移除按钮（doc/81 P1-19）。
+        const waitStart = Date.now();
+        while (plugin.pagination.isLoading && Date.now() - waitStart < 15000) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        // ② 失败态重试：相位停在 error 时先复位，否则整个循环空转（doc/81 P1-17 同类）。
+        if (plugin.pagination.phase === 'error') plugin.pagination.retry();
         while (plugin.pagination.hasMore && plugin.nextUrl) {
             const before = plugin.pageItems.length;
             await plugin.loadNextPage();

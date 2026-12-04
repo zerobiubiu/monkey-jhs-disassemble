@@ -209,14 +209,31 @@ export class PersistentDataStore {
     async refreshNamespace<T>(namespace: string): Promise<Record<string, T>> {
         this.assertInitialized();
         await this.flush();
+        // 快照：flush 与回读之间的 await 窗口内，本页可能仍有新写入/删除。
+        // 回读完成后要把这些「刷新期间变更」回放回镜像，否则会被旧后端快照覆盖（doc/81 P2-7）。
+        const beforeSnapshot = new Map(this.records);
         const records = this.backend.loadNamespaceRecords
             ? await this.backend.loadNamespaceRecords(namespace)
             : await this.backend.loadRecords();
+        const changedDuringRefresh = new Map<string, PersistentDataRecord>();
+        const deletedDuringRefresh = new Set<string>();
+        for (const [id, record] of this.records) {
+            if (beforeSnapshot.get(id) !== record) changedDuringRefresh.set(id, record);
+        }
+        for (const id of beforeSnapshot.keys()) {
+            if (!this.records.has(id)) deletedDuringRefresh.add(id);
+        }
         for (const record of [...this.records.values()]) {
             if (record.namespace === namespace) this.records.delete(record.id);
         }
         for (const record of records) {
             if (record.namespace === namespace) this.records.set(record.id, record);
+        }
+        for (const [id, record] of changedDuringRefresh) {
+            if (record.namespace === namespace) this.records.set(id, record);
+        }
+        for (const id of deletedDuringRefresh) {
+            this.records.delete(id);
         }
         return this.getNamespace<T>(namespace);
     }

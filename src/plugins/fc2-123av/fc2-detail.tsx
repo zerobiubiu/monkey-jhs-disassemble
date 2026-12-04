@@ -113,16 +113,24 @@ export function handleLongImg(plugin: Fc2By123AvPlugin, carNum: string): void {
     utils.loopDetector(
         () => $('.movie-gallery .image-list').length > 0,
         async () => {
-            $('.movie-gallery .image-list').prepend(
+            const $placeholder = $(
                 jsxToString(<ScreenLoadingPlaceholder maxHeight="150px" />)
             );
+            $('.movie-gallery .image-list').prepend($placeholder);
             const screenShot = plugin.getBean('ScreenShotPlugin');
-            if (!screenShot) return;
+            if (!screenShot) {
+                // 插件缺失/失败时撤掉占位，避免永久「正在加载缩略图」（doc/81 G11 P2）
+                $placeholder.remove();
+                return;
+            }
             try {
                 const screenshotUrl = await screenShot.getScreenshot(carNum);
+                // addImg 会写入占位容器（.screen-container）：成功后不能移除（复检 r3 P1）
                 if (screenshotUrl) screenShot.addImg('缩略图', screenshotUrl);
+                // 返回 null 时失败回退卡已写入同一容器，保留
             } catch {
-                /* ignore */
+                // 抛错路径没有回退卡：移除占位，避免永久「正在加载」
+                $placeholder.remove();
             }
         }
     );

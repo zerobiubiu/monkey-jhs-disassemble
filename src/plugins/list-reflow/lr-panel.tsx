@@ -14,7 +14,7 @@ import { jsxToString } from '../../core/jsx-to-string';
 import { LIST_FULL_THRESHOLD } from '../detail-page-button/dpb-list-merge';
 import type { ListMergeConfig } from '../detail-page-button/dpb-list-merge';
 import { discoverGroup, fetchAllUserLists, getCurrentListId } from './lr-data';
-import { executeCompactionPlan, undoSession } from './lr-execute';
+import { computePlanSignature, executeCompactionPlan, undoSession } from './lr-execute';
 import type { ExecuteResult } from './lr-execute';
 import { hasResumableJournal, loadJournal, clearJournal } from './lr-journal';
 import { runPlanPreview } from './lr-plan';
@@ -246,7 +246,11 @@ export function initReflowPanel(config: ListMergeConfig): void {
         }
     };
 
-    const runExecution = async (thePlan: CompactionPlan, startIndex: number): Promise<void> => {
+    const runExecution = async (
+        thePlan: CompactionPlan,
+        startIndex: number,
+        resumeSessionId?: string
+    ): Promise<void> => {
         execSignal = { aborted: false };
         execButton.disabled = true;
         execButton.hidden = true;
@@ -269,7 +273,7 @@ export function initReflowPanel(config: ListMergeConfig): void {
             setStatus(`执行中 ${p.done + 1}/${p.total}：${p.videoId}`);
         };
 
-        // 试运行切片
+        // 试运行切片（续传时沿用原会话 ID：让恢复日志/回滚日志保持同一会话身份）
         const trial = await executeCompactionPlan(thePlan, {
             startIndex,
             count: startIndex === 0 ? trialCount : Infinity,
@@ -279,7 +283,8 @@ export function initReflowPanel(config: ListMergeConfig): void {
             nameOf,
             batchSize,
             maxRetry,
-            base: thePlan.base
+            base: thePlan.base,
+            sessionId: resumeSessionId
         });
 
         if (trial.status === 'aborted') {
@@ -289,8 +294,9 @@ export function initReflowPanel(config: ListMergeConfig): void {
         }
         if (trial.status === 'suspended') {
             setStatus(`连续失败暂停（完成 ${trial.completed}，失败 ${trial.failed}）`, 'is-error');
-            resumeButton.hidden = false;
+            // 先 finishExecution（内部会隐藏续传按钮）再显式放开，否则暂停后没有入口（doc/81 P2-9）
             finishExecution(trial);
+            resumeButton.hidden = false;
             return;
         }
         if (trial.status === 'done') {
@@ -323,7 +329,8 @@ export function initReflowPanel(config: ListMergeConfig): void {
                         sessionId: trial.sessionId
                     });
                     const merged: ExecuteResult = {
-                        status: rest.status === 'aborted' ? 'aborted' : 'done',
+                        // 只有「正常跑完」才映射为 done；中止/连续失败暂停必须原样上报（doc/81 P2-8）
+                        status: rest.status === 'paused' ? 'done' : rest.status,
                         completed: trial.completed + rest.completed,
                         failed: trial.failed + rest.failed,
                         nextIndex: rest.nextIndex,
@@ -334,10 +341,15 @@ export function initReflowPanel(config: ListMergeConfig): void {
                     setStatus(
                         merged.status === 'aborted'
                             ? `已中止（完成 ${merged.completed}，失败 ${merged.failed}）`
-                            : `完成：成功 ${merged.completed}，失败 ${merged.failed}`,
-                        merged.status === 'aborted' || merged.failed > 0 ? 'is-error' : 'is-ok'
+                            : merged.status === 'suspended'
+                              ? `连续失败暂停（完成 ${merged.completed}，失败 ${merged.failed}）`
+                              : `完成：成功 ${merged.completed}，失败 ${merged.failed}`,
+                        merged.status === 'done' && merged.failed === 0 ? 'is-ok' : 'is-error'
                     );
                     finishExecution(merged);
+                    if (merged.status === 'suspended') {
+                        resumeButton.hidden = false;
+                    }
                 })();
             },
             () => {
@@ -374,11 +386,16 @@ export function initReflowPanel(config: ListMergeConfig): void {
             setStatus('请先生成整理计划再续传', 'is-error');
             return;
         }
+        // 计划身份校验：下标只对「同一计划」有意义（doc/81 P1-12）
+        if (journal.planSignature && journal.planSignature !== computePlanSignature(plan)) {
+            setStatus('整理计划已变化，无法按旧进度续传；请重新开始整理。', 'is-error');
+            return;
+        }
         utils.q(
             null,
             `检测到上次未完成的整理（已完成 ${journal.completed}/${journal.totalMoves}），从第 ${journal.nextIndex + 1} 步继续？`,
             () => {
-                void runExecution(plan!, journal.nextIndex);
+                void runExecution(plan!, journal.nextIndex, journal.sessionId);
             }
         );
     });
@@ -408,9 +425,12 @@ export function initReflowPanel(config: ListMergeConfig): void {
                             updateProgress(progressElement, progressFill, progressText, p.done, p.total, 0);
                         }
                     });
+                    // 中止后不能报「撤销完成」（复检 r2 P2）
                     setStatus(
-                        `撤销完成：成功 ${result.undone}，失败 ${result.failed}`,
-                        result.failed > 0 ? 'is-error' : 'is-ok'
+                        execSignal.aborted
+                            ? `撤销已中止：已回滚 ${result.undone}，失败 ${result.failed}`
+                            : `撤销完成：成功 ${result.undone}，失败 ${result.failed}`,
+                        result.failed > 0 || execSignal.aborted ? 'is-error' : 'is-ok'
                     );
                     undoButton.disabled = false;
                     undoButton.hidden = true;

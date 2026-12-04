@@ -39,21 +39,21 @@ export function HitShowToolBar({ period }: HitShowToolBarProps) {
                 <a
                     style={{ padding: '18px 18px !important' }}
                     className={`button is-small ${period === 'daily' ? 'is-info' : ''}`}
-                    href={'/advanced_search?handlePlayback=1&period=daily'}
+                    href={'/search_advanced?handlePlayback=1&period=daily'}
                 >
                     日榜
                 </a>{' '}
                 <a
                     style={{ padding: '18px 18px !important' }}
                     className={`button is-small ${period === 'weekly' ? 'is-info' : ''}`}
-                    href={'/advanced_search?handlePlayback=1&period=weekly'}
+                    href={'/search_advanced?handlePlayback=1&period=weekly'}
                 >
                     周榜
                 </a>{' '}
                 <a
                     style={{ padding: '18px 18px !important' }}
                     className={`button is-small ${period === 'monthly' ? 'is-info' : ''}`}
-                    href={'/advanced_search?handlePlayback=1&period=monthly'}
+                    href={'/search_advanced?handlePlayback=1&period=monthly'}
                 >
                     月榜
                 </a>

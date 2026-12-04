@@ -12,8 +12,11 @@
  * @throws 命中致命错误或达到最大重试次数时抛出原错误
  */
 export async function retry<T>(fn: () => T | Promise<T>, maxRetries: number = 3): Promise<T | undefined> {
+    // 设置面板历史值可能为 0（旧版 min=0）；0 次尝试会静默跳过 fn 并返回 undefined，
+    // 让调用方把 undefined 当成功响应（doc/81 P1-08）。此处单点归一为至少 1 次。
+    const attempts = Math.max(1, Math.floor(Number(maxRetries) || 0));
     let attempt = 0;
-    while (attempt < maxRetries) {
+    while (attempt < attempts) {
         try {
             const result = await fn();
             if (attempt > 0) {
@@ -30,8 +33,8 @@ export async function retry<T>(fn: () => T | Promise<T>, maxRetries: number = 3)
                 throw err;
             }
             attempt++;
-            if (attempt === maxRetries) {
-                clog.debug(`[重试] 达到最大重试次数 (${maxRetries})，最终失败：`, err);
+            if (attempt >= attempts) {
+                clog.debug(`[重试] 达到最大重试次数 (${attempts})，最终失败：`, err);
                 throw err;
             }
             clog.debug(`[重试] 请求失败，准备第 ${attempt + 1} 次重试, 错误信息: ${msg}`);

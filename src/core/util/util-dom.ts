@@ -100,7 +100,17 @@ export function loopDetector(
 }
 
 /**
+ * 已绑定委托的（容器 → 选择器集合）登记表。
+ *
+ * 同一容器 + 同一 targetSelector 的委托只允许存在一份：工具栏/弹窗每次重建都会
+ * 再次调用 rightClick，若不去重，N 次打开后右键会触发 N 个处理器（doc/81 P1-09）。
+ * WeakMap 不阻止容器被回收。
+ */
+const rightClickBound = new WeakMap<Element, Set<string>>();
+
+/**
  * 委托式右键菜单：在 container 上监听 contextmenu，命中 targetSelector 才回调（原 rightClick）。
+ * 幂等：同一容器 + 选择器重复调用只绑定一次。
  * @param container      容器选择器或 HTMLElement，无效时回退 document.body
  * @param targetSelector 命中目标选择器（必填）
  * @param handler        命中回调 (event, target)
@@ -121,6 +131,12 @@ export function rightClick(
         el = document.body;
     }
     if (typeof targetSelector === 'string' && targetSelector.trim() !== '') {
+        const boundSelectors = rightClickBound.get(el) ?? new Set<string>();
+        if (boundSelectors.has(targetSelector)) {
+            return;
+        }
+        boundSelectors.add(targetSelector);
+        rightClickBound.set(el, boundSelectors);
         (el as HTMLElement).addEventListener('contextmenu', (event: MouseEvent) => {
             const target = (event.target as HTMLElement).closest(targetSelector);
             if (target) {

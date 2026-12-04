@@ -147,8 +147,12 @@ export async function editActress(plugin: NewVideoPlugin, actress: FavoriteActre
             actress.newVideoList = newVideoArray;
             actress.actressType = actressType;
             actress.remark = remark;
-            if (await storageManager.updateFavoriteActress(actress as unknown as FavoriteActress)) {
-                show.error('修改失败');
+            // 契约：未找到记录返回 false，成功返回 void —— 不能用真值判断（doc/81 G10 P2）
+            const result = await storageManager.updateFavoriteActress(
+                actress as unknown as FavoriteActress
+            );
+            if (result === false) {
+                show.error('修改失败：未找到该演员记录');
             } else {
                 plugin.renderActressCards().then();
                 show.ok(`女优 ${name} 信息已更新`);

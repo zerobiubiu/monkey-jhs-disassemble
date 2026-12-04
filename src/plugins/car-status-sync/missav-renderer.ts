@@ -74,7 +74,7 @@ export function renderBadges(
     container: HTMLElement,
     carMap: Map<string, { status: string; url: string }>
 ): { total: number; matched: number } {
-    if (!container || carMap.size === 0) return { total: 0, matched: 0 };
+    if (!container) return { total: 0, matched: 0 };
 
     const items = container.querySelectorAll<HTMLElement>('.thumbnail.group');
     let total = 0;
@@ -91,7 +91,12 @@ export function renderBadges(
         // 归一化番号后查库
         const normalized = normalizeCarNum(carNum, 'path');
         const record = carMap.get(normalized);
-        if (!record) continue;
+        if (!record) {
+            // 记录已被删除/取消：移除残留徽标，避免跨站删除后标签永久残留
+            // 并污染状态筛选计数（doc/81 P1-15）。
+            item.querySelector<HTMLElement>('.missav-status-tag')?.remove();
+            continue;
+        }
 
         // 已有徽章且状态未变：跳过；状态变更：移除旧徽章后重建（doc/190）
         const existing = item.querySelector<HTMLElement>('.missav-status-tag');

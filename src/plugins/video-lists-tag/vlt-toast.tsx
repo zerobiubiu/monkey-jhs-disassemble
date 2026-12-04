@@ -56,23 +56,24 @@ function getToastContainer(): HTMLDivElement {
     if (!el) {
         el = document.createElement('div');
         el.id = 'jdb-toast-container';
+        // 读屏可达：清单操作结果需要以状态区播报（doc/81 P2-7）
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        el.setAttribute('aria-atomic', 'true');
         document.body.appendChild(el);
     }
     return el;
 }
 
-/** 将溢出队列中的下一条提升为可见。 */
-function promoteOverflow(): void {
-    if (queue.overflow.length === 0 || queue.visible.length >= queue.MAX_VISIBLE) return;
-
-    const stacked = queue.visible.find((v: VisibleToast) => v.el.classList.contains('jdb-toast--stacked'));
-    if (stacked) {
-        // 取消堆叠态，恢复正常
-        stacked.el.classList.remove('jdb-toast--stacked');
-    }
-
-    const next = queue.overflow.shift()!;
+/**
+ * 将指定的溢出 toast 提升为可见。
+ *
+ * 关键：溢出 toast 入队时并未挂 DOM，且带 `jdb-toast--stacked`（10px 高 / 35% 透明）。
+ * 提升必须移除该类，否则第 3 条起的通知会以不可见形态"显示"（doc/81 P1-11）。
+ */
+function promoteToast(next: OverflowToast): void {
     const container = getToastContainer();
+    next.el.classList.remove('jdb-toast--stacked');
     container.appendChild(next.el);
     // 触发 reflow 后移除初始隐藏
     void next.el.offsetHeight;
@@ -90,6 +91,13 @@ function promoteOverflow(): void {
         timerId: setTimeout(() => dismissToast(next.el), adjustedDuration),
         createdAt: now
     });
+}
+
+/** 将溢出队列中的下一条提升为可见。 */
+function promoteOverflow(): void {
+    if (queue.overflow.length === 0 || queue.visible.length >= queue.MAX_VISIBLE) return;
+    const next = queue.overflow.shift()!;
+    promoteToast(next);
 }
 
 /** 关闭一条 toast。 */
@@ -158,11 +166,10 @@ export function showToast(msg: string, type: ToastType = 'info', duration: numbe
         // 点击堆叠 toast 立即提升
         toast.addEventListener('click', (e: MouseEvent) => {
             e.stopPropagation();
-            const stackedData = queue.overflow.find((o: OverflowToast) => o.el === toast);
-            if (stackedData) {
-                const i = queue.overflow.findIndex((o: OverflowToast) => o.el === toast);
-                queue.overflow.splice(i, 1);
-                promoteOverflow();
+            const i = queue.overflow.findIndex((o: OverflowToast) => o.el === toast);
+            if (i >= 0 && queue.visible.length < queue.MAX_VISIBLE) {
+                const stackedData = queue.overflow.splice(i, 1)[0];
+                promoteToast(stackedData);
             }
         });
         queue.overflow.push({ el: toast, msg, type, duration });

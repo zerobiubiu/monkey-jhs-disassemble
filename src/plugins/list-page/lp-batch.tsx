@@ -62,6 +62,9 @@ const infoByCarNum = new Map<string, BatchItemInfo>();
 /** 是否正在执行批量写入。 */
 let busy = false;
 
+/** 批量拉黑二次确认是否已打开（防止重复点击叠加确认框）。 */
+let filterConfirmOpen = false;
+
 /** 工具栏容器（勾选数为 0 时移除）。 */
 let barEl: HTMLElement | null = null;
 /** 左侧常驻竖排选择组容器。 */
@@ -359,6 +362,31 @@ function bindStarPreview(container: HTMLElement): void {
  * @param score 已读星级（0–5，仅 kind === 'watched' 时使用）
  */
 async function runBatch(plugin: ListPagePlugin, kind: BatchActionKind, score = 0): Promise<void> {
+    if (busy || selection.size === 0) return;
+    // 拉黑是破坏性批量操作：与详情页快捷拉黑保持一致，先二次确认（doc/81 P2-5）
+    if (kind === 'filter') {
+        // 二次确认期间再次点击不得叠加确认框或静默双执行（复检 r2 P2）
+        if (filterConfirmOpen) return;
+        filterConfirmOpen = true;
+        const count = selection.size;
+        utils.q(
+            null,
+            `确定拉黑选中的 ${count} 部影片？（写入本地屏蔽并同步站点）`,
+            () => {
+                filterConfirmOpen = false;
+                void doRunBatch(plugin, kind, score);
+            },
+            () => {
+                filterConfirmOpen = false;
+            }
+        );
+        return;
+    }
+    await doRunBatch(plugin, kind, score);
+}
+
+/** 执行批量写入选定视频（确认后的实际动作）。 */
+async function doRunBatch(plugin: ListPagePlugin, kind: BatchActionKind, score = 0): Promise<void> {
     if (busy || selection.size === 0) return;
     busy = true;
     renderBatchToolbar();

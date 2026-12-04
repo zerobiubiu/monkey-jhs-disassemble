@@ -95,6 +95,12 @@ export class SettingPlugin extends BasePlugin {
     /** 快捷设置面板 mouseleave 延迟关闭定时器（避免移入间隙误关）。 */
     private simpleSettingHideTimer: ReturnType<typeof setTimeout> | null = null;
 
+    /**
+     * 设置表单填充完成信号：弹层打开后立即点保存时，必须等表单读到现有值再回写，
+     * 否则会用空值覆盖全部设置（doc/81 P2）。
+     */
+    formReady: Promise<void> = Promise.resolve();
+
     /** 可管理的缓存项清单。对应原 L9433-9464（已删除 jhs_screenShot 死 key）。 */
     cacheItems: CacheItem[] = [
         {
@@ -307,7 +313,10 @@ export class SettingPlugin extends BasePlugin {
             scrollbar: false,
             success: (layerEl: HTMLElement, layerIndex: number) => {
                 $(layerEl).find('.layui-layer-content').css('position', 'relative');
-                this.loadForm();
+                // 加载失败必须吞掉：否则 formReady 成为 rejected Promise，之后每次保存都会静默失败（复检 r3 P2）
+                this.formReady = this.loadForm().catch((error: unknown) => {
+                    clog.error('设置表单加载失败', error);
+                });
                 this.bindClick();
                 utils.setupEscClose(layerIndex);
                 if (callback) {

@@ -82,6 +82,21 @@ export function buildRatingBar(plugin: DetailPageButtonPlugin, nav: Element): vo
     starsEl.addEventListener('pointerleave', () =>
         stars.forEach((s: HTMLElement) => s.classList.remove('is-preview'))
     );
+    // 键盘可达：星星是 span，补齐按钮语义与 Enter/Space 激活（doc/81 G13）
+    stars.forEach((star: HTMLElement) => {
+        star.setAttribute('role', 'button');
+        star.setAttribute('tabindex', '0');
+        star.setAttribute('aria-label', `评分 ${star.dataset.score ?? ''} 星`);
+        star.setAttribute('aria-pressed', 'false');
+        star.addEventListener('keydown', (e: KeyboardEvent) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                // 键盘激活同样尊重 busy 锁（pointer-events 只挡鼠标，复检 r3 P3）
+                if (document.querySelector('.jhs-rating-bar.is-busy')) return;
+                star.click();
+            }
+        });
+    });
     // 点击星星 → 已观看 + N星
     stars.forEach((star: HTMLElement) => {
         star.addEventListener('click', async (e: Event) => {

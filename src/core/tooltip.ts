@@ -135,8 +135,50 @@ function positionTooltip(
     element.tooltipElement = tooltip;
 }
 
+/** 解析触发元素的 tooltip 内容与方向；无内容返回 null。 */
+function resolveTooltip(
+    target: TooltipableElement
+): { content: string; direction: TooltipDirection } | null {
+    if (target.hasAttribute('data-tip-bottom')) {
+        return { content: target.getAttribute('data-tip-bottom') ?? '', direction: 'bottom' };
+    }
+    if (target.hasAttribute('data-tip-left')) {
+        return { content: target.getAttribute('data-tip-left') ?? '', direction: 'left' };
+    }
+    if (target.hasAttribute('data-tip-right')) {
+        return { content: target.getAttribute('data-tip-right') ?? '', direction: 'right' };
+    }
+    if (target.hasAttribute('data-tip-top')) {
+        return { content: target.getAttribute('data-tip-top') ?? '', direction: 'top' };
+    }
+    if (target.hasAttribute('data-tip')) {
+        return { content: target.getAttribute('data-tip') ?? '', direction: 'top' };
+    }
+    return null;
+}
+
+/** 移除触发元素上的 tooltip 与待显示定时器。 */
+function hideTooltipFor(target: TooltipableElement): void {
+    if (target.hoverTimeout) {
+        clearTimeout(target.hoverTimeout);
+        target.hoverTimeout = null;
+    }
+    if (target.tooltipElement) {
+        target.tooltipElement.remove();
+        target.tooltipElement = null;
+    }
+}
+
+/** 清理 body 上所有游离 tooltip（触发元素被移除 / 页面滚动等场景）。 */
+function removeOrphanTooltips(): void {
+    document.querySelectorAll('.js-tooltip').forEach((el) => el.remove());
+}
+
 /**
- * 注入 tooltip 样式并绑定全局 hover 显示/隐藏事件（原外层 IIFE）。
+ * 注入 tooltip 样式并绑定全局 hover/焦点显示与隐藏事件（原外层 IIFE）。
+ *
+ * doc/81 P2-5/P2-6：除鼠标悬停外同时支持键盘焦点（focusin/focusout），
+ * 并在滚动或指针按下时清理游离 tooltip，避免触发元素被移除后提示永久驻留。
  *
  * 幂等性未保证：重复调用会重复注入样式与事件监听。legacy 启动序列调用一次即可。
  */
@@ -147,51 +189,41 @@ export function setupTooltip(): void {
         const target = (event.target as HTMLElement).closest(
             TOOLTIP_SELECTOR
         ) as TooltipableElement | null;
-        if (target && !target.tooltipElement) {
-            let content = '';
-            let direction: TooltipDirection = 'top';
-            if (target.hasAttribute('data-tip-bottom')) {
-                content = target.getAttribute('data-tip-bottom') ?? '';
-                direction = 'bottom';
-            } else if (target.hasAttribute('data-tip-left')) {
-                content = target.getAttribute('data-tip-left') ?? '';
-                direction = 'left';
-            } else if (target.hasAttribute('data-tip-right')) {
-                content = target.getAttribute('data-tip-right') ?? '';
-                direction = 'right';
-            } else if (target.hasAttribute('data-tip-top')) {
-                content = target.getAttribute('data-tip-top') ?? '';
-                direction = 'top';
-            } else if (target.hasAttribute('data-tip')) {
-                content = target.getAttribute('data-tip') ?? '';
-                direction = 'top';
+        if (!target || target.tooltipElement) return;
+        const resolved = resolveTooltip(target);
+        if (!resolved) return;
+        target.hoverTimeout = window.setTimeout(() => {
+            if (target.matches(':hover') && !target.tooltipElement) {
+                positionTooltip(target, resolved.content, resolved.direction);
             }
-            if (!content) {
-                return;
-            }
-            target.hoverTimeout = window.setTimeout(() => {
-                if (target.matches(':hover') && !target.tooltipElement) {
-                    positionTooltip(target, content, direction);
-                }
-            }, 50);
-        }
+        }, 50);
     });
     document.addEventListener('mouseout', (event) => {
         const target = (event.target as HTMLElement).closest(
             TOOLTIP_SELECTOR
         ) as TooltipableElement | null;
-        if (!target) {
-            return;
-        }
-        if (target.hoverTimeout) {
-            clearTimeout(target.hoverTimeout);
-            target.hoverTimeout = null;
-        }
+        if (!target) return;
         if (!target.contains(event.relatedTarget as Node)) {
-            if (target.tooltipElement) {
-                target.tooltipElement.remove();
-                target.tooltipElement = null;
-            }
+            hideTooltipFor(target);
         }
     });
+    // 键盘可达：聚焦即显示（无需 50ms 悬停判定）
+    document.addEventListener('focusin', (event) => {
+        const target = (event.target as HTMLElement).closest(
+            TOOLTIP_SELECTOR
+        ) as TooltipableElement | null;
+        if (!target || target.tooltipElement) return;
+        const resolved = resolveTooltip(target);
+        if (resolved) {
+            positionTooltip(target, resolved.content, resolved.direction);
+        }
+    });
+    document.addEventListener('focusout', (event) => {
+        const target = (event.target as HTMLElement).closest(
+            TOOLTIP_SELECTOR
+        ) as TooltipableElement | null;
+        if (target) hideTooltipFor(target);
+    });
+    // 滚动后触发元素位置已变，直接清理避免提示错位/驻留
+    window.addEventListener('scroll', removeOrphanTooltips, { passive: true });
 }

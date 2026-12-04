@@ -79,8 +79,15 @@ export function getLastUriMap(): Record<string, { path: string; timestamp: numbe
 /** 保存当前页面 URI 作为清单的最后访问记录。对应原 L100-108。 */
 export function saveLastUri(listId: string): void {
     const map = getLastUriMap();
+    const path = location.pathname + location.search;
+    const existing = map[listId];
+    // 同一 URI 60s 内不重复写：body 观察器每次变动都调用本函数，
+    // 否则每次 GM 写 + 全量 IDB 写造成写入放大（doc/81 G10 P2）
+    if (existing && existing.path === path && Date.now() - existing.timestamp < 60000) {
+        return;
+    }
     map[listId] = {
-        path: location.pathname + location.search,
+        path,
         timestamp: Date.now()
     };
     GM_setValue(LAST_URI_KEY, JSON.stringify(map));

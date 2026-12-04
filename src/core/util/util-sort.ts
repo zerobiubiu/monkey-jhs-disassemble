@@ -56,21 +56,15 @@ export function genericSort<T>(data: T[], sortConfigs: SortConfig<T>[], nullsFir
             const aIsNull = valA == null;
             const bIsNull = valB == null;
             if (aIsNull && bIsNull) {
-                return 0;
+                // 两个键都为空时交给下一个排序键，不能直接 return 0 中断整个比较（doc/81 P2-5）
+                continue;
             }
+            // nullsFirst=true 时空值排前（a 空 → a 在前 = -1）
             if (aIsNull) {
-                if (nullsFirst) {
-                    return 1;
-                } else {
-                    return -1;
-                }
+                return nullsFirst ? -1 : 1;
             }
             if (bIsNull) {
-                if (nullsFirst) {
-                    return 1;
-                } else {
-                    return -1;
-                }
+                return nullsFirst ? 1 : -1;
             }
             cmp =
                 coercedA instanceof Date && coercedB instanceof Date

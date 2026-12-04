@@ -69,6 +69,9 @@ const createToast = (
     };
     const toastOptions = {
         text: message,
+        // 消息统一按纯文本渲染：服务器错误/URL 等外部字符串不得作为 HTML 注入
+        // （doc/81 P2-4）；调用方仍可通过 options 显式覆盖。
+        escapeMarkup: true,
         duration: 1000,
         close: false,
         gravity: 'top',

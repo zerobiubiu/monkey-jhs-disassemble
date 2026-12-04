@@ -124,7 +124,9 @@ describe('car_list 六个公开读改写入口共用写锁', () => {
         expect(maximumDepth).toBe(1);
         expect(first.callback).toHaveBeenCalledTimes(1);
         expect(second.callback).toHaveBeenCalledTimes(1);
-        expect(storageRevision.current - revision).toBe(2);
+        // 修订号已改为「时间戳下限 + 自增」的单调值（doc/81 P1-02）：
+        // 断言只保证两次写入都产生了递增，不再断言精确步长。
+        expect(storageRevision.current - revision).toBeGreaterThanOrEqual(2);
     });
 
     it.each(['removeCar', 'batchRemoveCars', 'clearCarWatchStatus'] as const)('%s 不使用旧缓存，不丢新视频或覆盖最新收藏状态', async (method) => {
@@ -167,7 +169,7 @@ describe('saveCarListGuarded 的原子判定与提交', () => {
         expect(guard).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ score: 5 })]));
         expect(second.forage.writes).toHaveLength(0);
         expect(second.callback).not.toHaveBeenCalled();
-        expect(storageRevision.current - revision).toBe(1);
+        expect(storageRevision.current - revision).toBeGreaterThanOrEqual(1);
         expect((disk.get(CAR_LIST_KEY) as CarRecord[])[0].score).toBe(5);
     });
 
@@ -204,7 +206,7 @@ describe('saveCarListGuarded 的原子判定与提交', () => {
         expect(forage.writes).toEqual([CAR_LIST_KEY]);
         expect(callback).toHaveBeenCalledExactlyOnceWith({ action: 'upsert', upserts: [rows[0]] });
         expect(sm.cacheCarList).toEqual(rows);
-        expect(storageRevision.current - revision).toBe(1);
+        expect(storageRevision.current - revision).toBeGreaterThanOrEqual(1);
     });
 
     it.each([true, false])('空inputs仍读取最新数据并运行guard=%s，不写DB/回调/修订号', async (accepted) => {

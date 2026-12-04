@@ -19,9 +19,40 @@ import {
     appendRollback,
     clearJournal,
     createSessionId,
+    loadJournal,
     loadRollback,
     saveJournal
 } from './lr-journal';
+
+/**
+ * 计算压片计划身份签名（doc/81 P1-12）。
+ *
+ * 续传依赖 `nextIndex` 与计划 moves 的逐条对应；计划若被重新生成（数量/顺序变化），
+ * 旧下标会套在新计划上导致漏搬/错搬。签名覆盖 base、总数与每条 move 的身份，
+ * 只用于一致性校验，不参与任何搬运逻辑。
+ * @param plan 压片计划
+ * @returns 签名串
+ */
+export function computePlanSignature(plan: CompactionPlan): string {
+    let hash = 0;
+    const push = (text: string): void => {
+        for (let i = 0; i < text.length; i++) {
+            hash = (hash * 31 + text.charCodeAt(i)) | 0;
+        }
+    };
+    push(plan.base);
+    push('|');
+    push(String(plan.moves.length));
+    for (const move of plan.moves) {
+        push('\u0001');
+        push(move.videoId);
+        push('\u0001');
+        push(move.addTo ?? '');
+        push('\u0001');
+        push(move.removeFrom.join(','));
+    }
+    return `${plan.base}:${plan.moves.length}:${(hash >>> 0).toString(36)}`;
+}
 
 /** 执行选项（期2b 扩展）。 */
 export interface ExecuteOptions {
@@ -108,7 +139,12 @@ async function executeMove(
         }
         if (add.kind === 'unknown') {
             const auth = await fetchAuthoritativeCheckboxState(move.videoId, move.addTo);
-            if (!auth?.checked) {
+            // auth 为 null = 权威回查失败，不能等同于「未加入」（复检 r3 P2）
+            if (auth === null) {
+                errors.push(`[${move.videoId}] 加入「${nameOf(move.addTo)}」权威状态读取失败（跳过，不删来源）`);
+                return { errors, rollback: null, cleanup: false };
+            }
+            if (!auth.checked) {
                 errors.push(`[${move.videoId}] 加入「${nameOf(move.addTo)}」未确认（跳过，不删来源）`);
                 return { errors, rollback: null, cleanup: false };
             }
@@ -128,7 +164,11 @@ async function executeMove(
         } else {
             // unknown → 权威校验
             const auth = await fetchAuthoritativeCheckboxState(move.videoId, removeId);
-            if (auth?.checked) {
+            if (auth === null) {
+                // 回查失败不能当成已移除（复检 r3 P2）
+                errors.push(`[${move.videoId}] 移除「${nameOf(removeId)}」权威状态读取失败（待清理）`);
+                hasCleanup = true;
+            } else if (auth.checked) {
                 errors.push(`[${move.videoId}] 移除「${nameOf(removeId)}」未确认（待清理）`);
                 hasCleanup = true;
             } else {
@@ -160,6 +200,28 @@ export async function executeCompactionPlan(
     const sessionId = options.sessionId ?? createSessionId();
     const base = options.base ?? plan.base;
 
+    // 续传保护：旧日志的 nextIndex 只能用于「同一计划」；计划变化则拒绝执行，
+    // 避免把旧下标套在全新 moves 数组上静默漏搬/错搬（doc/81 P1-12）。
+    const signature = computePlanSignature(plan);
+    if (options.sessionId) {
+        const previous = loadJournal();
+        if (
+            previous &&
+            previous.planSignature &&
+            previous.planSignature !== signature
+        ) {
+            return {
+                status: 'aborted',
+                completed: 0,
+                failed: 0,
+                nextIndex: startIndex,
+                errors: ['整理计划已变化，无法按旧进度续传；请重新开始整理。'],
+                sessionId,
+                pendingCleanup: []
+            };
+        }
+    }
+
     const end = Math.min(plan.moves.length, startIndex + count);
     const errors: string[] = [];
     const pendingCleanup: string[] = [];
@@ -175,6 +237,7 @@ export async function executeCompactionPlan(
         sessionId,
         base,
         totalMoves: plan.moves.length,
+        planSignature: signature,
         nextIndex: startIndex,
         completed: 0,
         failed: 0,
@@ -296,15 +359,46 @@ export async function undoSession(
         options.onProgress?.({ done: rollbackLog.length - 1 - i, total: rollbackLog.length, videoId: entry.videoId });
 
         try {
+            // 撤销同样必须按服务端回执结算，不能「不发错就算成功」（doc/81 P1-13）。
+            let stepOk = true;
             // 反向：先加回来源
             for (const listId of entry.removedFrom) {
-                await postJavdbListMutation(entry.videoId, listId, true);
+                const add = await postJavdbListMutation(entry.videoId, listId, true);
+                if (add.kind === 'rejected') {
+                    errors.push(`[${entry.videoId}] 加回来源被拒：${add.message}`);
+                    stepOk = false;
+                    break;
+                }
+                if (add.kind === 'unknown') {
+                    const auth = await fetchAuthoritativeCheckboxState(entry.videoId, listId);
+                    // null = 回查失败：不能当作已加回（复检 r3 P2）
+                    if (auth === null || !auth.checked) {
+                        errors.push(`[${entry.videoId}] 加回来源未确认`);
+                        stepOk = false;
+                        break;
+                    }
+                }
             }
-            // 再删目标
-            if (entry.addedTo) {
-                await postJavdbListMutation(entry.videoId, entry.addedTo, false);
+            // 再删目标（仅在来源已确认加回后执行）
+            if (stepOk && entry.addedTo) {
+                const rm = await postJavdbListMutation(entry.videoId, entry.addedTo, false);
+                if (rm.kind === 'rejected') {
+                    errors.push(`[${entry.videoId}] 移出目标被拒：${rm.message}`);
+                    stepOk = false;
+                } else if (rm.kind === 'unknown') {
+                    const auth = await fetchAuthoritativeCheckboxState(entry.videoId, entry.addedTo);
+                    // null = 回查失败：不能当作已移出（复检 r3 P2）
+                    if (auth === null || auth.checked) {
+                        errors.push(`[${entry.videoId}] 移出目标未确认`);
+                        stepOk = false;
+                    }
+                }
             }
-            undone++;
+            if (stepOk) {
+                undone++;
+            } else {
+                failed++;
+            }
         } catch (err) {
             failed++;
             errors.push(`[${entry.videoId}] 撤销失败：${err instanceof Error ? err.message : String(err)}`);

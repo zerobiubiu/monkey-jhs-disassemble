@@ -220,7 +220,15 @@ async function ensureFiletreeLoaded(): Promise<void> {
         }
     }
     show.info('正在载入头像数据源...');
-    const response = await fetch(getCurrentCdnSource().json);
+    // 裸 fetch 没有超时：CDN 挂起时全屏 loading 蒙层会无限锁死页面（doc/81 P2-2）
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+    let response: Response;
+    try {
+        response = await fetch(getCurrentCdnSource().json, { signal: controller.signal });
+    } finally {
+        window.clearTimeout(timeoutId);
+    }
     if (!response.ok) {
         throw new Error(`请求头像源失败: ${response.status}`);
     }
@@ -254,7 +262,7 @@ export async function loadGfriends(actressNames: string[]): Promise<string[]> {
     try {
         await withLoading(() => ensureFiletreeLoaded());
     } catch (error) {
-        show.error(error as string);
+        show.error('头像数据加载失败: ' + (error instanceof Error ? error.message : String(error)));
         return [];
     }
     const filetreeIndex = cachedFiletreeParsed;

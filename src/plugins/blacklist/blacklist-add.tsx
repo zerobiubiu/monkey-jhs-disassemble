@@ -49,7 +49,9 @@ export async function addBlacklist(plugin: BlacklistPlugin, event: MouseEvent): 
         isActress = true;
     }
     const { starId, name, allName, role, movieType, blacklistUrl } = blacklistInfo;
-    const notFirstPageByQuery = currentHref.includes('page') && !currentHref.includes('page=1');
+    // 用参数值判断页码：`page=10` 等子串会被 `page=1` 误判为第一页（doc/81 G10 P2）
+    const pageParam = Number(new URLSearchParams(window.location.search).get('page') ?? '1');
+    const notFirstPageByQuery = Number.isFinite(pageParam) && pageParam > 1;
     const confirmMessage = jsxToString(
         <BlacklistConfirmMessage
             tagName={tagName}
@@ -80,30 +82,47 @@ export async function addBlacklist(plugin: BlacklistPlugin, event: MouseEvent): 
                                 url: blacklistUrl ?? undefined
                             });
                             await plugin.filterActorVideo(name, starId);
-                            const okShow = show.ok(
-                                `屏蔽结束,是否跳转到最后一页: ${plugin.lastPageLink}`,
-                                {
-                                    duration: -1,
-                                    close: true,
-                                    onClick: () => {
-                                        okShow.closeShow?.();
-                                        window.location.href = plugin.lastPageLink!;
+                            // 仅当本次操作确实解析到最后一页链接时才提供跳转；
+                            // 单页演员不得弹出 "undefined" 或沿用旧链接（doc/81 P1-20）。
+                            if (plugin.lastPageLink) {
+                                const okShow = show.ok(
+                                    `屏蔽结束,是否跳转到最后一页: ${plugin.lastPageLink}`,
+                                    {
+                                        duration: -1,
+                                        close: true,
+                                        onClick: () => {
+                                            okShow.closeShow?.();
+                                            if (plugin.lastPageLink) {
+                                                window.location.href = plugin.lastPageLink;
+                                            }
+                                        }
                                     }
-                                }
-                            );
+                                );
+                            } else {
+                                show.ok('屏蔽结束');
+                            }
                         } catch (error: unknown) {
                             clog.error(error);
-                            const errorShow = show.error(
-                                '发生错误, 是否填转到解析失败的那一页? (点击并跳转)',
-                                {
-                                    duration: -1,
-                                    close: true,
-                                    onClick: () => {
-                                        errorShow.closeShow?.();
-                                        window.location.href = plugin.nextPageLink!;
+                            if (plugin.nextPageLink) {
+                                const errorShow = show.error(
+                                    '发生错误, 是否填转到解析失败的那一页? (点击并跳转)',
+                                    {
+                                        duration: -1,
+                                        close: true,
+                                        onClick: () => {
+                                            errorShow.closeShow?.();
+                                            if (plugin.nextPageLink) {
+                                                window.location.href = plugin.nextPageLink;
+                                            }
+                                        }
                                     }
-                                }
-                            );
+                                );
+                            } else {
+                                show.error(
+                                    '屏蔽失败: ' +
+                                        (error instanceof Error ? error.message : String(error))
+                                );
+                            }
                         } finally {
                             plugin.loadObj!.close();
                         }

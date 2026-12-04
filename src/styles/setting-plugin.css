@@ -284,7 +284,7 @@ __CSS_TEXT__
     font-weight: 500;
     cursor: pointer;
     transition:
-        opacity 0.15s,
+        filter 0.15s,
         transform 0.1s;
     color: #fff;
     text-decoration: none;
@@ -298,7 +298,8 @@ __CSS_TEXT__
 }
 
 .jhs-btn:hover {
-    opacity: 0.9;
+    /* 原 opacity:0.9 会把白字对比度进一步拉低；改为压暗以提升可读性（doc/81 G13） */
+    filter: brightness(0.92);
 }
 
 .jhs-btn:active {
@@ -312,33 +313,36 @@ __CSS_TEXT__
     pointer-events: none;
 }
 
-/* 语义色修饰符 */
+/* 语义色修饰符 —— 白字对比度按 WCAG AA 4.5:1 校准（doc/81 G13：原值 1.82–3.78 全不达标） */
 .jhs-btn--primary {
-    background: #5d87c2;
+    background: #4a73b0; /* 白字 4.81 */
 }
 
 .jhs-btn--success {
-    background: #22c55e;
+    background: #15803d; /* 白字 5.02 */
 }
 
 .jhs-btn--danger {
-    background: #ef4444;
+    background: #dc2626; /* 白字 4.83 */
 }
 
 .jhs-btn--pink {
-    background: #d25a88;
+    background: #be185d; /* 白字 6.04 */
 }
 
+/* 浅底变体改深色文字（白字在浅底上物理不可达 4.5） */
 .jhs-btn--mint {
     background: #85d0a3;
+    color: #14532d; /* 5.01 */
 }
 
 .jhs-btn--neutral {
     background: #b2bec0;
+    color: #1e293b; /* 7.68 */
 }
 
 .jhs-btn--muted {
-    background: #448cc2;
+    background: #2f6f9f; /* 白字 5.39 */
 }
 
 /* 危险动作的描边变体：白底 + 红字 + 红描边。
@@ -346,7 +350,7 @@ __CSS_TEXT__
    从实心红改为描边红：它们不在「主操作」位置，用实心强调色会制造错误的层级。 */
 .jhs-btn--danger-ghost {
     background: #fff;
-    color: #ef4444;
+    color: #dc2626; /* 白底 4.83；#ef4444 仅 3.76（doc/81 G13） */
     border: 1px solid #fecaca;
 }
 

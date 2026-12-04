@@ -101,7 +101,7 @@ export function Fc2MovieDetail({ detail, actors, imgList }: Fc2MovieDetailProps)
                 </span>
                 <span>
                     <strong>时长: </strong>
-                    {detail.duration + ' m' || '无'}
+                    {detail.duration ? `${detail.duration} m` : '无'}
                 </span>
             </div>
             <div className="movie-meta">
