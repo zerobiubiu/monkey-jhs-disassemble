@@ -3,7 +3,7 @@
  * 从 list-page-plugin.tsx 提取，逻辑与原实现一致。
  *
  * 含 findCarNumAndHref（番号/链接/标题提取）、replaceHdImg（高清封面替换）、
- * showCarNumBox（取消单卡片隐藏）、bindClick（卡片点击/视频播放/标题点击委托），
+ * showCarNumBox（取消单卡片隐藏）、bindClick（卡片封面点击/视频播放委托），
  * 以及共享辅助 replaceTitleTextNodes（D1：合并三处重复的标题文本节点替换逻辑）。
  */
 import { isJavdbSite } from '../../constants/site';
@@ -132,7 +132,9 @@ export function showCarNumBox(carNum: string): void {
 }
 
 /**
- * 绑定列表项点击/视频播放/标题点击。对应原 L8634-8711。
+ * 绑定列表项封面点击/视频播放。对应原 L8634-8711。
+ * FC2 番号自 doc/83 起与常规视频同路径（iframe 详情弹窗/新标签），
+ * 原 FC2 专属的标题点击委托一并移除，标题点击恢复原生 <a> 导航。
  *
  * 点击委托选择器使用 `.item .cover` 而非原始脚本的 `.item img`：
  * JavDB 封面图使用 `loading="lazy"` 原生懒加载，图片未加载时
@@ -156,10 +158,9 @@ export async function bindClick(plugin: ListPagePlugin): Promise<void> {
         const $item = $(event.target).closest('.item');
         const { carNum, aHref } = plugin.findCarNumAndHref($item);
         const dialogOpenDetail = await storageManager.getSetting('dialogOpenDetail', YES);
-        if (carNum.includes('FC2-')) {
-            const movieId = plugin.parseMovieId(aHref);
-            plugin.getBean('Fc2Plugin')?.openFc2Dialog(movieId, carNum, aHref);
-        } else if (dialogOpenDetail === YES) {
+        // FC2 番号不再分流到 Fc2Plugin 移动端 API 弹窗：站点已放开 FC2 详情页权限，
+        // 与常规视频同走 iframe 详情弹窗 / 新标签（doc/83 测试版）。
+        if (dialogOpenDetail === YES) {
             utils.openPage(aHref, carNum, true, event);
         } else {
             window.open(aHref, '_blank', 'noopener,noreferrer');
@@ -175,16 +176,6 @@ export async function bindClick(plugin: ListPagePlugin): Promise<void> {
         event.preventDefault();
         event.stopPropagation();
     });
-    $(document).on('click.jhsListCard', controlSelector('.video-title'), async (event: MouseEvent) => {
-        if ($(event.target).closest('[class^="jhs-match-"]').length) {
-            return;
-        }
-        const $item = $(event.currentTarget).closest('.item');
-        const { carNum, aHref } = plugin.findCarNumAndHref($item);
-        if (carNum.includes('FC2-')) {
-            event.preventDefault();
-            const movieId = plugin.parseMovieId(aHref);
-            plugin.getBean('Fc2Plugin')?.openFc2Dialog(movieId, carNum, aHref);
-        }
-    });
+    // 标题点击委托已移除（doc/83）：它只为 FC2 分流而存在（preventDefault + 开弹窗），
+    // FC2 常规化后所有视频的标题点击都走原生 <a> 导航，无需拦截。
 }
