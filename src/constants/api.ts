@@ -10,12 +10,45 @@
  */
 
 import { featureFlags } from '../core/feature-flags';
-import { failWithToast } from '../core/toast';
 
 // ============ 基础配置 ============
 
 /** API 基础地址（原 U） */
 export const API_BASE: string = 'https://jdforrepam.com/api';
+
+/** localStorage 中移动端 app 授权令牌的键（原顶层 me）。 */
+export const APP_AUTH_KEY = 'jhs_appAuthorization';
+
+/** 读取移动端 app 授权令牌（无则空串）。 */
+export function getAppAuthToken(): string {
+    return localStorage.getItem(APP_AUTH_KEY) || '';
+}
+
+/** 清除移动端 app 授权令牌（登录态失效时调用，避免继续携带过期令牌）。 */
+export function clearAppAuthToken(): void {
+    localStorage.removeItem(APP_AUTH_KEY);
+}
+
+/**
+ * 移动端接口登录态失效文案判定（服务器 message）。
+ * 「账号未登录」「JWTVerificationError」「请先登录」等均属需要重新登录的提示。
+ * @param message 服务器返回的 message
+ * @returns 是否属于登录态失效
+ */
+export function isAppAuthErrorMessage(message: string): boolean {
+    return /未登录|未登入|請先登入|请先登录|JWT/i.test(message);
+}
+
+/**
+ * 有 app 令牌时附加 Bearer 授权头（移动端接口与网页登录是两套体系）。
+ * 无令牌时不附加，保持原脚本请求形态。
+ * @param headers 基础请求头
+ * @returns 附加授权头后的请求头
+ */
+export function withAppAuth(headers: Record<string, string>): Record<string, string> {
+    const token = getAppAuthToken();
+    return token ? { ...headers, authorization: `Bearer ${token}` } : headers;
+}
 
 // ============ 签名生成（原 O） ============
 
@@ -176,7 +209,7 @@ export async function fetchMovieReviews(
     limit: number = 20
 ): Promise<MovieReview[]> {
     const url = `${API_BASE}/v1/movies/${encodeURIComponent(movieId)}/reviews`;
-    const headers = { jdSignature: await reBuildSignature() };
+    const headers = withAppAuth({ jdSignature: await reBuildSignature() });
     // gmHttp.get returns unknown; API shape is stable per backend contract
     const resp = (await gmHttp.get(
         url,
@@ -198,13 +231,15 @@ export async function fetchMovieReviews(
  */
 export async function fetchMovieDetail(movieId: string | number): Promise<MovieDetail> {
     const url = `${API_BASE}/v4/movies/${encodeURIComponent(movieId)}`;
-    const headers = { jdSignature: await reBuildSignature() };
+    const headers = withAppAuth({ jdSignature: await reBuildSignature() });
     const resp = (await gmHttp.get(url, undefined, headers)) as {
         data?: { movie: { preview_images: PreviewImage[]; id: string | number; actors: MovieActor[]; duration: string | number; origin_title: string; number: string; score: number; release_date: string; watched_count: number } };
         message: string;
     };
     if (!resp.data) {
-        failWithToast('获取视频详情失败: ' + resp.message);
+        // 不在此处弹红色 toast：FC2 弹窗与热播评分共用本函数，逐条弹窗会刷屏；
+        // 由调用方按错误类型渲染（FC2 弹窗走登录/重试提示，热播评分仅记日志）。
+        throw new Error(resp.message || '获取视频详情失败');
     }
     const movie = resp.data.movie;
     const imgList: string[] = [];
@@ -238,7 +273,7 @@ export async function fetchRelatedCollections(
     limit: number = 20
 ): Promise<RelatedCollection[]> {
     const url = `${API_BASE}/v1/lists/related?movie_id=${encodeURIComponent(movieId)}&page=${page}&limit=${limit}`;
-    const headers = { jdSignature: await reBuildSignature() };
+    const headers = withAppAuth({ jdSignature: await reBuildSignature() });
     const resp = (await gmHttp.get(url, undefined, headers)) as { data: { lists: RawRelatedCollectionItem[] } };
     const list: RelatedCollection[] = [];
     resp.data.lists.forEach((item: RawRelatedCollectionItem) => {
@@ -266,16 +301,13 @@ export async function fetchPlaybackRanking(
     filterBy: string = 'high_score'
 ): Promise<RankingMovie[]> {
     const url = `${API_BASE}/v1/rankings/playback?period=${period}&filter_by=${filterBy}`;
-    const headers = { jdSignature: await reBuildSignature() };
+    const headers = withAppAuth({ jdSignature: await reBuildSignature() });
     // gmHttp.get returns unknown; API shape is stable per backend contract
     const resp = (await gmHttp.get(url, undefined, headers)) as { data: { movies: RankingMovie[] } };
     return resp.data.movies;
 }
 
 // ============ 默认请求头与 Top 排行（原 q） ============
-
-/** localStorage 中 app 授权令牌的键 */
-const APP_AUTH_KEY = 'jhs_appAuthorization';
 
 /**
  * 构建默认请求头（原 q 内的 headers 部分）

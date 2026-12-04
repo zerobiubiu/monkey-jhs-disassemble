@@ -21,8 +21,9 @@
  * class 字段（useDefineForClassFields:true，语义一致）：
  *   has_cnsub → hasCnsub，$contentBox → contentBox，movies → movies。
  * 原 q / U / O 改由 ../constants/api 引入（fetchTopMovies / API_BASE / reBuildSignature）；
- * 原顶层常量 me（"jhs_appAuthorization"，api.ts 内部同名常量未导出）以本文件
- * APP_AUTH_KEY 局部常量保留，避免修改其它文件。
+ * 原顶层常量 me（"jhs_appAuthorization"）现由 constants/api 的 APP_AUTH_KEY /
+ * getAppAuthToken / clearAppAuthToken 单点提供；登录弹窗本体已抽取到
+ * core/app-auth（doc/80），与 FC2 弹窗共用。
  * $ / loading / layer / show / clog / gmHttp 已由 ../types/globals.d.ts
  * 声明为 any；jQuery .each 回调依赖 this 指向触发元素，按 fold-category-plugin
  * 既有约定以 (this: any) 显式标注，规避 noImplicitThis。
@@ -30,25 +31,22 @@
  * 内联 HTML 已提取为组件（RankingContainers / Top250ToolBar / Top250YearButton /
  * Top250Pagination / Top250NavLink / Top250ErrorMessage）。
  */
-import { API_BASE, reBuildSignature, fetchTopMovies, type RankingMovie } from '../constants/api';
+import { fetchTopMovies, getAppAuthToken, clearAppAuthToken, type RankingMovie } from '../constants/api';
 import { TOP250_HOST_PATH, top250Href } from '../constants/top250';
 
+import { openAppLoginDialog } from '../core/auth/app-auth';
 import { jsxToString } from '../core/jsx-to-string';
 import { siteSelector } from '../core/util/site/selectors';
 import { withLoading } from '../core/util/util-async';
 
 import { BasePlugin } from './base-plugin';
 
-import { LoginDialog } from '../components/dialogs/login-dialog';
 import { RankingContainers } from '../components/movie/ranking-containers';
 import { Top250ErrorMessage, Top250LoadError } from '../components/top250/top250-error-message';
 import { Top250NavLink } from '../components/top250/top250-nav-link';
 import { Top250Pagination } from '../components/top250/top250-pagination';
 import { Top250ToolBar } from '../components/top250/top250-tool-bar';
 import { Top250YearButton } from '../components/top250/top250-year-button';
-
-/** localStorage 中移动端 app 授权令牌的键（原顶层 me，对应 api.ts 内部 APP_AUTH_KEY）。 */
-const APP_AUTH_KEY = 'jhs_appAuthorization';
 
 export class Top250Plugin extends BasePlugin {
     /** 中字过滤当前值（"1"=含中字 / "0"=无字幕 / ""=全部）。对应原 L4470。 */
@@ -108,7 +106,7 @@ export class Top250Plugin extends BasePlugin {
             show.error('当前页面缺少榜单容器，无法加载增强榜单');
             return;
         }
-        if (!localStorage.getItem(APP_AUTH_KEY)) {
+        if (!getAppAuthToken()) {
             this.openLoginDialog();
             return;
         }
@@ -150,7 +148,7 @@ export class Top250Plugin extends BasePlugin {
                         movieListEl.html(jsxToString(<Top250ErrorMessage message={message} />));
                         show.error(message);
                         if (action === 'JWTVerificationError') {
-                            localStorage.removeItem(APP_AUTH_KEY);
+                            clearAppAuthToken();
                             this.openLoginDialog();
                         }
                         success = true;
@@ -225,79 +223,15 @@ export class Top250Plugin extends BasePlugin {
     }
 
     /**
-     * 弹出移动端登录对话框（用户名/密码），提交后调用 /v1/sessions 获取令牌
+     * 弹出移动端登录对话框（共享实现 core/app-auth）：提交 /v1/sessions 获取令牌，
      * 成功后刷新当前增强榜单，保留用户选择的分类和页码。只在增强页调用。
      */
     openLoginDialog(): void {
-        show.error('该类别依赖移动端接口，请先完成登录');
-        layer.open({
-            type: 1,
-            title: 'JavDB',
-            closeBtn: 1,
-            area: ['360px', 'auto'],
-            shadeClose: false,
-            content: jsxToString(<LoginDialog />),
-            success: (_layero: unknown, index: number) => {
-                // 补回原版内联 onfocus/onblur/onmouseover/onmouseout 视觉装饰
-                // （jsxToString 忽略 on* 事件属性，组件只保留静态结构）。
-                // jQuery `on` 回调内 `this` 为 DOM 元素，须用 function 非 arrow。
-                $('#username, #password')
-                    .on('focus', function (this: HTMLElement) {
-                        this.style.borderColor = '#4a8bfc';
-                        this.style.background = '#fff';
-                    })
-                    .on('blur', function (this: HTMLElement) {
-                        this.style.borderColor = '#e0e0e0';
-                        this.style.background = '#f9f9f9';
-                    });
-                $('#loginBtn')
-                    .on('mouseover', function (this: HTMLElement) {
-                        this.style.background = '#3a7be0';
-                    })
-                    .on('mouseout', function (this: HTMLElement) {
-                        this.style.background = '#4a8bfc';
-                    });
-                $('#loginBtn').click(function () {
-                    const username = $('#username').val();
-                    const password = $('#password').val();
-                    if (!username || !password) {
-                        show.error('请输入用户名和密码');
-                        return;
-                    }
-                    withLoading(async () => {
-                        const response = await (async (username: string, password: string) => {
-                            const url = `${API_BASE}/v1/sessions?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&device_uuid=04b9534d-5118-53de-9f87-2ddded77111e&device_name=iPhone&device_model=iPhone&platform=ios&system_version=17.4&app_version=official&app_version_number=1.9.29&app_channel=official`;
-                            const headers = {
-                                'user-agent': 'Dart/3.5 (dart:io)',
-                                'accept-language': 'zh-TW',
-                                'content-type':
-                                    'multipart/form-data; boundary=--dio-boundary-2210433284',
-                                jdsignature: await reBuildSignature()
-                            };
-                            return (await gmHttp.post(url, undefined, headers)) as { success: number; message: string; data: { token: string } };
-                        })(username, password);
-                        const successFlag = response.success;
-                        if (successFlag === 0) {
-                            show.error(response.message);
-                        } else {
-                            if (successFlag !== 1) {
-                                clog.error('登录失败', response);
-                                throw new Error(response.message);
-                            }
-                            {
-                                const token = response.data.token;
-                                await localStorage.setItem(APP_AUTH_KEY, token);
-                                show.ok('登录成功');
-                                layer.close(index);
-                                window.location.reload();
-                            }
-                        }
-                    }).catch((error: unknown) => {
-                        clog.error('登录异常:', error);
-                        show.error(error instanceof Error ? error.message : String(error));
-                    });
-                });
-            }
+        // 登录弹窗已抽取到 core/app-auth（doc/80），FC2 弹窗共用同一实现；
+        // Top250 保持原行为：登录成功后刷新页面回到增强榜单。
+        openAppLoginDialog({
+            notice: '该类别依赖移动端接口，请先完成登录',
+            onSuccess: () => window.location.reload()
         });
     }
 }
