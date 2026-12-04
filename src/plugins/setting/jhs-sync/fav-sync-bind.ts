@@ -10,6 +10,7 @@ import { isJavdbSite } from '../../../constants/site';
 import {
     getPhaseLabel,
     getProgress,
+    getSession,
     hasResumableSession,
     isRunning,
     onSyncChange,
@@ -20,8 +21,13 @@ import {
 } from './sync-engine';
 import type { SyncSession } from './sync-session';
 
-/** 是否已绑定（防重复绑定）。 */
-let bound = false;
+/**
+ * 引擎订阅是否已建立。
+ *
+ * 只保护「订阅引擎」这一件事；DOM 绑定不能受它保护——设置弹窗每次打开都会重建
+ * DOM，若整体只绑定一次，第二次起按钮全部失效（doc/81 P1-14）。
+ */
+let subscribed = false;
 
 /** 刷新面板 UI 状态。 */
 function refreshUi(session: SyncSession): void {
@@ -78,16 +84,22 @@ function refreshUi(session: SyncSession): void {
     $('#fav-sync-pause-btn').css({ 'pointer-events': running ? '' : 'none', opacity: running ? '' : '0.5' });
 }
 
-/** 绑定收藏同步面板按钮事件（仅首次调用生效）。 */
+/** 绑定收藏同步面板按钮事件（引擎订阅一次；DOM 绑定每次打开都重绑）。 */
 export function bindFavSyncPanel(): void {
-    if (bound) return;
-    bound = true;
-
-    // 订阅引擎状态变更
-    onSyncChange((session) => refreshUi(session));
+    if (!subscribed) {
+        subscribed = true;
+        // 订阅引擎状态变更（跨多次打开弹窗只订阅一次，避免监听器累积）
+        onSyncChange((session) => refreshUi(session));
+        // 首次打开：恢复未完成会话的显示态（保持原有行为）
+        if (hasResumableSession()) {
+            resumeSync(Number($('#favSyncInterval').val()) || 500);
+            // 立即暂停（仅恢复状态显示，不自动执行）
+            pauseSync();
+        }
+    }
 
     // 开始同步
-    $('#fav-sync-start-btn').on('click', () => {
+    $('#fav-sync-start-btn').off('click.jhsFavSync').on('click.jhsFavSync', () => {
         if (!isJavdbSite) {
             show.error('请在 JavDB 站点下执行此同步');
             return;
@@ -106,7 +118,7 @@ export function bindFavSyncPanel(): void {
     });
 
     // 继续同步（断点续接）
-    $('#fav-sync-resume-btn').on('click', () => {
+    $('#fav-sync-resume-btn').off('click.jhsFavSync').on('click.jhsFavSync', () => {
         if (!isJavdbSite) {
             show.error('请在 JavDB 站点下执行此同步');
             return;
@@ -118,13 +130,13 @@ export function bindFavSyncPanel(): void {
     });
 
     // 暂停
-    $('#fav-sync-pause-btn').on('click', () => {
+    $('#fav-sync-pause-btn').off('click.jhsFavSync').on('click.jhsFavSync', () => {
         pauseSync();
         show.ok('同步已暂停，可稍后继续');
     });
 
     // 重置
-    $('#fav-sync-reset-btn').on('click', () => {
+    $('#fav-sync-reset-btn').off('click.jhsFavSync').on('click.jhsFavSync', () => {
         utils.q(null, '确定重置同步？将清除所有进度和会话数据。', () => {
             resetSync();
             $('#fav-sync-report').hide();
@@ -132,11 +144,6 @@ export function bindFavSyncPanel(): void {
         });
     });
 
-    // 初始化 UI 状态（如果有未完成会话则显示）
-    const resumable = hasResumableSession();
-    if (resumable) {
-        resumeSync(Number($('#favSyncInterval').val()) || 500);
-        // 立即暂停（仅恢复状态显示，不自动执行）
-        pauseSync();
-    }
+    // 每次打开弹窗都按当前引擎状态回显按钮与进度
+    refreshUi(getSession());
 }

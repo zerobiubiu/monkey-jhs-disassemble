@@ -59,8 +59,15 @@ export class WebDavClient {
 
     /** 构建 Basic 认证 + Depth:1 头 */
     _getAuthHeaders(): HttpHeaders {
+        // btoa 只接受 Latin-1：用户名/密码含中文等非 Latin-1 字符时先转 UTF-8 字节串
+        const credentials = `${this.username}:${this.password}`;
+        const bytes = new TextEncoder().encode(credentials);
+        let binary = '';
+        bytes.forEach((byte) => {
+            binary += String.fromCharCode(byte);
+        });
         return {
-            Authorization: `Basic ${btoa(`${this.username}:${this.password}`)}`,
+            Authorization: `Basic ${btoa(binary)}`,
             Depth: '1'
         };
     }
@@ -90,6 +97,11 @@ export class WebDavClient {
                 url,
                 headers: requestHeaders,
                 data: body,
+                // 网络挂起时备份流程不能无限等待（doc/81 P2-10）
+                timeout: 30000,
+                ontimeout: () => {
+                    reject(new Error('请求WebDav超时，请检查网络或服务状态'));
+                },
                 onload: (response: WebDavResponse) => {
                     if (response.status >= 200 && response.status < 300) {
                         resolve(response);

@@ -57,7 +57,11 @@ export class Fc2By123AvPlugin extends BasePlugin {
     async handle(): Promise<void> {
         if (!featureFlags.fc2By123AvPlugin) return;
         this.injectNavEntry();
-        if (window.location.href.includes('/advanced_search?type=100')) {
+        // 用参数值精确判定：字符串包含会把 type=1000 等误判为 100（复检 r2 P3）
+        if (
+            window.location.pathname === '/search_advanced' &&
+            new URLSearchParams(window.location.search).get('type') === '100'
+        ) {
             this.$contentBox = $('.section .container');
             this.hookPage();
             await this.handleQuery();
@@ -69,14 +73,14 @@ export class Fc2By123AvPlugin extends BasePlugin {
      * 禁止对全局 `.navbar-start` append——自定义检索框也有 `.navbar-start`，会导致双份。
      */
     injectNavEntry(): void {
-        const href = '/advanced_search?type=100&released_start=2099-09';
+        const href = '/search_advanced?type=100&released_start=2099-09';
         if ($('#navbar-item-123av-fc2').length === 0) {
             // 主站导航：优先插在文字为 FC2 的 navbar-item 后（单点插入）
             const $fc2Nav = $('#navbar-menu-hero a.navbar-item')
                 .filter((_i: number, el: HTMLElement) => {
                     const text = $(el).text().trim();
                     const link = $(el).attr('href') || '';
-                    return text === 'FC2' || link.includes('advanced_search?type=3');
+                    return text === 'FC2' || link.includes('search_advanced?type=3');
                 })
                 .first();
             if ($fc2Nav.length) {
@@ -103,7 +107,7 @@ export class Fc2By123AvPlugin extends BasePlugin {
         // 列表顶 tabs 中 FC2 后补一项（若存在且尚未注入）
         if (
             $('.tabs li:contains("FC2")').length &&
-            !$('.tabs a[href*="advanced_search?type=100"]').length
+            !$('.tabs a[href*="search_advanced?type=100"]').length
         ) {
             $('.tabs li:contains("FC2")').after(
                 jsxToString(

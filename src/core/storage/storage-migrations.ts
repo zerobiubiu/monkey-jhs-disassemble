@@ -114,11 +114,15 @@ export async function merge_table_name(sm: StorageManager): Promise<void> {
 
 /** 清理无 url 的黑名单番号与冗余字段（key/recordTime→createTime）。 */
 export async function clean_no_url_blacklist(sm: StorageManager): Promise<void> {
-    // 直接读取原始数据（绕过 deepFreeze，迁移需要修改记录）
-    const [blacklistCars, blacklist] = await Promise.all([
-        (sm.forage.getItem(sm.blacklist_car_list_key) as Promise<CarRecord[]>) || [],
-        (sm.forage.getItem(sm.blacklist_key) as Promise<BlacklistItem[]>) || []
+    // 直接读取原始数据（绕过 deepFreeze，迁移需要修改记录）。
+    // 注意 `|| []` 不能作用在 Promise 上：Promise 恒真，缺键时 await 得到 null，
+    // 随后 .length/.map 抛错会让迁移链永久中断（doc/81 P1-01）。
+    const [blacklistCarsRaw, blacklistRaw] = await Promise.all([
+        sm.forage.getItem(sm.blacklist_car_list_key) as Promise<CarRecord[] | null>,
+        sm.forage.getItem(sm.blacklist_key) as Promise<BlacklistItem[] | null>
     ]);
+    const blacklistCars = blacklistCarsRaw || [];
+    const blacklist = blacklistRaw || [];
     if (!blacklistCars.length && !blacklist.length) return;
     const nameSet: Set<string | undefined> = new Set(blacklist.map((item) => item.name));
     const filteredCars = blacklistCars.filter(

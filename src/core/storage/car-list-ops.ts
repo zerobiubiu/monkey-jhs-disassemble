@@ -246,7 +246,18 @@ async function updateCarInfoUnlocked(sm: StorageManager, input: CarSaveInput): P
         case HAS_WATCH_ACTION:
             car.status = HAS_WATCH_ACTION;
             break;
+        case FILTER_ACTION:
+            car.status = FILTER_ACTION;
+            break;
+        case HAS_DOWN_STATUS:
+            // 历史「已下载」记录仍可被编辑弹窗保存（doc/81 P1-05）
+            car.status = HAS_DOWN_STATUS;
+            break;
         default: {
+            if (!actionType) {
+                // 编辑弹窗的「-- 请选择 --」：保留原状态，仅更新其它字段
+                break;
+            }
             const msg = 'actionType错误, 请联系作者更正: ' + actionType;
             failWithToast(msg);
         }
@@ -348,7 +359,8 @@ async function clearCarWatchStatusUnlocked(sm: StorageManager, carNums: string[]
         return 0;
     }
     const caseInsensitive = featureFlags.caseInsensitiveCarNum;
-    const target = new Set(carNums.map((n) => carNumKey(n.trim(), caseInsensitive)));
+    // 与存储侧同口径（不 trim）：空白差异按不同番号处理，避免键空间不对称（doc/81 P2-5）
+    const target = new Set(carNums.map((n) => carNumKey(n, caseInsensitive)));
     const list = await readFreshCarList(sm);
     const changed: CarRecord[] = [];
     for (const car of list) {

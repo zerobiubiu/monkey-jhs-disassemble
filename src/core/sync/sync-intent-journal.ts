@@ -11,7 +11,7 @@
 import {
     readPersistentPrefix,
     removePersistentValue,
-    writePersistentValue
+    writePersistentValueAndWait
 } from '../storage/persistent-data-store';
 
 /** 意图日志 localStorage 键前缀。 */
@@ -32,8 +32,9 @@ export interface PendingIntent {
  * @param revision 同步修订号
  * @param kind 同步类型
  */
-export function writeIntent(revision: number, kind: 'delta' | 'full'): void {
-    writePersistentValue(
+export async function writeIntent(revision: number, kind: 'delta' | 'full'): Promise<void> {
+    // 等落盘再返回：发出即忘时崩溃窗口内意图会丢失，违背恢复日志的目的（doc/81 P2-8）
+    await writePersistentValueAndWait(
         'carSyncIntent',
         String(revision),
         INTENT_PREFIX + revision,

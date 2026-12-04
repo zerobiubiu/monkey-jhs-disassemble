@@ -41,7 +41,7 @@ export function ScreenShotFallback({ carNum }: ScreenShotFallbackProps) {
             或{' '}
             <a
                 className="check-link"
-                href={`https://javstore.net/search?q=${carNum}`}
+                href={`https://javstore.net/search?q=${encodeURIComponent(carNum)}`}
                 target="_blank"
             >
                 前往确认

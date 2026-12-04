@@ -64,13 +64,13 @@ export class FoldCategoryPlugin extends BasePlugin {
     /**
      * 列表页主处理：高亮标签 + 轮询等待按钮就绪后创建折叠按钮 + 展开所有折叠的
      * 分类组。对应原 L4024-4044。
-     * 仅当 window.isListPage 且当前 URL 不含 "advanced_search" 时执行。
+     * 仅当 window.isListPage 且当前 URL 不含 "search_advanced" 时执行。
      *
      * @returns Promise<void>；无显式抛出，子任务异常由各自内部消化
      */
     async handle(): Promise<void> {
         if (window.isListPage) {
-            if (!currentHref.includes('advanced_search')) {
+            if (!currentHref.includes('search_advanced')) {
                 this.highlightTag();
                 utils.loopDetector(
                     () =>
@@ -171,7 +171,8 @@ export class FoldCategoryPlugin extends BasePlugin {
             sectionTitleEl.append(jsxToString(<FoldCategorySectionButton />));
             tagsEl = $('section > div > div.box');
         }
-        if (!tagsEl) {
+        // jQuery 对象恒为真值：必须判长度，否则空选择器也会继续执行（doc/81 G12）
+        if (!tagsEl || tagsEl.length === 0) {
             return;
         }
         const foldBtnEl = $('#foldCategoryBtn');

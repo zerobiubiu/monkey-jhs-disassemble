@@ -23,10 +23,16 @@ export function q(
     if (event) {
         left = event.clientX - 130;
         top = event.clientY - 120;
+        // 视口钳制：贴边触发时确认框不能部分移出屏幕（doc/81 P2-1）
+        left = Math.max(8, Math.min(left, window.innerWidth - 280));
+        top = Math.max(8, Math.min(top, window.innerHeight - 180));
     } else {
         left = window.innerWidth / 2 - 120;
         top = window.innerHeight / 2 - 120;
     }
+    // ESC/关闭走 layer.close 不会触发第二个按钮回调：用 end 兜底补发一次 onCancel，
+// 否则依赖 onCancel 的流程（如压实「继续剩余」）会永久卡在等待态（复检 r3 P2）。
+    let settled = false;
     const layerIdx = layer.confirm(
         content,
         {
@@ -34,15 +40,25 @@ export function q(
             title: '提示',
             btn: ['确定', '取消'],
             shade: 0,
-            zIndex: 999999991
+            zIndex: 999999991,
+            end: () => {
+                if (!settled) {
+                    settled = true;
+                    if (onCancel) {
+                        onCancel();
+                    }
+                }
+            }
         },
         function () {
+            settled = true;
             if (onConfirm) {
                 onConfirm();
             }
             layer.close(layerIdx);
         },
         function () {
+            settled = true;
             if (onCancel) {
                 onCancel();
             }

@@ -6,6 +6,7 @@
  * 以及内部辅助 saveKeyword。所有函数以 StorageManager 实例为首参。
  */
 
+import { featureFlags } from '../feature-flags';
 import { storageRevision } from '../storage-revision';
 import { failWithToast } from '../toast';
 import type { StorageManager } from '../storage-manager';
@@ -52,18 +53,21 @@ export async function saveTitleFilterKeyword(
     keyword: string | string[]
 ): Promise<void | null> {
     await saveKeyword(sm, keyword, sm.filter_keyword_title_key, '标题关键词');
-    storageRevision.increment();
     if (Array.isArray(keyword)) {
+        storageRevision.increment();
         return null;
     }
     const actressList = await getFavoriteActressList(sm);
     let changed = false;
+    // 前缀匹配与番号匹配同口径：开关开启时忽略大小写（doc/81 P2-12）
+    const prefix = featureFlags.caseInsensitiveCarNum ? keyword.toLowerCase() : keyword;
     const updated = actressList.map((actress) => {
         if (!actress.newVideoList || !Array.isArray(actress.newVideoList)) {
             return actress;
         }
         const filtered = actress.newVideoList.filter((carNum) => {
-            const matched = carNum.startsWith(keyword);
+            const target = featureFlags.caseInsensitiveCarNum ? carNum.toLowerCase() : carNum;
+            const matched = target.startsWith(prefix);
             if (matched) {
                 clog.log('移除关联女优新作品', actress.name, carNum);
                 changed = true;
@@ -74,7 +78,10 @@ export async function saveTitleFilterKeyword(
     });
     if (changed) {
         await sm.forage.setItem(sm.favorite_actresses_key, updated);
+        sm.cacheFavoriteActressList = updated;
     }
+    // 修订号放在所有写入之后：中途失败时不会先广播「已变更」再留下半写状态
+    storageRevision.increment();
 }
 
 /**

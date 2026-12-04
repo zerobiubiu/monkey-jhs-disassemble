@@ -84,8 +84,12 @@ export class GmHttp {
         requestHeaders['Content-Type'] ||= 'application/x-www-form-urlencoded';
         let bodyString = '';
         if (formData && Object.keys(formData).length > 0) {
+            // 键值必须编码：未编码的 & / = / 中文会破坏表单结构（doc/81 P2-11）
             bodyString = Object.entries(formData)
-                .map(([key, value]) => `${key}=${String(value)}`)
+                .map(
+                    ([key, value]) =>
+                        `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`
+                )
                 .join('&');
         }
         return this.gmRequest('POST', url, bodyString, null, requestHeaders);
@@ -226,7 +230,9 @@ export class GmHttp {
                             timeout: timeout,
                             responseType: 'arraybuffer',
                             onload: (response: GmResponse) => {
-                                if (response.status === 206 || response.status === 200) {
+                                // 分块请求必须 206：若服务器忽略 Range 返回 200 全量正文，
+                                // 按块拼接会得到损坏文件（doc/81 P2-12）
+                                if (response.status === 206) {
                                     const chunkData = response.response;
                                     if (chunkData instanceof ArrayBuffer) {
                                         chunks[index] = chunkData;
@@ -242,7 +248,10 @@ export class GmHttp {
                                 } else {
                                     reject(
                                         new Error(
-                                            `第 ${index + 1} 块请求失败，状态码: ${response.status}`
+                                            `第 ${index + 1} 块请求失败，状态码: ${response.status}` +
+                                                (response.status === 200
+                                                    ? '（服务器未按 Range 返回 206，无法安全分块下载）'
+                                                    : '')
                                         )
                                     );
                                 }

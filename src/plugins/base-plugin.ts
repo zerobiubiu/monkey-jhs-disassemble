@@ -181,7 +181,8 @@ export class BasePlugin {
         // 男性角色标记随语言变化（男優 / 男优 / Actor），同样走多语言变体。
         const role = isMaleActorPage() ? ACTOR : ACTRESS;
         let movieType: string = CENSORED;
-        if (allName.some((part: string) => part.includes('無碼'))) {
+        // 繁体「無碼」/ 简体「无码」都是站点可能出现的标记（doc/81 P2-9）
+        if (allName.some((part: string) => part.includes('無碼') || part.includes('无码'))) {
             movieType = UNCENSORED;
         }
         if (href.includes('uncensored')) {
@@ -203,7 +204,8 @@ export class BasePlugin {
         }
         return {
             starId,
-            name: allName[0],
+            // allName 为空时 name 不能是 undefined（类型契约 + 下游直接使用）
+            name: allName[0] ?? '',
             allName,
             role,
             movieType,

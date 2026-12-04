@@ -193,7 +193,15 @@ async function handleListDeletion(listId: string, href: string): Promise<void> {
         return;
     }
 
-    const idbResult = await VltDb.deleteList(listId);
+    let idbResult: { inventory: boolean; associations: number };
+    try {
+        idbResult = await VltDb.deleteList(listId);
+    } catch (error) {
+        // 服务器已删除、本地同步失败：不能假装成功，提示刷新后重试（doc/81 P2-1）
+        console.error(`${LOG_PREFIX} 本地删除清单失败`, error);
+        showToast('⚠ 服务器已删除清单，但本地同步失败；请刷新页面后重试', 'error', 5000);
+        return;
+    }
     document.querySelector(`#list-${listId}`)?.remove();
 
     console.log(
@@ -220,7 +228,16 @@ function sendDeleteRequest(href: string, csrfToken: string): Promise<boolean> {
                 Accept: 'text/javascript, application/javascript, application/xhtml+xml, */*'
             },
             timeout: 15000,
-            onload: (r) => resolve(r.status >= 200 && r.status < 400),
+            onload: (r) => {
+                // 会话过期时服务器会重定向到登录页（200 HTML），不能当作删除成功
+                // 否则本地清单会被误删（复检 r2 P2）。
+                const finalUrl = String((r as { finalUrl?: string }).finalUrl ?? '');
+                if (finalUrl.includes('/login')) {
+                    resolve(false);
+                    return;
+                }
+                resolve(r.status >= 200 && r.status < 400);
+            },
             onerror: () => resolve(false),
             ontimeout: () => resolve(false)
         });

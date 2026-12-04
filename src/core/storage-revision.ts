@@ -6,7 +6,9 @@
  * 其他标签页比较本地修订号，过期则失效缓存。
  *
  * 设计原则：
- * - 修订号仅用于跨标签页缓存失效，不持久化（每会话从 0 开始）
+ * - 修订号仅用于跨标签页缓存失效；采用「时间戳下限 + 自增」的单调值，
+ *   跨会话/跨标签页天然可比。旧实现每会话从 0 计数，长寿命页面会静默丢弃
+ *   新页面的低计数广播（doc/81 P1-02）。
  * - 广播是额外信号，不替代现有 BroadcastChannel('channel-refresh') 协议
  * - 幂等：多次 init 安全，destroy 后不再广播
  *
@@ -86,11 +88,23 @@ export class StorageRevision {
     }
 
     /**
+     * 生成单调递增的修订号：至少比当前大 1，且不小于当前毫秒时间戳。
+     *
+     * 时间戳下限保证新打开的标签页（本地计数从 0 开始）发出的修订号大于
+     * 任何长寿命标签页已见过的值；`current + 1` 保证同一毫秒内连续写入也严格递增。
+     * @param current 当前修订号
+     * @returns 下一个修订号
+     */
+    private nextRevision(current: number): number {
+        return Math.max(current + 1, Date.now());
+    }
+
+    /**
      * 递增修订号并广播到其他标签页。
      * @returns 新修订号
      */
     increment(): number {
-        this.revision++;
+        this.revision = this.nextRevision(this.revision);
         try {
             this.channel?.postMessage({
                 revision: this.revision,
@@ -111,7 +125,7 @@ export class StorageRevision {
      * @returns 新的设置修订号
      */
     incrementSettings(): number {
-        this.settingsRevision++;
+        this.settingsRevision = this.nextRevision(this.settingsRevision);
         try {
             this.channel?.postMessage({
                 revision: this.revision,

@@ -54,13 +54,14 @@ export async function getTableData(plugin: BlacklistPlugin) {
         })
         .filter(
             (item) =>
-                (!searchValue || !!item.name!.includes(searchValue)) &&
+                // 历史/导入数据可能缺 name/url：非空断言会让筛选整体抛错（doc/81 G10 P2）
+                (!searchValue || (item.name ?? '').includes(searchValue)) &&
                 (statusType !== 'normal' || !item.isUnCheck) &&
                 (statusType !== 'stop' || !!item.isUnCheck) &&
                 (dataType
                     ? item.role === dataType
-                    : (urlType !== 'hasT' || !!item.url!.includes('t=')) &&
-                      (urlType !== 'noT' || !item.url!.includes('t=')))
+                    : (urlType !== 'hasT' || (item.url ?? '').includes('t=')) &&
+                      (urlType !== 'noT' || !(item.url ?? '').includes('t=')))
         );
     $dataTypeSelect.html(
         jsxToString(

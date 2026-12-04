@@ -7,6 +7,7 @@
  */
 
 import { storageRevision } from '../storage-revision';
+import { withExclusiveLock } from '../sync/sync-lock';
 import type { StorageManager } from '../storage-manager';
 
 /** 黑名单演员记录 */
@@ -50,28 +51,32 @@ export async function addBlacklistItem(sm: StorageManager, item: BlacklistItem):
     if (!role) {
         throw new Error('缺失role');
     }
-    const list = await getBlacklist(sm);
-    const existing = list.find((entry) => entry.starId === starId);
-    if (existing) {
-        existing.url = url;
-        existing.role = role;
-        existing.movieType = movieType;
-        clog.log('更新黑名单演员信息', existing);
-    } else {
-        const created: BlacklistItem = {
-            starId,
-            name,
-            allName: allName || [name],
-            createTime: utils.getNowStr(),
-            role,
-            movieType,
-            url
-        };
-        list.push(created);
-        clog.log('增加黑名单演员信息', created);
-    }
-    await sm.forage.setItem(sm.blacklist_key, list);
-    storageRevision.increment();
+    // 黑名单列表的增删改必须串行：否则跨标签页/并行写会互相覆盖（doc/81 P2-4）
+    await withExclusiveLock('jhs:blacklist-write', async () => {
+        const list = await getBlacklist(sm);
+        const existing = list.find((entry) => entry.starId === starId);
+        if (existing) {
+            // 只覆盖调用方明确提供的字段：未提供时保留原值，不能写成 undefined（doc/81 P2-3）
+            if (url !== undefined) existing.url = url;
+            existing.role = role;
+            if (movieType !== undefined) existing.movieType = movieType;
+            clog.log('更新黑名单演员信息', existing);
+        } else {
+            const created: BlacklistItem = {
+                starId,
+                name,
+                allName: allName || [name],
+                createTime: utils.getNowStr(),
+                role,
+                movieType,
+                url
+            };
+            list.push(created);
+            clog.log('增加黑名单演员信息', created);
+        }
+        await sm.forage.setItem(sm.blacklist_key, list);
+        storageRevision.increment();
+    });
 }
 
 /**
@@ -83,27 +88,31 @@ export async function updateBlacklistItem(sm: StorageManager, item: BlacklistIte
     if (!item || !item.starId) {
         throw new Error('参数不全');
     }
-    const list = await getBlacklist(sm);
-    const existing = list.find((entry) => entry.starId === item.starId);
-    if (!existing) {
-        throw new Error(`未找到黑名单演员信息:${item.name} ${item.starId}`);
-    }
-    if (item.checkTime) {
-        existing.checkTime = item.checkTime;
-    }
-    if (item.lastPublishTime) {
-        existing.lastPublishTime = item.lastPublishTime;
-    }
-    await sm.forage.setItem(sm.blacklist_key, list);
-    storageRevision.increment();
+    await withExclusiveLock('jhs:blacklist-write', async () => {
+        const list = await getBlacklist(sm);
+        const existing = list.find((entry) => entry.starId === item.starId);
+        if (!existing) {
+            throw new Error(`未找到黑名单演员信息:${item.name} ${item.starId}`);
+        }
+        if (item.checkTime) {
+            existing.checkTime = item.checkTime;
+        }
+        if (item.lastPublishTime) {
+            existing.lastPublishTime = item.lastPublishTime;
+        }
+        await sm.forage.setItem(sm.blacklist_key, list);
+        storageRevision.increment();
+    });
 }
 
 /** 按 starId 删除黑名单演员。 @param starId 演员 starId */
 export async function deleteBlacklistItem(sm: StorageManager, starId: string): Promise<void> {
-    const list = await getBlacklist(sm);
-    const filtered = list.filter((entry) => entry.starId !== starId);
-    if (list.length !== filtered.length) {
-        await sm.forage.setItem(sm.blacklist_key, filtered);
-        storageRevision.increment();
-    }
+    await withExclusiveLock('jhs:blacklist-write', async () => {
+        const list = await getBlacklist(sm);
+        const filtered = list.filter((entry) => entry.starId !== starId);
+        if (list.length !== filtered.length) {
+            await sm.forage.setItem(sm.blacklist_key, filtered);
+            storageRevision.increment();
+        }
+    });
 }

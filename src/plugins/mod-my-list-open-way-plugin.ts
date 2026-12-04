@@ -70,8 +70,8 @@ export class ModMyListOpenWayPlugin extends BasePlugin {
         const isListsPage = last === 'lists';
         const page = Number(new URLSearchParams(location.search).get('page')) || 1;
 
-        // 第一项是"所有清单"入口，仅在首页隐藏
-        if (isListsPage && page < 2) {
+        // 第一项是"所有清单"入口，仅在首页隐藏（空列表必须守卫，doc/81 G12）
+        if (isListsPage && page < 2 && lis.length > 0) {
             (lis[0] as HTMLElement).style.display = 'none';
         }
 
@@ -82,7 +82,8 @@ export class ModMyListOpenWayPlugin extends BasePlugin {
 
             if (isListsPage) {
                 const id = new URL(a.href).searchParams.get('id');
-                a.href = `/lists/${id}`;
+                // 缺 id 时不能拼出 /lists/null 死链（doc/81 G12）
+                if (id) a.href = `/lists/${encodeURIComponent(id)}`;
             }
         }
     }

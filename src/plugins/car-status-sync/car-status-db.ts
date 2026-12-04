@@ -112,14 +112,18 @@ export async function deleteLocalCars(carNums: string[]): Promise<void> {
     if (!carNums || carNums.length === 0) return;
     const db = await openLocalDB();
     try {
-        await new Promise<void>((resolve) => {
+        await new Promise<void>((resolve, reject) => {
             const tx = db.transaction(MISSAV_DB_STORE, 'readwrite');
             const store = tx.objectStore(MISSAV_DB_STORE);
             for (const cn of carNums) {
-                store.delete(cn);
+                // 主键统一为大写（upsert 走 normalizeLocalRecord）；删除必须同口径，
+                // 否则小写番号永远删不掉且已标记修订号、不再重试（doc/81 P1-16）。
+                const key = normalizeCarNum(cn, 'upper');
+                if (key) store.delete(key);
             }
             tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
+            // 删除事务失败必须上抛：否则消费侧会推进修订号、失败记录永不重试（复检 r2 P2）
+            tx.onerror = () => reject(tx.error ?? new Error('删除本地番号记录失败'));
         });
     } finally {
         db.close();

@@ -84,6 +84,10 @@ export class MissavStatusTagPlugin extends BasePlugin {
     private consumeQueue = new KeyedQueue();
     /** 统一生命周期管理（广播订阅、详情收藏按钮观察、页面监听清理）。 */
     private supervisor = new TaskSupervisor();
+    /** 卡片新增观察器（destroy 时断开；复检 r2 P2）。 */
+    private cardObserver: MutationObserver | null = null;
+    /** 卡片处理防抖定时器（destroy 时清理）。 */
+    private cardDebounceTimer: ReturnType<typeof setTimeout> | null = null;
     /** 当前页面实例已应用的最高车辆状态修订号。 */
     private lastAppliedRevision = -1;
     private lastAppliedKind: CarStatusSyncKind | null = null;
@@ -99,6 +103,12 @@ export class MissavStatusTagPlugin extends BasePlugin {
     }
 
     destroy(): void {
+        this.cardObserver?.disconnect();
+        this.cardObserver = null;
+        if (this.cardDebounceTimer) {
+            clearTimeout(this.cardDebounceTimer);
+            this.cardDebounceTimer = null;
+        }
         this.supervisor.abort();
     }
 
@@ -447,7 +457,8 @@ export class MissavStatusTagPlugin extends BasePlugin {
             savedSet = queriedSaved;
         }
 
-        const badgeRes = map.size > 0 ? renderBadges(container, map) : { total: 0, matched: 0 };
+        // 即使 map 为空也执行渲染：跨站删除后需要移除残留徽标（doc/81 P1-15）。
+        const badgeRes = renderBadges(container, map);
         const metaRes = renderCardMeta(container, vltMap, savedSet);
 
         if (badgeRes.total > 0 || metaRes.updated > 0) {
@@ -540,7 +551,7 @@ export class MissavStatusTagPlugin extends BasePlugin {
         // 立即尝试一次：DOM 已就绪时零延迟渲染；未就绪由内部 500ms 重试链接管
         tryProcess();
 
-        let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+        this.cardObserver?.disconnect();
         const observer = new MutationObserver((mutations: MutationRecord[]) => {
             let hasNewThumbnails = false;
             for (const mutation of mutations) {
@@ -568,11 +579,15 @@ export class MissavStatusTagPlugin extends BasePlugin {
                 if (hasNewThumbnails) break;
             }
             if (hasNewThumbnails) {
-                if (debounceTimer) clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(() => this.processAll(), 300);
+                if (this.cardDebounceTimer) clearTimeout(this.cardDebounceTimer);
+                this.cardDebounceTimer = setTimeout(() => {
+                    this.cardDebounceTimer = null;
+                    this.processAll();
+                }, 300);
             }
         });
 
+        this.cardObserver = observer;
         observer.observe(document.body, {
             childList: true,
             subtree: true,
@@ -607,7 +622,7 @@ export class MissavStatusTagPlugin extends BasePlugin {
             }
             if (!this.shouldApply(revision, 'delta')) return;
             // 意图日志：记录「已接收但未完成消费」，崩溃后下次加载可恢复（doc/195）
-            writeIntent(revision, 'delta');
+            await writeIntent(revision, 'delta');
             let rollback: (() => Promise<void>) | undefined;
             const result = await withSyncRevision(
                 revision,
@@ -641,6 +656,8 @@ export class MissavStatusTagPlugin extends BasePlugin {
             }
             this.markApplied(revision, 'delta');
             clearIntent(revision);
+            // 增量只是改库：立即按新库重渲染，删除徽标/新增标签无需等下次页面刷新。
+            await this.processAll();
         } catch (err: unknown) {
             logErr('增量消费失败', err instanceof Error ? err.message : String(err));
         }
@@ -680,7 +697,7 @@ export class MissavStatusTagPlugin extends BasePlugin {
             }
             if (!this.shouldApply(revision, 'full')) return;
             // 意图日志：记录「已接收但未完成消费」（doc/195）
-            writeIntent(revision, 'full');
+            await writeIntent(revision, 'full');
             logInfo('全量消费开始', `count=${data.count} hwm=${data.hwm} revision=${revision}`);
             const store = await gunzipFromBase64<unknown>(data.data);
             if (!store) {

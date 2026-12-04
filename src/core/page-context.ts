@@ -37,9 +37,21 @@ export interface PageContextResult {
     pageType: PageType;
     /** 是否为详情页（/v/xxx） */
     isDetailPage: boolean;
-    /** 是否为列表页（.movie-list 存在或 advanced_search） */
+    /**
+     * 是否为列表页（.movie-list 存在或历史路由）。
+     *
+     * 注意：此处匹配的是站点旧高级检索路由（已 404，doc/69），保留仅为兼容历史
+     * 书签；没有并入站点现行路由——现行页既承载 FC2 结果页也承载增强榜单
+     * （handleTop/handlePlayback），统一归为 list 会让增强榜单页误入列表插件
+     * 执行面。FC2 结果页自带影片列表容器，已自然归入列表页。
+     */
     isListPage: boolean;
-    /** 是否为 FC2 页面（advanced_search?type=3 或 type=100） */
+    /**
+     * 是否为 FC2 页面（旧高级检索路由的 type=3 / type=100 变体）。
+     *
+     * 同上：站点现行 FC2 结果页由影片列表容器归入列表页，不在此判定；
+     * 该布尔值当前无功能消费方，保留字段以维持启动挂载契约。
+     */
     isFc2Page: boolean;
     /**
      * 是否为 JavDB 首页（pathname 为 `/`）。

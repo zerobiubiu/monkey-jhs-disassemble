@@ -119,6 +119,8 @@ export async function addFavoriteActressList(sm: StorageManager, inputs: Favorit
     }
     if (count > 0) {
         await sm.forage.setItem(sm.favorite_actresses_key, list);
+        // 回写本地缓存：否则同页后续读仍拿旧快照，读改写会丢失/复活记录（doc/81 P1-03）
+        sm.cacheFavoriteActressList = list;
         storageRevision.increment();
     } else {
         clog.log('信息已记录, 无需要进行同步收藏的演员');
@@ -199,6 +201,7 @@ export async function updateFavoriteActress(sm: StorageManager, item: FavoriteAc
     }
     existing.updateDate = utils.getNowStr();
     await sm.forage.setItem(sm.favorite_actresses_key, list);
+    sm.cacheFavoriteActressList = list;
     storageRevision.increment();
 }
 
@@ -222,5 +225,8 @@ export async function removeNewVideoList(sm: StorageManager, carNums: string[]):
     });
     if (changed) {
         await sm.forage.setItem(sm.favorite_actresses_key, updated);
+        sm.cacheFavoriteActressList = updated;
+        // 新作品列表变更同样属于数据写入：递增修订号让其他标签页失效缓存
+        storageRevision.increment();
     }
 }

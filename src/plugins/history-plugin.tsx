@@ -329,8 +329,17 @@ export class HistoryPlugin extends BasePlugin {
     async handleClickDetail(event: Event, carInfo: CarRecord): Promise<void> {
         if (isJavdbSite) {
             if (carInfo.carNum.includes('FC2-')) {
-                const movieId = this.parseMovieId(carInfo.url!);
-                this.getBean('Fc2Plugin')?.openFc2Dialog(movieId, carInfo.carNum, carInfo.url!);
+                // 历史记录可能缺 url：不能解引用 undefined 崩溃（复检 r2 P2）
+                if (!carInfo.url) {
+                    window.open(
+                        '/search?q=' + encodeURIComponent(carInfo.carNum),
+                        '_blank',
+                        'noopener,noreferrer'
+                    );
+                    return;
+                }
+                const movieId = this.parseMovieId(carInfo.url);
+                this.getBean('Fc2Plugin')?.openFc2Dialog(movieId, carInfo.carNum, carInfo.url);
             } else {
                 if (!carInfo.url) {
                     window.open('/search?q=' + encodeURIComponent(carInfo.carNum), '_blank', 'noopener,noreferrer');
@@ -380,7 +389,6 @@ export class HistoryPlugin extends BasePlugin {
                 text: WATCHED_TEXT
             }
         ];
-        console.log(statusOptions);
         layer.open({
             type: 1,
             title: `编辑记录: ${carNum}`,
@@ -422,9 +430,16 @@ export class HistoryPlugin extends BasePlugin {
                     url: url,
                     remark: remark
                 };
-                await storageManager.updateCarInfo(updated);
-                this.tableObj.setData();
-                layer.close(index);
+                try {
+                    await storageManager.updateCarInfo(updated);
+                    this.tableObj.setData();
+                    layer.close(index);
+                } catch (error: unknown) {
+                    // 写入失败必须提示并保留弹窗，不能静默失败（复检 r2 P2）
+                    const message = error instanceof Error ? error.message : String(error);
+                    clog.error('更新记录失败', error);
+                    show.error('更新失败: ' + message);
+                }
             }
         });
     }

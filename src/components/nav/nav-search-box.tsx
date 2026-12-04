@@ -37,8 +37,8 @@ export function NavSearchBox() {
                         borderRadius: '4px',
                         backgroundColor: '#333',
                         color: '#eee',
-                        fontSize: '14px',
-                        outline: 'none'
+                        fontSize: '14px'
+                        // 不写 outline:none：保留全局 :focus-visible 焦点环（复检 r3 P2）
                     }}
                 >
                     <option value="all">影片</option>
@@ -60,12 +60,12 @@ export function NavSearchBox() {
                         flexGrow: '1',
                         fontSize: '14px',
                         backgroundColor: '#333',
-                        color: '#eee',
-                        outline: 'none'
+                        color: '#eee'
+                        // 不写 outline:none：保留全局 :focus-visible 焦点环（键盘焦点可见，doc/81 G12）
                     }}
                 />
                 <a
-                    href="/advanced_search?noFold=1"
+                    href="/search_advanced?noFold=1"
                     title="進階檢索"
                     style={{
                         padding: '6px 12px',

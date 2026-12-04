@@ -366,13 +366,35 @@ export class PageSortPlugin extends BasePlugin {
             }
 
             if (sortMethod === null) {
-                // 恢复原始顺序（无需查配置表）
-                currentItems.sort((a: HTMLElement, b: HTMLElement) => {
-                    const ai = parseInt(a.getAttribute('data-original-index') || '0') || 0;
-                    const bi = parseInt(b.getAttribute('data-original-index') || '0') || 0;
+                // 恢复原始顺序（无需查配置表）。
+                // 瀑布流新加载的卡片没有 data-original-index（jhs 的 sortItems 在
+                // jhs_sortMethod 键缺失时提前 return）：不能按缺省 0 参与排序，
+                // 否则整页新卡会跳到列表最前（doc/81 P1-18）。新卡保持 DOM 顺序
+                // 追加在已标记项之后，并补打递增索引供后续恢复稳定。
+                const marked: HTMLElement[] = [];
+                const unmarked: HTMLElement[] = [];
+                for (const item of currentItems) {
+                    if (item.hasAttribute('data-original-index')) marked.push(item);
+                    else unmarked.push(item);
+                }
+                marked.sort((a: HTMLElement, b: HTMLElement) => {
+                    const ai = parseInt(a.getAttribute('data-original-index') || '0', 10) || 0;
+                    const bi = parseInt(b.getAttribute('data-original-index') || '0', 10) || 0;
                     return ai - bi;
                 });
-                this.$container.append(currentItems);
+                let nextIndex =
+                    marked.length > 0
+                        ? Math.max(
+                              ...marked.map(
+                                  (el) =>
+                                      parseInt(el.getAttribute('data-original-index') || '0', 10) || 0
+                              )
+                          ) + 1
+                        : 0;
+                for (const item of unmarked) {
+                    item.setAttribute('data-original-index', String(nextIndex++));
+                }
+                this.$container.append([...marked, ...unmarked]);
                 console.log(`${LOG} 已恢复原始顺序`);
             } else {
                 // 从配置表查找对应的排序函数

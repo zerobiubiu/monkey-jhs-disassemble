@@ -59,6 +59,8 @@ export function normalizeCarNum(raw: string | null | undefined, policy: CarNumNo
  * @returns 比较用键
  */
 export function carNumKey(carNum: string, caseInsensitive: boolean): string {
+    // 既有契约：空白差异视为不同番号（测试锁定），此处不做 trim。
+    // 调用方不得单方面对入参 trim，否则键空间不对称（doc/81 P2-5 的实际修法在清除已读路径）。
     return caseInsensitive ? carNum.toLowerCase() : carNum;
 }
 

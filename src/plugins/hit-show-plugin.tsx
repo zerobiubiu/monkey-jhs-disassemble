@@ -1,7 +1,7 @@
 /**
  * 热播插件 HitShowPlugin —— 对应原脚本 archetype/jhs.user.js L4328-4465。
  *
- * 在 JavDb "播放排行"入口拦截跳转，改写 advanced_search?handlePlayback=1 页面为
+ * 在 JavDb "播放排行"入口拦截跳转，改写 search_advanced?handlePlayback=1 页面为
  * "热播"榜单：渲染日/周/月榜切换工具栏，拉取播放排行数据（fetchPlaybackRanking，
  * 最多重试 3 次）生成影片列表，并为每个可见影片拉取评分（fetchMovieDetail）渲染
  * 星级与评价人数；评分结果按影片 ID 缓存到独立持久数据存储（jhs_score_info）。
@@ -51,7 +51,7 @@ export class HitShowPlugin extends BasePlugin {
         $('a[href*="rankings/playback"]').on('click', (event: Event) => {
             event.preventDefault();
             event.stopPropagation();
-            window.location.href = '/advanced_search?handlePlayback=1&period=daily';
+            window.location.href = '/search_advanced?handlePlayback=1&period=daily';
         });
         this.handlePlayback().then();
     }

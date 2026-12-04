@@ -230,15 +230,22 @@ export class MagnetHubPlugin extends BasePlugin {
             );
             $container.append($result);
         });
-        $container.on('click', '.copy-btn', function (this: HTMLElement) {
+        // 每次渲染都会重新挂委托：先解绑再绑定，避免 N 次渲染后一次点击复制 N 次（doc/81 G11 P2）
+        $container.off('click.jhsMagnetCopy').on('click.jhsMagnetCopy', '.copy-btn', function (this: HTMLElement) {
             const $btn = $(this);
             const magnet = $btn.data('magnet');
             const showCopied = () => {
-                const originalText = $btn.text();
+                // 原始文案只记录一次：重复点击不能把「已复制」当成原始文案（doc/81 G11 P2）
+                const originalText: string = $btn.data('originalLabel') ?? String($btn.text());
+                $btn.data('originalLabel', originalText);
+                const prevTimer = $btn.data('copyTimer') as number | undefined;
+                if (prevTimer) window.clearTimeout(prevTimer);
                 $btn.addClass('copied').text('已复制');
-                setTimeout(() => {
+                const timer = window.setTimeout(() => {
                     $btn.removeClass('copied').text(originalText);
+                    $btn.removeData('copyTimer');
                 }, 2000);
+                $btn.data('copyTimer', timer);
             };
             if (navigator.clipboard) {
                 navigator.clipboard.writeText(magnet).then(showCopied).catch(() => {

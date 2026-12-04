@@ -192,6 +192,8 @@ export async function loadForm(plugin: SettingPlugin): Promise<void> {
 
 /** 保存设置表单到 storageManager 并刷新页面/相关插件。对应原 L10132-10207。 */
 export async function saveForm(plugin: SettingPlugin): Promise<void> {
+    // 等待表单完成既有值填充，避免「打开弹层立即保存」用空值覆盖全部设置
+    await plugin.formReady;
     const settings = await storageManager.getSetting();
     settings.videoQuality = $('#videoQuality').val();
     settings.reviewCount = $('#reviewCount').val();
@@ -224,6 +226,8 @@ export async function saveForm(plugin: SettingPlugin): Promise<void> {
     delete settings.webDavUrl;
     delete settings.webDavUsername;
     delete settings.webDavPassword;
+    // 旧版明文备份口令：已迁移到 GM 私有存储，必须从 settings 中移除（避免随备份外发）
+    delete settings.backupPassword;
     // 自动备份配置（随备份文件保存）
     settings.autoBackupConfig = {
         enabled: $('#enableAutoBackup').is(':checked'),

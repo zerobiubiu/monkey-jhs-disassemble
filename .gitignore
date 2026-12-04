@@ -57,4 +57,8 @@ docs/troubleshooting/gitnexus-fts.md
 
 # Pi 项目级 MCP 配置（机器绑定绝对路径，不入库）
 .pi/mcp.json
+
+# ZCode / Claude Code 项目级 MCP 配置（AOCI-CODE；机器绑定绝对路径，不入库）
+.mcp.json
+
 .markindex/

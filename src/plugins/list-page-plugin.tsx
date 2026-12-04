@@ -76,6 +76,8 @@ export class ListPagePlugin extends BasePlugin {
 
     /** 统一生命周期管理：MutationObserver 等资源由此 supervisor 管控。 */
     private supervisor = new TaskSupervisor();
+    /** 跨标签页刷新通道（destroy 时关闭，避免销毁后仍接收消息）。 */
+    private refreshChannel: BroadcastChannel | null = null;
     private weeklyRecommend = new WeeklyRecommendController(
         () => { void this.refreshRecommendationItems(); },
         () => this.getBean('OtherSitePlugin')
@@ -96,6 +98,8 @@ export class ListPagePlugin extends BasePlugin {
     /** 销毁插件，清理 supervisor 管理的所有资源（MutationObserver 等）。 */
     destroy(): void {
         $(document).off('.jhsListCard');
+        this.refreshChannel?.close();
+        this.refreshChannel = null;
         this.weeklyRecommend.destroy();
         _destroyBatchToolbar();
         this.supervisor.abort();
@@ -120,7 +124,9 @@ export class ListPagePlugin extends BasePlugin {
     async handle(): Promise<void> {
         this.weeklyRecommend.init();
         this.cache = readPersistentMap<string>('translate', 'jhs_translate');
-        new BroadcastChannel('channel-refresh').addEventListener(
+        // 持久化通道引用：匿名创建后无法关闭，destroy 前会一直接收跨标签消息（doc/81 P2-1）
+        this.refreshChannel = new BroadcastChannel('channel-refresh');
+        this.refreshChannel.addEventListener(
             'message',
             async (event: MessageEvent) => {
                 const msgType = event.data.type;
@@ -187,7 +193,7 @@ export class ListPagePlugin extends BasePlugin {
      * @returns Promise<void>；无显式抛出
      */
     async sortItems(): Promise<void> {
-        if (currentHref.includes('handle') || currentHref.includes('advanced_search')) {
+        if (currentHref.includes('handle') || currentHref.includes('search_advanced')) {
             return;
         }
         if (isSearchOrUserPage) {

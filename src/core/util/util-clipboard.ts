@@ -12,5 +12,9 @@ export function copyToClipboard(label: string, text: string): void {
     navigator.clipboard
         .writeText(text)
         .then(() => show.info(`${label}已复制到剪切板, ${text}`))
-        .catch((err) => clog.error('复制失败: ', err));
+        .catch((err) => {
+            clog.error('复制失败: ', err);
+            // 失败必须给用户可见反馈，否则表现为「假已复制」（doc/81 P2-2）
+            show.error('复制失败: ' + (err instanceof Error ? err.message : String(err)));
+        });
 }

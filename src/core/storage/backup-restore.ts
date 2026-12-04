@@ -44,7 +44,11 @@ export async function restoreBackupEntries(
             try {
                 if (existed.has(key)) await store.setItem(key, previous.get(key));
                 else await store.removeItem(key);
-                if (!backupValuesEqual(await store.getItem(key), existed.has(key) ? previous.get(key) : null)) {
+                // 「恢复前不存在」的期望值是 null，但后端回读可能返回 undefined：
+                // 统一归一为 null 再比较，避免误报回滚失败（doc/81 P2-11）
+                const expected = existed.has(key) ? (previous.get(key) ?? null) : null;
+                const actual = (await store.getItem(key)) ?? null;
+                if (!backupValuesEqual(actual, expected)) {
                     failed.push(key);
                 }
             } catch {

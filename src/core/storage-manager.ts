@@ -296,7 +296,8 @@ export class StorageManager {
             return setting;
         }
         const val = setting[key];
-        if (val) {
+        // 显式保存的假值（false / 0 / 空串）必须能读回：用 nullish 判定而非真值判定
+        if (val !== undefined && val !== null) {
             if (val === 'true' || val === 'false') {
                 return val.toLowerCase() === 'true';
             } else if (typeof val != 'string' || val.trim() === '' || isNaN(Number(val))) {
@@ -334,10 +335,13 @@ export class StorageManager {
             show.error('key 不能为空');
             return;
         }
-        const setting = await this.getSetting();
-        setting[key] = value;
-        await this.saveSetting(setting);
-        window.clean_cacheSettingObj();
+        // 整份设置的无锁读改写会在并发保存时互相覆盖（doc/81 P2-2）
+        await withExclusiveLock('jhs:setting-write', async () => {
+            const setting = await this.getSetting();
+            setting[key] = value;
+            await this.saveSetting(setting);
+            window.clean_cacheSettingObj();
+        });
     }
 
     // ===== 导入/导出 =====

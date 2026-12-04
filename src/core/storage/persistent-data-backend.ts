@@ -59,8 +59,15 @@ export class IndexedDbBackend implements PersistentDataBackend {
                 db.onversionchange = () => db.close();
                 resolve(db);
             };
-            request.onerror = () => reject(request.error ?? new Error('打开持久数据数据库失败'));
-            request.onblocked = () => reject(new Error('持久数据数据库升级被其他标签页阻塞'));
+            // 打开失败不能永久缓存失败的 Promise：阻塞解除后需要能够重试（doc/81 P2-6）
+            request.onerror = () => {
+                this.dbPromise = null;
+                reject(request.error ?? new Error('打开持久数据数据库失败'));
+            };
+            request.onblocked = () => {
+                this.dbPromise = null;
+                reject(new Error('持久数据数据库升级被其他标签页阻塞'));
+            };
         });
         return this.dbPromise;
     }

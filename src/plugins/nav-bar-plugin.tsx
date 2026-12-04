@@ -57,7 +57,8 @@ export class NavBarPlugin extends BasePlugin {
         this.hookOldSearch();
         this.toggleOtherNavItem();
         $(window).resize(this.toggleOtherNavItem);
-        if (window.location.href.includes('/search')) {
+        // 精确匹配站点检索结果页；`includes('/search')` 会误把 /search_advanced 也算进来
+        if (window.location.pathname === '/search') {
             const params = new URLSearchParams(window.location.search);
             const keyword: string | null = params.get('q');
             const searchType: string | null = params.get('f');
@@ -124,7 +125,7 @@ export class NavBarPlugin extends BasePlugin {
             const keyword = String($('#search-keyword').val() ?? '');
             const searchType = String($('#search-type option:selected').val() ?? '');
             if (keyword !== '') {
-                if (window.location.href.includes('/search')) {
+                if (window.location.pathname === '/search') {
                     window.location.href = '/search?q=' + encodeURIComponent(keyword) + '&f=' + encodeURIComponent(searchType);
                 } else {
                     window.open('/search?q=' + encodeURIComponent(keyword) + '&f=' + encodeURIComponent(searchType), '_blank', 'noopener,noreferrer');

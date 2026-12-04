@@ -22,6 +22,12 @@ export interface JournalEntry {
     base: string;
     /** 总 move 数。 */
     totalMoves: number;
+    /**
+     * 计划身份签名（base + moves 全量摘要，doc/81 P1-12）。
+     * 续传时必须与当前重新生成的计划一致，否则 nextIndex 会套在错误计划上。
+     * 旧日志无此字段（undefined）时按历史行为放行。
+     */
+    planSignature?: string;
     /** 下一个待执行下标。 */
     nextIndex: number;
     /** 已完成数。 */

@@ -37,8 +37,11 @@ import { saveForm } from './setting-form-load';
 /** 绑定设置弹层内各按钮/输入的点击/输入事件。对应原 L10066-10131。 */
 export function bindClick(plugin: SettingPlugin): void {
     $('.side-menu-item').on('click', function (this: HTMLElement) {
-        $('.side-menu-item').removeClass('active');
-        $(this).addClass('active');
+        // 同步 ARIA 选中态与 roving tabindex：只切 class 会让读屏/键盘状态过期
+        $('.side-menu-item')
+            .removeClass('active')
+            .attr({ 'aria-selected': 'false', tabindex: '-1' });
+        $(this).addClass('active').attr({ 'aria-selected': 'true', tabindex: '0' });
         $('.content-panel').hide();
         const panelName = $(this).data('panel');
         $('#' + panelName).show();

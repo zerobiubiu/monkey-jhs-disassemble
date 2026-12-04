@@ -177,6 +177,14 @@ export class MissavAutoPagePlugin extends BasePlugin {
         this.isLoadingAll = true;
         this.updateLoadAllBtn('加载中...', true);
         try {
+            // ① 在途自动加载未结束时先等它落地，避免 canLoad=false 导致空转后误报完成（doc/81 P1-19 同步）。
+            const waitStart = Date.now();
+            while (this.pagination.isLoading && Date.now() - waitStart < 15000) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            // ② 失败后的「点击重试」必须先把相位从 error 复位，否则 fetchNextPage
+            // 的 canLoad 守卫会让本次循环空转、按钮永远停在失败态（doc/81 P1-17）。
+            if (this.pagination.phase === 'error') this.pagination.retry();
             while (this.pagination.hasMore && this.nextUrl) {
                 const before = this.loadedCarNums.size;
                 await fetchNextPage(this);

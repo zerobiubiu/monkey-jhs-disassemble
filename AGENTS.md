@@ -23,7 +23,7 @@
 monkey-jhs-disassemble/
 ├── src/                    # 源码（tsconfig include）
 │   ├── main.tsx            # 入口：启动序列 + 按站点注册常驻与可选插件
-│   ├── core/               # 核心模块（含 domain/、storage/（含 backup-restore）、feature-flags、util/、sync/）
+│   ├── core/               # 核心模块（含 domain/、storage/（含 backup-restore）、auth/、feature-flags、util/、sync/）
 │   ├── plugins/            # 插件模块（list-page/batch-lists/ 含可恢复批量清单操作；list-page/ 含推荐浮层与筛选；site-tag-filter/ 含站点原生卡片标签筛选；other-site/ 含预加载与同番号定位）
 │   ├── components/         # React 函数组件（jsxToString 转 HTML 字符串，按插件域分子目录；list-page/ 含推荐入口与浮层）
 │   ├── constants/          # 站点与领域常量；top250.ts 统一增强榜单的承载路径和筛选地址
@@ -88,10 +88,10 @@ monkey-jhs-disassemble/
 
 ### 3.4 核心模块 `src/core/`
 
-共 **70 个文件**：顶层 26 + `domain/`（领域层共享内核）+ `storage/`（存储域拆分，含备份全量写入/回读/补偿）+ `sync/`（跨站同步共享设施）+ `util/`（核心工具集，含 site/）四个子目录 44。
+共 **71 个文件**：顶层 26 + `domain/`（领域层共享内核）+ `storage/`（存储域拆分，含备份全量写入/回读/补偿）+ `sync/`（跨站同步共享设施）+ `util/`（核心工具集，含 site/）+ `auth/`（移动端 API 登录共享入口）五个子目录 45。
 **完整清单（含职责）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删模块时同步更新该文件；`bun run check:docs` 校验 catalog 与实际注册和核心目录，不校验其他文档。
 
-### 3.5 组件 `src/components/`（142 个）
+### 3.5 组件 `src/components/`（143 个）
 
 所有组件都是 **React 函数组件**，返回 JSX，经 `jsxToString()` 转 HTML 字符串后
 供插件 `.append()` / `.html()` / `layer.open content` 消费。不使用 react-dom/server。

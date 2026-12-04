@@ -281,7 +281,7 @@ export class AutoPagePlugin extends BasePlugin {
             'handleTop=1',
             '/want_watch_videos',
             '/watched_videos',
-            '/advanced_search?type=100'
+            '/search_advanced?type=100'
         ].some((pattern) => currentHref.includes(pattern));
     }
 

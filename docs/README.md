@@ -93,6 +93,10 @@
 | [`76-filter-live-sync-and-status-list-linkage.md`](76-filter-live-sync-and-status-list-linkage.md) | 变更 | v1.53.1 | 筛选状态在内容更新时保活（零计数选中芯片保留）、状态栏刷新触发面补全（标签移除/`data-hide`/跨页 `car_list`）、预加载计数随他栏重算、`filterMovieList` 显隐改走交集裁决；`getCar` 去整表深拷贝、已读移出清单去 3 秒空等、自动收藏事件兜底与「想看/已看」基线重取 |
 | [`77-list-panel-pending-state.md`](77-list-panel-pending-state.md) | 变更 | v1.53.4 | 详情页清单面板加入/移除期间的中间态（保持操作前勾选态 + 勾选框降权 + 旋转小圈「处理中…」）与结束回执（已加入/已移除/未生效，短时显示且面板重建后保留） |
 | [`78-visit-history-mirror-refresh.md`](78-visit-history-mirror-refresh.md) | 变更 | v1.53.4 | 访问记录单条写入 + 后端回读（hover/pageshow）；容器走注册表 + 事件委托；结尾斜杠等价匹配，修复「访问过却无记录」 |
+| [`79-review-conflict-status-buttons.md`](79-review-conflict-status-buttons.md) | 变更 | v1.53.5 | 评价状态冲突弹窗改为直接点选状态：按钮显示状态本身 + 来源小标签 + 状态色条，移除对照行与「使用脚本记录/使用网站数据」文案；三路契约与同步行为不变 |
+| [`80-fc2-mobile-api-auth.md`](80-fc2-mobile-api-auth.md) | 变更 | v1.53.6 | FC2 弹窗「账号未登录」红色提示根因（移动端 API 与网页登录两套体系）与修复：有令牌时附带 Bearer、共享登录弹窗、弹窗内登录提示原地重试；热播评分不再红窗刷屏 |
+| [`81-uiux-implicit-bug-audit.md`](81-uiux-implicit-bug-audit.md) | 审计 | v1.53.6 快照 | 13 组全量深读（478 文件 / 68,310 行）：P1 25（去重 22）/ P2 172 / P3 423；含 P1 全表与代码复核、8 类系统性模式、7 个互不相交修复批次建议、13 组完整报告逐字附录 |
+| [`82-audit-fix-batch-1.md`](82-audit-fix-batch-1.md) | 变更 | v1.53.7 | 按 doc/81 修复第一批：22 条 P1 全部 + 行为类 P2/P3（路由迁移、生命周期、存储/修订号、结算/编辑、跨站/瀑布流、对比度/无障碍）；含 3 组独立回归复检与 2 个 P1 回归的修复记录；剩余 P2/P3 保留清单与后续验证建议 |
 
 ### 1.2 站点参考文档（固定名称，持续维护）
 
