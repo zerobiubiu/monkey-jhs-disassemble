@@ -130,3 +130,49 @@
 .fc2-movie-panel-info .panel-block {
     padding: 0 !important;
 }
+
+/* 移动端接口登录态提示（doc/80）：
+   替代原来的红色 toast + 重复错误块；白底卡片 + 单一主操作，说明两套账号体系。 */
+.fc2-auth-notice {
+    padding: 16px;
+    border: 1px solid var(--jhs-color-border);
+    border-radius: var(--jhs-radius-md);
+    background: var(--jhs-color-bg);
+    text-align: left;
+}
+
+.fc2-auth-notice__title {
+    margin: 0 0 8px;
+    font-size: var(--jhs-font-size-lg);
+    font-weight: 600;
+    color: var(--jhs-color-text);
+}
+
+.fc2-auth-notice__desc {
+    margin: 0 0 12px;
+    font-size: var(--jhs-font-size-sm);
+    line-height: 1.6;
+    color: var(--jhs-color-text-secondary);
+}
+
+.fc2-auth-notice__btn {
+    height: 34px;
+    padding: 6px 16px;
+    border: none;
+    border-radius: var(--jhs-radius-md);
+    background: #4a73b0; /* 白字 4.81，主色 #5d87c2 仅 3.68（复检 r3 P3） */
+    color: #fff;
+    font-size: var(--jhs-font-size-md);
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 150ms ease;
+}
+
+.fc2-auth-notice__btn:hover {
+    opacity: 0.9;
+}
+
+.fc2-auth-notice__btn:focus-visible {
+    outline: 2px solid var(--jhs-color-primary);
+    outline-offset: 2px;
+}
