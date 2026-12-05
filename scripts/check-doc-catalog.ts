@@ -4,9 +4,9 @@
  * 独立命令：`bun run check:docs`。不接入 build / lint / test。
  *
  * 校验四件事（任一不符即 FAIL）：
- * 1. `src/main.tsx` 注册的插件类名集合 == catalog §1 列出的插件集合（双向，且无重复）
+ * 1. 插件注册文件（bootstrap/plugins.ts）的插件类名集合 == catalog §1 列出的插件集合（双向，且无重复）
  * 2. catalog §1 的分组小计之和、头部总数、§1.3 flag 数 == 实际注册数
- * 3. catalog §1 声明的 JavDB/MissAV 站点拆分 == main.tsx 两个注册块的实际数量
+ * 3. catalog §1 声明的 JavDB/MissAV 站点拆分 == 注册文件两个注册块的实际数量
  * 4. catalog §2 列出的单文件数（`a.ts / b.ts` 逐个计数，`storage/`、`sync/`、`util/`
  *    汇总行按该子目录实际文件数计）== `src/kernel/` + `src/platform/` 下 .ts/.tsx 文件总数
  *
@@ -17,7 +17,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const CATALOG = "docs/plugin-catalog.md";
-const MAIN = "src/main.tsx";
 /** 插件注册所在文件（P2 组合根提纯后从 main.tsx 移至 bootstrap/plugins.ts）。 */
 const PLUGIN_REGISTRATION = "src/bootstrap/plugins.ts";
 
@@ -83,7 +82,6 @@ function catalogCoreFiles(catalog: string): number {
 }
 
 const catalog = readFileSync(CATALOG, "utf8");
-const main = readFileSync(MAIN, "utf8");
 const registration = readFileSync(PLUGIN_REGISTRATION, "utf8");
 
 const classes: string[] = [];

@@ -20,6 +20,8 @@
 - **技术债登记**：新增 `docs/architecture/tech-debt.md`（11 项，含位置/风险/缓解/移除条件）
 - **清理**：移除未使用的 `madge` 依赖；选择器基线按实测重建（总数仍 237，未抬高）
 
+- **文档整理**：索引按版本分段（12–84 分 5 段）、补替代/废弃关系表与 `decisions/README.md`；新增 `check-doc-links`（链接有效性 + 编号入索引 + 分类目录 README），修复 2 条坏链
+
 详见 [docs/84-architecture-refactor-unified-spec.md](docs/84-architecture-refactor-unified-spec.md) §7。
 
 ---

@@ -89,7 +89,7 @@ monkey-jhs-disassemble/
 
 > 二者原合居 `src/core/`（71 文件）；P1 按规范 3.3.5 拆分。`constants/` 与 `types/` 原地保留（已是纯数据/类型层）。
 
-**完整清单（含职责）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删模块时同步更新该文件；`bun run check:docs` 校验 catalog 与实际注册和共享基座文件数。
+**完整清单（含职责）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删模块时同步更新该文件；`bun run check:docs` 校验 catalog 与实际注册、共享基座文件数，以及文档链接与索引完整性。
 
 ### 3.5 组件 `src/components/`（143 个）
 
@@ -154,7 +154,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 - **结构门禁**：`bun run check:structure`（§10/§11 文件行数与目录扁平度棘轮）
 - **架构门禁**：`bun run check:arch`（R1–R8 + 跨域白名单双向校验 + 运行时环检测 + 引用深度；实现 `scripts/check-arch.ts` + `.dependency-cruiser.mjs`；负例矩阵 `tests/arch-gate-negative.test.ts`）
 - **别名一致性门禁**：`bun run check:alias`（`arch/path-aliases.ts` ↔ `tsconfig.app.json` 双向校验 + 目标目录存在性）
-- **文档一致性门禁**：`bun run check:docs`（`docs/plugin-catalog.md` ↔ 注册数、`src/kernel` + `src/platform` 文件数、catalog 内计数陈述）
+- **文档门禁**：`bun run check:docs`（① catalog ↔ 注册数、`src/kernel` + `src/platform` 文件数、计数陈述；② 文档相对链接有效、编号文档已入索引、分类目录有 README）
 - **站点选择器门禁**：`bun run check:selectors`（裸站点选择器棘轮，基线 `scripts/site-selector-baseline.json`）
 - **版本一致性门禁**：`bun run check:version`（`package.json` version 与 `vite.config.ts` `userscript.version` 漂移即 FAIL）
 - **真实恢复验收**：`bun run verify:restore:browser`（已有 Chrome/Chromium；可用 `JHS_TEST_BROWSER` 指定路径，独立临时配置，不接触用户浏览器数据，不自动安装工具）

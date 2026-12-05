@@ -162,7 +162,7 @@ bun run test             # 运行 Vitest 套件
 ### 文档
 
 开发文档见 [`docs/`](./docs/)（文档中心），索引、规范与要求见 [`docs/README.md`](./docs/README.md)。
-历史文档已按时间线合并为 11 份阶段文档；已执行文档不可回改（migration 原则）。
+文档体系：01–11 为上游 242 份档案的阶段文档；12–84 为逐次变更记录（编号不可重排，索引按版本分段）；架构现状与 ADR 分列 `docs/architecture/` 与 `docs/decisions/`。已执行文档不可回改。
 
 ## 📝 更新日志
 
