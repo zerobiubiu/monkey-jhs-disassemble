@@ -1,0 +1,15 @@
+{
+    "version": 1,
+    "framework": { "modules": [] },
+    "edges": [
+        {
+            "from": "orders",
+            "to": "lists",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "正例对照：跨域边已登记且命中契约入口。",
+            "expires": "无（合规现状）。",
+            "targets": ["src/plugins/lists/lists.contract.ts"]
+        }
+    ]
+}
