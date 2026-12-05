@@ -30,7 +30,7 @@
 | `10-list-management.md` | 阶段 | 清单功能深化（doc/200–217） | 清单序号合并、编号整理压实（期0–期2）、清单管理器、收藏双向同步、Git 备份通道 |
 | `11-missav-and-finale.md` | 阶段 | MissAV 专区与收尾（doc/218–242） | MissAV 专区功能（瀑布流/筛选/预览弹窗）、评价状态自动校验、CDN @require 反转、依赖升级 |
 
-### 1.2 变更文档（12–89，按版本分段）
+### 1.2 变更文档（12–90，按版本分段）
 
 #### 1.2.1 v1.46.3–v1.46.17（12–25）
 
@@ -146,13 +146,14 @@
 |------|------|-------------|----------|
 | [`86-shortcut-settings-panel.md`](86-shortcut-settings-panel.md) | 变更 | v2.1.0–2.7.1 | 新增可配置快捷键系统：平台层键位规范化 + 单一全局分发器、动作目录、设置「快捷键」管理页（录制改键/清除/恢复默认/冲突提示）；详情页收藏/已看/屏蔽/清单搜索/预告片、列表页翻页与回顶、批量选择栏请求列表/全选（Ctrl+A）/反选（Ctrl+I）/清空、选中后浮条收藏（Alt+Q）/已看/屏蔽（复用详情页键）、评分 1–5 星（Alt+1…Alt+5）与评价清单（Tab）、设置与日志开关；方向键翻页收敛到统一分发（KeyPageTurningPlugin 只保留动作实现）；管理页为顶部工具栏（摘要/筛选/全部默认）+ 四分组 + 评分矩阵与六态反馈；端到端 76 项（快捷键相关）通过 |
 
-#### 1.2.7 v2.6.0–2.7.3（87–89）
+#### 1.2.7 v2.6.0–2.7.4（87–90）
 
 | 文件 | 类型 | 阶段 / 编号 | 内容概览 |
 |------|------|-------------|----------|
 | [`87-settings-page-redesign.md`](87-settings-page-redesign.md) | 变更 | v2.6.0–2.6.3 | 按快捷键页标准统一设置页：196px 三组无 emoji 侧栏、卡片分区、左文右控表单行、`setting-content` 容器查询（≤560px 单列）、控件 34px；默认键收藏 `Alt+Q`、评分 `Alt+1…Alt+5`；新增结构测试 3 例与默认跟随单测 3 例（101 文件 / 1108 用例），端到端 8 页面 / 82 项（侧栏分组、无 emoji、卡片、单列/两列、无溢出） |
 | [`88-settings-icon-cache-cleanup.md`](88-settings-icon-cache-cleanup.md) | 变更 | v2.7.2 | 设置页可见 emoji 清理（按钮/缓存项/诊断/操作同步）、`SettingSection.icon` 字段删除、缓存卡 1px/6px 统一与 `.cache-grid` 窄容器单列；e2e 新增 4 项（89） |
 | [`89-performance-runtime-hotspots.md`](89-performance-runtime-hotspots.md) | 变更 | v2.7.3 | 真实站点全量性能取证后的四处治理：AutoPage 滚动改 rAF 合并 + IntersectionObserver（120 帧 119 次强制 rect → 0）、预加载失败不重试（20s → 2s）、缓存单条增量写与徽标 characterData 更新（追加记录 1075 → 795）、`getCarList` 深拷贝改数组浅拷贝（2 万条冷读 10.7 → 5.6ms、heap 59.1 → 25.5MB）；含已证伪假设与限制（清单详情页 O(n²) 未验证） |
+| [`90-batch-rating-nonblocking.md`](90-batch-rating-nonblocking.md) | 变更 | v2.7.4 | 批量已读/收藏改为本地优先：本地 car_list 写入后立即 toast，账本登记后台化，不再 await 跨标签页评价锁；op-sync 新增 `withOpSyncBatch` 批内合并落盘（账本写 40+ → 2 次），修复批内回读覆盖；实测 40 项收藏 toast 26ms；含持久化窗口与未改入口说明 |
 
 ### 1.3 架构与决策文档（固定名称 / 目录内编号，持续维护）
 

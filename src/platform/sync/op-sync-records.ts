@@ -157,9 +157,14 @@ function load(): OpSyncRecord[] {
     return cache;
 }
 
-/** 重新读取 GM 账本，避免另一标签页的登记、取消被旧缓存覆盖。 */
+/**
+ * 重新读取 GM 账本，避免另一标签页的登记、取消被旧缓存覆盖。
+ *
+ * 批量会话内直接复用内存缓存：此时调用方持有跨标签页账本锁，且本批尚未落盘，
+ * 重新读存储会把同批已改的记录丢掉。
+ */
 export function refreshOpSyncRecords(): OpSyncRecord[] {
-    cache = null;
+    if (batchDepth === 0) cache = null;
     return load();
 }
 
@@ -185,8 +190,30 @@ function isStrictRecord(value: unknown): value is OpSyncRecord {
         (value.retained === undefined || typeof value.retained === 'boolean');
 }
 
+/** 批量读改写会话内延迟落盘：循环里只改内存缓存，退出时统一写一次。 */
+let batchDepth = 0;
+
+/**
+ * 将多次账本读改写合并为一次落盘。
+ *
+ * 用于「批量登记待推送」这类一次改几十条的路径：逐条 `persist()` 会把整个账本
+ * 反复 `JSON.stringify` + `GM_setValue`（真实扩展还有 IPC/落盘成本），
+ * 并长时间占住 `withRatingStateLock`，让其它入口排队。
+ * 循环内语义与逐条写入一致（同一缓存、同一修订号规则），只是落盘次数从 N 降到 1。
+ */
+export function withOpSyncBatch<T>(task: () => T): T {
+    batchDepth++;
+    try {
+        return task();
+    } finally {
+        batchDepth--;
+        if (batchDepth === 0) persist();
+    }
+}
+
 /** 落盘（仅已成功/用户取消的记录可按最旧优先自动淘汰）。 */
 function persist(): void {
+    if (batchDepth > 0) return;
     const records = load();
     if (records.length > OP_SYNC_CAPACITY) {
         const overflow = records.length - OP_SYNC_CAPACITY;

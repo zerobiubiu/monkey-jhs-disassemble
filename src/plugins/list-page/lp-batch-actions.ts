@@ -5,7 +5,7 @@ import type { CarSaveInput } from '@platform/storage/car-list-ops';
 
 import { planFavoriteBatch, planFilterBatch, planUnwatchBatch, planWatchedBatch } from '@plugins/list-page/lp-batch-state';
 import type { BatchActionKind, BatchItemInfo, BatchPlan } from '@plugins/list-page/lp-batch-state';
-import { enqueueBatchPush } from '@plugins/list-page/lp-batch-sync';
+import { enqueueBatchPush, planBatchPush } from '@plugins/list-page/lp-batch-sync';
 import type { BatchPushKind } from '@plugins/list-page/lp-batch-sync';
 import type { OpSyncKind } from '@platform/sync/op-sync-records';
 
@@ -47,7 +47,18 @@ export async function executeBatchRating(
                 const info = infoByCarNum.get(carNum);
                 if (info) targets.push({ carNum: info.carNum, url: info.url });
             }
-            unwatchQueued = await enqueueIfServerSyncEnabled(targets, { kind: 'unwatch', score: 0 });
+            if (targets.length > 0 && await isServerSyncEnabled()) {
+                unwatchQueued = planBatchPush(
+                    targets.map((input) => ({ carNum: input.carNum, url: String(input.url ?? '') })),
+                    'unwatch',
+                    0
+                ).entries.length;
+                void enqueueIfServerSyncEnabled(targets, { kind: 'unwatch', score: 0 }).catch(
+                    (error: unknown) => {
+                        clog.error(`${BATCH_LOG} 后台同步登记失败`, error);
+                    }
+                );
+            }
         }
         reportResult('取消已读', changed, plan.skipped.length, 0, unwatchQueued);
     }
@@ -68,12 +79,31 @@ async function applyPlan(
     if (plan.inputs.length > 0) {
         await storageManager.saveCarList(plan.inputs);
     }
-    // 本地已写入成功 → 入队后台推送（节流串行、带重试，不等待网络）
+    // 本地已写入成功 → 立即返回并把站点推送交给后台队列。
+    // 这里绝不能 await 账本登记：withRatingStateLock 是跨标签页 Web Lock，
+    // 任一标签页在持锁期间被挂起/长任务阻塞时，await 会让批量按钮一直处于
+    // busy，表现为「调整已读/收藏被卡住」。
     let queued = 0;
-    if (push && plan.inputs.length > 0) {
-        queued = await enqueueIfServerSyncEnabled(plan.inputs, push);
+    if (push && plan.inputs.length > 0 && await isServerSyncEnabled()) {
+        queued = planBatchPush(
+            plan.inputs.map((input) => ({ carNum: input.carNum, url: String(input.url ?? '') })),
+            push.kind,
+            push.score
+        ).entries.length;
+        void enqueueIfServerSyncEnabled(plan.inputs, push).catch((error: unknown) => {
+            clog.error(`${BATCH_LOG} 后台同步登记失败`, error);
+        });
     }
     reportResult(label, plan.inputs.length, plan.skipped.length, plan.missing.length, queued);
+}
+
+/** 后台同步开关（读设置失败按开启处理，与详情页校验一致）。 */
+async function isServerSyncEnabled(): Promise<boolean> {
+    try {
+        return (await storageManager.getSetting('autoServerSync', YES)) !== NO;
+    } catch {
+        return true;
+    }
 }
 
 /**
@@ -87,13 +117,9 @@ async function enqueueIfServerSyncEnabled(
     inputs: CarSaveInput[],
     push: { kind: BatchPushKind; score: number; recordKind?: OpSyncKind }
 ): Promise<number> {
-    try {
-        if ((await storageManager.getSetting('autoServerSync', YES)) === NO) {
-            clog.log(`${BATCH_LOG} autoServerSync 已关闭，跳过 JavDB 推送`);
-            return 0;
-        }
-    } catch {
-        // 读设置失败按开启处理（与详情页校验的默认一致）
+    if (!(await isServerSyncEnabled())) {
+        clog.log(`${BATCH_LOG} autoServerSync 已关闭，跳过 JavDB 推送`);
+        return 0;
     }
     return enqueueBatchPush(
         inputs.map((input) => ({ carNum: input.carNum, url: String(input.url ?? '') })),
