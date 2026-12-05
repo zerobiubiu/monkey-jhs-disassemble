@@ -52,7 +52,7 @@ IndexedDB），跨标签页与跨站的收敛由 BroadcastChannel 与意图日�
 
 - 单文件用户脚本产物；7 个第三方库（jquery / layui-layer / tabulator / toastify / localforage /
   viewerjs / blueimp-md5）经 CDN `@require` 外置，不进包。
-- 站点结构是外部依赖：选择器集中在 `src/core/util/site/selectors.ts` 注册表，并有基线门禁
+- 站点结构是外部依赖：选择器集中在 `src/platform/site/selectors.ts` 注册表，并有基线门禁
   （`bun run check:selectors`）防止静默失配。
 - 无服务端：容量与生命周期受浏览器存储限制；读取失败按零值展示且不写回（宁可少一次动作，
   不丢历史）。

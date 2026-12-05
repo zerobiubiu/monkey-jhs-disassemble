@@ -2,10 +2,10 @@
 
 > **文档类型**：📄 参考说明（当前状态文档）
 > **文档状态**：📄 参考
-> **说明**：本文件是 `AGENTS.md` §3.3/§3.4 的目录数据落点——全部插件清单与 `src/core/` 模块清单。
+> **说明**：本文件是 `AGENTS.md` §3.3/§3.4 的目录数据落点——全部插件清单与共享基座（`src/kernel/` + `src/platform/`）模块清单。
 > 架构关系与规则见 [`AGENTS.md`](../AGENTS.md)；文档索引、规范与要求见 [`README.md`](README.md)。
-> **新增/删除插件、核心模块或存储域文件时，必须同步更新本文件与 `AGENTS.md` 的插件/模块计数；`bun run check:docs` 会校验插件集合、插件计数、站点拆分（JavDB/MissAV）与 `src/core/` 文件数，不符即 FAIL。**
-> 本文件是可机器校验的**当前状态文档**：§1 插件表必须与 `src/main.tsx` 的 `manager.register(...)` 一一对应；§2 核心模块表必须覆盖 `src/core/` 全部 `.ts`/`.tsx`（`storage/`、`sync/`、`util/` 三个子目录允许用汇总行，行内数量须与目录实际文件数一致）。
+> **新增/删除插件、核心模块或存储域文件时，必须同步更新本文件与 `AGENTS.md` 的插件/模块计数；`bun run check:docs` 会校验插件集合、插件计数、站点拆分（JavDB/MissAV）与共享基座（kernel + platform）文件数，不符即 FAIL。**
+> 本文件是可机器校验的**当前状态文档**：§1 插件表必须与 `src/main.tsx` 的 `manager.register(...)` 一一对应；§2 模块表必须覆盖 `src/kernel/` 与 `src/platform/` 全部 `.ts`/`.tsx`（子目录允许用汇总行，行内数量须与目录实际文件数一致）。
 
 ## 1. 插件清单
 
@@ -83,46 +83,39 @@
 | MissavStatusFilterPlugin | MissAV 多栏筛选栈（状态 / MissAV 原生收藏 / JavDB 归属清单）：复用共享三态引擎（左键包含/右键排除/各栏独立双击单选/栈空白区双击全清，三栏独立标记求交集）；Nord 暗色无背板 subgrid 透贴样式与窄屏自适应；cell 级显隐 + 一键同步收藏按钮 |
 | MissavVideoPreviewPlugin | MissAV 视频流 iframe 详情弹窗：捕获阶段拦截 + 修饰键保留原生新标签 + 放行状态徽标与卡片底部独立信息区 + 可嵌套弹窗 |
 
-## 2. 核心模块 `src/core/`
+## 2. 共享基座 `src/kernel/` + `src/platform/`
 
-共 **71 个文件**：顶层 26 + `domain/`（领域层共享内核）1 + `storage/` 12 + `sync/` 4 + `util/` 27 + `auth/` 1。`domain/`、`storage/`、`sync/`、`util/`、`auth/` 五个子目录按职责聚合，逐个文件的职责见下表；子目录内其余文件按同名模式归类。
+共 **89 个文件**：`kernel/`（共享内核）9 + `platform/`（平台）80。
+
+**为什么二分（规范 3.3.5）**：
+- `kernel/` 只放跨上下文共享的**领域原语与纯规则**（番号身份 / 分页状态 / 纯工具函数），零 IO、零框架、零 DOM，对项目内任何上层出边为空。
+- `platform/` 是**纯技术能力**（存储 / 网络 / 日志 / 配置 / 锁 / 队列 / DOM 工具 / 站点适配），可以依赖 kernel，**严禁依赖任何业务上下文**（`R8-platform-not-to-context` 门禁强制）。
+
+> 迁移前二者合居 `src/core/`（共享内核与平台混在一起，`constants → core` 与 `core → components` 反向边由此产生）。P1 按规范 3.3.5 拆开后，`src/kernel/` 与 `src/platform/` 的依赖方向由 `bun run check:arch` 强制。
+
+### 2.1 共享内核 `src/kernel/`（9 个，全部零依赖）
 
 | 文件 | 职责 |
 |------|------|
-| feature-flags.ts | 升级特性开关（localStorage 可覆盖） |
-| libs.ts | 第三方库 CDN @require（externalGlobals）+ 挂全局（$/layer/Tabulator/Toastify/localforage/Viewer/md5），库 CSS 仍打包 |
-| _jquery-global.ts | jquery 副作用模块（先于 layer 挂 window.jQuery） |
-| storage-manager.ts | IndexedDB 存储管理（JAV-JHS/appData，localforage 实例；运行时缓存清理；CRUD 已按域委托至 `storage/`） |
-| domain/car-num.ts | 番号（影片身份）领域规则单点权威：三套归一化策略（upper 存储键 / rating 评分键 / path MissAV 页面形态）、匹配键与等价判定、西方番号格式化；纯函数、零基础设施依赖（doc/46） |
-| storage/blacklist-ops.ts | 黑名单演员/关键词读写 |
-| storage/blacklist-car-list-ops.ts | 黑名单番号清单读写（缓存 + 修订号） |
-| storage/cache-invalidation.ts | 按写入类型（data/settings）分流远程缓存失效（doc/39） |
-| storage/backup-restore.ts | 备份全键写入、JSON 值深比较、持久化回读与失败补偿（不清空无关键） |
-| storage/car-list-ops.ts | 番号清单 car_list 增删改查与共享短写锁；条件批量提交保护组合评价；变更回调与修订号 |
-| storage/favorite-actress-ops.ts | 收藏演员清单读写 |
-| storage/keyword-ops.ts | 标题/评论过滤关键词读写 |
-| storage/storage-migrations.ts | 版本化存储迁移（含历史 snake_case 兼容步骤） |
-| storage/persistent-data-backend.ts | JAV-JHS-PersistentData 的 IndexedDB 连接、记录类型与批量事务后端 |
-| storage/persistent-data-store.ts | JavDB 大型缓存/恢复日志的独立 IndexedDB 存储、兼容读写与恢复后的后端回读校验 |
-| storage/persistent-data-migration.ts | localStorage → 持久数据 IndexedDB 的复制、校验、清理与旧备份迁移 |
-| storage/external-visit-ops.ts | 外部站点访问统计读写（按番号单条记录 + 站点分列；读取失败降级为零值） |
-| gm-http.ts | GM_xmlhttpRequest 封装（GET/POST/分块下载/重试） |
-| common-util.ts | 通用工具（retry/htmlTo$dom/getUrlParam/isMobile/loopDetector） |
-| toast.ts / loading.ts / logger.tsx | Toastify 封装（show.ok/error/success）/ 加载遮罩 / 日志控制台（clog） |
-| viewer.ts | Viewer.js 配置 |
-| webdav.ts / webdav-crypto.ts / gfriends.ts | WebDav 客户端 / WebDav 加密解密 / GFriends 数据 |
-| backup-crypto.ts | 备份 AES-GCM 加解密（口令派生）与明文/V1/V2 统一解码、导入前格式校验 |
-| backup-extra-storage.ts | 备份附加存储采集、格式检查与恢复校验（GM/localStorage 白名单、持久 namespace） |
-| layer-wrapper.ts | layer.js 包装（默认 closeBtn/shadeClose + ESC 栈；注入 layer-fix.css） |
-| tooltip.ts / style-injector.ts | tooltip / CSS 注入（injectCss） |
-| jsx-to-string.ts | 轻量 JSX→HTML 字符串渲染器（替代 react-dom/server） |
-| async-task-queue.ts | 异步任务队列 |
-| auto-backup.ts | 自动备份（凭证 ID 管理 + 触发判断 + 增量滚动文件名） |
-| plugin-diagnostics.tsx | 插件诊断（状态表格 + 纯文本报告 + GM 菜单注册） |
-| page-context.ts | 集中式页面类型检测（detectPageContext + pageContext 单例） |
-| task-supervisor.ts | AbortSignal 统一生命周期管理（定时器/Observer/事件监听器） |
+| car-num.ts | 番号（影片身份）领域规则单点权威：三套归一化策略（upper 存储键 / rating 评分键 / path MissAV 页面形态）、匹配键与等价判定、西方番号格式化；纯函数、零基础设施依赖（doc/46） |
+| list-merge.ts | 清单序号合并纯逻辑（P3 从 detail-page-button 下沉）：清单名序号解析  规则、按 base 归组、容量 501 路由、合并配置解析；零 IO，被 3 域共用 |
 | pagination-state.ts | 瀑布流分页状态机（idle/loading/error/exhausted + retry） |
-| storage-revision.ts | 跨标签页存储修订号追踪（BroadcastChannel 广播 + 缓存失效回调） |
-| sync/ | 4 个文件：withExclusiveLock（Web Locks 包装，降级直接执行）、KeyedQueue（键控串行队列）、sync-intent-journal（意图日志，崩溃后恢复消费）、index（barrel） |
-| auth/ | 1 个文件：app-auth（移动端 API 登录弹窗共享入口；/v1/sessions 提交流程，供 Top250 增强榜单与 FC2 详情弹窗复用，doc/80） |
-| util/ | 27 个文件：broadcast（三重广播总线，支持 AbortSignal）、back-to-top、tabulator-factory、util-async/clipboard/cookie/date/dom/download/misc/popup/retry/sort/status-tag/translate/url、site/selectors（站点原生选择器注册表）、site/actress-links（演员链接新旧结构兼容）、site/missav-paths（MissAV 视频页/收藏页路径判定、slug 提取与收藏页地址构造）、site/csrf（CSRF 令牌读取）、site/list-mount（列表页筛选栏挂载锚点与空白双击清空绑定）、site/filter-scope（主流与浮层筛选范围、挂载与隐藏交集）、site/filter-chips（四栏共享三态芯片包含/排除/双击单选与栈容器清空引擎）、esc-layer、logger-panel、util-simple-lists、util-fetch-html（同源 fetch 规避 Cloudflare 403） |
+| async-task-queue.ts | 异步任务队列（任务句柄 getTasks/cancel/prioritize + 取消自检） |
+| sync-queue.ts | 键控串行队列 KeyedQueue（同 key 串行，异 key 并发） |
+| util-sort.ts | 排序工具 |
+| util-date.ts | 日期工具 |
+| util-retry.ts | 重试工具 |
+| util-async.ts | 异步工具（withLoading / sleep 等） |
+
+### 2.2 平台 `src/platform/`（80 个，按子目录聚合）
+
+| 文件 | 职责 |
+|------|------|
+| storage/ | 16 个文件：storage-manager（IndexedDB JAV-JHS/appData 单例与缓存清理）、storage-revision（跨标签页修订号 + BroadcastChannel）、car-list-ops（car_list CRUD + 共享短写锁 + 变更回调）、blacklist-ops、blacklist-car-list-ops、cache-invalidation（按 data/settings 分流失效，doc/39）、keyword-ops、favorite-actress-ops、external-visit-ops（按番号单条记录 + 站点分列）、backup-restore（全键写入/深比较/回读补偿）、backup-extra-storage（GM/localStorage 白名单与恢复校验）、persistent-data-backend（JAV-JHS-PersistentData 的事务后端）、persistent-data-store（大型缓存独立 IndexedDB + 回读校验）、persistent-data-migration（localStorage → 持久数据迁移）、storage-migrations（版本化迁移）、auto-backup（凭证 ID + 增量滚动文件名） |
+| net/ | 7 个文件：gm-http（GM_xmlhttpRequest 封装：GET/POST/分块下载/重试）、webdav（客户端）、webdav-crypto（AES-GCM 凭证加解密）、backup-crypto（备份口令派生与明文/V1/V2 统一解码）、util-fetch-html（同源 fetch 规避 Cloudflare 403）、gfriends（GFriends 数据）、app-auth（移动端 API 登录共享入口；/v1/sessions 提交流程，供 Top250 与 FC2 复用，doc/80） |
+| sync/ | 3 个文件：sync-lock（withExclusiveLock，Web Locks 包装、不可用时降级直接执行）、sync-intent-journal（意图日志，崩溃后恢复消费）、index（barrel） |
+| runtime/ | 5 个文件：task-supervisor（AbortSignal 统一生命周期管理）、feature-flags（升级特性开关，localStorage 可覆盖）、page-context（集中式页面类型检测 + pageContext 单例）、libs（第三方库 CDN @require externalGlobals + 挂全局 + 库 CSS）、jquery-global（jquery 副作用模块，先于 layer 挂 window.jQuery） |
+| ui/ | 24 个文件（含子目录）：jsx-to-string（轻量 JSX→HTML 字符串渲染器，替代 react-dom/server）、style-injector（injectCss + CSS 占位符）、toast（Toastify 封装 show.ok/error/success）、loading（加载遮罩）、layer-wrapper（layer.js 包装 + ESC 栈）、tooltip、viewer（Viewer.js 配置）、util-status-tag（状态标签 HTML）、status-tag-html（标签 HTML 片段）、style-block（style 块片段）、scroll-top-icon（回顶图标）、colored-text-cell（着色文本单元格）、login-dialog（移动端 API 登录表单，app-auth 的视图）、tabulator-factory（Tabulator 工厂）、util-popup、util-download、util-clipboard；`log/` 4 个（logger 日志控制台 clog、logger-panel 面板渲染、logger-log-entry 日志条目、log-colored 着色）；`diagnostics/` 3 个（plugin-diagnostics 插件诊断表格 + 纯文本报告 + GM 菜单、diagnostics-table、diagnostics-wrapper） |
+| site/ | 7 个文件：selectors（站点原生选择器注册表 + 多语言变体，唯一权威）、actress-links（演员链接新旧结构兼容）、csrf（CSRF 令牌读取）、filter-chips（四栏共享三态芯片：包含/排除/双击单选/栈容器清空）、filter-scope（主流与浮层筛选范围、挂载与隐藏交集）、list-mount（筛选栏挂载锚点：结构式→宽松式→容器首元素）、missav-paths（MissAV 视频页/收藏页路径判定、slug 提取、收藏页地址构造） |
+| util/ | 10 个文件：common-util（retry/htmlTo$dom/getUrlParam/isMobile/loopDetector）、util-dom、util-misc、util-cookie、util-url、util-simple-lists、util-translate、broadcast（三重广播总线：GM_setValue / localStorage / CustomEvent，支持 AbortSignal）、back-to-top、esc-layer |
+
