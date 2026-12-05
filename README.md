@@ -125,7 +125,7 @@ saveCar → callback                    jhs_car_status_delta        GM_addValueC
 
 ### 共享基础设施
 
-`src/core/sync/` 提供跨站同步与清单同步共用的并发控制原语：
+`src/platform/sync/` 提供跨站同步与清单同步共用的并发控制原语：
 
 - `withExclusiveLock` — Web Locks 统一包装（降级直接执行）
 - `KeyedQueue` — 键控串行队列（同 key 串行，异 key 并发，自清理防泄漏）
@@ -137,17 +137,19 @@ saveCar → callback                    jhs_car_status_delta        GM_addValueC
 
 ```
 src/
-├── main.tsx              # 入口：启动序列与分站点插件注册
-├── core/                 # 核心模块，含 domain/、storage/、util/ 和 sync/
-│   ├── util/             # 核心工具（broadcast/back-to-top/esc-layer/util-fetch-html 等）
-│   └── sync/             # 跨站同步共享基础设施（Web Lock / 队列 / 意图日志）
-├── plugins/              # 功能插件，含 car-status-sync/ 和 video-lists-tag/ 等子目录
+├── main.tsx              # 组合根：只按序调用 bootstrap（约 70 行）
+├── bootstrap/            # 启动装配（CSS / 全局挂载 / 查看器 / 日志 / 插件注册 / 启动序列）
+├── kernel/               # 共享内核：领域原语与纯规则（出边为空）
+├── platform/             # 平台：storage / net / sync / runtime / ui / site / util
+├── plugins/              # 业务上下文；每个有跨域消费者的域有 <domain>.contract.ts
 ├── components/           # 按插件域组织的 React 函数组件
 ├── constants/            # 常量
 ├── resources/            # 资源（icons SVG）
 ├── styles/               # 插件样式与设计令牌
 └── types/                # 类型声明
 ```
+
+架构说明与依赖规则见 [`docs/architecture/README.md`](./docs/architecture/README.md)。
 
 插件与核心模块完整清单见 [`docs/plugin-catalog.md`](./docs/plugin-catalog.md)。
 

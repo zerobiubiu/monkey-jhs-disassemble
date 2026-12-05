@@ -9,6 +9,42 @@
 
 ---
 
+## v2.0.1
+
+**架构遗留收敛（CI 门禁 + 跨域边清零 + 补测 + 大文件拆分）**
+
+- **CI 验证门禁**：新增 `.github/workflows/quality.yml`（push/PR 执行类型检查、构建、ESLint、Stylelint、全量测试与 6 道架构门禁，任一失败阻断）；此前 CI 只构建不验证
+- **跨域边清零**：抽 `filter-surface` 只读门面消除 list-page 对 3 个筛选域的直连；`op-sync-control` 端口反转消除 setting→list-page；by-123av 插件并入 fc2-123av 域；非 keep-contract 边 5 → **0**，跨域边 24/15 → **22/14**
+- **补测**：7 个零测试域补 3 个测试文件 / 21 用例（画质选择、瀑布流链接、清单排序、FC2 卡片解析、历史分页、黑名单过滤、分页渲染），套件 1044 → **1073**
+- **大文件拆分**：6 个 >500 行文件全部拆分（car-status-db / missav-status-tag-plugin / dpb-list-merge-ui / dpb-list-panel / detail-page-button-plugin / setting-plugin），新增 8 个职责模块，最大文件 780 → 472
+- **技术债登记**：新增 `docs/architecture/tech-debt.md`（11 项，含位置/风险/缓解/移除条件）
+- **清理**：移除未使用的 `madge` 依赖；选择器基线按实测重建（总数仍 237，未抬高）
+
+详见 [docs/84-architecture-refactor-unified-spec.md](docs/84-architecture-refactor-unified-spec.md) §7。
+
+---
+
+## v2.0.0
+
+**架构级重构（按《软件项目结构与架构设计统一规范》，P0–P8 全流程）**
+
+- **共享基座二分**：`src/core/`（71 文件）拆为 `src/kernel/`（9，领域原语，出边为空）+ `src/platform/`（78，纯技术能力，按 storage/net/sync/runtime/ui/site/util 聚合）
+- **路径别名**：新增 8 个架构别名（`@kernel` / `@platform` / `@plugins` / `@components` / `@constants` / `@types-app` / `@resources` / `@styles`），单一事实来源 `arch/path-aliases.ts`，1393 处 import 改写；相对回溯 155 → 0
+- **组合根提纯**：`main.tsx` 443 → 71 行，启动装配抽到 `src/bootstrap/`（css/globals/viewer/logger/plugins/boot）
+- **公开契约**：9 个被跨域消费的域建立唯一契约入口 `<domain>.contract.ts`（显式命名导出，无 `export *`），49 条跨域 import 改走契约；R4 违规 35 → 0
+- **跨域耦合**：运行时边 67 条/23 对 → 24 条/15 对（全部登记于 `arch/boundary-whitelist.json`）
+- **破环**：vlt 三方运行时环以「端口 + 适配器」反转（`server/vlt-server-port.ts`）；运行时环 1 → 0
+- **共享件下沉**：`dpb-list-merge`→kernel、`rating-cache/config/utils`→platform/storage、`rating-locks`/`op-sync-records`→platform/sync、`sync-common`→platform/net、`BATCH_SIDE_CLASS`→constants
+- **领域事件多播**：`car_list` 变更事件增加 `eventId`/`occurredAt`/`revision`，单槽回调改为可取消的多播监听器集合，监听器异常隔离（规范 5.7）
+- **机器门禁**：新增 `check:arch`（R1–R8 + 白名单双向校验 + 运行时环 + 引用深度）与 `check:alias`；负例矩阵 10 用例证明门禁有效；存量棘轮基线最终收敛为空
+- **端到端冒烟**：新增 `verify:userscript:e2e`（仿真 JavDB/MissAV 站点 + 隔离 Chrome + CDP 拦截，离线运行）
+- **测试**：修复 30 个存量失败（jsdom `localStorage`）；新增 6 个领域事件用例；套件 92 文件 / 1044 用例全绿
+- **文档**：新增 `docs/architecture/`（现状 + 变更模拟）、`docs/decisions/`（ADR-0001 全域 L3、ADR-0002 契约化与破环）、22 份域 `MODULE.md`
+
+详见 [docs/84-architecture-refactor-unified-spec.md](docs/84-architecture-refactor-unified-spec.md)。
+
+---
+
 ## v1.53.8
 
 ### 变更（FC2 常规化特殊测试版，doc/83）

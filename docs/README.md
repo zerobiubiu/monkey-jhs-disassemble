@@ -98,6 +98,22 @@
 | [`81-uiux-implicit-bug-audit.md`](81-uiux-implicit-bug-audit.md) | 审计 | v1.53.6 快照 | 13 组全量深读（478 文件 / 68,310 行）：P1 25（去重 22）/ P2 172 / P3 423；含 P1 全表与代码复核、8 类系统性模式、7 个互不相交修复批次建议、13 组完整报告逐字附录 |
 | [`82-audit-fix-batch-1.md`](82-audit-fix-batch-1.md) | 变更 | v1.53.7 | 按 doc/81 修复第一批：22 条 P1 全部 + 行为类 P2/P3（路由迁移、生命周期、存储/修订号、结算/编辑、跨站/瀑布流、对比度/无障碍）；含 3 组独立回归复检与 2 个 P1 回归的修复记录；剩余 P2/P3 保留清单与后续验证建议 |
 | [`83-fc2-normal-video-test.md`](83-fc2-normal-video-test.md) | 变更 | v1.53.8 | FC2 常规化特殊测试版：站点已放开 FC2 详情页权限，删除列表/瀑布流卡片点击的 FC2 分流（封面走常规 iframe 详情弹窗/新标签，标题委托整体移除恢复原生导航）；Fc2Plugin 与访问记录/collection_codes 入口保留待实机验证后评估清理 |
+| [`84-architecture-refactor-unified-spec.md`](84-architecture-refactor-unified-spec.md) | 变更 | v2.0.0–2.0.1 | 按统一规范重构（P0–P8）：kernel/platform 二分、8 个别名改写 1393 处 import、main.tsx 443→71、9 域契约化、vlt 环端口反转、R4/R5/R7/R8 清零、门禁与负例矩阵、仿真站点端到端冒烟、96 文件/1073 用例；§7 为 v2.0.1 遗留收敛 |
+
+### 1.2 架构与决策文档（固定名称 / 目录内编号，持续维护）
+
+架构现状与不可变决策单独成目录，与阶段文档、变更文档并列：
+
+| 文件 | 类型 | 内容概览 |
+|------|------|----------|
+| [`architecture/README.md`](architecture/README.md) | 架构（现状） | 分级与裁量、物理结构映射、上下文清单、R1–R8 门禁状态、事件与一致性模型、存储事务缺口、验证方式 |
+| [`architecture/change-simulations.md`](architecture/change-simulations.md) | 架构（验证） | 规范 7.1 六类变更场景模拟（规则/用例/技术/数据结构/UI/新功能）与必要变更占比 |
+| [`architecture/tech-debt.md`](architecture/tech-debt.md) | 架构（债务） | 技术债登记：11 项（存储一致性 / 类型安全 / 全局单例 / 领域覆盖 / UI 归属 / 认知索引 / 测试覆盖 / 依赖升级），含移除条件 |
+| [`decisions/0001-full-l3-dev-frame.md`](decisions/0001-full-l3-dev-frame.md) | ADR | 全域 L3 决策、与规范裁量条款的偏离、一致性缺口登记与重审条件 |
+| [`decisions/0002-contract-and-cycle.md`](decisions/0002-contract-and-cycle.md) | ADR | 跨域契约化、共享件下沉、vlt 运行时环端口反转的决策与度量变化 |
+
+> 模块级声明：`src/plugins/<domain>/MODULE.md`（22 个有内部结构的域）记录文件清单、契约导出、
+> 实际协作边与相关测试；35 个单文件插件的声明见 [`plugin-catalog.md`](plugin-catalog.md)。
 
 ### 1.2 站点参考文档（固定名称，持续维护）
 

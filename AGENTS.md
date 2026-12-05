@@ -22,17 +22,20 @@
 ```
 monkey-jhs-disassemble/
 ├── src/                    # 源码（tsconfig include）
-│   ├── main.tsx            # 入口：启动序列 + 按站点注册常驻与可选插件
-│   ├── core/               # 核心模块（含 domain/、storage/（含 backup-restore）、auth/、feature-flags、util/、sync/）
-│   ├── plugins/            # 插件模块（list-page/batch-lists/ 含可恢复批量清单操作；list-page/ 含推荐浮层与筛选；site-tag-filter/ 含站点原生卡片标签筛选；other-site/ 含预加载与同番号定位）
-│   ├── components/         # React 函数组件（jsxToString 转 HTML 字符串，按插件域分子目录；list-page/ 含推荐入口与浮层）
-│   ├── constants/          # 站点与领域常量；top250.ts 统一增强榜单的承载路径和筛选地址
+│   ├── main.tsx            # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
+│   ├── bootstrap/          # 启动装配（css / globals / viewer / logger / plugins / boot）
+│   ├── kernel/             # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
+│   ├── platform/           # 平台（78 个）：storage / net / sync / runtime / ui / site / util
+│   ├── plugins/            # 44 个业务上下文；每个域有 <domain>.contract.ts 唯一公开契约
+│   ├── components/         # React 函数组件（jsxToString 转 HTML 字符串，按插件域分子目录）
+│   ├── constants/          # 站点与领域常量；top250.ts 榜单路径、list-page.ts 布局约定
 │   ├── resources/          # 资源（icons SVG）
 │   ├── styles/             # CSS 文件（?raw import via initCss，含 list-reflow/ 等子目录）
 │   └── types/              # 类型声明（globals.d.ts）
+├── arch/                   # 架构契约：path-aliases.ts（别名单一来源）、boundary-whitelist.json、arch-baseline.json
 ├── archetype/              # 原始脚本 + 独立油猴脚本（只读参考）
 ├── docs/                   # 文档中心（索引、规范与要求见 docs/README.md）
-├── tests/                  # Vitest 单元/接线测试；browser/ 为隔离 Chrome 真实 IndexedDB 验收
+├── tests/                  # Vitest 单元/接线测试；browser/ 隔离 Chrome 验收；e2e/ 仿真站点冒烟
 ├── dist/                   # 构建产物（vite build 清空重建）
 ├── CHANGELOG.md            # 更新日志（直接存放于根目录）
 ├── .agents/skills/         # Agent skills（userscript-integration）
@@ -42,27 +45,22 @@ monkey-jhs-disassemble/
 
 ## 3. 核心架构
 
-### 3.1 入口 `src/main.tsx`
+### 3.1 入口 `src/main.tsx`（组合根）
 
-**职责**：启动序列 + 插件注册。执行流程：
+**职责**：只做装配（规范 3.3.6），不含业务逻辑。当前约 71 行，按序调用：
 
-1. `import './core/libs'` — 第三方库 CDN @require 注入，挂全局（$/layer/Tabulator/Toastify/localforage/Viewer/md5）
-2. CSS 注入（javdb-site/a-normal-buttons/common-toolbar/accessibility/design-tokens/loading/viewer/logger）
-3. 全局挂载（utils/gmHttp/storageManager/loadGfriends/filetreeDb/WebDavClient/refresh/cleanCache）
-4. BroadcastChannel('channel-refresh') 跨标签页刷新
-5. loading/show/showImageViewer 挂载
-6. clog 日志控制台 + 全局异常捕获
-7. tooltip
-8. encryptCredential/decryptCredential + setupLayerWrapper
-9. **PluginManager 实例化 + 注册插件**（按 `if (isJavdbSite/isMissavSite)` 块，清单见 §3.3）
-10. **页面判定**（`initPageContext()` → `window.isDetailPage/isListPage/isFc2Page`）— **先于 CSS**
-11. `await processCss()` — 并发执行插件 initCss（按 pageTypes 过滤不匹配插件）
-12. `await storageManager.runMigrations()` — 版本化迁移（javdb only，后续启动仅读版本号 ~1ms）
-13. `storageRevision.init()` + `onRemoteChange()` — 跨标签页缓存失效回调
-14. `await processPlugins()` — 并发执行插件 handle（按 pageTypes 过滤）
-15. `SettingPlugin.autoBackup()` — 自动备份（javdb only）
-16. `registerDiagnosticsMenu()` — 插件诊断 Tampermonkey 菜单
-17. `beforeunload` → `pluginManager.destroyAll()` — 销毁插件资源（TaskSupervisor.abort）
+1. `import '@platform/runtime/libs'` — 第三方库 CDN @require 注入，挂全局（$/layer/Tabulator/Toastify/localforage/Viewer/md5）
+2. `injectGlobalCss()` — 全局样式（javdb-site/a-normal-buttons/common-toolbar/accessibility/design-tokens/filter-chip-base）
+3. `mountCoreGlobals()` — utils/gmHttp/storageManager/loadGfriends/filetreeDb/WebDavClient
+4. `mountRefreshChannel()` — BroadcastChannel('channel-refresh')
+5. `injectLoadingCss()` + `mountUiGlobals()` — loading/show
+6. `setupImageViewer(injectViewerCss)` — 图片查看器
+7. `setupLogger(injectLoggerCss)` — clog 日志控制台 + 全局异常捕获
+8. `setupTooltip()` / `mountCredentialHelpers()` / `setupLayerWrapper()`
+9. `createPluginManager()` — 按 `if (isJavdbSite/isMissavSite)` 注册插件（清单见 §3.3）
+10. `runBootSequence(pluginManager)` — 页面判定 → `processCss()` → 存储迁移 → 修订号 → `processPlugins()` → 自动备份 → 诊断菜单 → `beforeunload` 销毁
+
+各步骤的实现与顺序依据见 `src/bootstrap/*.ts` 的注释（**顺序不可调整**，均有历史缺陷依据）。
 
 **关键点**：页面判定先于 `processCss()`；`window.isDetailPage` 等直接访问（无 `(window as any)`）；14 个插件声明 `pageTypes`（不匹配不注入 CSS/不执行 handle）；12 个资源密集型插件用 TaskSupervisor 管理定时器/Observer/事件（含推荐卡片晚填监听所在的 VideoListsTagPlugin）；版本化迁移 6 步→版本 0→6；StorageRevision 16 个写入方法递增修订号 + BroadcastChannel 广播。
 
@@ -86,10 +84,14 @@ monkey-jhs-disassemble/
 共 **44 个功能插件**（JavDB 39 + MissAV 5）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 6。
 **完整清单（含职责/来源脚本/flag）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删插件时同步更新该文件。
 
-### 3.4 核心模块 `src/core/`
+### 3.4 共享基座 `src/kernel/` + `src/platform/`（89 个）
 
-共 **71 个文件**：顶层 26 + `domain/`（领域层共享内核）+ `storage/`（存储域拆分，含备份全量写入/回读/补偿）+ `sync/`（跨站同步共享设施）+ `util/`（核心工具集，含 site/）+ `auth/`（移动端 API 登录共享入口）五个子目录 45。
-**完整清单（含职责）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删模块时同步更新该文件；`bun run check:docs` 校验 catalog 与实际注册和核心目录，不校验其他文档。
+- **`src/kernel/`（9 个）**：跨上下文共享的领域原语与纯规则（番号身份、分页状态、任务队列、键控队列、清单合并规则、排序/日期/重试/异步工具）。零 IO、零框架、零 DOM，**项目内出边为空**（R8 门禁强制）。
+- **`src/platform/`（80 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+
+> 二者原合居 `src/core/`（71 文件）；P1 按规范 3.3.5 拆分。`constants/` 与 `types/` 原地保留（已是纯数据/类型层）。
+
+**完整清单（含职责）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删模块时同步更新该文件；`bun run check:docs` 校验 catalog 与实际注册和共享基座文件数。
 
 ### 3.5 组件 `src/components/`（143 个）
 
@@ -152,9 +154,15 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 - **ESLint**：`bun run lint`（TypeScript recommended + prefer-const/no-useless-escape error 门禁，no-explicit-any warn，基线 0 errors / 0 warnings）
 - **Stylelint**：`bun run lint:css`（`.stylelintrc.json`，CSS 一致性检查）
 - **结构门禁**：`bun run check:structure`（§10/§11 文件行数与目录扁平度棘轮）
-- **文档一致性门禁**：`bun run check:docs`（`docs/plugin-catalog.md` ↔ `src/main.tsx` 注册数、`src/core/` 文件数、catalog 内计数陈述；均不接入 build/lint/test）
-- **版本一致性门禁**：`bun run check:version`（`package.json` version 与 `vite.config.ts` `userscript.version` 漂移即 FAIL；均不接入 build/lint/test）
+- **架构门禁**：`bun run check:arch`（R1–R8 + 跨域白名单双向校验 + 运行时环检测 + 引用深度；实现 `scripts/check-arch.ts` + `.dependency-cruiser.mjs`；负例矩阵 `tests/arch-gate-negative.test.ts`）
+- **别名一致性门禁**：`bun run check:alias`（`arch/path-aliases.ts` ↔ `tsconfig.app.json` 双向校验 + 目标目录存在性）
+- **文档一致性门禁**：`bun run check:docs`（`docs/plugin-catalog.md` ↔ 注册数、`src/kernel` + `src/platform` 文件数、catalog 内计数陈述）
+- **站点选择器门禁**：`bun run check:selectors`（裸站点选择器棘轮，基线 `scripts/site-selector-baseline.json`）
+- **版本一致性门禁**：`bun run check:version`（`package.json` version 与 `vite.config.ts` `userscript.version` 漂移即 FAIL）
 - **真实恢复验收**：`bun run verify:restore:browser`（已有 Chrome/Chromium；可用 `JHS_TEST_BROWSER` 指定路径，独立临时配置，不接触用户浏览器数据，不自动安装工具）
+- **端到端冒烟**：`bun run verify:userscript:e2e`（仿真 JavDB/MissAV 站点 + 隔离 Chrome + CDP Fetch 拦截；本地 `node_modules` 供 7 个 `@require` 库，全程离线；夹具 `tests/e2e/fixtures/`）
+
+> 以上 check / verify 命令**均不接入** build / lint / test。
 
 ### 3.9 产品设计上下文 `PRODUCT.md`
 
@@ -251,15 +259,19 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 
 ### 9.1 导入顺序（六组，组间空行）
 
-每个模块顶部 import 按下列顺序分组，组间空一行；副作用导入（`import './x'` 无绑定，
-如 `import './core/libs'`）若有则**恒居首位**：
+每个模块顶部 import 按下列顺序分组，组间空一行；副作用导入（`import '@platform/runtime/libs'`
+无绑定）若有则**恒居首位**：
 
 1. 外部类型导入：`import type { ... } from 'react'` 等
-2. 常量：`../constants/*`
-3. 核心：`../core/*`，**含核心类型导入**（如 `import type { PageType } from '../core/page-context'`）
-4. 本地插件：`./base-plugin` 及 `./<同级模块>`
-5. 组件：`../components/*`
-6. 样式：`*.css?raw` **恒居末位**
+2. 共享内核：`@kernel/*`、`@constants/*`（含类型导入）
+3. 平台：`@platform/*`（含类型导入）
+4. 本地插件：`@plugins/<本域>/*` 与 `./base-plugin`
+5. 跨域契约与组件：`@plugins/<他域>/<他域>.contract`、`@components/*`、`@types-app/*`
+6. 样式：`@styles/*.css?raw` **恒居末位**
+
+**跨层引用一律用别名**（`@kernel` / `@platform` / `@plugins` / `@components` / `@constants` /
+`@types-app` / `@resources` / `@styles`）；同目录互引可用 `./x`，但**禁止 `../` 回溯超过一层**
+（R7 门禁强制）。别名定义见 `arch/path-aliases.ts`（单一事实来源）。
 
 重排导入时**只改行序与空行分组，绝不增删/改名/改路径**；tsc 的 `noUnusedLocals`
 与未定义名检查是导入完整性的硬安全网。
@@ -331,7 +343,7 @@ layer.js 的 z-index **无上限递增**（每次开弹窗 +1、mousedown +1）�
 
 - **单一职责**：一个文件承担 2 个以上不相关职责（如「数据获取 + UI 渲染 + 事件绑定 + 状态管理」）必须拆分。
 - **按职责边界切分**：优先按「数据层 / 逻辑层 / 视图层 / 事件层」切分，而非按行数机械切割。
-- **提取共享逻辑**：>10 行重复必须提取为 `src/core/` 或同目录共享模块，禁止 copy-paste 式重复。
+- **提取共享逻辑**：>10 行重复必须提取为 `src/kernel/`（纯规则）或 `src/platform/`（技术能力），或同目录共享模块，禁止 copy-paste 式重复。
 - **组件原子化**：组件只做一件事；含多个独立 UI 区块（如 9 个面板）必须拆为子组件。
 
 ### 10.3 代码复用规则
