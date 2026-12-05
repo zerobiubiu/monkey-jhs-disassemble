@@ -22,7 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-archetype/javdb-lists-server/vlt-migration-data.json
 
 # Stale lint output dumps
 lint.txt
@@ -46,20 +45,16 @@ tmp*.js
 .agents/skills/gitnexus-*/
 docs/troubleshooting/gitnexus-fts.md
 
-# pi-cap 自动装配的项目级 skill（可重建；项目自有 skill 放 .agents/skills/）
+# pi-cap 自动装配的项目级 skill（可重建；工具生成的 .agents/skills 不入库）
 .pi/skills/
 
 # impeccable 评审快照（可重建的工具产物；config.json / design.json 仍入库）
 .impeccable/critique/
-
-# omp 项目级 MCP 配置（机器绑定绝对路径，不入库；认知索引 要求）
-.omp/mcp.json
-
-# Pi 项目级 MCP 配置（机器绑定绝对路径，不入库）
-.pi/mcp.json
 
 # ZCode / Claude Code 项目级 MCP 配置（认知索引；机器绑定绝对路径，不入库）
 .mcp.json
 
 .markindex/
 .zcode/
+.pi/
+.omp/

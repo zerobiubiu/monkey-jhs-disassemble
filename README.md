@@ -201,7 +201,7 @@ bun run test             # 运行 Vitest 套件
 | `missavStatusTag.user.js` | MissAV 状态标签 |
 | `MissAV Quick Copy & Javdb Search.user.js` | MissAV 快速复制 |
 
-原始脚本存档于 [`archetype/`](./archetype/) 目录。
+原始脚本与上述集成脚本的源码已从工作树移除，归档于 git 历史（`git log --diff-filter=D -- archetype` 可定位删除提交，`git show <commit>^:archetype/jhs.user.js` 可取回）。
 
 ## 👤 Author
 

@@ -77,7 +77,7 @@ export default defineConfig({
             build: {
                 // 7 库 JS 不打包：映射模块名 → [CDN 全局变量名, @require URL]
                 //（externalGlobals 自动把 URL 写入 userscript 头部 @require）。
-                // 版本与原始 archetype/jhs.user.js 一致；tabulator-tables 6.5.2 /
+                // 版本与原始脚本一致（原始脚本已归档于 git 历史）；tabulator-tables 6.5.2 /
                 // viewerjs 1.11.8 为 doc/241 升级，jquery 4.0.0 为 doc/242 升级
                 //（layer 兼容已 jsdom 实测 + 回归测试锁定）。
                 // 注意：Tabulator 的 CDN 全局本身就是完整版（含全部模块），
