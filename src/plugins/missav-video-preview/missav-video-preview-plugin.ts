@@ -14,10 +14,10 @@
  *
  * 模块依赖：mv-selectors（卡片选择器 / 详情 URL 提取 / 普通左键判定）。
  */
-import { TaskSupervisor } from '../../core/task-supervisor';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 
-import { BasePlugin } from '../base-plugin';
-import { CARD_SEL, findDetailUrl, isPlainLeftClick } from './mv-selectors';
+import { BasePlugin } from '@plugins/base-plugin';
+import { CARD_SEL, findDetailUrl, isPlainLeftClick } from '@plugins/missav-video-preview/mv-selectors';
 
 /**
  * 当前文档顶部固定条选择器（div.fixed.z-max，56px 高）。

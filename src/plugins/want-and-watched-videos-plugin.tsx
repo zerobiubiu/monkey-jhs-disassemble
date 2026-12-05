@@ -20,19 +20,19 @@
  * importWantWatchVideos 的首参（原 jQuery 点击事件 e）在内部被 let e = loading() 遮蔽、
  * 从未使用，按 TS 惯例加下划线前缀 _clickEvent 以豁免 noUnusedParameters，签名保持不变。
  */
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../constants/status';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import { featureFlags } from '../core/feature-flags';
-import { jsxToString } from '../core/jsx-to-string';
-import { withLoading } from '../core/util/util-async';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { withLoading } from '@kernel/util-async';
 
-import type { CarSaveInput } from '../core/storage-manager';
+import type { CarSaveInput } from '@platform/storage/storage-manager';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { ConfirmWarn } from '../components/misc/confirm-warn';
-import { WantWatchedHintSpan } from '../components/want-watched/want-watched-hint-span';
-import { WantWatchedImportButton } from '../components/want-watched/want-watched-import-button';
+import { ConfirmWarn } from '@components/misc/confirm-warn';
+import { WantWatchedHintSpan } from '@components/want-watched/want-watched-hint-span';
+import { WantWatchedImportButton } from '@components/want-watched/want-watched-import-button';
 
 export class WantAndWatchedVideosPlugin extends BasePlugin {
     /** 当前导入动作类型（"favorite" 或 "hasWatch"），由按钮点击时设定。对应原 L10588。 */

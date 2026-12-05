@@ -17,30 +17,20 @@
  *
  * 本文件保留所有公共方法签名（getBean 可达面），方法体委托至对应辅助模块。
  */
-import { isJavdbSite } from '../constants/site';
 import {
     FILTER_ACTION,
     FAVORITE_ACTION,
     HAS_WATCH_ACTION,
-    BLOCK_TEXT,
-    BLOCKED_TEXT,
-    BLOCK_COLOR,
-    FAVORITE_TEXT,
-    FAVORITED_TEXT,
-    FAVORITE_COLOR,
-    WATCHED_TEXT,
-    WATCHED_COLOR,
     DETAIL_CONVERT_TO_FAV_EVENT,
     YES,
     NO
-} from '../constants/status';
+} from '@constants/status';
 
-import { carNumEquals } from '../core/domain/car-num';
-import { featureFlags } from '../core/feature-flags';
-import type { PageType } from '../core/page-context';
-import { jsxToString } from '../core/jsx-to-string';
+import { carNumEquals } from '@kernel/car-num';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import type { PageType } from '@platform/runtime/page-context';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 import {
     hookWantAndWatchedButtons as _hookWantAndWatchedButtons,
     detectWantWatchedState as _detectWantWatchedState,
@@ -53,7 +43,7 @@ import {
     broadcastWantWatchedSync as _broadcastWantWatchedSync,
     setupWantWatchedSyncListener as _setupWantWatchedSyncListener,
     refreshItemStatusTag as _refreshItemStatusTag
-} from './detail-page-button/dpb-want-watched';
+} from '@plugins/detail-page-button/dpb-want-watched';
 import {
     addQuickActionButtons as _addQuickActionButtons,
     buildRatingBar as _buildRatingBar,
@@ -65,8 +55,8 @@ import {
     quickConvertToFav as _quickConvertToFav,
     triggerJavdbReview as _triggerJavdbReview,
     triggerJavdbWant as _triggerJavdbWant
-} from './detail-page-button/dpb-rating';
-import { setupAutoReviewSync as _setupAutoReviewSync } from './detail-page-button/dpb-review-sync';
+} from '@plugins/detail-page-button/dpb-rating';
+import { setupAutoReviewSync as _setupAutoReviewSync } from '@plugins/detail-page-button/dpb-review-sync';
 import {
     ensureListPanel as _ensureListPanel,
     bindListPanelControls as _bindListPanelControls,
@@ -80,29 +70,33 @@ import {
     applyListPanelView as _applyListPanelView,
     showListPanelLoading as _showListPanelLoading,
     showListPanelError as _showListPanelError,
+    loadAllListPages as _loadAllListPages,
+    fetchAllListPageEntries as _fetchAllListPageEntries,
+} from '@plugins/detail-page-button/dpb-list-panel';
+import type { DetailListPanelElement, DetailListEntry } from '@plugins/detail-page-button/dpb-list-panel';
+import {
     isListContainerLoaded as _isListContainerLoaded,
     startListPanelLoadTimeout as _startListPanelLoadTimeout,
     clearListPanelLoadTimeout as _clearListPanelLoadTimeout,
-    loadAllListPages as _loadAllListPages,
-    fetchAllListPageEntries as _fetchAllListPageEntries,
     showListPanelNotice as _showListPanelNotice,
     clearListPanelNotice as _clearListPanelNotice
-} from './detail-page-button/dpb-list-panel';
-import type { DetailListPanelElement, DetailListEntry } from './detail-page-button/dpb-list-panel';
-import { compileMergePattern, DEFAULT_LIST_MERGE_PATTERN } from './detail-page-button/dpb-list-merge';
-import type { ListMergeConfig } from './detail-page-button/dpb-list-merge';
-import { loadListMergeConfig } from './detail-page-button/dpb-list-merge-ui';
+} from '@plugins/detail-page-button/dpb-list-panel-notice';
+import {
+    createDetailMenuButton,
+    showDetailMenuStatus
+} from '@plugins/detail-page-button/dpb-menu';
+import { compileMergePattern, DEFAULT_LIST_MERGE_PATTERN } from '@kernel/list-merge';
+import type { ListMergeConfig } from '@kernel/list-merge';
+import { loadListMergeConfig } from '@plugins/detail-page-button/dpb-list-merge-ui';
 import {
     searchXunLeiSubtitle as _searchXunLeiSubtitle,
     previewSubtitle as _previewSubtitle
-} from './detail-page-button/dpb-subtitle';
-import { waitForDomChange as _waitForDomChange, waitForEl as _waitForEl } from './detail-page-button/dpb-helpers';
-import type { WantWatchedState, WantWatchedSyncPayload, ListDisplayConfig } from './detail-page-button/dpb-types';
+} from '@plugins/detail-page-button/dpb-subtitle';
+import { waitForDomChange as _waitForDomChange, waitForEl as _waitForEl } from '@plugins/detail-page-button/dpb-helpers';
+import type { WantWatchedState, WantWatchedSyncPayload, ListDisplayConfig } from '@plugins/detail-page-button/domain/dpb-types';
 
-import { DetailMenuButtons } from '../components/dpb/detail-menu-buttons';
-import { MagnetHubMountBox } from '../components/magnet-hub/magnet-hub-mount-box';
 
-import reviewConflictCssRaw from '../styles/detail-page-button/review-conflict.css?raw';
+import reviewConflictCssRaw from '@styles/detail-page-button/review-conflict.css?raw';
 
 export class DetailPageButtonPlugin extends BasePlugin {
     /** .review-buttons MutationObserver 是否已安装（hookWantAndWatchedButtons）。 */
@@ -226,70 +220,7 @@ export class DetailPageButtonPlugin extends BasePlugin {
      * 对应原 L5141-5182。注入 .tabs 后方。
      */
     async createMenuBtn(): Promise<void> {
-        const pageInfo = this.getPageInfo();
-        const carNum = pageInfo.carNum!;
-        const menuHtml = jsxToString(
-            <DetailMenuButtons
-                filterText={BLOCK_TEXT}
-                filterColor={BLOCK_COLOR}
-                favoriteText={FAVORITE_TEXT}
-                favoriteColor={FAVORITE_COLOR}
-                watchedText={WATCHED_TEXT}
-                watchedColor={WATCHED_COLOR}
-                showMagnetSearch={featureFlags.magnetHubPlugin}
-            />
-        );
-        if (isJavdbSite) {
-            $('.tabs').after(menuHtml);
-        }
-        $('#favoriteBtn').on('click', () => this.favoriteOne());
-        $('#filterBtn').on('click', (event: MouseEvent) => this.filterOne(event));
-        $('#hasWatchBtn').on('click', async () => this.hasWatchOne());
-        const highlightPlugin = this.getBean('HighlightMagnetPlugin');
-        const enableFilter = await storageManager.getSetting('enableMagnetsFilter', YES);
-        $('#magnets-span').text(enableFilter === YES ? '关闭磁力过滤' : '开启磁力过滤');
-        if (enableFilter === YES) {
-            highlightPlugin.doFilterMagnet();
-        }
-        $('#enable-magnets-filter').on('click', (_event: unknown) => {
-            const $span = $('#magnets-span');
-            if ($span.text() === '关闭磁力过滤') {
-                highlightPlugin.showAll();
-                $span.text('开启磁力过滤');
-                storageManager.saveSettingItem('enableMagnetsFilter', NO);
-            } else {
-                highlightPlugin.doFilterMagnet();
-                $span.text('关闭磁力过滤');
-                storageManager.saveSettingItem('enableMagnetsFilter', YES);
-            }
-        });
-        $('#search-subtitle-btn').on('click', (event: MouseEvent) =>
-            utils.openPage(
-                `https://subtitlecat.com/index.php?search=${carNum}`,
-                carNum,
-                false,
-                event
-            )
-        );
-        $('#xunLeiSubtitleBtn').on('click', () => this.searchXunLeiSubtitle(carNum));
-        // 磁力搜索按钮（#magnetSearchBtn）由 DetailMenuButtons 组件右行渲染，
-        // 此处仅绑定 click 事件（MagnetHubPlugin，feature flag 控制）。
-        if (featureFlags.magnetHubPlugin) {
-            $('#magnetSearchBtn').on('click', () => {
-                const hub = this.getBean('MagnetHubPlugin');
-                if (!hub) return;
-                layer.open({
-                    type: 1,
-                    title: `磁力搜索 - ${carNum}`,
-                    content: jsxToString(<MagnetHubMountBox />),
-                    area: utils.getResponsiveArea(['80%', '80%']),
-                    success: () => {
-                        $('#magnet-hub-mount').append(hub.createMagnetHub(carNum ?? ''));
-                    }
-                });
-            });
-        }
-        this.showStatus(carNum).then();
+        return createDetailMenuButton(this);
     }
 
     /**
@@ -298,28 +229,8 @@ export class DetailPageButtonPlugin extends BasePlugin {
      * @param carNum 番号
      */
     async showStatus(carNum: string): Promise<void> {
-        const $filterSpan = $('#filterBtn span');
-        const $favoriteSpan = $('#favoriteBtn span');
-        const $hasWatchSpan = $('#hasWatchBtn span');
-        $filterSpan.text(BLOCK_TEXT);
-        $favoriteSpan.text(FAVORITE_TEXT);
-        $hasWatchSpan.text(WATCHED_TEXT);
-        const carRecord = await storageManager.getCar(carNum);
-        if (carRecord) {
-            switch (carRecord.status) {
-                case FILTER_ACTION:
-                    $filterSpan.text(BLOCKED_TEXT);
-                    break;
-                case FAVORITE_ACTION:
-                    $favoriteSpan.text(FAVORITED_TEXT);
-                    break;
-                case HAS_WATCH_ACTION:
-                    $hasWatchSpan.text('🔍 已标记观看');
-            }
-        }
+        return showDetailMenuStatus(carNum);
     }
-
-    // ── 想看/已观看同步（dpb-want-watched.ts）──────────────────────────────
 
     hookWantAndWatchedButtons(): void { _hookWantAndWatchedButtons(this); }
     detectWantWatchedState(container: Element): WantWatchedState { return _detectWantWatchedState(container); }

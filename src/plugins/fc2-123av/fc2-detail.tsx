@@ -9,16 +9,16 @@ import {
     FAVORITE_ACTION,
     FILTER_ACTION,
     HAS_WATCH_ACTION
-} from '../../constants/status';
+} from '@constants/status';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { Fc2By123AvPlugin } from '../fc2-by-123av-plugin';
+import type { Fc2By123AvPlugin } from '@plugins/fc2-123av/fc2-by-123av-plugin';
 
-import { Fc2123avDetailDialog } from '../../components/fc2/fc2-123av-detail-dialog';
-import { Fc2123avMovieInfo } from '../../components/fc2/fc2-123av-movie-info';
-import { MovieError } from '../../components/movie/movie-error';
-import { ScreenLoadingPlaceholder } from '../../components/screen/screen-loading-placeholder';
+import { Fc2123avDetailDialog } from '@components/fc2/fc2-123av-detail-dialog';
+import { Fc2123avMovieInfo } from '@components/fc2/fc2-123av-movie-info';
+import { MovieError } from '@components/movie/movie-error';
+import { ScreenLoadingPlaceholder } from '@components/screen/screen-loading-placeholder';
 
 const HAS_DOWN_STATUS = 'hasDown';
 

@@ -11,15 +11,15 @@
  * 不用 MutationObserver 等 DOM 移除——JavDB 删除后不实时移除 <li>。
  */
 
-import { VltDb } from './vlt-db';
-import { showToast } from './vlt-toast';
-import { broadcastListMgmt } from './vlt-broadcast';
-import { getCsrfToken } from '../../core/util/site/csrf';
+import { VltDb } from '@plugins/video-lists-tag/vlt-db';
+import { showToast } from '@plugins/video-lists-tag/ui/vlt-toast';
+import { broadcastListMgmt } from '@plugins/video-lists-tag/sync/vlt-broadcast';
+import { getCsrfToken } from '@platform/site/csrf';
 import {
     extractListIdFromHref,
     LOG_PREFIX,
     refreshListPanel
-} from './vlt-helpers';
+} from '@plugins/video-lists-tag/vlt-helpers';
 
 /**
  * 在 /users/lists 页面监听清单删除与改名，同步本地 IndexedDB。

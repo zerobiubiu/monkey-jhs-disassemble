@@ -10,7 +10,7 @@
  * 只做展示与入口，业务动作在 `setting-form-bind.ts` 的事件绑定里调用。
  */
 
-import { SettingSection } from '../setting/setting-section';
+import { SettingSection } from '@components/setting/setting-section';
 
 /** OpSyncPanel 的属性。 */
 export interface OpSyncPanelProps {

@@ -22,14 +22,14 @@
  *                  loadAllPages / updateLoadAllBtn / setState
  * 本类保留同名薄委托方法，内部调用点签名不变。
  */
-import { currentHref, isJavdbSite } from '../constants/site';
+import { currentHref, isJavdbSite } from '@constants/site';
 
-import type { PageType } from '../core/page-context';
-import { TaskSupervisor } from '../core/task-supervisor';
-import { PaginationStateMachine } from '../core/pagination-state';
+import type { PageType } from '@platform/runtime/page-context';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { PaginationStateMachine } from '@kernel/pagination-state';
 
-import { BasePlugin } from './base-plugin';
-import { loadNextPage } from './auto-page/ap-fetch';
+import { BasePlugin } from '@plugins/base-plugin';
+import { loadNextPage } from '@plugins/auto-page/ap-fetch';
 import {
     checkLoad,
     checkScrollPosition,
@@ -40,9 +40,9 @@ import {
     setState,
     showLoadAllBtn,
     updateLoadAllBtn
-} from './auto-page/ap-scroll';
+} from '@plugins/auto-page/ap-scroll';
 
-import autoPageCssRaw from '../styles/auto-page-plugin.css?raw';
+import autoPageCssRaw from '@styles/auto-page-plugin.css?raw';
 
 /** 单页元信息（滚动同步当前页码用）。 */
 export interface PageItem {

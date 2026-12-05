@@ -2,13 +2,13 @@
  * 详情页清单面板条目渲染与加载/错误态展示。
  * 从 dpb-list-panel.tsx 提取，逻辑与原实现一致。
  */
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
 
-import { ListPanelSkeletonSpan } from '../../components/dpb/list-panel-skeleton-span';
+import { ListPanelSkeletonSpan } from '@components/dpb/list-panel-skeleton-span';
 
-import type { DetailListEntry, DetailListPanelElement } from './dpb-list-panel';
+import type { DetailListEntry, DetailListPanelElement } from '@plugins/detail-page-button/dpb-list-panel';
 
 /** 将 JavDB 原始 p.control 克隆整理为名称、数量分列的整行可点击选项。 */
 export function createListPanelEntry(plugin: DetailPageButtonPlugin, source: Element): DetailListEntry | null {

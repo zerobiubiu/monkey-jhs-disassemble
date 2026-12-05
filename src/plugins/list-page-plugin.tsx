@@ -34,35 +34,35 @@
  *
  * 本文件保留所有公共方法签名（getBean 可达面），方法体委托至对应辅助模块。
  */
-import { currentHref, isJavdbSite, isSearchOrUserPage } from '../constants/site';
-import { NO, YES } from '../constants/status';
+import { currentHref, isJavdbSite, isSearchOrUserPage } from '@constants/site';
+import { NO, YES } from '@constants/status';
 
-import { TaskSupervisor } from '../core/task-supervisor';
-import { readPersistentMap } from '../core/storage/persistent-data-store';
-import { siteSelector } from '../core/util/site/selectors';
-import { getActressNames } from '../core/util/site/actress-links';
-import { isVideoListContext, type PageType } from '../core/page-context';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { readPersistentMap } from '@platform/storage/persistent-data-store';
+import { siteSelector } from '@platform/site/selectors';
+import { getActressNames } from '@platform/site/actress-links';
+import { isVideoListContext, type PageType } from '@platform/runtime/page-context';
 
-import { BasePlugin } from './base-plugin';
-import { filterMovieList as _filterMovieList, renderItemStatusTag as _renderItemStatusTag } from './list-page/lp-filter';
-import { translate as _translate, revertTranslation as _revertTranslation } from './list-page/lp-translate';
+import { BasePlugin } from '@plugins/base-plugin';
+import { filterMovieList as _filterMovieList, renderItemStatusTag as _renderItemStatusTag } from '@plugins/list-page/lp-filter';
+import { translate as _translate, revertTranslation as _revertTranslation } from '@plugins/list-page/lp-translate';
 import {
     findCarNumAndHref as _findCarNumAndHref,
     replaceHdImg as _replaceHdImg,
     showCarNumBox as _showCarNumBox,
     bindClick as _bindClick
-} from './list-page/lp-dom';
-import { addJumpPageControl as _addJumpPageControl } from './list-page/lp-jump-page';
-import { WeeklyRecommendController } from './list-page/weekly-recommend';
+} from '@plugins/list-page/lp-dom';
+import { addJumpPageControl as _addJumpPageControl } from '@plugins/list-page/lp-jump-page';
+import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
 import {
     destroyBatchToolbar as _destroyBatchToolbar,
     initBatchToolbar as _initBatchToolbar,
     syncBatchCheckboxes as _syncBatchCheckboxes
-} from './list-page/lp-batch';
+} from '@plugins/list-page/lp-batch';
 
-import lpBatchCssRaw from '../styles/list-page/lp-batch.css?raw';
-import ratingBarCssRaw from '../styles/rating-bar.css?raw';
-import weeklyRecommendCssRaw from '../styles/list-page/weekly-recommend.css?raw';
+import lpBatchCssRaw from '@styles/list-page/lp-batch.css?raw';
+import ratingBarCssRaw from '@styles/rating-bar.css?raw';
+import weeklyRecommendCssRaw from '@styles/list-page/weekly-recommend.css?raw';
 
 export class ListPagePlugin extends BasePlugin {
     // —— 当前页各类计数（原 i(this,"currentPage*",n)） ——

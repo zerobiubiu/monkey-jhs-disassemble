@@ -10,14 +10,14 @@
  *
  * 不同 base 的归属不参与——本规划器只接收单个 base 组的成员。
  */
-import { LIST_FULL_THRESHOLD } from '../detail-page-button/dpb-list-merge';
+import { LIST_FULL_THRESHOLD } from '@kernel/list-merge';
 
 import type {
     CompactionPlan,
     PlanTargetRow,
     PlannerListInput,
     ReflowMove
-} from './lr-types';
+} from '@plugins/list-reflow/domain/lr-types';
 
 /** 按序号升序排序成员（同序号按 listId 稳定）。 */
 function sortListsAsc(lists: PlannerListInput[]): PlannerListInput[] {

@@ -1,6 +1,6 @@
-import { withExclusiveLock } from '../../../core/sync';
+import { withExclusiveLock } from '@platform/sync/index';
 import type { BatchListChoice, BatchListItem, BatchListJob, BatchListJournalItem, BatchListJournalOperation,
-    BatchListRoute, BatchRatingChoice, BatchRatingIntent } from '../../../types/batch-lists';
+    BatchListRoute, BatchRatingChoice, BatchRatingIntent } from '@types-app/batch-lists';
 
 const KEY_PREFIX = 'jhs:batch-list-journal:';
 type LegacyItem = BatchListItem & Pick<BatchListJournalItem, 'state' | 'error' | 'rating'> & { route?: BatchListRoute };

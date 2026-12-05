@@ -8,18 +8,18 @@
  *
  * 无循环值导入：本模块仅以 `import type` 依赖 BlacklistPlugin（运行期擦除）。
  */
-import { ACTOR, ACTRESS, CENSORED, UNCENSORED, isJavdbSite } from '../../constants/site';
+import { ACTOR, ACTRESS, CENSORED, UNCENSORED, isJavdbSite } from '@constants/site';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { createTabulatorOptions } from '../../core/util/tabulator-factory';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { createTabulatorOptions } from '@platform/ui/tabulator-factory';
 
-import type { BlacklistPlugin } from '../blacklist-plugin';
+import type { BlacklistPlugin } from '@plugins/blacklist-plugin';
 
-import { BlacklistActionCell } from '../../components/blacklist/blacklist-action-cell';
-import { BlacklistNameCell } from '../../components/blacklist/blacklist-name-cell';
-import { BlacklistPaginationCounter } from '../../components/blacklist/blacklist-pagination-counter';
-import { BlacklistStatusCell } from '../../components/blacklist/blacklist-status-cell';
-import { BlacklistUrlTypeCell } from '../../components/blacklist/blacklist-url-type-cell';
+import { BlacklistActionCell } from '@components/blacklist/blacklist-action-cell';
+import { BlacklistNameCell } from '@components/blacklist/blacklist-name-cell';
+import { BlacklistPaginationCounter } from '@components/blacklist/blacklist-pagination-counter';
+import { BlacklistStatusCell } from '@components/blacklist/blacklist-status-cell';
+import { BlacklistUrlTypeCell } from '@components/blacklist/blacklist-url-type-cell';
 
 /**
  * 构建黑名单 Tabulator 配置对象（本地分页 + 列定义 + 操作列删除/关键词按钮）。

@@ -6,13 +6,13 @@
  * showCarNumBox（取消单卡片隐藏）、bindClick（卡片封面点击/视频播放委托），
  * 以及共享辅助 replaceTitleTextNodes（D1：合并三处重复的标题文本节点替换逻辑）。
  */
-import { isJavdbSite } from '../../constants/site';
-import { YES } from '../../constants/status';
+import { isJavdbSite } from '@constants/site';
+import { YES } from '@constants/status';
 
-import { failWithToast } from '../../core/toast';
-import { siteSelector } from '../../core/util/site/selectors';
+import { failWithToast } from '@platform/ui/toast';
+import { siteSelector } from '@platform/site/selectors';
 
-import type { ListPagePlugin } from '../list-page-plugin';
+import type { ListPagePlugin } from '@plugins/list-page-plugin';
 
 /**
  * 替换 .video-title 下的文本节点内容（D1：合并三处重复逻辑）。

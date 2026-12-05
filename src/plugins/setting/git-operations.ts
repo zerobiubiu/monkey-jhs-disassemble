@@ -6,22 +6,22 @@
  * 面向 BackupProvider 编程，与 WebDav 通道共享 UI）。
  */
 
-import { withLoading } from '../../core/util/util-async';
+import { withLoading } from '@kernel/util-async';
 
-import type { SettingPlugin } from '../setting-plugin';
+import type { SettingPlugin } from '@plugins/setting-plugin';
 import {
     GitBackupClient,
     DEFAULT_GIT_API_URL,
     DEFAULT_GIT_BRANCH
-} from './git-backup-client';
+} from '@plugins/setting/git-backup-client';
 import {
     GM_KEY_GIT_API_URL,
     GM_KEY_GIT_REPO,
     GM_KEY_GIT_BRANCH,
     GM_KEY_GIT_TOKEN
-} from './setting-keys';
-import { buildBackupPayload } from './data-import-export';
-import { openFileListDialog } from './webdav-operations';
+} from '@plugins/setting/domain/setting-keys';
+import { buildBackupPayload } from '@plugins/setting/data-import-export';
+import { openFileListDialog } from '@plugins/setting/webdav-operations';
 
 /** Git 备份凭据（校验通过后返回）。 */
 export interface GitCredentials {

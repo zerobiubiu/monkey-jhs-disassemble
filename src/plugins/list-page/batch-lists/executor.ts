@@ -1,11 +1,11 @@
-import { normalizeBatchOperationConcurrency } from '../../../constants/batch-operations';
-import type { BatchListJob, BatchListJournalItem, BatchListProgress } from '../../../types/batch-lists';
-import { drainBatchRatings } from '../lp-batch-sync';
-import { finishBatchRatings, prepareBatchRatings } from './ratings';
-import { applyBatchListItem } from './site';
+import { normalizeBatchOperationConcurrency } from '@constants/batch-operations';
+import type { BatchListJob, BatchListJournalItem, BatchListProgress } from '@types-app/batch-lists';
+import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
+import { finishBatchRatings, prepareBatchRatings } from '@plugins/list-page/batch-lists/ratings';
+import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
 import { isBatchListItemPending, isBatchListJobPending, persistBatchListProgress, readBatchListJobs,
-    setBatchListJobsPaused, syncBatchListItem, updateBatchListItemState } from './journal';
-import { publishBatchListExecution } from './execution-state';
+    setBatchListJobsPaused, syncBatchListItem, updateBatchListItemState } from '@plugins/list-page/batch-lists/journal';
+import { publishBatchListExecution } from '@plugins/list-page/batch-lists/execution-state';
 
 const PACING_MS = 900;
 type Entry = { job: BatchListJob; item: BatchListJournalItem };

@@ -41,14 +41,14 @@
  *   lw-scroll.ts — checkLoad / updateCurrentPageFromScroll
  * 本类保留同名薄委托方法，内部调用点签名不变。
  */
-import { TaskSupervisor } from '../core/task-supervisor';
-import { createBackToTopButton } from '../core/util/back-to-top';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { createBackToTopButton } from '@platform/util/back-to-top';
 
-import { BasePlugin } from './base-plugin';
-import { findNextUrl, loadNextPage as lwLoadNextPage, LOG_PREFIX, SEL, setState, toAbsolute } from './list-waterfall/lw-fetch';
-import { checkLoad, updateCurrentPageFromScroll } from './list-waterfall/lw-scroll';
+import { BasePlugin } from '@plugins/base-plugin';
+import { findNextUrl, loadNextPage as lwLoadNextPage, LOG_PREFIX, SEL, setState, toAbsolute } from '@plugins/list-waterfall/lw-fetch';
+import { checkLoad, updateCurrentPageFromScroll } from '@plugins/list-waterfall/lw-scroll';
 
-import listWaterfallCssRaw from '../styles/list-waterfall-plugin.css?raw';
+import listWaterfallCssRaw from '@styles/list-waterfall-plugin.css?raw';
 
 /** 瀑布流开关持久化键（GM_setValue/getValue）。 */
 const ENABLED_KEY = 'jdb:list-waterfall-enabled';

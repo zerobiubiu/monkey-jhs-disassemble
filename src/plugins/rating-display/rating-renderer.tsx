@@ -11,7 +11,7 @@
  * 原脚本用 `el.innerHTML = '<span class="jhs-rd-icon">★</span>...'` 字符串拼接，
  * 此处改为 jsxToString 生成等价 HTML，满足工程 TSX 化要求（DOM 等价）。
  */
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
 /** 评分标签渲染层（保持原对象字面量风格）。 */
 export const RatingRenderer = {

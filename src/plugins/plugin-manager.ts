@@ -8,10 +8,10 @@
  * 原始 register 中错误信息引用了未定义的 `name`（实为笔误，应为插件名变量），
  * 此处修正为实际插件名，控制流（重复即抛错）不变。
  */
-import { pageContext } from '../core/page-context';
+import { pageContext } from '@platform/runtime/page-context';
 
-import type { BasePlugin } from './base-plugin';
-import type { PluginMap } from './plugin-registry';
+import type { BasePlugin } from '@plugins/base-plugin';
+import type { PluginMap } from '@plugins/plugin-registry';
 
 /** 插件处理结果记录（processCss / processPlugins 内部返回结构） */
 export interface Plugin {

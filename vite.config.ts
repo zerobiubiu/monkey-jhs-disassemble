@@ -1,9 +1,15 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
+import { ARCH_ALIASES } from './arch/path-aliases';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+    // 架构路径别名（规范 R6/R7）—— 与 tsconfig.app.json paths、vitest.config.ts
+    // 共享同一份定义（arch/path-aliases.ts），由 `bun run check:alias` 校验漂移。
+    resolve: {
+        alias: ARCH_ALIASES
+    },
     css: {
         // layui-layer/layer.css 含 IE6/7 hack（*display/*zoom/_display），lightningcss
         // 严格模式会报 "Unexpected token Semicolon"；开启 errorRecovery 容错 strip
@@ -21,7 +27,7 @@ export default defineConfig({
             userscript: {
                 name: 'JavDB Power Tools',
                 namespace: 'zerobiubiu.top',
-                version: '1.53.8',
+                version: '2.0.1',
                                 author: 'zerobiubiu',
                 copyright: '2024-2026 zerobiubiu (https://github.com/zerobiubiu) — 基于 JAV-JHS 3.3.6 (MIT) 二次开发',
                 license: 'MIT',

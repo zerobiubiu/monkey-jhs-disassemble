@@ -18,7 +18,7 @@
  * react-dom/server）。属性值不做转义。
  */
 
-import type { VideoQualityOption } from '../../constants/video-quality';
+import type { VideoQualityOption } from '@constants/video-quality';
 
 /** PreviewVideoQualityBtn 的属性（opt 为画质选项常量，类型为 VideoQualityOption）。 */
  

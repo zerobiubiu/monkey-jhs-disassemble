@@ -5,27 +5,27 @@
  * - recoverPendingServerSyncs：页面加载时恢复未完成的变更
  * - commitAuthoritativeState：将权威状态写入本地 IDB
  */
-import { VltDb } from '../vlt-db';
-import { handleCheckboxChange } from '../vlt-checkbox';
+import { VltDb } from '@plugins/video-lists-tag/vlt-db';
+import { handleCheckboxChange } from '@plugins/video-lists-tag/sync/vlt-checkbox';
 import {
     reconcileListWithJavdb
-} from '../vlt-reconcile';
-import { enqueueAssociationTask, listAssociationKey } from '../vlt-lock-queue';
+} from '@plugins/video-lists-tag/vlt-reconcile';
+import { enqueueAssociationTask, listAssociationKey } from '@plugins/video-lists-tag/vlt-lock-queue';
 import {
     LOG_PREFIX,
     setListCheckboxState,
     setListDisplayedCount,
     withListPanelPending
-} from '../vlt-helpers';
-import type { ListInfo } from '../vlt-helpers';
+} from '@plugins/video-lists-tag/vlt-helpers';
+import type { ListInfo } from '@plugins/video-lists-tag/vlt-helpers';
 import {
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation,
     readPendingJournals,
     removePendingJournal
-} from './vlt-server-api';
-import type { AuthoritativeCheckboxState, PendingServerSync } from './vlt-server-api';
-import { isCurrentListIntent, publishListIntent } from './vlt-intent';
+} from '@plugins/video-lists-tag/server/vlt-server-api';
+import type { AuthoritativeCheckboxState, PendingServerSync } from '@plugins/video-lists-tag/server/vlt-server-api';
+import { isCurrentListIntent, publishListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
 
 /**
  * 权威状态提交结果：

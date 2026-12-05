@@ -20,7 +20,7 @@
  * - 与 WebDav 备份一致明文上传，强烈建议使用私有仓库。
  */
 
-import type { BackupFileItem, BackupProvider } from './backup-provider';
+import type { BackupFileItem, BackupProvider } from '@plugins/setting/backup-provider';
 
 /** Git 平台连接配置。 */
 export interface GitBackupConfig {

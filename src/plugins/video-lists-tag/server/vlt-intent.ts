@@ -1,5 +1,5 @@
 /** 清单最新意图权威：原生与批量入口共同防止中断恢复重放旧意图。 */
-import type { ListIntent, ListIntentPublishOptions } from '../../../types/list-intent';
+import type { ListIntent, ListIntentPublishOptions } from '@types-app/list-intent';
 
 const PREFIX = 'jhs:list-intent:';
 

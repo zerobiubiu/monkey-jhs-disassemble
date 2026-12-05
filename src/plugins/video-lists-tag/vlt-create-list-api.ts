@@ -10,14 +10,14 @@
  * 改用 GM_xmlhttpRequest 绕过原生表单链路（JavDB 已迁移 Turbo，data-remote 失效）。
  */
 
-import { getCsrfTokenWithFormFallback } from '../../core/util/site/csrf';
+import { getCsrfTokenWithFormFallback } from '@platform/site/csrf';
 
-import { LOG_PREFIX, refreshListPanel } from './vlt-helpers';
-import { showToast } from './vlt-toast';
-import { requestCreateList } from './server/vlt-create-request';
-import { pollForNewCheckboxes, resolveAuthoritativeCreatedCheckbox, resolveCreatedListCheckbox, fetchListIdByName, finishCreateList } from './server/vlt-create-confirm';
+import { LOG_PREFIX, refreshListPanel } from '@plugins/video-lists-tag/vlt-helpers';
+import { showToast } from '@plugins/video-lists-tag/ui/vlt-toast';
+import { requestCreateList } from '@plugins/video-lists-tag/server/vlt-create-request';
+import { pollForNewCheckboxes, resolveAuthoritativeCreatedCheckbox, resolveCreatedListCheckbox, fetchListIdByName, finishCreateList } from '@plugins/video-lists-tag/server/vlt-create-confirm';
 
-export { restoreCreateListUi } from './server/vlt-create-confirm';
+export { restoreCreateListUi } from '@plugins/video-lists-tag/server/vlt-create-confirm';
 
 export type CreateListResult = 'created' | 'failed' | 'unknown';
 

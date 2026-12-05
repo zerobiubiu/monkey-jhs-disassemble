@@ -1,13 +1,13 @@
 /** 批量评价的数据写入与后台同步编排；界面状态由 lp-batch 管理。 */
-import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION, NO, YES } from '../../constants/status';
+import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION, NO, YES } from '@constants/status';
 
-import type { CarSaveInput } from '../../core/storage/car-list-ops';
+import type { CarSaveInput } from '@platform/storage/car-list-ops';
 
-import { planFavoriteBatch, planFilterBatch, planUnwatchBatch, planWatchedBatch } from './lp-batch-state';
-import type { BatchActionKind, BatchItemInfo, BatchPlan } from './lp-batch-state';
-import { enqueueBatchPush } from './lp-batch-sync';
-import type { BatchPushKind } from './lp-batch-sync';
-import type { OpSyncKind } from '../setting/jhs-sync/op-sync-records';
+import { planFavoriteBatch, planFilterBatch, planUnwatchBatch, planWatchedBatch } from '@plugins/list-page/lp-batch-state';
+import type { BatchActionKind, BatchItemInfo, BatchPlan } from '@plugins/list-page/lp-batch-state';
+import { enqueueBatchPush } from '@plugins/list-page/lp-batch-sync';
+import type { BatchPushKind } from '@plugins/list-page/lp-batch-sync';
+import type { OpSyncKind } from '@platform/sync/op-sync-records';
 
 const BATCH_LOG = '[列表页批量操作]';
 

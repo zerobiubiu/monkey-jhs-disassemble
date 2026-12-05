@@ -4,10 +4,10 @@
  * 全部用页面内原生 fetch（same-origin，继承浏览器登录态与 Cloudflare 通行态），
  * 仅 GET 读取，不写任何数据。分页跟随全站通用 a.pagination-next。
  */
-import { isMergeExcluded, parseListName } from '../detail-page-button/dpb-list-merge';
-import type { ListMergeConfig } from '../detail-page-button/dpb-list-merge';
+import { isMergeExcluded, parseListName } from '@kernel/list-merge';
+import type { ListMergeConfig } from '@kernel/list-merge';
 
-import type { DiscoveredList, ReflowGroup, ReflowList } from './lr-types';
+import type { DiscoveredList, ReflowGroup, ReflowList } from '@plugins/list-reflow/domain/lr-types';
 
 /** 最大翻页保护，防异常无限加载。 */
 const MAX_PAGES = 200;

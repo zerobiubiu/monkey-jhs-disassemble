@@ -5,7 +5,7 @@
  * setting/ 原子组件构建（分区容器包裹动态内容）。
  */
 
-import { SettingSection } from '../setting/setting-section';
+import { SettingSection } from '@components/setting/setting-section';
 
 /** DiagnosticsPanel 的属性。 */
 export interface DiagnosticsPanelProps {

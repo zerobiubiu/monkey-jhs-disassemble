@@ -6,7 +6,7 @@
  *   仍保留零计数芯片以便取消，取消后再自动清理过期芯片或空栏。
  * - 三态交互（左键包含 / 右键排除 / 双击单选本栏 / 空白区双击清空）由 `filter-chips.ts` 托管。
  */
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
 import {
     bindFilterBarInteraction,
@@ -14,16 +14,16 @@ import {
     getChipState,
     initFilterChip,
     type ChipFilterState
-} from '../../core/util/site/filter-chips';
-import { mountScopedFilterBar, queryFilterControls } from '../../core/util/site/filter-scope';
-import { FILTER_BAR_PRIORITY, ensureFilterStack } from '../../core/util/site/list-mount';
+} from '@platform/site/filter-chips';
+import { mountScopedFilterBar, queryFilterControls } from '@platform/site/filter-scope';
+import { FILTER_BAR_PRIORITY, ensureFilterStack } from '@platform/site/list-mount';
 
-import { applySiteTagFilter } from './stgf-apply';
+import { applySiteTagFilter } from '@plugins/site-tag-filter/stgf-apply';
 import {
     collectSiteTagCounts,
     countNoSiteTagItems,
     SITE_TAG_NO_TAG_VALUE
-} from './stgf-collect';
+} from '@plugins/site-tag-filter/stgf-collect';
 
 const CHIP_SELECTOR = '.jhs-site-tag-filter-chip';
 const INCLUDE_CLASS = 'active';

@@ -22,7 +22,7 @@
  * 4. 首页（isListsPage && page<2）隐藏第一项"所有清单"入口，循环从下标 1 开始
  * 5. 每个清单链接设 target="_blank"，清单列表页改 href 为 /lists/{id}
  */
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
 /**
  * 修改我的清单打开方式插件主类。

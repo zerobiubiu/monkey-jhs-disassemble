@@ -8,8 +8,8 @@
  *
  * 依赖：missav-auto-page-plugin（主类类型）、map-selectors（纯函数）。
  */
-import type { MissavAutoPagePlugin } from './missav-auto-page-plugin';
-import { collectCarNums, extractThumbs, findNextUrl, liftDataSrcToSrc } from './map-selectors';
+import type { MissavAutoPagePlugin } from '@plugins/missav-auto-page/missav-auto-page-plugin';
+import { collectCarNums, extractThumbs, findNextUrl, liftDataSrcToSrc } from '@plugins/missav-auto-page/map-selectors';
 
 /**
  * 发起 GM_xmlhttpRequest GET 请求。参考 list-waterfall/lw-fetch.ts 的 gmGet。

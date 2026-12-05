@@ -8,9 +8,9 @@
  * `list-page/lp-batch-sync.ts` 暴露的操作（doc/38）。
  */
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { OpSyncRecord, OpSyncKind, OpSyncState } from '../../plugins/setting/jhs-sync/op-sync-records';
+import type { OpSyncRecord, OpSyncKind, OpSyncState } from '@platform/sync/op-sync-records';
 
 /** OpSyncTable 的属性。 */
 export interface OpSyncTableProps {

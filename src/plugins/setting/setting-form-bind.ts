@@ -4,9 +4,9 @@
  * bindClick：绑定设置弹层内各按钮/输入的点击/输入事件。
  * 需要插件状态的函数以 SettingPlugin 实例为首参。
  */
-import { renderDiagnosticsText } from '../../core/plugin-diagnostics';
+import { renderDiagnosticsText } from '@platform/ui/diagnostics/plugin-diagnostics';
 
-import type { SettingPlugin } from '../setting-plugin';
+import type { SettingPlugin } from '@plugins/setting-plugin';
 import {
     refreshAllCacheStats,
     refreshPreloadCacheStats,
@@ -14,7 +14,7 @@ import {
     handleCleanAllCache,
     handleViewCache,
     handleExportCache
-} from './cache-management';
+} from '@plugins/setting/cache-management';
 import {
     importData,
     exportData,
@@ -25,14 +25,14 @@ import {
     handleMissavImportClick,
     handleMissavFileChange,
     handleMissavExportClick
-} from './data-import-export';
-import { bindFavSyncPanel } from './jhs-sync/fav-sync-bind';
-import { backupDataByWebDav, backupListBtnByWebDav } from './webdav-operations';
-import { backupDataByGit, backupListBtnByGit } from './git-operations';
-import { cancelOpSync, retryFailedOpSync, retryOpSync } from '../list-page/lp-batch-sync';
-import { clearOpSyncTerminal, getOpSyncRecord, type OpSyncKind } from './jhs-sync/op-sync-records';
-import { withRatingStateLock } from './jhs-sync/rating-locks';
-import { saveForm } from './setting-form-load';
+} from '@plugins/setting/data-import-export';
+import { bindFavSyncPanel } from '@plugins/setting/jhs-sync/fav-sync-bind';
+import { backupDataByWebDav, backupListBtnByWebDav } from '@plugins/setting/webdav-operations';
+import { backupDataByGit, backupListBtnByGit } from '@plugins/setting/git-operations';
+import { getOpSyncControl } from '@platform/sync/op-sync-control';
+import { clearOpSyncTerminal, getOpSyncRecord, type OpSyncKind } from '@platform/sync/op-sync-records';
+import { withRatingStateLock } from '@platform/sync/rating-locks';
+import { saveForm } from '@plugins/setting/setting-form-load';
 
 /** 绑定设置弹层内各按钮/输入的点击/输入事件。对应原 L10066-10131。 */
 export function bindClick(plugin: SettingPlugin): void {
@@ -114,7 +114,7 @@ export function bindClick(plugin: SettingPlugin): void {
         show.ok('同步状态已刷新');
     });
     $('#op-sync-retry-all-btn').on('click', async () => {
-        const queued = await retryFailedOpSync();
+        const queued = await getOpSyncControl().retryFailed();
         plugin.refreshOpSync();
         if (queued > 0) show.ok(`已重新入队 ${queued} 条`);
         else show.info('没有可重试的失败记录');
@@ -187,7 +187,7 @@ async function handleOpSyncRowAction(
     act: string
 ): Promise<void> {
     if (act === 'cancel') {
-        await cancelOpSync(carNum, kind);
+        await getOpSyncControl().cancel(carNum, kind);
         plugin.refreshOpSync();
         show.ok(`${carNum} 已取消同步（本地状态保留）`);
         return;
@@ -197,7 +197,7 @@ async function handleOpSyncRowAction(
         plugin.refreshOpSync();
         return;
     }
-    const queued = await retryOpSync(record);
+    const queued = await getOpSyncControl().retry(record);
     plugin.refreshOpSync();
     if (queued) show.ok(`${carNum} 已重新入队同步`);
     else show.error(`${carNum} 无法重试：缺少可定位的详情页地址`);

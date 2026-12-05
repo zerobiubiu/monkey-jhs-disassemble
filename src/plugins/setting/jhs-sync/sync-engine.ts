@@ -13,16 +13,16 @@
  *   resumeSync() → 从 loadSession() 恢复 → setInterval
  *   resetSync() → clearSession + 重置 UI
  */
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../../../constants/status';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import type { SyncConflict, SyncOp, SyncSession } from './sync-session';
+import type { SyncConflict, SyncOp, SyncSession } from '@plugins/setting/jhs-sync/sync-session';
 import {
     clearSession,
     createSession,
     isResumable,
     loadSession,
     saveSession
-} from './sync-session';
+} from '@plugins/setting/jhs-sync/sync-session';
 
 import {
     extractVideoId,
@@ -31,7 +31,7 @@ import {
     postWatched,
     readRatingCacheMap,
     SYNC_PAGE_LIMIT
-} from './sync-common';
+} from '@platform/net/javdb-sync-api';
 
 /** 引擎状态变更回调（供 UI 层订阅）。 */
 export type SyncListener = (session: SyncSession) => void;

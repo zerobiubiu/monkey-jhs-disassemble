@@ -6,10 +6,10 @@
  * - 5 万+ 条目级别：分页抓取 + 断点续接 + 后台处理
  * - 进度条 + 阶段描述 + 结果报告（冲突/失败/跳过）
  */
-import { SettingButton } from '../setting/setting-button';
-import { SettingInput } from '../setting/setting-input';
-import { SettingRow } from '../setting/setting-row';
-import { SettingSection } from '../setting/setting-section';
+import { SettingButton } from '@components/setting/setting-button';
+import { SettingInput } from '@components/setting/setting-input';
+import { SettingRow } from '@components/setting/setting-row';
+import { SettingSection } from '@components/setting/setting-section';
 
 /** FavSyncPanel 的属性。 */
 export interface FavSyncPanelProps {

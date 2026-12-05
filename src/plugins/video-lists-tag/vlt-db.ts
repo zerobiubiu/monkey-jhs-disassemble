@@ -18,7 +18,7 @@ export type {
     ListReconcileGuard,
     ListReconcileState,
     ListReconcileResult
-} from './db/vlt-db-core';
+} from '@plugins/video-lists-tag/db/vlt-db-core';
 
 import {
     sync,
@@ -29,13 +29,13 @@ import {
     setVltChangeCallback,
     deleteList,
     renameList
-} from './db/vlt-db-core';
+} from '@plugins/video-lists-tag/db/vlt-db-core';
 import {
     getListReconcileState,
     getListAssociationCounts,
     reconcileListSnapshot
-} from './db/vlt-db-reconcile';
-import { importData, isImported, exportData } from './db/vlt-db-migrate';
+} from '@plugins/video-lists-tag/db/vlt-db-reconcile';
+import { importData, isImported, exportData } from '@plugins/video-lists-tag/db/vlt-db-migrate';
 
 /** VLT 数据库操作类。 */
 export class VltDb {

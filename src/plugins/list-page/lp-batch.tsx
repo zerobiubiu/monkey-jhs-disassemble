@@ -12,22 +12,22 @@
  * 状态为模块级（单页单列表）：勾选集合 + 卡片信息表；`destroyBatchToolbar` 负责清理。
  */
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { getActressNames } from '../../core/util/site/actress-links';
-import { injectStatusTag } from '../../core/util/util-status-tag';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { getActressNames } from '@platform/site/actress-links';
+import { injectStatusTag } from '@platform/ui/util-status-tag';
 
-import type { BatchListItem } from '../../types/batch-lists';
+import type { BatchListItem } from '@types-app/batch-lists';
 
-import type { ListPagePlugin } from '../list-page-plugin';
-import { executeBatchRating } from './lp-batch-actions';
-import { BatchSelection } from './lp-batch-state';
-import type { BatchActionKind, BatchItemInfo } from './lp-batch-state';
-import { stopBatchSync } from './lp-batch-sync';
-import { openBatchListDialog } from './batch-lists/dialog';
-import { startBatchListRecovery } from './batch-lists/recovery';
-import { extractVideoId } from '../setting/jhs-sync/sync-common';
+import type { ListPagePlugin } from '@plugins/list-page-plugin';
+import { executeBatchRating } from '@plugins/list-page/lp-batch-actions';
+import { BatchSelection } from '@plugins/list-page/lp-batch-state';
+import type { BatchActionKind, BatchItemInfo } from '@plugins/list-page/lp-batch-state';
+import { stopBatchSync } from '@plugins/list-page/lp-batch-sync';
+import { openBatchListDialog } from '@plugins/list-page/batch-lists/dialog';
+import { startBatchListRecovery } from '@plugins/list-page/batch-lists/recovery';
+import { extractVideoId } from '@platform/net/javdb-sync-api';
 
-import { LpBatchCheckbox, LpBatchSideBar, LpBatchToolbar } from '../../components/list-page/lp-batch-bar';
+import { LpBatchCheckbox, LpBatchSideBar, LpBatchToolbar } from '@components/list-page/lp-batch-bar';
 
 /** 日志前缀。 */
 const BATCH_LOG = '[列表页批量操作]';
@@ -48,7 +48,9 @@ const BAR_LAYER_CLASS = 'jhs-lp-batch-layer';
  * （首页「每周推荐」居首，其后为 AutoPagePlugin 的「加载全部」及选择组；
  * 停靠方自备 `is-docked` 样式，并**显式复位**浮层几何）。
  */
-export const BATCH_SIDE_CLASS = 'jhs-lp-batch-side';
+// 定义已下沉至 @constants/list-page（跨域共享的纯布局常量）；此处 re-export 保持既有对外入口。
+import { BATCH_SIDE_CLASS } from '@constants/list-page';
+export { BATCH_SIDE_CLASS };
 
 /** 内部简写（保持既有引用不变）。 */
 const SIDE_CLASS = BATCH_SIDE_CLASS;

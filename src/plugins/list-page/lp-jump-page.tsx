@@ -5,11 +5,11 @@
  * 含 addJumpPageControl：在分页栏挂载"跳转到指定页"控件
  * （#jumpPageInput input + 跳转 button，由 JumpPageControl 组件渲染）。
  */
-import { currentHref } from '../../constants/site';
+import { currentHref } from '@constants/site';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { JumpPageControl } from '../../components/misc/jump-page-control';
+import { JumpPageControl } from '@components/misc/jump-page-control';
 
 /** 在分页栏挂载"跳转到指定页"控件。对应原 L9024-9068。 */
 export function addJumpPageControl(): void {

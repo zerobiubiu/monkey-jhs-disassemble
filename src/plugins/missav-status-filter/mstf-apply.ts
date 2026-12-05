@@ -10,7 +10,7 @@ import {
     hasActiveSelections,
     matchesIncludeExclude,
     type FilterSelections
-} from '../../core/util/site/filter-chips';
+} from '@platform/site/filter-chips';
 
 import {
     MISSAV_SAVED_VALUE,
@@ -19,7 +19,7 @@ import {
     NO_VLT_TAG_VALUE,
     getItemMissavSaved,
     getItemVltTags
-} from './mstf-collect';
+} from '@plugins/missav-status-filter/mstf-collect';
 
 /** 兼容旧调用方（直接传包含集合）与新版三态（包含 + 排除集合）。 */
 export type MissavFilterInput = ReadonlySet<string> | FilterSelections;

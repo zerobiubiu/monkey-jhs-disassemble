@@ -2,19 +2,19 @@
  * 详情页清单平铺面板功能模块。
  * 从 detail-page-button-plugin.tsx 提取，逻辑与原实现一致。
  */
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
-import { isListPanelPending, readListPanelResult } from '../video-lists-tag/vlt-helpers';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import { isListPanelPending, readListPanelResult } from '@plugins/video-lists-tag/video-lists-tag.contract';
 import {
     buildListPanelRows,
     forwardListGroupChange,
     reflowGroup,
     syncMergedRowsForListId,
     toggleGroupDetail
-} from './dpb-list-merge-ui';
+} from '@plugins/detail-page-button/dpb-list-merge-ui';
 
-import { ListPanel } from '../../components/dpb/list-panel';
+import { ListPanel } from '@components/dpb/list-panel';
 
 export interface DetailListPanelElement extends HTMLElement {
     __jhsListControlsBound?: boolean;
@@ -459,53 +459,5 @@ export function applyListPanelView(panel: DetailListPanelElement): void {
             : `没有找到"${searchInput.value.trim()}"`;
 }
 
-/** 原生容器至少出现一个带 listId 的 checkbox 后，才视为 Ajax 已完成。 */
-export function isListContainerLoaded(container: Element | null): container is Element {
-    return Boolean(container?.querySelector('input[type="checkbox"][data-list-id]'));
-}
-
-/** 为初次载入及后续容器替换统一提供错误态与重试入口。 */
-export function startListPanelLoadTimeout(plugin: DetailPageButtonPlugin, panel: DetailListPanelElement): void {
-    if (plugin._listPanelLoadTimer !== null) return;
-    plugin._listPanelLoadTimer = window.setTimeout(() => {
-        plugin._listPanelLoadTimer = null;
-        const container = document.querySelector(
-            '#modal-save-list [data-list-target="listContainer"]'
-        );
-        if (plugin._isListContainerLoaded(container)) return;
-        plugin._listPanelIniting = false;
-        plugin._showListPanelError(panel, '清单内容未能载入，请重试');
-    }, LIST_PANEL_INIT_TIMEOUT_MS);
-}
-
-export function clearListPanelLoadTimeout(plugin: DetailPageButtonPlugin): void {
-    if (plugin._listPanelLoadTimer === null) return;
-    window.clearTimeout(plugin._listPanelLoadTimer);
-    plugin._listPanelLoadTimer = null;
-}
-
-/** 在 aria-live 汇总区保留关键回滚提示，避免只依赖短暂 toast。 */
-export function showListPanelNotice(plugin: DetailPageButtonPlugin, panel: DetailListPanelElement, message: string): void {
-    if (panel.__jhsNoticeTimer !== undefined) {
-        window.clearTimeout(panel.__jhsNoticeTimer);
-    }
-    panel.__jhsNotice = message;
-    plugin._applyListPanelView(panel);
-    panel.__jhsNoticeTimer = window.setTimeout(() => {
-        delete panel.__jhsNotice;
-        delete panel.__jhsNoticeTimer;
-        plugin._applyListPanelView(panel);
-    }, 3000);
-}
-
-export function clearListPanelNotice(panel: DetailListPanelElement): void {
-    if (panel.__jhsNoticeTimer !== undefined) {
-        window.clearTimeout(panel.__jhsNoticeTimer);
-    }
-    delete panel.__jhsNotice;
-    delete panel.__jhsNoticeTimer;
-    panel.querySelector('.jhs-list-panel__summary')?.classList.remove('is-error');
-}
-
-export { createListPanelEntry, showListPanelLoading, showListPanelError } from './dpb-list-panel-render';
-export { loadAllListPages, fetchAllListPageEntries } from './dpb-list-panel-fetch';
+export { createListPanelEntry, showListPanelLoading, showListPanelError } from '@plugins/detail-page-button/dpb-list-panel-render';
+export { loadAllListPages, fetchAllListPageEntries } from '@plugins/detail-page-button/dpb-list-panel-fetch';

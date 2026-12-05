@@ -1,19 +1,19 @@
 /** 批量清单网站适配：完整读取目录，权威回查成功后才提交本地关联。 */
 
-import type { BatchListApplyContext, BatchListChoice, BatchListItem } from '../../../types/batch-lists';
+import type { BatchListApplyContext, BatchListChoice, BatchListItem } from '@types-app/batch-lists';
 
-import { withState } from '../../video-lists-tag/db/vlt-db-core';
-import { handleCheckboxChange } from '../../video-lists-tag/vlt-checkbox';
-import { getCode, getSeries } from '../../video-lists-tag/vlt-helpers';
-import { enqueueAssociationTask, listAssociationKey } from '../../video-lists-tag/vlt-lock-queue';
-import { isCurrentListIntent, publishListIntent } from '../../video-lists-tag/server/vlt-intent';
-import { buildMergeConfig } from '../../detail-page-button/dpb-list-merge';
-import { fetchBatchListDirectory } from './directory';
-import { applyBatchListGroup, buildBatchListChoices } from './groups';
+import { withState } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { handleCheckboxChange } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { getCode, getSeries } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { enqueueAssociationTask, listAssociationKey } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { isCurrentListIntent, publishListIntent } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { buildMergeConfig } from '@kernel/list-merge';
+import { fetchBatchListDirectory } from '@plugins/list-page/batch-lists/directory';
+import { applyBatchListGroup, buildBatchListChoices } from '@plugins/list-page/batch-lists/groups';
 import {
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
-} from '../../video-lists-tag/server/vlt-server-api';
+} from '@plugins/video-lists-tag/video-lists-tag.contract';
 
 /** 展示逻辑组与独立清单；合并规则与详情页共用唯一实现。 */
 export async function fetchBatchListChoices(videoId: string): Promise<BatchListChoice[]> {

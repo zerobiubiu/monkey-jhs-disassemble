@@ -32,7 +32,7 @@
  */
 import type { CSSProperties } from 'react';
 
-import { isJavdbSite } from '../constants/site';
+import { isJavdbSite } from '@constants/site';
 import {
     FILTER_ACTION,
     FAVORITE_ACTION,
@@ -45,21 +45,21 @@ import {
     FAVORITE_COLOR,
     WATCHED_TEXT,
     WATCHED_COLOR
-} from '../constants/status';
+} from '@constants/status';
 
-import { jsxToString } from '../core/jsx-to-string';
-import type { CarRecord } from '../core/storage-manager';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import type { CarRecord } from '@platform/storage/storage-manager';
 
-import { BasePlugin } from './base-plugin';
-import { handleBatchAction } from './history/history-batch-ops';
-import { buildHistoryTableOptions } from './history/history-tabulator';
-import { getDataList as _getDataList } from './history/history-data';
+import { BasePlugin } from '@plugins/base-plugin';
+import { handleBatchAction } from '@plugins/history/history-batch-ops';
+import { buildHistoryTableOptions } from '@plugins/history/history-tabulator';
+import { getDataList as _getDataList } from '@plugins/history/history-data';
 
-import { EditRecordDialog } from '../components/dialogs/edit-record-dialog';
-import { HistoryDialog } from '../components/history/history-dialog';
-import { HistoryNavButton } from '../components/history/history-nav-button';
+import { EditRecordDialog } from '@components/dialogs/edit-record-dialog';
+import { HistoryDialog } from '@components/history/history-dialog';
+import { HistoryNavButton } from '@components/history/history-nav-button';
 
-import historyCssRaw from '../styles/history-plugin.css?raw';
+import historyCssRaw from '@styles/history-plugin.css?raw';
 
 export class HistoryPlugin extends BasePlugin {
     /** Tabulator 表格实例（弹窗关闭时销毁置空） */

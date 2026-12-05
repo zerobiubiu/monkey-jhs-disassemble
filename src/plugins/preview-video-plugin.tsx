@@ -15,18 +15,18 @@
  * 此处以 (window as any).isDetailPage 访问，保持原逻辑并满足 strict 类型检查。
  * $ / utils / storageManager / show / clog / gmHttp 已由 ../types/globals.d.ts 声明 any。
  */
-import { currentHref } from '../constants/site';
+import { currentHref } from '@constants/site';
 
-import { jsxToString } from '../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
-import { fetchDmmPreviewVideo } from './preview-video/dmm-resolver';
-import { selectAvailableVideoQuality } from './preview-video/quality-selector';
-import { buildVideoToolbar } from './preview-video/video-toolbar';
+import { BasePlugin } from '@plugins/base-plugin';
+import { fetchDmmPreviewVideo } from '@plugins/preview-video/dmm-resolver';
+import { selectAvailableVideoQuality } from '@plugins/preview-video/domain/quality-selector';
+import { buildVideoToolbar } from '@plugins/preview-video/video-toolbar';
 
-import { PreviewVideoContainer } from '../components/preview-video/preview-video-container';
+import { PreviewVideoContainer } from '@components/preview-video/preview-video-container';
 
-import previewVideoCssRaw from '../styles/preview-video-plugin.css?raw';
+import previewVideoCssRaw from '@styles/preview-video-plugin.css?raw';
 
 /**
  * 预览视频插件 —— 在详情页解析 DMM 预告片、切换/预加载画质、注入播放器工具栏。

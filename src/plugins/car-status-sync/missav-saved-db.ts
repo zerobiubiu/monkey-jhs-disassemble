@@ -6,17 +6,17 @@
  * （有码 / 无码流出 / 中文字幕）各自拥有精确独立的收藏状态，不会互相串扰。
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { withExclusiveLock } from '../../core/sync';
-import { extractMissavSlug } from '../../core/util/site/missav-paths';
+import { normalizeCarNum } from '@kernel/car-num';
+import { withExclusiveLock } from '@platform/sync/index';
+import { extractMissavSlug } from '@platform/site/missav-paths';
 
 import {
     MISSAV_DB_META_STORE,
     MISSAV_DB_SAVED_STORE,
     MISSAV_SAVED_LOCK_NAME,
     MISSAV_SAVED_META_KEY
-} from './car-status-config';
-import { openLocalDB } from './car-status-db';
+} from '@plugins/car-status-sync/domain/car-status-config';
+import { openLocalDB } from '@plugins/car-status-sync/car-status-db';
 
 /** 单条 MissAV 原生收藏输入项。 */
 export interface MissavSavedItemInput {

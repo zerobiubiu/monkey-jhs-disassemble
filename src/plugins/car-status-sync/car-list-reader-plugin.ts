@@ -17,10 +17,10 @@
  * 的 remote=true 表示变更来自其他标签页/域名实例。
  */
 
-import type { CarListChangeEvent } from '../../core/storage-manager';
+import type { CarListChangeEvent } from '@platform/storage/storage-manager';
 
-import { BasePlugin } from '../base-plugin';
-import { VltDb } from '../video-lists-tag/vlt-db';
+import { BasePlugin } from '@plugins/base-plugin';
+import { VltDb } from '@plugins/video-lists-tag/video-lists-tag.contract';
 import {
     CAR_STATUS_DELTA_MAX_ITEMS,
     GM_KEY_CAR_STATUS_DATA,
@@ -28,15 +28,15 @@ import {
     GM_KEY_CAR_STATUS_REVISION,
     LOG_PREFIX_JHS,
     type CarStatusDeltaPayload
-} from './car-status-config';
-import { allocateRevision, appendDeltaJournal, publishFullSnapshot } from './car-status-publish';
-import { normalizeUrl } from './car-status-columnar';
-import { createLogger } from './car-status-logger';
+} from '@plugins/car-status-sync/domain/car-status-config';
+import { allocateRevision, appendDeltaJournal, publishFullSnapshot } from '@plugins/car-status-sync/car-status-publish';
+import { normalizeUrl } from '@plugins/car-status-sync/car-status-columnar';
+import { createLogger } from '@plugins/car-status-sync/car-status-logger';
 import {
     GM_KEY_VLT_SYNC_DATA,
     GM_KEY_VLT_SYNC_LAST_TS,
     publishVltSnapshot
-} from './vlt-sync-protocol';
+} from '@plugins/car-status-sync/vlt-sync-protocol';
 
 const { info: logInfo, ok: logOk, warn: logWarn, err: logErr } = createLogger(LOG_PREFIX_JHS);
 

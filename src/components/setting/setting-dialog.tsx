@@ -14,17 +14,17 @@
  * 事件绑定（loadForm/bindClick/saveForm）仍由 openSettingDialog 持有。
  */
 
-import { BackupPanel } from '.././setting-panels/backup-panel';
-import { BasePanel } from '.././setting-panels/base-panel';
-import { FilterPanel } from '.././setting-panels/filter-panel';
-import { DomainPanel } from '.././setting-panels/domain-panel';
-import { CachePanel } from '.././setting-panels/cache-panel';
-import { SyncPanel } from '.././setting-panels/sync-panel';
-import { ListManagerPanel } from '.././setting-panels/list-manager-panel';
-import { FavSyncPanel } from '.././setting-panels/fav-sync-panel';
-import { PreloadPanel } from '.././setting-panels/preload-panel';
-import { DiagnosticsPanel } from '.././setting-panels/diagnostics-panel';
-import { OpSyncPanel } from '.././setting-panels/op-sync-panel';
+import { BackupPanel } from '@components/setting-panels/backup-panel';
+import { BasePanel } from '@components/setting-panels/base-panel';
+import { FilterPanel } from '@components/setting-panels/filter-panel';
+import { DomainPanel } from '@components/setting-panels/domain-panel';
+import { CachePanel } from '@components/setting-panels/cache-panel';
+import { SyncPanel } from '@components/setting-panels/sync-panel';
+import { ListManagerPanel } from '@components/setting-panels/list-manager-panel';
+import { FavSyncPanel } from '@components/setting-panels/fav-sync-panel';
+import { PreloadPanel } from '@components/setting-panels/preload-panel';
+import { DiagnosticsPanel } from '@components/setting-panels/diagnostics-panel';
+import { OpSyncPanel } from '@components/setting-panels/op-sync-panel';
 
 /** SettingDialog 的属性。 */
 export interface SettingDialogProps {

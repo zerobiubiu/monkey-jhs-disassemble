@@ -10,9 +10,9 @@
  * 不做迁移、不删记录 —— 「取消已读」只清 status，保留 url/names/remark/score 等字段。
  */
 
-import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '../../constants/status';
+import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import type { CarSaveInput } from '../../core/storage/car-list-ops';
+import type { CarSaveInput } from '@platform/storage/car-list-ops';
 
 /** 列表卡片上可供批量写入的信息（由 lp-dom 的 findCarNumAndHref + 演员名解析得到）。 */
 export interface BatchItemInfo {

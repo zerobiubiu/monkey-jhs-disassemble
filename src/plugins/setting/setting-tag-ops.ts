@@ -6,11 +6,11 @@
  */
 import { createElement } from 'react';
 
-import { isJavdbSite } from '../../constants/site';
+import { isJavdbSite } from '@constants/site';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { KeywordLabel } from '../../components/misc/keyword-label';
+import { KeywordLabel } from '@components/misc/keyword-label';
 
 /** 在关键词容器内添加一个关键词标签（带删除按钮）。noun 用于移除确认文案。 */
 export function addLabelTag(containerSelector: string, keyword: string, noun = '屏蔽词'): void {

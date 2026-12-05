@@ -8,23 +8,23 @@
  * 本文件保留：loadToolbarState + saveSortState + buildToolbar + refreshChips + tryBuildToolbar + restoreToolbarUI。
  * applySortAndFilter / saveFilterReadState / saveFilterRatingState 从 lrs-filter 再导出，保持外部导入路径不变。
  */
-import type { ListReadingStatusPlugin } from '../list-reading-status-plugin';
+import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
 import {
     SORT_KEY,
     FILTER_READ_KEY,
     FILTER_RATING_KEY,
     LOG_PREFIX
-} from './lrs-storage';
+} from '@plugins/list-reading-status/lrs-storage';
 import {
     applySortAndFilter,
     saveFilterReadState,
     saveFilterRatingState,
     countFilterStats,
     createFilterChip
-} from './lrs-filter';
+} from '@plugins/list-reading-status/lrs-filter';
 
 /** 再导出，保持 list-reading-status-plugin.ts 的导入路径不变。 */
-export { applySortAndFilter, saveFilterReadState, saveFilterRatingState } from './lrs-filter';
+export { applySortAndFilter, saveFilterReadState, saveFilterRatingState } from '@plugins/list-reading-status/lrs-filter';
 
 /** 从 GM 存储加载排序与筛选状态。对应原 L779-793。 */
 export function loadToolbarState(plugin: ListReadingStatusPlugin): void {

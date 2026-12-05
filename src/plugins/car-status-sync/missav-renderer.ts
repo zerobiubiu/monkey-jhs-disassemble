@@ -5,9 +5,9 @@
  * 在 missav.ws 页面缩略图上挂载状态标签（已收藏/已观看/已屏蔽/已下载）。
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { STATUS_CONFIG } from './car-status-config';
-import { sanitizeUrl } from '../../core/jsx-to-string';
+import { normalizeCarNum } from '@kernel/car-num';
+import { STATUS_CONFIG } from '@plugins/car-status-sync/domain/car-status-config';
+import { sanitizeUrl } from '@platform/ui/jsx-to-string';
 
 /**
  * 创建一个状态标签（<a> 元素，确保在 Alpine.js 事件层中可点击跳转）。

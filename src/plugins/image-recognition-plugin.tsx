@@ -9,16 +9,16 @@
  * 对不含 `<style>` 的文本自动包裹注入 head，注入目标与原实现同为 head
  * （全局作用域），渲染等价。
  */
-import { featureFlags } from '../core/feature-flags';
-import { jsxToString } from '../core/jsx-to-string';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { ImageRecognitionDialog } from '../components/image-recognition/image-recognition-dialog';
-import { ImageRecognitionHint } from '../components/image-recognition/image-recognition-hint';
-import { ImageRecognitionSiteButton } from '../components/image-recognition/image-recognition-site-button';
+import { ImageRecognitionDialog } from '@components/image-recognition/image-recognition-dialog';
+import { ImageRecognitionHint } from '@components/image-recognition/image-recognition-hint';
+import { ImageRecognitionSiteButton } from '@components/image-recognition/image-recognition-site-button';
 
-import imageRecognitionCssRaw from '../styles/image-recognition-plugin.css?raw';
+import imageRecognitionCssRaw from '@styles/image-recognition-plugin.css?raw';
 
 interface SearchSite {
     name: string;

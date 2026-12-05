@@ -12,12 +12,12 @@
  * doc/205/204 落地后再增「自动收藏联动」「压实执行」分区。
  */
 
-import { SettingButton } from '../setting/setting-button';
-import { SettingInput } from '../setting/setting-input';
-import { SettingRow } from '../setting/setting-row';
-import { SettingSection } from '../setting/setting-section';
-import { SettingSelect } from '../setting/setting-select';
-import { SettingToggle } from '../setting/setting-toggle';
+import { SettingButton } from '@components/setting/setting-button';
+import { SettingInput } from '@components/setting/setting-input';
+import { SettingRow } from '@components/setting/setting-row';
+import { SettingSection } from '@components/setting/setting-section';
+import { SettingSelect } from '@components/setting/setting-select';
+import { SettingToggle } from '@components/setting/setting-toggle';
 
 /** ListManagerPanel 的属性。 */
 export interface ListManagerPanelProps {

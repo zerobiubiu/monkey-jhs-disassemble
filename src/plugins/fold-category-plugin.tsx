@@ -22,19 +22,19 @@
  * HighlightButton() 组件（返回 HTML 字符串，供 $(HighlightButton()) 消费）；
  * 折叠工具条与 section-title 按钮提取为 FoldCategoryToolbar / FoldCategorySectionButton。
  */
-import { currentHref } from '../constants/site';
-import { YES, NO } from '../constants/status';
+import { currentHref } from '@constants/site';
+import { YES, NO } from '@constants/status';
 
-import type { PageType } from '../core/page-context';
-import { jsxToString } from '../core/jsx-to-string';
+import type { PageType } from '@platform/runtime/page-context';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { FoldCategorySectionButton } from '../components/nav/fold-category-section-button';
-import { FoldCategoryToolbar } from '../components/nav/fold-category-toolbar';
-import { HighlightButton } from '../components/misc/highlight-button';
+import { FoldCategorySectionButton } from '@components/nav/fold-category-section-button';
+import { FoldCategoryToolbar } from '@components/nav/fold-category-toolbar';
+import { HighlightButton } from '@components/misc/highlight-button';
 
-import foldCategoryCssRaw from '../styles/fold-category-plugin.css?raw';
+import foldCategoryCssRaw from '@styles/fold-category-plugin.css?raw';
 
 export class FoldCategoryPlugin extends BasePlugin {
     /** 返回插件名，供 PluginManager 注册去重。对应原 L4017-4019。 */

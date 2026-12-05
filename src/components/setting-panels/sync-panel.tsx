@@ -7,8 +7,8 @@
 
 import type { ReactNode } from 'react';
 
-import { SettingButton } from '../setting/setting-button';
-import { SettingSection } from '../setting/setting-section';
+import { SettingButton } from '@components/setting/setting-button';
+import { SettingSection } from '@components/setting/setting-section';
 
 /** SyncPanel 按钮配置。 */
 export interface SyncPanelButton {

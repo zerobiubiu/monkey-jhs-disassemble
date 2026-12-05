@@ -18,17 +18,17 @@
  * Core 主流程（processItem / refreshAll / clearPageCache / loadAll /
  * _invalidateCards / init）与插件入口（getName / initCss / handle）。
  */
-import { BasePlugin } from '../base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { RatingRenderer } from './rating-renderer';
-import { buildWatchedMap, RatingCache } from './rating-cache';
-import { fetchRating } from './rating-net';
-import { RATING_CONFIG } from './rating-config';
-import { RatingUtils } from './rating-utils';
-import { bindRatingPersistence } from './rating-persist';
+import { normalizeCarNum } from '@kernel/car-num';
+import { RatingRenderer } from '@plugins/rating-display/rating-renderer';
+import { buildWatchedMap, RatingCache } from '@platform/storage/rating-cache/rating-cache';
+import { fetchRating } from '@plugins/rating-display/rating-net';
+import { RATING_CONFIG } from '@platform/storage/rating-cache/rating-config';
+import { RatingUtils } from '@platform/storage/rating-cache/rating-utils';
+import { bindRatingPersistence } from '@plugins/rating-display/rating-persist';
 
-import ratingDisplayCssRaw from '../../styles/rating-display.css?raw';
+import ratingDisplayCssRaw from '@styles/rating-display.css?raw';
 
 /** jhs 同步事件 payload 形状（detail-page-button-plugin 广播）。
  *  score 仅在 hasWatch+add 时携带（详情页标记已读/评分时已知星级）。 */

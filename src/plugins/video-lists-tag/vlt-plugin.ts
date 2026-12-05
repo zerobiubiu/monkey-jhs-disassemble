@@ -30,31 +30,31 @@
  * - vlt-plugin.tsx — 插件入口（本文件）
  */
 
-import { WEEKLY_RECOMMEND_ITEMS_EVENT } from '../../constants/weekly-recommend';
+import { WEEKLY_RECOMMEND_ITEMS_EVENT } from '@constants/weekly-recommend';
 
-import { isVideoListContext } from '../../core/page-context';
-import { TaskSupervisor } from '../../core/task-supervisor';
-import { queryFilterControls } from '../../core/util/site/filter-scope';
-import { siteSelector } from '../../core/util/site/selectors';
+import { isVideoListContext } from '@platform/runtime/page-context';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { queryFilterControls } from '@platform/site/filter-scope';
+import { siteSelector } from '@platform/site/selectors';
 
-import { BasePlugin } from '../base-plugin';
-import { VltTags } from './vlt-tags';
+import { BasePlugin } from '@plugins/base-plugin';
+import { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 import {
     setupCheckboxListener,
     setupCreateListButton,
     setupListManagementListener,
     removeDetailPageCheckbox,
     updateDetailPageCheckboxLabel
-} from './vlt-sync';
-import { setupListMgmtBroadcastListener } from './vlt-remote-sync';
-import { subscribeTagSync } from './vlt-sync-listener';
+} from '@plugins/video-lists-tag/vlt-sync';
+import { setupListMgmtBroadcastListener } from '@plugins/video-lists-tag/sync/vlt-remote-sync';
+import { subscribeTagSync } from '@plugins/video-lists-tag/sync/vlt-sync-listener';
 import {
     setAutoReconcileDelay,
     setAutoServerSyncEnabled
-} from './vlt-reconcile';
-import { setAutoFavCleanupEnabled, setProtectedKeywords } from './vlt-checkbox';
+} from '@plugins/video-lists-tag/vlt-reconcile';
+import { setAutoFavCleanupEnabled, setProtectedKeywords } from '@plugins/video-lists-tag/sync/vlt-checkbox';
 
-import videoListsTagCssRaw from '../../styles/video-lists-tag.css?raw';
+import videoListsTagCssRaw from '@styles/video-lists-tag.css?raw';
 
 /**
  * 视频清单标签插件主类。

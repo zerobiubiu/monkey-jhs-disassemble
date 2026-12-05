@@ -1,14 +1,14 @@
-import type { BatchListChoice, BatchListItem, BatchListJob, BatchListProgress, BatchRatingChoice } from '../../../types/batch-lists';
-import { enqueueAssociationTask, listAssociationKey } from '../../video-lists-tag/vlt-lock-queue';
-import { publishListIntent } from '../../video-lists-tag/server/vlt-intent';
+import type { BatchListChoice, BatchListItem, BatchListJob, BatchListProgress, BatchRatingChoice } from '@types-app/batch-lists';
+import { enqueueAssociationTask, listAssociationKey } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { publishListIntent } from '@plugins/video-lists-tag/video-lists-tag.contract';
 import { isBatchListChoice, isBatchListJobPending, isBatchRatingChoice, readBatchListJobs, setBatchListJobsPaused,
-    updateBatchListItemState, withBatchListJournalLock, writeBatchListJobs } from './journal';
-import { captureBatchRating } from './ratings';
-import { emptyBatchListProgress, executeBatchListJobs, pauseBatchListJobs, progressForBatchListJobs } from './executor';
-import { batchListExecutionLockName, requireBatchListLocks, withBatchListExecutionLock } from './execution-state';
+    updateBatchListItemState, withBatchListJournalLock, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { captureBatchRating } from '@plugins/list-page/batch-lists/ratings';
+import { emptyBatchListProgress, executeBatchListJobs, pauseBatchListJobs, progressForBatchListJobs } from '@plugins/list-page/batch-lists/executor';
+import { batchListExecutionLockName, requireBatchListLocks, withBatchListExecutionLock } from '@plugins/list-page/batch-lists/execution-state';
 
-export { emptyBatchListProgress } from './executor';
-export { isBatchListExecutionRunning } from './execution-state';
+export { emptyBatchListProgress } from '@plugins/list-page/batch-lists/executor';
+export { isBatchListExecutionRunning } from '@plugins/list-page/batch-lists/execution-state';
 
 /** 点击开始后先完整预写所有视频与所选清单，再排队取得执行权。 */
 export async function startBatchListJob(

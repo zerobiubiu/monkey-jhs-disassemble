@@ -5,11 +5,11 @@
  * 基于 setting/ 原子组件构建（分区 + 统一行网格）。
  */
 
-import { SettingCheckbox } from '../setting/setting-checkbox';
-import { SettingInput } from '../setting/setting-input';
-import { SettingRow } from '../setting/setting-row';
-import { SettingSection } from '../setting/setting-section';
-import { SettingToggle } from '../setting/setting-toggle';
+import { SettingCheckbox } from '@components/setting/setting-checkbox';
+import { SettingInput } from '@components/setting/setting-input';
+import { SettingRow } from '@components/setting/setting-row';
+import { SettingSection } from '@components/setting/setting-section';
+import { SettingToggle } from '@components/setting/setting-toggle';
 
 /** PreloadPanel 的属性。 */
 export interface PreloadPanelProps {

@@ -9,18 +9,18 @@
  * - 「撤销本次整理」→ 期2b 回滚日志逆序反向搬运。
  * - 进度条 + 汇总报告 → 期2c 体验层。
  */
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { LIST_FULL_THRESHOLD } from '../detail-page-button/dpb-list-merge';
-import type { ListMergeConfig } from '../detail-page-button/dpb-list-merge';
-import { discoverGroup, fetchAllUserLists, getCurrentListId } from './lr-data';
-import { computePlanSignature, executeCompactionPlan, undoSession } from './lr-execute';
-import type { ExecuteResult } from './lr-execute';
-import { hasResumableJournal, loadJournal, clearJournal } from './lr-journal';
-import { runPlanPreview } from './lr-plan';
-import type { CompactionPlan, ReflowGroup } from './lr-types';
+import { LIST_FULL_THRESHOLD } from '@kernel/list-merge';
+import type { ListMergeConfig } from '@kernel/list-merge';
+import { discoverGroup, fetchAllUserLists, getCurrentListId } from '@plugins/list-reflow/lr-data';
+import { computePlanSignature, executeCompactionPlan, undoSession } from '@plugins/list-reflow/lr-execute';
+import type { ExecuteResult } from '@plugins/list-reflow/lr-execute';
+import { hasResumableJournal, loadJournal, clearJournal } from '@plugins/list-reflow/lr-journal';
+import { runPlanPreview } from '@plugins/list-reflow/lr-plan';
+import type { CompactionPlan, ReflowGroup } from '@plugins/list-reflow/domain/lr-types';
 
-import { ReflowPanel } from '../../components/list-reflow/reflow-panel';
+import { ReflowPanel } from '@components/list-reflow/reflow-panel';
 
 /** 将 JSX 渲染的 HTML 字符串转为单个元素。 */
 function toElement(html: string): HTMLElement {

@@ -5,9 +5,9 @@
  * 覆盖清单列表项（li）与清单详情页标题（h2）两处挂载点。
  * 函数以插件实例为首参，复用其 supervisor 生命周期管理与防重入标志。
  */
-import type { ListReadingStatusPlugin } from '../list-reading-status-plugin';
-import { STAR_PATH } from './lrs-types';
-import { getRating, setRating, isRead, markAsRead, markAsUnread, getLastUri, saveLastUri } from './lrs-storage';
+import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
+import { STAR_PATH } from '@plugins/list-reading-status/domain/lrs-types';
+import { getRating, setRating, isRead, markAsRead, markAsUnread, getLastUri, saveLastUri } from '@plugins/list-reading-status/lrs-storage';
 
 /** 更新下拉框的数据状态属性。对应原 L510-512。 */
 export function updateSelectAppearance(select: HTMLSelectElement): void {

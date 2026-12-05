@@ -5,7 +5,7 @@
  * 原子组件构建。
  */
 
-import { SettingSection } from '../setting/setting-section';
+import { SettingSection } from '@components/setting/setting-section';
 
 /** FilterPanel 的属性。 */
 export interface FilterPanelProps {

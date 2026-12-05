@@ -6,20 +6,20 @@
  */
 import { createElement } from 'react';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 import {
     clearPersistentNamespace,
     readPersistentMap,
     type PersistentNamespace
-} from '../../core/storage/persistent-data-store';
+} from '@platform/storage/persistent-data-store';
 
-import { RatingCache } from '../rating-display/rating-cache';
-import type { SettingPlugin } from '../setting-plugin';
-import { downloadJson } from './data-import-export';
+import { RatingCache } from '@platform/storage/rating-cache/rating-cache';
+import type { SettingPlugin } from '@plugins/setting-plugin';
+import { downloadJson } from '@plugins/setting/data-import-export';
 
-import { q } from '../../core/util/util-popup';
+import { q } from '@platform/ui/util-popup';
 
-import { PreloadCacheStatsText } from '../../components/misc/preload-cache-stats-text';
+import { PreloadCacheStatsText } from '@components/misc/preload-cache-stats-text';
 
 const CACHE_NAMESPACE_BY_KEY: Partial<Record<string, PersistentNamespace>> = {
     jhs_dmm_video: 'dmmVideo',

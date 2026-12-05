@@ -24,7 +24,7 @@
  * `jsxToString` 渲染为 HTML 字符串（仅类型依赖 react，零运行时依赖，不引入
  * react-dom/server）。属性值不做转义。
  */
-import { top250Href } from '../../constants/top250';
+import { top250Href } from '@constants/top250';
 
 /** Top250ToolBar 的属性。 */
 export interface Top250ToolBarProps {

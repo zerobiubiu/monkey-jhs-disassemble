@@ -16,25 +16,25 @@
  *   仅替换其中的模板插值变量名。
  * - 控制流（分支、for 循环、IIFE、try/catch/finally、fire-and-forget .then()）与原脚本一致。
  */
-import { isJavdbSite } from '../constants/site';
-import { fetchMovieReviews, type MovieReview } from '../constants/api';
-import { YES, NO } from '../constants/status';
+import { isJavdbSite } from '@constants/site';
+import { fetchMovieReviews, type MovieReview } from '@constants/api';
+import { YES, NO } from '@constants/status';
 
-import type { PageType } from '../core/page-context';
-import { jsxToString } from '../core/jsx-to-string';
+import type { PageType } from '@platform/runtime/page-context';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { ReviewItem } from '../components/review/review-item';
-import { ReviewLinkContent } from '../components/review/review-link-content';
-import { ReviewStarIcon } from '../components/review/review-star-icon';
+import { ReviewItem } from '@components/review/review-item';
+import { ReviewLinkContent } from '@components/review/review-link-content';
+import { ReviewStarIcon } from '@components/review/review-star-icon';
 
-import { SectionContainers } from '../components/shared/section-containers';
-import { SectionEndMessage } from '../components/shared/section-end-message';
-import { SectionErrorMessage } from '../components/shared/section-error-message';
-import { SectionHeader } from '../components/shared/section-header';
-import { SectionLoadMore } from '../components/shared/section-load-more';
-import { SectionStatusMessage } from '../components/shared/section-status-message';
+import { SectionContainers } from '@components/shared/section-containers';
+import { SectionEndMessage } from '@components/shared/section-end-message';
+import { SectionErrorMessage } from '@components/shared/section-error-message';
+import { SectionHeader } from '@components/shared/section-header';
+import { SectionLoadMore } from '@components/shared/section-load-more';
+import { SectionStatusMessage } from '@components/shared/section-status-message';
 
 export class ReviewPlugin extends BasePlugin {
     /** 评论楼层序号（渲染时自增） */

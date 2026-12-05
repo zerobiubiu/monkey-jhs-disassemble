@@ -8,8 +8,8 @@
  *   列表页/iframe 查询仅读本页涉及的 12~60 个主键，零常驻全表内存）
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { withExclusiveLock } from '../../core/sync';
+import { normalizeCarNum } from '@kernel/car-num';
+import { withExclusiveLock } from '@platform/sync/index';
 
 import {
     MISSAV_DB_META_STORE,
@@ -17,9 +17,9 @@ import {
     MISSAV_VLT_INVENTORY_META_KEY,
     MISSAV_VLT_REV_META_KEY,
     MISSAV_VLT_SYNC_LOCK_NAME
-} from './car-status-config';
-import { openLocalDB } from './car-status-db';
-import type { MissavVltListMeta, MissavVltSnapshot } from './vlt-sync-protocol';
+} from '@plugins/car-status-sync/domain/car-status-config';
+import { openLocalDB } from '@plugins/car-status-sync/car-status-db';
+import type { MissavVltListMeta, MissavVltSnapshot } from '@plugins/car-status-sync/vlt-sync-protocol';
 
 interface StoredVltCarRecord {
     carNum: string;

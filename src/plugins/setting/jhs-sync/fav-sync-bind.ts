@@ -5,7 +5,7 @@
  * 并订阅引擎状态变更实时刷新进度条、统计、报告。
  */
 
-import { isJavdbSite } from '../../../constants/site';
+import { isJavdbSite } from '@constants/site';
 
 import {
     getPhaseLabel,
@@ -18,8 +18,8 @@ import {
     resetSync,
     resumeSync,
     startSync
-} from './sync-engine';
-import type { SyncSession } from './sync-session';
+} from '@plugins/setting/jhs-sync/sync-engine';
+import type { SyncSession } from '@plugins/setting/jhs-sync/sync-session';
 
 /**
  * 引擎订阅是否已建立。

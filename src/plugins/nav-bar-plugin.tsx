@@ -21,15 +21,15 @@
  * 签名（行为等价，子任务均为同步调用）；内联 HTML 已提取为组件
  * （NavSearchBox / NavOtherDropdown）。
  */
-import { featureFlags } from '../core/feature-flags';
-import { jsxToString } from '../core/jsx-to-string';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { NavOtherDropdown } from '../components/nav/nav-other-dropdown';
-import { NavSearchBox } from '../components/nav/nav-search-box';
+import { NavOtherDropdown } from '@components/nav/nav-other-dropdown';
+import { NavSearchBox } from '@components/nav/nav-search-box';
 
-import navBarCssRaw from '../styles/nav-bar-plugin.css?raw';
+import navBarCssRaw from '@styles/nav-bar-plugin.css?raw';
 
 export class NavBarPlugin extends BasePlugin {
     /** 返回插件名，供 PluginManager 注册去重。对应原 L4727-4729。 */

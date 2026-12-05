@@ -12,8 +12,8 @@
  * 数据源由调用方以取数函数注入（不在本模块直接读 storageManager）。
  */
 
-import type { CarRecord } from '../../core/storage-manager';
-import { withExclusiveLock } from '../../core/sync';
+import type { CarRecord } from '@platform/storage/storage-manager';
+import { withExclusiveLock } from '@platform/sync/index';
 import {
     CAR_STATUS_DELTA_COMPACT_THRESHOLD,
     GM_KEY_CAR_STATUS_DATA,
@@ -21,15 +21,15 @@ import {
     GM_KEY_CAR_STATUS_REVISION,
     type CarStatusDeltaPayload,
     type CarStatusPayload
-} from './car-status-config';
+} from '@plugins/car-status-sync/domain/car-status-config';
 import {
     compactDeltaJournal,
     countDeltaItems,
     getPayloadRevision,
     readDeltaJournal,
     sortDeltaJournal
-} from './car-status-journal';
-import { countColumnar, gzipToBase64, toColumnar } from './car-status-columnar';
+} from '@plugins/car-status-sync/car-status-journal';
+import { countColumnar, gzipToBase64, toColumnar } from '@plugins/car-status-sync/car-status-columnar';
 
 /** javdb 发布侧跨标签页读改写互斥的 Web Lock 名称。 */
 const JAVDB_SYNC_LOCK_NAME = 'jhs-javdb-car-status-publisher';

@@ -13,11 +13,11 @@ import {
     BLOCKED_TEXT,
     FAVORITED_TEXT,
     WATCHED_TEXT
-} from '../../constants/status';
+} from '@constants/status';
 
-import type { CarRecord } from '../../core/storage-manager';
+import type { CarRecord } from '@platform/storage/storage-manager';
 
-import type { HistoryPlugin } from '../history-plugin';
+import type { HistoryPlugin } from '@plugins/history-plugin';
 
 /**
  * 按状态/搜索词/排序从 storageManager 拉取并切片当前页数据。对应原 L6667-6752。

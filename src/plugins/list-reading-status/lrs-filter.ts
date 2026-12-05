@@ -4,10 +4,10 @@
  * 覆盖阅读状态与评分筛选（协同安全显隐）、筛选统计、芯片渲染与交互、
  * 排序+筛选联合应用、筛选状态持久化。函数以插件实例为首参，复用其筛选状态字段与 supervisor。
  */
-import type { ListReadingStatusPlugin } from '../list-reading-status-plugin';
-import { LRS_HIDDEN_ATTR, type FilterStats } from './lrs-types';
-import { FILTER_READ_KEY, FILTER_RATING_KEY, getRating, isRead } from './lrs-storage';
-import { applySort } from './lrs-sort';
+import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
+import { LRS_HIDDEN_ATTR, type FilterStats } from '@plugins/list-reading-status/domain/lrs-types';
+import { FILTER_READ_KEY, FILTER_RATING_KEY, getRating, isRead } from '@plugins/list-reading-status/lrs-storage';
+import { applySort } from '@plugins/list-reading-status/lrs-sort';
 
 /** 持久化阅读状态筛选。对应原 L808-811。 */
 export function saveFilterReadState(plugin: ListReadingStatusPlugin, v: string): void {

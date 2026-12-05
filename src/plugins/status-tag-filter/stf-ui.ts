@@ -10,24 +10,24 @@ import {
     getChipState,
     initFilterChip,
     type ChipFilterState
-} from '../../core/util/site/filter-chips';
+} from '@platform/site/filter-chips';
 import {
     FILTER_BAR_PRIORITY,
     applyListMountPoint,
     type ListMountPoint
-} from '../../core/util/site/list-mount';
-import { mountScopedFilterBar, queryFilterControls } from '../../core/util/site/filter-scope';
+} from '@platform/site/list-mount';
+import { mountScopedFilterBar, queryFilterControls } from '@platform/site/filter-scope';
 
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
-import { collectStatusTagCounts, countNoStatusItems, NO_TAG_VALUE } from './stf-collect';
-import { applyFilter } from './stf-apply';
+import { collectStatusTagCounts, countNoStatusItems, NO_TAG_VALUE } from '@plugins/status-tag-filter/stf-collect';
+import { applyFilter } from '@plugins/status-tag-filter/stf-apply';
 import {
     SCORE_VALUE_PREFIX,
     countWatchedByScore,
     formatScoreLabel,
     visibleScoreChips
-} from './stf-score';
+} from '@plugins/status-tag-filter/stf-score';
 
 /** 日志前缀。 */
 export const LOG = '[状态标签筛选]';

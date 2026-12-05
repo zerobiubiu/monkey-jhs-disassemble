@@ -13,11 +13,11 @@
  * $ / utils 已由 ../types/globals.d.ts 声明为 any；jQuery .each 回调按本仓库既有
  * 约定改写为 (_index, element) 箭头形式，规避 noImplicitThis。
  */
-import { isJavdbSite } from '../constants/site';
+import { isJavdbSite } from '@constants/site';
 
-import type { PageType } from '../core/page-context';
+import type { PageType } from '@platform/runtime/page-context';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
 export class HighlightMagnetPlugin extends BasePlugin {
     /** 返回插件名，供 PluginManager 注册去重。对应原 L3928-3930。 */

@@ -5,12 +5,12 @@
  * 超时/重试、日志配置，基于 setting/ 原子组件构建（分区 + 统一行网格）。
  */
 
-import { SettingColorRow } from '../setting/setting-color-row';
-import { SettingInput } from '../setting/setting-input';
-import { SettingRow } from '../setting/setting-row';
-import { SettingSection } from '../setting/setting-section';
-import { SettingSelect } from '../setting/setting-select';
-import { SettingToggle } from '../setting/setting-toggle';
+import { SettingColorRow } from '@components/setting/setting-color-row';
+import { SettingInput } from '@components/setting/setting-input';
+import { SettingRow } from '@components/setting/setting-row';
+import { SettingSection } from '@components/setting/setting-section';
+import { SettingSelect } from '@components/setting/setting-select';
+import { SettingToggle } from '@components/setting/setting-toggle';
 
 /** BasePanel 的属性。 */
 export interface BasePanelProps {

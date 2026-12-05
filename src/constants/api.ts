@@ -9,7 +9,7 @@
  * DEFAULT_REQUEST_HEADERS 供复用，q 的请求逻辑保留为 fetchTopMovies。
  */
 
-import { featureFlags } from '../core/feature-flags';
+import { featureFlags } from '@platform/runtime/feature-flags';
 
 // ============ 基础配置 ============
 

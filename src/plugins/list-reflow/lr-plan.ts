@@ -4,10 +4,10 @@
  * 驱动组内各清单影片枚举（带进度），调用纯规划器 planCompaction，
  * 将目标分布 / 搬运明细 / 重复审计 / 溢出渲染为只读预览。不写任何数据。
  */
-import { enumerateListVideos } from './lr-data';
-import { planCompaction } from './lr-planner';
+import { enumerateListVideos } from '@plugins/list-reflow/lr-data';
+import { planCompaction } from '@plugins/list-reflow/lr-planner';
 
-import type { CompactionPlan, PlannerListInput, ReflowGroup } from './lr-types';
+import type { CompactionPlan, PlannerListInput, ReflowGroup } from '@plugins/list-reflow/domain/lr-types';
 
 /** 搬运明细预览条数上限（超出折叠为「…及其他 N 条」）。 */
 const MOVE_PREVIEW_CAP = 100;

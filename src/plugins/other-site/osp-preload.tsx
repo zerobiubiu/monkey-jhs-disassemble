@@ -6,28 +6,28 @@
  * 深度跟踪徽标同步（syncAllBadges）、可预加载站点筛选（getPreloadableSites）、
  * 瀑布流 observer（startPreloadObserver）。
  */
-import { FAVORITE_ACTION, HAS_WATCH_ACTION, YES } from '../../constants/status';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION, YES } from '@constants/status';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { readPersistentMap, replacePersistentMap } from '../../core/storage/persistent-data-store';
-import { siteSelector } from '../../core/util/site/selectors';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { readPersistentMap, replacePersistentMap } from '@platform/storage/persistent-data-store';
+import { siteSelector } from '@platform/site/selectors';
 
-import type { OtherSitePlugin } from '../other-site-plugin';
-import { getEnabledSites } from './osp-enabled-sites';
-import { refreshFilterBar } from './osp-filter-bar';
-import { getItemPreloadStatus, isCacheEntryValid } from './osp-helpers';
-import { orderItemsByPreloadPriority } from './osp-preload-order';
-import type { SiteConfig, SiteResult } from './osp-types';
-import { refreshPreloadQueuePanel } from './osp-preload-panel';
-import { findPreloadItemsByCarNum, findRelatedPreloadItems } from './osp-preload-items';
-import { observePreloadLists, syncPreloadBadges } from './osp-preload-observer';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { getEnabledSites } from '@plugins/other-site/osp-enabled-sites';
+import { refreshFilterBar } from '@plugins/other-site/osp-filter-bar';
+import { getItemPreloadStatus, isCacheEntryValid } from '@plugins/other-site/domain/osp-helpers';
+import { orderItemsByPreloadPriority } from '@plugins/other-site/domain/osp-preload-order';
+import type { SiteConfig, SiteResult } from '@plugins/other-site/domain/osp-types';
+import { refreshPreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
+import { findPreloadItemsByCarNum, findRelatedPreloadItems } from '@plugins/other-site/osp-preload-items';
+import { observePreloadLists, syncPreloadBadges } from '@plugins/other-site/osp-preload-observer';
 
 import {
     PRELOAD_STATUS_MAP,
     PreloadStatusBar,
     PreloadStatusBadge
-} from '../../components/misc/preload-status-badge';
-import type { PreloadStatus } from '../../components/misc/preload-status-badge';
+} from '@components/misc/preload-status-badge';
+import type { PreloadStatus } from '@components/misc/preload-status-badge';
 
 /** 预加载日志前缀。 */
 export const PRELOAD_LOG = '[OtherSite 预加载]';

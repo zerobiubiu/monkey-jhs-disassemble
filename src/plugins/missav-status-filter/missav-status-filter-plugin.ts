@@ -13,7 +13,7 @@
  * - 双击外层筛选栈空白处一键清空全部三栏条件；
  * - 完整 Enter/Space 键盘与 `aria-pressed` 无障碍支持。
  */
-import { TaskSupervisor } from '../../core/task-supervisor';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import {
     bindFilterBarInteraction,
     bindFilterContainerClear,
@@ -21,12 +21,12 @@ import {
     getChipState,
     initFilterChip,
     readFilterSelections
-} from '../../core/util/site/filter-chips';
-import { isVideoDetailPath } from '../../core/util/site/missav-paths';
+} from '@platform/site/filter-chips';
+import { isVideoDetailPath } from '@platform/site/missav-paths';
 
-import { BasePlugin } from '../base-plugin';
-import { isVideoPage } from '../car-status-sync/missav-renderer';
-import { syncAllMissavSavedPages } from '../car-status-sync/missav-saved-sync';
+import { BasePlugin } from '@plugins/base-plugin';
+import { isVideoPage } from '@plugins/car-status-sync/car-status-sync.contract';
+import { syncAllMissavSavedPages } from '@plugins/car-status-sync/car-status-sync.contract';
 import {
     MISSAV_SAVED_VALUE,
     MISSAV_UNSAVED_VALUE,
@@ -37,14 +37,14 @@ import {
     collectStatusCounts,
     collectVltTagCounts,
     statusToLabel
-} from './mstf-collect';
+} from '@plugins/missav-status-filter/mstf-collect';
 import {
     applyFilter,
     applyMissavSavedFilter,
     applyMissavVltFilter
-} from './mstf-apply';
+} from '@plugins/missav-status-filter/mstf-apply';
 
-import missavStatusFilterCssRaw from '../../styles/missav-status-filter/missav-status-filter.css?raw';
+import missavStatusFilterCssRaw from '@styles/missav-status-filter/missav-status-filter.css?raw';
 
 /** 挂载点：grid 上方的原生「过滤: 所有」行（Camoufox 实测）。 */
 const MOUNT_SELECTOR = 'div.flex.justify-between.mb-6';

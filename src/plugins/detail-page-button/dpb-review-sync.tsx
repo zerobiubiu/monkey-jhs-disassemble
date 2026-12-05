@@ -9,17 +9,17 @@
  *
  * 开关：设置面板「对账校准」新增 autoServerSync（默认开启），关闭后不再自动校验。
  */
-import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '../../constants/status';
+import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { siteSelector } from '../../core/util/site/selectors';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { siteSelector } from '@platform/site/selectors';
 
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
-import { withRatingVideoLock } from '../setting/jhs-sync/rating-locks';
-import { extractVideoId, fetchPageHtml } from '../setting/jhs-sync/sync-common';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import { withRatingVideoLock } from '@platform/sync/rating-locks';
+import { extractVideoId, fetchPageHtml } from '@platform/net/javdb-sync-api';
 
-import { ReviewConflictDialog } from '../../components/dpb/review-conflict-dialog';
-import type { ReviewConflictChoice } from '../../components/dpb/review-conflict-dialog';
+import { ReviewConflictDialog } from '@components/dpb/review-conflict-dialog';
+import type { ReviewConflictChoice } from '@components/dpb/review-conflict-dialog';
 
 /** 等待 .review-buttons 出现的最大时间（ms）。 */
 const REVIEW_SYNC_TIMEOUT_MS = 10000;

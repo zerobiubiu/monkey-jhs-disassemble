@@ -4,9 +4,9 @@
  * MissAv / SupJav 域名输入，基于 setting/ 原子组件构建。
  */
 
-import { SettingInput } from '../setting/setting-input';
-import { SettingRow } from '../setting/setting-row';
-import { SettingSection } from '../setting/setting-section';
+import { SettingInput } from '@components/setting/setting-input';
+import { SettingRow } from '@components/setting/setting-row';
+import { SettingSection } from '@components/setting/setting-section';
 
 /** DomainPanel 的属性。 */
 export interface DomainPanelProps {

@@ -9,14 +9,14 @@
  * 远低于 GM 存储限制，适合跨域传递。
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import type { CarRecord } from '../../core/storage-manager';
+import { normalizeCarNum } from '@kernel/car-num';
+import type { CarRecord } from '@platform/storage/storage-manager';
 import {
     STATUS_LIST,
     VIDEO_ROUTE_PREFIX,
     type ColumnarStore,
     type StatusColumn
-} from './car-status-config';
+} from '@plugins/car-status-sync/domain/car-status-config';
 
 /**
  * 把 url 规整为「仅保留 /v/ 后的短码」或「原样保留路径」。

@@ -20,7 +20,7 @@
  * renderPagination 持有，组件只负责静态骨架 + 关键词预填。
  *
  * 统一规定（doc/16-jsx-to-string.md）：HTML→组件转换返回 JSX，经轻量
- * `jsxToString`（src/core/jsx-to-string，仅类型依赖 react，零运行时依赖，不引入
+ * `jsxToString`（src/platform/ui/jsx-to-string，仅类型依赖 react，零运行时依赖，不引入
  * react-dom/server）渲染为 HTML 字符串。style 对象经 styleToCss 还原为 CSS
  * 声明（冒号后无空格、无尾分号，与原模板 CSS 等价），与原 jQuery
  * `.html(htmlString)` 行为一致。

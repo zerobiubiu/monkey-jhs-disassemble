@@ -4,14 +4,14 @@
  * 职责：hookPage 初始化搜索/排序交互、handleQuery 双页合并抓取与卡片渲染、
  * parseCards DOM 解析、renderPagination 分页条生成与事件绑定。
  */
-import type { RankingMovie } from '../../constants/api';
+import type { RankingMovie } from '@constants/api';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { Fc2By123AvPlugin } from '../fc2-by-123av-plugin';
+import type { Fc2By123AvPlugin } from '@plugins/fc2-123av/fc2-by-123av-plugin';
 
-import { Fc2BrowsePage } from '../../components/fc2/fc2-browse-page';
-import { HitShowMovieItem } from '../../components/hit-show/hit-show-movie-item';
+import { Fc2BrowsePage } from '@components/fc2/fc2-browse-page';
+import { HitShowMovieItem } from '@components/hit-show/hit-show-movie-item';
 
 /** 初始化浏览页：设置标题、渲染搜索/排序 UI、绑定事件。对应原 hookPage。 */
 export function hookPage(plugin: Fc2By123AvPlugin): void {

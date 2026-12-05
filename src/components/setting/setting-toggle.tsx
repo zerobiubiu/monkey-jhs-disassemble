@@ -5,7 +5,7 @@
  * 外观，选中态 #22c55e）。id 供 jQuery 绑定。
  */
 
-import { SettingRow } from './setting-row';
+import { SettingRow } from '@components/setting/setting-row';
 
 /** SettingToggle 的属性。 */
 export interface SettingToggleProps {

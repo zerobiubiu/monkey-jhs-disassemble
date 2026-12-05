@@ -5,7 +5,7 @@
  * 实时预览标签（jQuery 依 highlightedTagNumber/Color 更新其 border）。
  */
 
-import { SettingRow } from './setting-row';
+import { SettingRow } from '@components/setting/setting-row';
 
 /** SettingColorRow 的属性。 */
 export interface SettingColorRowProps {

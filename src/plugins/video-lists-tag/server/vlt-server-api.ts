@@ -10,18 +10,18 @@ import {
     readPersistentPrefix,
     removePersistentValue,
     writePersistentValueAndWait
-} from '../../../core/storage/persistent-data-store';
-import { fetchSimpleListsPage } from '../../../core/util/util-simple-lists';
+} from '@platform/storage/persistent-data-store';
+import { fetchSimpleListsPage } from '@platform/util/util-simple-lists';
 
-import { getCsrfToken } from '../../../core/util/site/csrf';
+import { getCsrfToken } from '@platform/site/csrf';
 import {
     extractListNameFromInput,
     getCheckboxCount,
     LOG_PREFIX,
     PENDING_SYNC_PREFIX
-} from '../vlt-helpers';
-import type { ListInfo, MovieInfo } from '../vlt-helpers';
-import { isCurrentListIntent, publishListIntent } from './vlt-intent';
+} from '@plugins/video-lists-tag/vlt-helpers';
+import type { ListInfo, MovieInfo } from '@plugins/video-lists-tag/vlt-helpers';
+import { isCurrentListIntent, publishListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
 
 export interface PendingServerSync {
     version: 1;

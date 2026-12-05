@@ -10,18 +10,18 @@
  *
  * 模块依赖：map-selectors（选择器/纯函数）、map-fetch（抓取追加）。
  */
-import { PaginationStateMachine } from '../../core/pagination-state';
-import { TaskSupervisor } from '../../core/task-supervisor';
-import { createBackToTopButton } from '../../core/util/back-to-top';
+import { PaginationStateMachine } from '@kernel/pagination-state';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { createBackToTopButton } from '@platform/util/back-to-top';
 
-import { BasePlugin } from '../base-plugin';
-import { isVideoPage } from '../car-status-sync/missav-renderer';
-import { isVideoDetailPath } from '../../core/util/site/missav-paths';
-import { fetchNextPage } from './map-fetch';
-import { MAP_SEL, collectCarNums, extractThumbs, findNextUrl } from './map-selectors';
+import { BasePlugin } from '@plugins/base-plugin';
+import { isVideoPage } from '@plugins/car-status-sync/car-status-sync.contract';
+import { isVideoDetailPath } from '@platform/site/missav-paths';
+import { fetchNextPage } from '@plugins/missav-auto-page/map-fetch';
+import { MAP_SEL, collectCarNums, extractThumbs, findNextUrl } from '@plugins/missav-auto-page/map-selectors';
 
-import missavAutoPageCssRaw from '../../styles/missav-auto-page/missav-auto-page.css?raw';
-import backToTopCssRaw from '../../styles/back-to-top-button.css?raw';
+import missavAutoPageCssRaw from '@styles/missav-auto-page/missav-auto-page.css?raw';
+import backToTopCssRaw from '@styles/back-to-top-button.css?raw';
 
 /** 触底检测预加载距离（px）：loader 进入「视口高度 + 该距离」时显示加载按钮。 */
 const PRELOAD_DISTANCE = 800;

@@ -2,19 +2,19 @@
  * 标题翻译插件 TranslatePlugin。
  * 独立化自新版 archetype/jhs.3.3.6.027.user.js，覆盖列表页委托 + 详情页自动翻译。
  */
-import { YES } from '../constants/status';
+import { YES } from '@constants/status';
 
-import { featureFlags } from '../core/feature-flags';
-import { jsxToString } from '../core/jsx-to-string';
-import type { PageType } from '../core/page-context';
-import { readPersistentMap, writePersistentEntry } from '../core/storage/persistent-data-store';
-import { translateText } from '../core/util/util-translate';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import type { PageType } from '@platform/runtime/page-context';
+import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
+import { translateText } from '@platform/util/util-translate';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { TranslatedTitle } from '../components/misc/translated-title';
+import { TranslatedTitle } from '@components/misc/translated-title';
 
-import translatePluginCssRaw from '../styles/translate-plugin.css?raw';
+import translatePluginCssRaw from '@styles/translate-plugin.css?raw';
 
 export class TranslatePlugin extends BasePlugin {
     getName(): string {

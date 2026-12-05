@@ -5,7 +5,7 @@
  * UI 绑定：fav-sync-bind（面板按钮 → 引擎 API）
  * 会话持久化：sync-session（localStorage）
  */
-export { bindFavSyncPanel } from './fav-sync-bind';
+export { bindFavSyncPanel } from '@plugins/setting/jhs-sync/fav-sync-bind';
 export {
     startSync,
     resumeSync,
@@ -17,5 +17,5 @@ export {
     getProgress,
     getPhaseLabel,
     onSyncChange
-} from './sync-engine';
-export type { SyncSession, SyncOp, SyncConflict, SyncPhase } from './sync-session';
+} from '@plugins/setting/jhs-sync/sync-engine';
+export type { SyncSession, SyncOp, SyncConflict, SyncPhase } from '@plugins/setting/jhs-sync/sync-session';
