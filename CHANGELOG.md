@@ -9,6 +9,240 @@
 
 ---
 
+## v2.7.3
+
+**运行时性能治理：滚动、预加载与缓存读取**
+
+- AutoPage 滚动改 rAF 合并 + `IntersectionObserver` 判定 loader 区间：120 帧滚动强制 `getBoundingClientRect` 119 → 0 次，主线程 264ms → 164–174ms；`checkLoad` 对游离 loader 提前返回
+- `GmHttp` 支持按次覆盖重试次数，预加载传 1：失败路径队列排空 ~20s → ~2s，徽标语义不变
+- 预加载命中缓存改单条增量写（不再整表替换）；徽标状态更新改为 characterData mutation（追加期 DOM 记录 1075 → 795）
+- `filterMovieList` / `renderItemStatusTag` 在 status-tag 内容未变时跳过移除+重建，`translate()` 命中缓存且标题已是译文时跳过重写：追加 1 卡触发的整页过滤 DOM 记录 509/521 → 17/17，status-tag 变更 83/85 → 1/1
+- 清单阅读进度 `getRatingMap/getLastUriMap/getReadSet` 增加原始串 memo，排序期重复 `JSON.parse` 消除
+- `getCarList()` 深拷贝改数组浅拷贝：2 万条冷读 10.7 → 5.6ms，连续 5 次 25.3ms → ~0，启动后 heap 59.1 → 25.5MB
+- 门禁：102 文件 / 1114 用例、e2e 8 页面 / 89 项、check:arch、check:structure、check:version 全部通过；变更记录见 `docs/89`
+
+---
+
+## v2.7.2
+
+**设置页图标清理与缓存卡片统一**
+
+- 移除设置页可见 emoji：备份导入/导出、缓存清理、诊断复制/刷新、操作同步刷新/清理、缓存项标题、诊断报告徽章与摘要、操作同步状态与操作类型；`SettingSection` 的 `icon` 兼容字段与全部传参一并删除
+- 缓存卡改由 `.cache-item` 统一样式（1px `#e2e8f0` + 6px 圆角 + 白底），网格 `.cache-grid` 自适应，容器 ≤560px 单列
+- 修复诊断 `skipped` 徽章渲染为「跳过 跳过」；`StatusBadge` 改为按 status 一次生成整段文本，新增 `tests/diagnostics-table.test.ts` 2 例
+- e2e 新增 4 项（缓存/备份/诊断/操作同步无 emoji、缓存卡片样式、窄容器缓存单列），共 89 项
+
+---
+
+## v2.7.1
+
+**修复按钮禁用态样式**
+
+- `.shortcut-filter:hover` 排除 `:disabled`；新增 `.shortcut-filter:disabled { opacity: .45; cursor: default }`，无冲突时「修复冲突」不再显示手型指针或 hover 底色
+- 端到端「无冲突时修复按钮禁用」增强为同时断言 `cursor=default` 与 `opacity<0.5`
+
+---
+
+## v2.7.0
+
+**快捷键冲突检测与自动推荐**
+
+- 管理页工具栏新增「修复冲突」（`#shortcut-auto-fix`）：同一键位冲突时，每组保留目录顺序第一个动作，其余动作自动分配 `Alt+Shift+字母/数字`（再退化 `Ctrl+Shift` / `Alt+Ctrl`），并避开所有已用键与 `BROWSER_RESERVED_KEYS`（`Ctrl+1…8`、`Alt+1…8`、`Tab`、`Ctrl+A`、`Ctrl+W/T/N/L/R/F/P/S/D/H/J`、`Ctrl+Shift+I/J/C/M/N/T/W`、`Alt+Left/Right/Home/F/E/D` 等）
+- 无冲突时按钮禁用；修复只改面板输入值，仍需「保存设置」生效；原有标红/顶部冲突条/行内点名保留
+- 浏览器/扩展的真实绑定无法从页面读取，因此只做推荐避让，不逐项报警
+- 新增 `BROWSER_RESERVED_KEYS`、`suggestConflictFixes` 纯逻辑与 4 个单测（101 文件 / 1112 用例）；端到端新增 3 项（8 页面 / 85 项）
+
+---
+
+## v2.6.3
+
+**快捷键只保存偏离默认项（默认变更可跟随）**
+
+- `readShortcutInputs` 改用 `collectCustomBindings`：与目录默认相同的键位不再写入 `shortcutBindings`，未来默认调整会自动跟随；显式清空（空串）与非法值（归一为空串）仍落库
+- 新增 3 个单测（`shortcut-panel-state` 套件 12 例）
+- **迁移提示**：v2.6.0 之前保存过快捷键的配置会把旧默认（`Ctrl+Q` / `Ctrl+1…5`）作为显式值存下；升级后需在管理页对这些行点「恢复默认」一次（或清空 `shortcutBindings` 后重载）
+- e2e 不变（全新 profile 无法覆盖旧存档）；文档已补迁移说明
+
+---
+
+## v2.6.2
+
+**1 星评分绑定 `Alt+1`**
+
+- 快捷键 `rate-1` 默认键由空改为 `Alt+1`；快捷评分完整为 `Alt+1`…`Alt+5`
+- 端到端新增「评分矩阵 1 星键帽」断言（8 页面 / 82 项）
+- 文档同步：docs/86、docs/87、README 与 managed skill；Firefox `Alt+1…8` 切换标签页的抢占边界保留
+
+---
+
+## v2.6.1
+
+**设置页布局修正（box-sizing / 面板容器 / 底栏）**
+
+- `.content-panel` 补 `box-sizing: border-box`，避免 `height:100%` + 20px 底部内边距溢出父级被裁剪，最后一行可正常滚到可视区
+- `DiagnosticsPanel` / `OpSyncPanel` 移入与其它面板相同的滚动容器，统一 `setting-content` 容器查询与内边距（此前在滚动区外且 `height:100%` 与 flex 容器争高）
+- 底栏「保存设置」去掉 `🗃️` emoji，与「不把 emoji 当图标」一致
+- 端到端新增 3 项：表单面板可滚到底部、底栏无 emoji、诊断/操作同步与其它面板同容器（8 页面 / 81 项）
+- 文档修正：恢复 Firefox `Alt+1…8` 切换标签页（`Alt+2…5` 评分可能被吞）边界；同步 docs/86 的测试数字与验收键位
+
+---
+
+## v2.6.0
+
+**设置页统一重设计（方案 B 标准推广）+ 默认键位调整**
+
+- **侧栏**：196px、三组标题（数据与配置 / 内容与工具 / 同步与诊断）、卡片式无 emoji 按钮；保留 `role=tab`、`aria-selected`、roving tabindex 与键盘导航
+- **面板分区**：`SettingSection` 改为白底卡片（1px 边框 + 6px 圆角），标题行浅底分隔；`icon` 保留兼容但不再渲染 emoji
+- **表单行**：左文右控（`minmax(130px,180px)` + `1fr`），行间细分隔线；内容区命名容器 `setting-content`，宽度 ≤560px 时切单列；控件统一 34px 高、6px 圆角
+- **键位**：收藏 `Ctrl+Q` → `Alt+Q`；评分 `Ctrl+1…5` → `Alt+2…5`（1 星默认未绑定）；反选 `Ctrl+I`、评价与清单 `Tab`、聚焦清单 `Alt+L` 沿用
+- **测试**：新增 `setting-dialog-render` 3 例（101 文件 / 1105 用例）；端到端 8 页面 / 78 项，新增侧栏分组、无 emoji、卡片分区、窄容器单列、宽屏两列、无横向溢出
+- 详见 [docs/87-settings-page-redesign.md](docs/87-settings-page-redesign.md)
+
+---
+
+## v2.5.0
+
+**默认键位调整与勾选控件让路修复**
+
+- 默认键位：反选 `Ctrl+I`；评价与清单 `Tab`；收藏（想看）`Ctrl+Q`；评分 1–5 星 `Ctrl+1`…`Ctrl+5`；聚焦清单搜索 `Alt+L`
+- 修复：列表卡片勾选框（`input type="checkbox"`）聚焦时被当作文本输入，导致鼠标勾选后 `Ctrl+A`、双击 `Esc` 等快捷键不响应；现在只对文本型 input（text/search/number/日期等）、`TEXTAREA`、`SELECT`、contentEditable 与录制框让路，checkbox/radio/button 不拦截
+- 浏览器边界：`Ctrl+1`…`Ctrl+5` 在 Chrome/Edge 是切换标签页、`Ctrl+Q` 在部分浏览器退出，可能由浏览器处理而页面收不到；`Tab` 仅在批量浮条存在时拦截焦点导航
+- 测试：新增 `shortcut-target` 5 例（100 文件 / 1102 用例）；端到端更新为新键位并覆盖「勾选控件聚焦」路径（8 页面 / 72 项）
+
+---
+
+## v2.4.0
+
+**列表页双击 ESC 清空选择**
+
+- 列表页已有选择（批量浮条存在）时，两次 ESC 间隔 ≤ 400ms 清空选择；单击不清空，按其他键重置配对窗口
+- 边界：弹层 / 图片查看器打开时 ESC 优先关闭它们、不清空（`esc-layer` 在 document 捕获阶段先停止传播）；焦点在输入框/录制框内不参与；无选择不参与
+- 实现复用侧栏「清空」按钮管线；ESC 仍不作为可配置快捷键
+- 端到端新增 6 项断言（8 页面 / 70 项）：选中、单击不清空、双击清空、弹层打开、Esc 优先关层且不清空
+
+---
+
+## v2.3.1
+
+**优先级改动副作用加固：ESC 永不参与快捷键分发**
+
+- `shortcut-hub.dispatch` 首行直接放行 `Escape`/`Esc`：即使配置被手工写入 Esc（UI 无法录制），也不会在 window 捕获阶段吞掉弹层逐级关闭、图片查看器退出等全局契约
+- 端到端新增断言：非录制态 Esc 仍关闭设置弹层（7 页面 / 64 项）
+- 文档明确优先级边界取决于监听注册顺序：可优先于 document 级内容脚本与更晚注册的 window 监听，不能压过更早注册的 window 监听/浏览器命令；ESC 不可绑定
+
+---
+
+## v2.3.0
+
+**快捷键页面内优先级提升（window 捕获 + 立即停止传播）**
+
+- 分发器监听从 `document` 捕获改为 `window` 捕获（事件传播最早的网页节点），命中时 `stopImmediatePropagation()` + `preventDefault()`，优先于 document 级内容脚本、站点自身键盘处理与浏览器默认行为；未命中不干预任何按键
+- 明确边界：浏览器级扩展命令（`chrome.commands` 等）在浏览器进程处理、不进入页面事件流，网页无法拦截；被抢占时需在扩展设置改键或在管理页改绑
+- 端到端新增 2 项优先级断言：未绑定按键放行到 document 层、已绑定快捷键不传到 document 层（7 页面 / 63 项）
+- 文档修正：`setting-recorder` → `shortcut-recorder`；管理页「范围徽标」表述改为「分组与筛选」
+
+---
+
+## v2.2.1
+
+**修复：总开关把「清除」的禁用态覆盖**
+
+- `refreshShortcutPanelState` 末尾的总开关同步原先会把 `.shortcut-body` 内所有按钮 `disabled=false`，覆盖行状态刚设置的「空值 → 清除禁用」，导致未设置动作的清除图标始终可点
+- 改为仅同步录制输入框禁用与容器级 `inert` 阻断；行内按钮可用性完全交给行状态循环
+- 端到端新增 2 项断言：清除后进入未设置态且清除禁用、总开关切换后禁用态保持（7 页面 / 61 项）
+
+---
+
+## v2.2.0
+
+**快捷键管理页重构（方案 B：分组、筛选、六态反馈、评分矩阵）**
+
+- **顶部固定工具栏**：总开关 + 实时摘要（总项数 / 已改 / 冲突组，等宽数字）+ 范围筛选（全部 / 全局 / 列表 / 详情）+ 全部恢复默认（全为默认时禁用）；顶部冲突条点名冲突动作并可点击定位
+- **主体独立滚动**：全局 / 列表页 / 详情页与批量浮条 / 详情页专属四组；评分 1–5 星合并为 5 列矩阵（窄容器折 2 列）
+- **专属行布局**：左侧动作名 + 偏离默认圆点 + hint，右侧键位槽 + 轻量图标操作；命名容器查询在内容区窄于 520px 时切单列（宽屏三列、槽宽 170–230px）
+- **键位槽六态**：键帽逐键拆分、未设置虚线、录制光晕、已修改圆点、冲突红描边+行内点名、总开关关闭半透明阻断；保留透明覆盖 `.shortcut-input` 与 `data-shortcut-recording`
+- **修复**：面板切换 `jQuery .show()` 的 `display:block` 覆盖 flex，导致内容裁剪且不可滚动；评分矩阵行未被状态刷新选择器覆盖，键帽/冲突状态不更新；保存时缺少 `ShortcutPlugin` 的测试替身/非 JavDB 场景安全跳过
+- **新模块**：`platform/ui/shortcut-panel-state.ts`（纯逻辑）、`plugins/setting/shortcut-panel-dom.ts`（DOM 同步）；`shortcut-recorder` 收敛为事件绑定
+- **测试**：新增 13 个单元用例（状态/筛选/冲突文案 + 结构契约）；端到端 59 项断言，覆盖 flex 布局、纵向滚动、单列/三列、评分矩阵键帽、筛选、降权、冲突点名与恢复
+
+---
+
+## v2.1.6
+
+**清理快捷键模块未使用 API**
+
+- 删除 `DEFAULT_SHORTCUT_BINDINGS`：管理页「恢复默认」一直读目录 `definition.defaultKeys`，该导出无消费方
+- 删除 `shortcutHub.listActions()`：无调用方，避免误导性「供管理页/诊断」注释
+- 删除 `ShortcutAction.scope`：动作实际可用性由 `available` 决定，管理页范围徽标读目录 `definition.scope`
+- 行为不变，仅删除死代码与对应注释
+
+---
+
+## v2.1.5
+
+**快捷键设计审查：翻页可用性与边界文档**
+
+- `page-prev` / `page-next` 可用性增加「对应分页链接存在」判定，恢复旧 `KeyPageTurningPlugin` 行为：第一页按左键、最后一页按右键不再空吞（无链接时不拦截按键）
+- 文档补充两条已知限制：`Ctrl+A` 在列表页/首页会改为全选批量卡片、不再选择文本；Firefox 等浏览器级 `Alt+1`…`Alt+8` 可能无法被页面拦截
+- 端到端新增「无上一页链接时 ArrowLeft 不拦截」断言（6 页面 / 37 项）
+
+---
+
+## v2.1.4
+
+**星级评分快捷键 `Alt+1` … `Alt+5`（详情页与批量浮条复用）**
+
+- 详情页评分条与批量浮条共用 `Alt+1`…`Alt+5`：点击当前页面 `.jhs-star[data-score="N"]`，两者类名一致，不复制评分逻辑
+- 可用性：详情页或浮条上下文成立、目标星存在且未禁用；详情页 `.jhs-rating-bar.is-busy` 时让路，浮条忙碌时星星 `disabled` 自动不可用
+- 设置「快捷键」动作数 15 → 20；端到端新增浮条 `Alt+3` 与详情页 `Alt+2` 断言（列表页/详情页各跑两次，写操作与星级用例错开避免 busy）
+- 文档补齐浮条三条断言与完整验收键位清单
+
+---
+
+## v2.1.3
+
+**批量浮条快捷键（仅在浮条出现时生效，与详情页操作复用）**
+
+- 底部批量操作条（`body > .jhs-lp-batch-layer`，选中 > 0 时出现）接入快捷键：收藏 `Alt+A`、已看 `Alt+W`、屏蔽 `Alt+B` 直接复用详情页动作与同名类按钮（`.jhs-fav-btn` / `.jhs-read-btn` / `.jhs-block-btn`），「评价与清单」新增 `Alt+L`
+- 浮条动作可用性要求「浮条存在 + 按钮未禁用」；未选中/浮条移除时不拦截按键，不会空吞 `Alt+A` 等
+- 设置「快捷键」动作数 14 → 15，收藏/已看/屏蔽范围标注改为「详情页/批量栏」；端到端新增 3 项浮条断言
+
+---
+
+## v2.1.2
+
+**修复：首页批量栏快捷键不响应**
+
+- 批量栏快捷键（请求列表/全选/反选/清空）的可用性不再按「列表页」门控：`ListPagePlugin.pageTypes` 含 `home`，首页列表容器迟于 document-idle 时 `pageType` 停在 `home`，侧栏已建但 `Ctrl+A` 被 `isList()` 拦掉
+- 改为「无 `.layui-layer` 弹层 + 按钮存在且未禁用」；按钮缺失/禁用时仍不拦截按键，`Ctrl+A` 保留浏览器默认全选文本
+- 端到端新增首页夹具（无 `.movie-list`）与 5 项断言：首页侧栏存在、`Ctrl+A` 触发全选并阻止默认
+
+---
+
+## v2.1.1
+
+**批量选择栏快捷键（`Ctrl+A` 全选等）**
+
+- 列表页左侧批量选择栏（`.jhs-lp-batch-side`）接入可配置快捷键：请求列表 `Alt+R`、全选 `Ctrl+A`、反选 `Alt+I`、清空 `Alt+X`
+- 动作直接点击 `.jhs-lp-batch-side [data-act]`，复用 `lp-batch` 既有的 document 点击委托；按钮不存在或处于禁用态时不拦截按键，`Ctrl+A` 保留浏览器默认的全选文本行为
+- 设置「快捷键」页动作数 10 → 14，录制改键、清除、恢复默认与冲突检测自动覆盖新动作
+
+---
+
+## v2.1.0
+
+**可配置快捷键系统（设置新增「快捷键」管理页）**
+
+- **统一分发**：新增平台层键位规范化/匹配（`shortcut-keys.ts`）与唯一全局 `keydown` 分发器（`shortcut-hub.ts`）；修饰键完全相等才命中，输入框/录制态/输入法组合中不拦截，长按不连发
+- **动作集合**：详情页收藏/已看/屏蔽/聚焦清单搜索/打开预告片，列表页上一页/下一页，全局打开设置/日志开关/回到顶部；详情页统一点击既有按钮，与鼠标操作共用忙碌锁与提示
+- **设置管理页**：侧栏新增 ⌨️「快捷键」，按动作目录渲染；支持点击录制改键、Esc 取消、Backspace/Delete 清除、单项/全部恢复默认、键位冲突标红提示；保存后立即生效，跨标签页设置变更同步
+- **翻页收敛**：`KeyPageTurningPlugin` 不再自行监听方向键，只保留 `turnPage`；默认键位仍为 `ArrowLeft` / `ArrowRight`，可在设置中改绑或禁用，避免一个按键两套监听
+- **弹层保护**：设置/批量等 `.layui-layer` 弹层打开时页面动作不响应，避免误操作背景页面
+
+详见 [docs/86-shortcut-settings-panel.md](docs/86-shortcut-settings-panel.md)。
+
+---
+
 ## v2.0.1
 
 **架构遗留收敛（CI 门禁 + 跨域边清零 + 补测 + 大文件拆分）**

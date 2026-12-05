@@ -60,17 +60,25 @@ export async function renderItemStatusTag(item: HTMLElement, carNum: string): Pr
         // 被状态筛选 observer 捕获（计数抖动/标签重复）。
         const setting = await storageManager.getSetting();
         const positionStyle = getStatusTagPositionStyle(setting?.tagPosition || 'rightTop');
-        $item.find('.status-tag').remove();
-        injectStatusTag(
-            $item,
-            buildStatusTagHtml(
-                'render',
-                tagConfig.text,
-                tagConfig.color,
-                tagConfig.reasonType,
-                positionStyle
-            )
+        const html = buildStatusTagHtml(
+            'render',
+            tagConfig.text,
+            tagConfig.color,
+            tagConfig.reasonType,
+            positionStyle
         );
+        // 标签内容未变时跳过「移除 + 重建」：checkDom 每次容器变动都会全量过滤，
+        // 无条件重建会让每张卡每轮产生 2 条 childList mutation 并扇出到
+        // document.body 级别的观察者（与预加载徽标同类浪费）。
+        const existing = $item.find('.status-tag').get(0) as HTMLElement | undefined;
+        if (
+            existing &&
+            existing.outerHTML.replace(/\s+/g, '') === html.replace(/\s+/g, '')
+        ) {
+            return;
+        }
+        $item.find('.status-tag').remove();
+        injectStatusTag($item, html);
     } catch (err) {
         clog.error('[JHS-想看/观看] renderItemStatusTag 失败', err);
     }
@@ -258,17 +266,27 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
                 (plugin as unknown as Record<string, number>)[tagConfig.countKey]++;
             }
             if (trackCounts && itemEl.matches(siteSelector('listItem'))) plugin.currentPageTotalCount++;
-            $item.find('.status-tag').remove();
             const positionStyle = getStatusTagPositionStyle(tagPosition);
-            if (tagConfig.text) {
-                const tagHtml = buildStatusTagHtml(
-                    'filter',
-                    tagConfig.text,
-                    tagConfig.color,
-                    reasonText as string,
-                    positionStyle
-                );
-                if (isJavdbSite) {
+            const tagHtml = tagConfig.text
+                ? buildStatusTagHtml(
+                      'filter',
+                      tagConfig.text,
+                      tagConfig.color,
+                      reasonText as string,
+                      positionStyle
+                  )
+                : '';
+            // 内容未变时保留现有节点：每个容器 mutation 都会全量过滤，
+            // 无条件「移除 + 重建」会让每张卡每轮产生 2 条 childList mutation，
+            // 并触发页面级观察者重扫（与预加载徽标同类浪费）。
+            const existingTag = $item.find('.status-tag').get(0) as HTMLElement | undefined;
+            const sameTag =
+                !!existingTag &&
+                !!tagHtml &&
+                existingTag.outerHTML.replace(/\s+/g, '') === tagHtml.replace(/\s+/g, '');
+            if (!sameTag) {
+                if (existingTag) $item.find('.status-tag').remove();
+                if (tagHtml && isJavdbSite) {
                     injectStatusTag($item, tagHtml);
                 }
             }

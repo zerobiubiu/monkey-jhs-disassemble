@@ -80,6 +80,15 @@ export class AutoPagePlugin extends BasePlugin {
     loadMode: 'auto' | 'click' = 'auto';
     /** 统一生命周期管理器：定时器、事件监听器、Observer 的注册与清理。 */
     supervisor = new TaskSupervisor();
+    /**
+     * loader 是否已进入预加载区间。
+     *
+     * 由 IntersectionObserver 维护（rootMargin = preloadDistance），滚动时
+     * 只读该布尔值，不再逐事件 `getBoundingClientRect()` 触发强制同步布局。
+     */
+    private loaderInRange = false;
+    /** 滚动同步的 rAF 句柄：同一帧内多次 scroll 只处理一次。 */
+    private scrollFrame: number | null = null;
 
     /**
      * 返回插件名，供 PluginManager 注册去重。对应原 L9077-9079。
@@ -92,7 +101,43 @@ export class AutoPagePlugin extends BasePlugin {
 
     /** 销毁插件：中止所有注册的定时器与事件监听器。 */
     destroy(): void {
+        if (this.scrollFrame !== null) {
+            window.cancelAnimationFrame(this.scrollFrame);
+            this.scrollFrame = null;
+        }
         this.supervisor.abort();
+    }
+
+    /**
+     * 用 IntersectionObserver 维护 loader 是否进入预加载区间。
+     *
+     * 进入区间时立即触发一次 checkLoad（等价于原滚动判定的首次命中）；
+     * 之后的滚动只读 `loaderInRange` 布尔值，避免逐事件强制布局。
+     */
+    private observeLoaderRange(loader: HTMLElement): void {
+        const observer = this.supervisor.intersectionObserver(
+            (entries) => {
+                const last = entries[entries.length - 1];
+                this.loaderInRange = last ? last.isIntersecting : false;
+                if (this.loaderInRange) this.checkLoad();
+            },
+            { rootMargin: `0px 0px ${this.preloadDistance}px 0px`, threshold: 0 }
+        );
+        observer.observe(loader);
+    }
+
+    /**
+     * 滚动回调按帧合并：同步页码；仅在 loader 已进入预加载区间时才读布局。
+     * 与旧实现一致地保留「区间内滚动重试」语义（错误后滚动可再次尝试加载）。
+     */
+    private scheduleScrollCheck(): void {
+        if (this.scrollFrame !== null) return;
+        this.scrollFrame = window.requestAnimationFrame(() => {
+            this.scrollFrame = null;
+            if (this.supervisor.aborted) return;
+            this.checkScrollPosition();
+            if (this.loaderInRange) this.checkLoad();
+        });
     }
 
     /** 仅在列表页激活（doc/140）。 */
@@ -173,9 +218,11 @@ export class AutoPagePlugin extends BasePlugin {
             }
         });
         this.supervisor.addEventListener(window, 'scroll', () => {
-            this.checkLoad();
-            this.checkScrollPosition();
+            this.scheduleScrollCheck();
         });
+        // loader 进入「视口 + preloadDistance」时才允许 checkLoad 读布局；
+        // 交叉状态由浏览器在合成线程计算，滚动本身不再产生强制同步布局。
+        this.observeLoaderRange(loader);
         const nextLinkEl = document.querySelector<HTMLAnchorElement>(
             selectorConfig.nextPageSelector
         );

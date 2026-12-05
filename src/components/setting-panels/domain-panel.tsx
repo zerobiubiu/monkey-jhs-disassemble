@@ -27,7 +27,7 @@ export function DomainPanel({ panelName }: DomainPanelProps) {
                 display: panelName === 'domain-panel' ? 'block' : 'none'
             }}
         >
-            <SettingSection title="第三方视频资源域名" icon="🌐">
+            <SettingSection title="第三方视频资源域名">
                 <SettingRow label="域名 - MissAv:">
                     <SettingInput id="missAvUrl" />
                 </SettingRow>

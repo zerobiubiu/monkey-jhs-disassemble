@@ -26,7 +26,7 @@ export function FilterPanel({ panelName }: FilterPanelProps) {
                 display: panelName === 'filter-panel' ? 'block' : 'none'
             }}
         >
-            <SettingSection title="屏蔽关键词" icon="🚫">
+            <SettingSection title="屏蔽关键词">
                 <div id="filterKeywordContainer" className="filter-keyword-container">
                     <div className="tag-box"></div>
                     <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>

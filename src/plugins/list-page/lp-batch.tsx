@@ -13,6 +13,7 @@
  */
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
+import { isShortcutTypingTarget } from '@platform/ui/shortcut-keys';
 import { getActressNames } from '@platform/site/actress-links';
 import { injectStatusTag } from '@platform/ui/util-status-tag';
 
@@ -140,6 +141,7 @@ export function syncBatchCheckboxes(plugin: ListPagePlugin): void {
 export function destroyBatchToolbar(): void {
     if (listenerBound) {
         document.removeEventListener('click', onDocumentClick);
+        document.removeEventListener('keydown', onBatchEscapeKeydown, true);
         listenerBound = false;
     }
     // 终止后台 JavDB 同步队列（未推完的项由详情页校验兜底补齐）
@@ -157,7 +159,57 @@ export function destroyBatchToolbar(): void {
 function bindBatchEvents(): void {
     if (listenerBound) return;
     document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', onBatchEscapeKeydown, true);
     listenerBound = true;
+}
+
+/** 双击 ESC 清空选择的时间窗（ms）。 */
+const DOUBLE_ESC_WINDOW_MS = 400;
+
+/** 上一次 ESC 按下的时间戳（0 = 无待配对按键）。 */
+let lastEscAt = 0;
+
+/**
+ * 列表页选中后，双击 ESC 清空选择。
+ *
+ * 边界：
+ * - 单击不清空（需要两次 ESC 在 400ms 内）；
+ * - 弹层 / 图片查看器打开时让路（ESC 优先关闭它们；`esc-layer` 在 document
+ *   捕获阶段更早注册并会 stopImmediatePropagation，这里再自检一层）；
+ * - 焦点在输入框 / 录制框内、或当前没有选择时不参与；
+ * - 按其他键会重置配对窗口，避免「先按 ESC、过一会再按」被误判为双击。
+ *
+ * 清空动作复用侧栏「清空」按钮，与鼠标点击走同一条批量管线。
+ * @param event 键盘事件
+ */
+function onBatchEscapeKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' && event.key !== 'Esc') {
+        lastEscAt = 0;
+        return;
+    }
+    if (event.repeat) return;
+    if (selection.size === 0) {
+        lastEscAt = 0;
+        return;
+    }
+    if (document.querySelector('.layui-layer, .viewer-container')) {
+        lastEscAt = 0;
+        return;
+    }
+    if (isShortcutTypingTarget(event.target)) {
+        lastEscAt = 0;
+        return;
+    }
+    const now = Date.now();
+    if (lastEscAt > 0 && now - lastEscAt <= DOUBLE_ESC_WINDOW_MS) {
+        lastEscAt = 0;
+        const clearButton = document.querySelector<HTMLButtonElement>(
+            `.${SIDE_CLASS} [data-act="clear"]`
+        );
+        if (clearButton && !clearButton.disabled) clearButton.click();
+        return;
+    }
+    lastEscAt = now;
 }
 
 /**

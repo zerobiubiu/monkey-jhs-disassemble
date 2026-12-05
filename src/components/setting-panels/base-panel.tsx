@@ -35,7 +35,7 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                 display: panelName === 'base-panel' ? 'block' : 'none'
             }}
         >
-            <SettingSection title="展示配置" icon="🎛️">
+            <SettingSection title="展示配置">
                 <SettingRow label="打开待鉴定|已收藏 窗口数:">
                     <SettingInput id="waitCheckCount" type="number" min="1" max="20" />
                 </SettingRow>
@@ -61,7 +61,7 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                 />
             </SettingSection>
 
-            <SettingSection title="播放与评论" icon="🎬">
+            <SettingSection title="播放与评论">
                 <SettingRow label="预览视频默认画质:">
                     <SettingSelect
                         id="videoQuality"
@@ -94,7 +94,7 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                 />
             </SettingSection>
 
-            <SettingSection title="网络请求" icon="🌐">
+            <SettingSection title="网络请求">
                 <SettingRow label="请求超时时间(毫秒):">
                     <SettingInput id="httpTimeout" type="number" min="1000" max="10000" />
                 </SettingRow>
@@ -110,7 +110,7 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                 </SettingRow>
             </SettingSection>
 
-            <SettingSection title="日志" icon="📝">
+            <SettingSection title="日志">
                 <SettingRow label="启用控制台日志:">
                     <SettingSelect id="enableClog">
                         <option value="no">禁用</option>

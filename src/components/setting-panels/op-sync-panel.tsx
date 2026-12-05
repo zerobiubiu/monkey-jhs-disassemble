@@ -1,5 +1,5 @@
 /**
- * OpSyncPanel —— 设置弹窗的「🔁 操作同步」面板（React 函数组件，JSX）。
+ * OpSyncPanel —— 设置弹窗的「操作同步」面板（React 函数组件，JSX）。
  *
  * 展示**视频操作在插件与网站之间的同步状态**（doc/38）：
  * - 每条记录给出插件侧状态值（本地写入的操作行为）与网站侧同步状态；
@@ -33,7 +33,7 @@ export function OpSyncPanel({ panelName }: OpSyncPanelProps) {
                 overflowY: 'auto'
             }}
         >
-            <SettingSection title="视频操作同步状态" icon="🔁">
+            <SettingSection title="视频操作同步状态">
                 <p className="op-sync-hint">
                     插件侧的状态先写本地库（立即生效），网站推送在后台排队进行。
                     这里可以查看每条操作的网站同步状态，并对失败或中断的记录重试 / 取消。
@@ -41,13 +41,13 @@ export function OpSyncPanel({ panelName }: OpSyncPanelProps) {
                 <div id="op-sync-summary" className="op-sync-summary" />
                 <div className="op-sync-toolbar">
                     <button id="op-sync-refresh-btn" className="jhs-btn jhs-btn--primary" type="button">
-                        🔄 刷新
+                        刷新
                     </button>
                     <button id="op-sync-retry-all-btn" className="jhs-btn jhs-btn--ghost" type="button">
                         ↻ 重试全部失败
                     </button>
                     <button id="op-sync-clear-btn" className="jhs-btn jhs-btn--ghost" type="button">
-                        🧹 清理已结束
+                        清理已结束
                     </button>
                 </div>
                 <div id="op-sync-content" className="op-sync-content" />

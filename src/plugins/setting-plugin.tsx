@@ -97,42 +97,42 @@ export class SettingPlugin extends BasePlugin {
     cacheItems: CacheItem[] = [
         {
             key: 'jhs_dmm_video',
-            text: '🎥 预览视频缓存',
+            text: '预览视频缓存',
             title: 'DMM 预告片画质→URL 映射（联动清理 jhs_other_site_dmm）'
         },
         {
             key: 'jhs_other_site',
-            text: '🌍 第三方站点缓存',
+            text: '第三方站点缓存',
             title: 'missav/supjav 等站点搜索结果（随 WebDav 备份）'
         },
         {
             key: 'jhs_other_site_dmm',
-            text: '🌍 DMM 预览伴生缓存',
+            text: 'DMM 预览伴生缓存',
             title: 'DMM 预览相关第三方链接（随 WebDav 备份）'
         },
         {
             key: 'jhs_translate',
-            text: '🆎 标题翻译',
+            text: '标题翻译',
             title: '番号→中文标题翻译（Google Translate，随备份）'
         },
         {
             key: 'jhs_actress_info',
-            text: '👩 演员信息',
+            text: '演员信息',
             title: '演员身高/体重/三围/罩杯/生日（随备份）'
         },
         {
             key: 'jhs_score_info',
-            text: '⭐ Top250|热播 评分数据',
+            text: 'Top250|热播 评分数据',
             title: '影片评分 HTML 快照（随备份）'
         },
         {
             key: 'jhs_screenShot',
-            text: '🖼️ 截图墙缓存',
+            text: '截图墙缓存',
             title: 'javstore 截图墙（随备份）'
         },
         {
             key: 'jhs_visit_history',
-            text: '🕐 访问记录',
+            text: '访问记录',
             title: '页面访问时间记录（随备份）'
         },
         {

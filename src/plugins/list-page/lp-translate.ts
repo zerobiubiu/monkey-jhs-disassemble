@@ -37,14 +37,19 @@ export async function translate(plugin: ListPagePlugin, $item: JQuery): Promise<
             .trim();
         carNum = $item.find('.video-title strong').text().trim();
     }
-    if (plugin.cache[carNum]) {
-        replaceTitleTextNodes(videoTitleEl, plugin.cache[carNum]);
-        videoTitleEl.attr('title', plugin.cache[carNum]);
+    const cached = plugin.cache[carNum];
+    if (cached) {
+        // 每轮 filterMovieList 都会调用本函数：标题已是译文时跳过重写，
+        // 避免 40 张卡每轮各产生一条 childList mutation 并扇出到 body 观察者。
+        if (videoTitleEl.attr('title') !== cached) {
+            replaceTitleTextNodes(videoTitleEl, cached);
+            videoTitleEl.attr('title', cached);
+        }
         return;
     }
     translateText(sourceText)
         .then((translation) => {
-            if (isJavdbSite) {
+            if (isJavdbSite && videoTitleEl.attr('title') !== translation) {
                 replaceTitleTextNodes(videoTitleEl, translation, carNum);
                 videoTitleEl.attr('title', translation);
             }

@@ -9,6 +9,7 @@
  */
 
 import type { CommonUtil } from '@platform/util/common-util';
+import { SHORTCUT_RECORDING_ATTR } from '@platform/ui/shortcut-keys';
 
 /**
  * ESC 关闭 layer 的全局硬门，跨所有同源 frame 共享同一把锁。
@@ -108,6 +109,12 @@ export function syncLayerIndexStack(layerIndexStack: number[]): number[] {
  */
 export function _handleGlobalEscKey(event: KeyboardEvent): void {
     if (event.key !== 'Escape' && event.keyCode !== 27) {
+        return;
+    }
+    // 快捷键录制态：Esc 用于取消录制，必须由录制输入框自己消费；
+    // 否则这里会直接关掉整个设置弹层并丢失未保存修改。
+    const target = event.target;
+    if (target instanceof Element && target.closest(`[${SHORTCUT_RECORDING_ATTR}]`)) {
         return;
     }
     const maybeJqEvent = event as KeyboardEvent & { originalEvent?: KeyboardEvent };

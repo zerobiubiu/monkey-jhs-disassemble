@@ -13,6 +13,14 @@ const state = vi.hoisted(() => ({ cache: {} as Record<string, unknown> }));
 vi.mock('@platform/runtime/page-context', () => ({ pageContext: { isHomePage: true } }));
 vi.mock('@platform/storage/persistent-data-store', () => ({
     readPersistentMap: () => state.cache,
+    writePersistentEntry: (
+        _namespace: string,
+        _key: string,
+        entryKey: string,
+        value: unknown
+    ) => {
+        state.cache = { ...state.cache, [entryKey]: value };
+    },
     replacePersistentMap: (_namespace: string, _key: string, next: Record<string, unknown>) => {
         state.cache = next;
     }
@@ -90,7 +98,13 @@ describe('每周推荐按需预加载', () => {
         syncAllBadges(instance);
         await preloadListPage(instance);
         await instance.preloadQueue.waitAllFinished();
-        expect(http).toHaveBeenCalledExactlyOnceWith('https://example.test/search?q=MAIN', undefined, undefined, true);
+        expect(http).toHaveBeenCalledExactlyOnceWith(
+            'https://example.test/search?q=MAIN',
+            undefined,
+            undefined,
+            true,
+            1
+        );
         expect(document.getElementById('REC')!.querySelector('.jhs-preload-status')).toBeNull();
     });
 

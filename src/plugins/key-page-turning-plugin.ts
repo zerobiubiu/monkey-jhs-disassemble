@@ -2,20 +2,20 @@
  * 键盘翻页插件 KeyPageTurningPlugin —— 集成自 archetype/keyPageTurning.user.js
  * （原脚本整体 L1-60，独立油猴脚本 `Javdb 键盘翻页` v1.0）。
  *
- * 功能：对 Javdb 的内容使用左右方向键来翻页（点击分页栏的上一页/下一页链接）。
+ * 功能：为 Javdb 列表页提供上一页/下一页翻页动作。
  *
  * 集成方式：作为 BasePlugin 子类注册到 PluginManager，仅在 javdb 站点注册
- * （main.tsx 的 `if (isJavdbSite)` 块）。原脚本无 GM_* API、无 CSS、无数据源、
- * 无网络请求，纯 DOM 事件监听，直接迁移。
+ * （main.tsx 的 `if (isJavdbSite)` 块）。
  *
- * 原脚本 `@include https://javdb*.com/*`（所有 javdb 页面）、`@exclude /v/*`
- * （详情页）。本项目所有插件注册在 `if (isJavdbSite)` 块（不区分页面），故在
- * handle() 内加 `if (window.isDetailPage) return;` 守卫等价实现 @exclude。
+ * 与其他快捷键的关系（v2.1.0 起）：按键监听统一交给 `ShortcutPlugin` 的
+ * 全局分发器（默认 `ArrowLeft` / `ArrowRight`，可在设置「快捷键」页改绑）。
+ * 本插件只保留动作实现 `turnPage()`，不再自行注册 keydown——两套监听会导致
+ * 一次按键翻两页。原脚本的防连发（lock）由分发器的 `event.repeat` 忽略接管，
+ * 输入框守卫由分发器统一处理。
  *
  * 控制流保留要点：
- * 1. isTyping() 防焦点在输入框/编辑器时拦截方向键
- * 2. safeClick() 优先原生 click()，兜底派发 MouseEvent（isTrusted 无法伪造）
- * 3. lockLeft/lockRight 防长按方向键连发（需 keyup 解锁才接受下一次）
+ * 1. safeClick() 优先原生 click()，兜底派发 MouseEvent（isTrusted 无法伪造）
+ * 2. 仅非详情页可用（等价原 @exclude /v/*）
  */
 import type { PageType } from '@platform/runtime/page-context';
 import { siteSelector } from '@platform/site/selectors';
@@ -26,17 +26,15 @@ const SELECTOR_LEFT = siteSelector('paginationPrevPath');
 /** 下一页链接选择器（原脚本顶层 SELECTOR_RIGHT）。 */
 const SELECTOR_RIGHT = siteSelector('paginationNextPath');
 
+/** 翻页方向。 */
+export type PageTurnDirection = 'prev' | 'next';
+
 /**
  * 键盘翻页插件主类。
  *
  * 原脚本对应行号：L1-60（整体）。
  */
 export class KeyPageTurningPlugin extends BasePlugin {
-    /** 左方向键连发锁（需 keyup 解锁才接受下一次）。原脚本 lockLeft。 */
-    private lockLeft = false;
-    /** 右方向键连发锁（需 keyup 解锁才接受下一次）。原脚本 lockRight。 */
-    private lockRight = false;
-
     /**
      * 返回插件名，供 PluginManager 注册去重。
      *
@@ -61,54 +59,25 @@ export class KeyPageTurningPlugin extends BasePlugin {
     }
 
     /**
-     * 主处理：注册键盘翻页监听。对应原脚本 IIFE L11-58。
+     * 主处理：不再自行监听按键。
      *
-     * 原脚本 `@exclude https://javdb*.com/v/*` 排除详情页，本项目在 handle() 内
-     * 以 `if (window.isDetailPage) return;` 等价实现。
+     * 翻页按键由 `ShortcutPlugin`（动作 `page-prev` / `page-next`）分发，
+     * 本插件只提供 `turnPage()` 实现。
      *
-     * @returns Promise<void>；无显式抛出
+     * @returns Promise<void>
      */
     async handle(): Promise<void> {
-        if (window.isDetailPage) return;
-        window.addEventListener(
-            'keydown',
-            (e: KeyboardEvent) => {
-                if (this.isTyping()) return;
-                if (e.key === 'ArrowLeft' && !this.lockLeft) {
-                    const a = document.querySelector<HTMLAnchorElement>(SELECTOR_LEFT) || null;
-                    if (a) {
-                        e.preventDefault();
-                        this.safeClick(a);
-                        this.lockLeft = true;
-                    }
-                } else if (e.key === 'ArrowRight' && !this.lockRight) {
-                    const a = document.querySelector<HTMLAnchorElement>(SELECTOR_RIGHT) || null;
-                    if (a) {
-                        e.preventDefault();
-                        this.safeClick(a);
-                        this.lockRight = true;
-                    }
-                }
-            },
-            { passive: false }
-        );
-        window.addEventListener('keyup', (e: KeyboardEvent) => {
-            if (e.key === 'ArrowLeft') this.lockLeft = false;
-            if (e.key === 'ArrowRight') this.lockRight = false;
-        });
+        // 按键监听已收敛到全局快捷键分发器；此处无需绑定
     }
 
     /**
-     * 检测当前焦点是否在输入框/编辑器，是则不拦截方向键。对应原 L8-15。
-     *
-     * @returns true 表示焦点在可编辑元素，应跳过拦截
+     * 按方向点击分页链接（供快捷键动作调用）。
+     * @param direction 翻页方向
+     * @returns true 表示找到并点击了链接；false 表示当前页无该方向链接
      */
-    private isTyping(): boolean {
-        const el = document.activeElement as HTMLElement | null;
-        if (!el) return false;
-        const tag = el.tagName;
-        const editable = el.isContentEditable;
-        return editable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    turnPage(direction: PageTurnDirection): boolean {
+        const selector = direction === 'prev' ? SELECTOR_LEFT : SELECTOR_RIGHT;
+        return this.safeClick(document.querySelector<HTMLAnchorElement>(selector));
     }
 
     /**

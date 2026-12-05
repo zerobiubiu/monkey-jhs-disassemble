@@ -86,15 +86,14 @@ function sortRows(plugins: PluginDiagnostic[]): PluginDiagnostic[] {
     });
 }
 
-/** 阶段状态徽章（✅/❌/⏭ + 阶段耗时）。 */
+/** 阶段状态徽章（完成/失败/跳过 + 阶段耗时）。 */
 function StatusBadge({ status, durationMs }: { status: PluginDiagnostic['cssStatus']; durationMs: number | null }) {
     const tone = status === 'fulfilled' ? 'ok' : status === 'rejected' ? 'fail' : 'skip';
-    const icon = status === 'fulfilled' ? '✅' : status === 'rejected' ? '❌' : '⏭';
-    return (
-        <span style={{ ...BADGE_BASE, ...BADGE_COLORS[tone] }}>
-            {icon} {durationMs != null ? `${durationMs}ms` : status === 'skipped' ? '跳过' : '-'}
-        </span>
-    );
+    const label =
+        status === 'skipped'
+            ? '跳过'
+            : `${status === 'fulfilled' ? '完成' : '失败'} ${durationMs != null ? `${durationMs}ms` : '-'}`;
+    return <span style={{ ...BADGE_BASE, ...BADGE_COLORS[tone] }}>{label}</span>;
 }
 
 /** 耗时单元格：等宽字体 + 分级配色（绿 <100ms / 黄 100–500ms / 红 >500ms）。 */
@@ -159,14 +158,14 @@ export function DiagnosticsTable({ data }: DiagnosticsTableProps) {
                     lineHeight: 1.8
                 }}
             >
-                <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>📊 插件诊断报告</div>
+                <div style={{ fontWeight: 700, fontSize: '14px', marginBottom: '4px' }}>插件诊断报告</div>
                 <div>
-                    总计: <b>{summary.total}</b> 个插件 | ✅ CSS: {summary.cssOk}/{summary.total} | ✅ Handle:{' '}
-                    {summary.handleOk}/{summary.total} | ⏱ 总耗时: <b>{summary.totalMs}ms</b>
+                    总计: <b>{summary.total}</b> 个插件 | CSS: {summary.cssOk}/{summary.total} | Handle:{' '}
+                    {summary.handleOk}/{summary.total} | 总耗时: <b>{summary.totalMs}ms</b>
                 </div>
                 <div>
-                    <span style={{ color: summary.failed > 0 ? '#dc2626' : '#64748b' }}>❌ 失败: {summary.failed} 个插件</span>{' '}
-                    | ⏭ 跳过: {summary.skipped} 个插件 | 🚩 Feature Flag: {summary.flagged} 个
+                    <span style={{ color: summary.failed > 0 ? '#dc2626' : '#64748b' }}>失败: {summary.failed} 个插件</span>{' '}
+                    | 跳过: {summary.skipped} 个插件 | Feature Flag: {summary.flagged} 个
                 </div>
             </div>
             <table className="jhs-diag-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
@@ -234,7 +233,7 @@ export function DiagnosticsTable({ data }: DiagnosticsTableProps) {
                                 </td>
                                 <td style={td}>
                                     {p.isFeatureFlagged ? (
-                                        <span style={{ ...BADGE_BASE, ...BADGE_COLORS.flag }}>🚩 {p.featureFlagName}</span>
+                                        <span style={{ ...BADGE_BASE, ...BADGE_COLORS.flag }}>{p.featureFlagName}</span>
                                     ) : null}
                                 </td>
                             </tr>

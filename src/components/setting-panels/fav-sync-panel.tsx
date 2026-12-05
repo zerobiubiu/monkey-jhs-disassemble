@@ -28,7 +28,7 @@ export function FavSyncPanel({ panelName }: FavSyncPanelProps) {
             className="content-panel" role="tabpanel" aria-labelledby="tab-fav-sync-panel" 
             style={{ display: panelName === 'fav-sync-panel' ? 'block' : 'none', overflowY: 'auto', height: '100%' }}
         >
-            <SettingSection title="双向增量同步" icon="🔄">
+            <SettingSection title="双向增量同步">
                 <p style={{ margin: '0 0 12px 0', color: '#6c757d', fontSize: '13px', lineHeight: '1.6' }}>
                     双向增量同步「想看」和「已看」：脚本有/网站无 → 补到网站；网站有/脚本无 → 补到脚本。
                     冲突（双方状态不一致）仅报告番号，不自动处理。
@@ -59,7 +59,7 @@ export function FavSyncPanel({ panelName }: FavSyncPanelProps) {
                 </div>
             </SettingSection>
 
-            <SettingSection title="同步进度" icon="📊">
+            <SettingSection title="同步进度">
                 {/* 进度条 */}
                 <div style={{ marginBottom: '12px' }}>
                     <div

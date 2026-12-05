@@ -99,6 +99,28 @@ export class TaskSupervisor {
     }
 
     /**
+     * 注册 IntersectionObserver，abort 时自动 disconnect。
+     *
+     * 用于替代「滚动时逐事件读 getBoundingClientRect」的可见性探测：
+     * 浏览器在合成线程计算交叉状态，回调期间不产生强制同步布局。
+     *
+     * @param callback 交叉状态回调
+     * @param options IntersectionObserver 选项
+     * @returns observer 实例（调用方负责 observe 目标）
+     */
+    intersectionObserver(
+        callback: IntersectionObserverCallback,
+        options?: IntersectionObserverInit
+    ): IntersectionObserver {
+        const observer = new IntersectionObserver(callback, options);
+        this.entries.push({
+            type: 'observer',
+            cleanup: () => observer.disconnect()
+        });
+        return observer;
+    }
+
+    /**
      * 注册事件监听器，abort 时自动 removeEventListener。
      * 原生支持 AbortSignal 的目标（如 fetch）可直接使用 this.signal。
      */

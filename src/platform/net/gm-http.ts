@@ -42,15 +42,17 @@ export class GmHttp {
      * @param queryParams    查询参数，非空时拼接到 URL
      * @param headers        自定义请求头
      * @param followRedirect 为 true 时检测 finalUrl 偏离原 URL 则拒绝
+     * @param retryCount     覆盖该次请求的重试次数（缺省读设置 httpRetryCount）
      * @returns 解析后的响应体（JSON 对象或纯文本）
      */
     async get(
         url: string,
         queryParams: StringRecord = {},
         headers: HttpHeaders = {},
-        followRedirect?: boolean
+        followRedirect?: boolean,
+        retryCount?: number
     ): Promise<unknown> {
-        return this.gmRequest('GET', url, null, queryParams, headers, followRedirect);
+        return this.gmRequest('GET', url, null, queryParams, headers, followRedirect, retryCount);
     }
 
     /**
@@ -304,7 +306,8 @@ export class GmHttp {
         data: string | StringRecord | null = {},
         queryParams: StringRecord | null = {},
         headers: HttpHeaders = {},
-        followRedirect: boolean = false
+        followRedirect: boolean = false,
+        retryCountOverride?: number
     ): Promise<unknown> {
         let requestUrl = url;
         if (queryParams && Object.keys(queryParams).length) {
@@ -314,7 +317,8 @@ export class GmHttp {
             requestUrl += (requestUrl.includes('?') ? '&' : '?') + queryString;
         }
         const timeout: number = await storageManager.getSetting('httpTimeout', 5000);
-        const retryCount: number = await storageManager.getSetting('httpRetryCount', 3);
+        const retryCount: number =
+            retryCountOverride ?? (await storageManager.getSetting('httpRetryCount', 3));
         const requestData = data || undefined;
         return await utils.retry(
             () =>

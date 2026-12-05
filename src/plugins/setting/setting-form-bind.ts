@@ -33,6 +33,7 @@ import { getOpSyncControl } from '@platform/sync/op-sync-control';
 import { clearOpSyncTerminal, getOpSyncRecord, type OpSyncKind } from '@platform/sync/op-sync-records';
 import { withRatingStateLock } from '@platform/sync/rating-locks';
 import { saveForm } from '@plugins/setting/setting-form-load';
+import { bindShortcutRecorder } from '@plugins/setting/shortcut-recorder';
 
 /** 绑定设置弹层内各按钮/输入的点击/输入事件。对应原 L10066-10131。 */
 export function bindClick(plugin: SettingPlugin): void {
@@ -44,7 +45,10 @@ export function bindClick(plugin: SettingPlugin): void {
         $(this).addClass('active').attr({ 'aria-selected': 'true', tabindex: '0' });
         $('.content-panel').hide();
         const panelName = $(this).data('panel');
-        $('#' + panelName).show();
+        // 快捷键面板依赖 flex 布局（顶部固定 + 主体独立滚动）；jQuery .show()
+        // 会把 display 设为 block，覆盖组件的内联 flex，导致主体无高度约束。
+        if (panelName === 'shortcut-panel') $('#' + panelName).css('display', 'flex');
+        else $('#' + panelName).show();
         // doc/249：底栏只保留「保存设置」，但它并非每个面板都适用。
         // 「清理全部缓存」已移回 cache-panel 面板内部，不再参与这里的显隐切换。
         if (panelName === 'cache-panel') {
@@ -167,6 +171,9 @@ export function bindClick(plugin: SettingPlugin): void {
     $('#missav-import-btn').on('click', () => handleMissavImportClick());
     $('#missav-file-input').on('change', (event: Event) => handleMissavFileChange(event));
     $('#missav-export-btn').on('click', () => handleMissavExportClick());
+
+    // 快捷键管理页：录制、清除、恢复默认
+    bindShortcutRecorder();
 }
 
 /**

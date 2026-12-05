@@ -4,7 +4,7 @@
 > 规范依据：3.3（分层）、4.3（公开契约）、8.1（MODULE.md）、附录 A。
 
 - **合规级别**：L3（全域，见 [ADR-0001](../../../../docs/decisions/0001-full-l3-dev-frame.md)）
-- **物理规模**：15 个 TS/TSX 文件
+- **物理规模**：18 个 TS/TSX 文件
 - **公开契约**：`setting.contract.ts`
 
 ## 1. 职责
@@ -21,10 +21,13 @@
 - `data-import-export.ts`
 - `git-backup-client.ts`
 - `git-operations.ts`
+- `setting-autobackup.ts`
 - `setting-form-bind.ts`
 - `setting-form-binder.ts`
 - `setting-form-load.ts`
 - `setting-tag-ops.ts`
+- `shortcut-panel-dom.ts`
+- `shortcut-recorder.ts`
 - `webdav-operations.ts`
 
 ### domain/
@@ -64,3 +67,5 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 - `tests/setting/batch-concurrency.test.ts`
 - `tests/setting/storage-import.test.ts`
 - `tests/setting-switch-hit-area.test.ts`
+- `tests/shortcut-panel-state.test.ts`
+- `tests/shortcut-panel-render.test.ts`

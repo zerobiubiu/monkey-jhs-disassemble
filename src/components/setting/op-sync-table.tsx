@@ -29,13 +29,13 @@ function keyOf(carNum: string, kind: OpSyncKind): string {
 function describeLocal(record: OpSyncRecord): string {
     switch (record.kind) {
         case 'favorite':
-            return '♥ 收藏（想看）';
+            return '收藏（想看）';
         case 'watched':
-            return record.score > 0 ? `已读 ${record.score}★` : '已读（0 星）';
+            return record.score > 0 ? `已读 ${record.score} 星` : '已读（0 星）';
         case 'unwatch':
             return '取消已读（删评价）';
         case 'filter':
-            return '🚫 拉黑（已读 0 星）';
+            return '拉黑（已读 0 星）';
         default:
             return record.kind;
     }
@@ -49,11 +49,11 @@ function describeSite(record: OpSyncRecord, queued: boolean): string {
         case 'running':
             return '推送中…';
         case 'success':
-            return '✅ 已同步';
+            return '已同步';
         case 'failed':
-            return record.error ? `❌ 失败：${record.error}` : '❌ 失败';
+            return record.error ? `失败：${record.error}` : '失败';
         case 'cancelled':
-            return '⏹ 已取消';
+            return '已取消';
         default:
             return record.state;
     }
@@ -113,7 +113,7 @@ export function OpSyncTable({ rows, queuedKeys = [] }: OpSyncTableProps) {
                                 data-act="retry"
                                 title="重新入队推送该操作到网站"
                             >
-                                ↻ 重试
+                                重试
                             </button>
                             <button
                                 type="button"
@@ -121,7 +121,7 @@ export function OpSyncTable({ rows, queuedKeys = [] }: OpSyncTableProps) {
                                 data-act="cancel"
                                 title="取消该条同步记录（不回滚本地状态）"
                             >
-                                ✕ 取消
+                                取消
                             </button>
                         </td>
                     </tr>

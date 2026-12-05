@@ -14,6 +14,7 @@ import {
     type AutoBackupConfig,
     type AutoBackupFrequency
 } from '@platform/storage/auto-backup';
+import { sanitizeShortcutBindings } from '@platform/ui/shortcut-keys';
 
 import type { SettingPlugin } from '@plugins/setting-plugin';
 import { DEFAULT_LIST_MERGE_PATTERN } from '@kernel/list-merge';
@@ -28,6 +29,7 @@ import {
     GM_KEY_GIT_TOKEN
 } from '@plugins/setting/domain/setting-keys';
 import { refreshPreloadCacheStats } from '@plugins/setting/cache-management';
+import { fillShortcutInputs, readShortcutInputs } from '@plugins/setting/shortcut-recorder';
 
 /** 绑定关键词容器的「添加」按钮与回车添加（doc/208 抽取复用）。 */
 function bindKeywordContainer(plugin: SettingPlugin, containerSelector: string, noun: string): void {
@@ -188,6 +190,9 @@ export async function loadForm(plugin: SettingPlugin): Promise<void> {
         plugin.addLabelTag('#protectedListKeywordsContainer', kw, '关键词')
     );
     bindKeywordContainer(plugin, '#protectedListKeywordsContainer', '关键词');
+    // 快捷键管理页：总开关 + 键位回填（未保存过时显示默认键）
+    $('#shortcutEnabled').prop('checked', settings.shortcutEnabled !== NO);
+    fillShortcutInputs(sanitizeShortcutBindings(settings.shortcutBindings));
 }
 
 /** 保存设置表单到 storageManager 并刷新页面/相关插件。对应原 L10132-10207。 */
@@ -271,10 +276,17 @@ export async function saveForm(plugin: SettingPlugin): Promise<void> {
     // doc/234：打开页面时自动校验同步（默认开启）
     settings.autoServerSync = $('#autoServerSync').is(':checked') ? YES : NO;
     settings.listMergePattern = String($('#listMergePattern').val() ?? '').trim();
+    // 快捷键：总开关 + 每个动作的键位（空串表示禁用该动作）
+    settings.shortcutEnabled = $('#shortcutEnabled').is(':checked') ? YES : NO;
+    settings.shortcutBindings = readShortcutInputs();
     // doc/208：标签容器读取（不参与合并清单名 / 受保护关键词）
     settings.listMergeExcludeNames = readKeywordLabels('#listMergeExcludeNamesContainer');
     settings.protectedListKeywords = readKeywordLabels('#protectedListKeywordsContainer');
     await storageManager.saveSetting(settings);
+    // 保存后立即让全局分发器使用新键位，不必刷新页面。
+    // 非 JavDB 场景/测试替身可能没有该插件，缺失时跳过（下次页面加载会重新读取）。
+    const shortcutPlugin = plugin.getBean('ShortcutPlugin');
+    if (shortcutPlugin) void shortcutPlugin.refreshConfig();
     const titleFilterKeywordList = readKeywordLabels('#filterKeywordContainer');
     await storageManager.saveTitleFilterKeyword(titleFilterKeywordList);
     show.ok('保存成功');
