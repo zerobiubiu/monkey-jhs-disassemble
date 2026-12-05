@@ -6,9 +6,9 @@
  * DOMParser 解析 → 提取 li → 去重 → append → 链接重写 → 替换分页 nav →
  * 记录 pageItems。
  */
-import { fetchJavdbPageHtml } from '../../core/util/util-fetch-html';
+import { fetchJavdbPageHtml } from '@platform/net/util-fetch-html';
 
-import type { ListWaterfallPlugin } from '../list-waterfall-plugin';
+import type { ListWaterfallPlugin } from '@plugins/list-waterfall-plugin';
 
 /** 日志前缀。 */
 export const LOG_PREFIX = '[listWaterfall]';

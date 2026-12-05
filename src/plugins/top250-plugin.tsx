@@ -31,22 +31,22 @@
  * 内联 HTML 已提取为组件（RankingContainers / Top250ToolBar / Top250YearButton /
  * Top250Pagination / Top250NavLink / Top250ErrorMessage）。
  */
-import { fetchTopMovies, getAppAuthToken, clearAppAuthToken, type RankingMovie } from '../constants/api';
-import { TOP250_HOST_PATH, top250Href } from '../constants/top250';
+import { fetchTopMovies, getAppAuthToken, clearAppAuthToken, type RankingMovie } from '@constants/api';
+import { TOP250_HOST_PATH, top250Href } from '@constants/top250';
 
-import { openAppLoginDialog } from '../core/auth/app-auth';
-import { jsxToString } from '../core/jsx-to-string';
-import { siteSelector } from '../core/util/site/selectors';
-import { withLoading } from '../core/util/util-async';
+import { openAppLoginDialog } from '@platform/net/app-auth';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { siteSelector } from '@platform/site/selectors';
+import { withLoading } from '@kernel/util-async';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { RankingContainers } from '../components/movie/ranking-containers';
-import { Top250ErrorMessage, Top250LoadError } from '../components/top250/top250-error-message';
-import { Top250NavLink } from '../components/top250/top250-nav-link';
-import { Top250Pagination } from '../components/top250/top250-pagination';
-import { Top250ToolBar } from '../components/top250/top250-tool-bar';
-import { Top250YearButton } from '../components/top250/top250-year-button';
+import { RankingContainers } from '@components/movie/ranking-containers';
+import { Top250ErrorMessage, Top250LoadError } from '@components/top250/top250-error-message';
+import { Top250NavLink } from '@components/top250/top250-nav-link';
+import { Top250Pagination } from '@components/top250/top250-pagination';
+import { Top250ToolBar } from '@components/top250/top250-tool-bar';
+import { Top250YearButton } from '@components/top250/top250-year-button';
 
 export class Top250Plugin extends BasePlugin {
     /** 中字过滤当前值（"1"=含中字 / "0"=无字幕 / ""=全部）。对应原 L4470。 */

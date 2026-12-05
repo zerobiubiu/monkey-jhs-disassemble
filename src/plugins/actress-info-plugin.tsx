@@ -21,20 +21,20 @@
  * jsxToString(<Comp {...props} />)；本文件因含 JSX 重命名为 .tsx。
  * 因 $ 为 any，jQuery 链式结果均为 any，故局部常量仅以 :string 标注意图，不做窄化。
  */
-import { YES } from '../constants/status';
+import { YES } from '@constants/status';
 
-import { jsxToString } from '../core/jsx-to-string';
-import { readPersistentMap, writePersistentEntry } from '../core/storage/persistent-data-store';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
 import {
     ActressInfoDetailSegment,
     type ActressWikiInfo
-} from '../components/actress/actress-info-detail-segment';
-import { ActressInfoStarPageHtml } from '../components/actress/actress-info-star-page-html';
+} from '@components/actress/actress-info-detail-segment';
+import { ActressInfoStarPageHtml } from '@components/actress/actress-info-star-page-html';
 
-import actressInfoCssRaw from '../styles/actress-info-plugin.css?raw';
+import actressInfoCssRaw from '@styles/actress-info-plugin.css?raw';
 
 /** 演员信息缓存：演员名 → 维基详情（jhs_actress_info 的解析结构） */
 type ActressInfoCache = Record<string, ActressWikiInfo | undefined>;

@@ -1,8 +1,8 @@
 /** 创建后的目录确认、DOM 补齐与原生完成态；批量路径不调用此处的 UI/本地写入。 */
-import { handleCheckboxChange } from '../vlt-checkbox';
-import { getCurrentListContainer, getListInfo, getMovieInfo, LOG_PREFIX, normalizeListName, refreshListPanel, setListDisplayedCount } from '../vlt-helpers';
-import { showToast } from '../vlt-toast';
-import { fetchAuthoritativeCheckboxState } from './vlt-server-api';
+import { handleCheckboxChange } from '@plugins/video-lists-tag/sync/vlt-checkbox';
+import { getCurrentListContainer, getListInfo, getMovieInfo, LOG_PREFIX, normalizeListName, refreshListPanel, setListDisplayedCount } from '@plugins/video-lists-tag/vlt-helpers';
+import { showToast } from '@plugins/video-lists-tag/ui/vlt-toast';
+import { fetchAuthoritativeCheckboxState } from '@plugins/video-lists-tag/server/vlt-server-api';
 
 export function pollForNewCheckboxes(
     modal: Element,

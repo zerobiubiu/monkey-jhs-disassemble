@@ -23,17 +23,17 @@
  * 改为调用组件函数。组件已转 TSX 原生 React 组件（doc/18），调用点改
  * jsxToString(<Comp />)；本文件因含 JSX 重命名为 .tsx。
  */
-import { YES } from '../constants/status';
+import { YES } from '@constants/status';
 
-import { jsxToString } from '../core/jsx-to-string';
-import { queryActressLinks } from '../core/util/site/actress-links';
-import { queryActorMetaNameRows, siteSelector } from '../core/util/site/selectors';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { queryActressLinks } from '@platform/site/actress-links';
+import { queryActorMetaNameRows, siteSelector } from '@platform/site/selectors';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { FavoriteActressAvatarColumn } from '../components/actress/favorite-actress-avatar-column';
+import { FavoriteActressAvatarColumn } from '@components/actress/favorite-actress-avatar-column';
 
-import highlightCssRaw from '../styles/fold-category-plugin.css?raw';
+import highlightCssRaw from '@styles/fold-category-plugin.css?raw';
 
 /**
  * 收藏演员记录结构。

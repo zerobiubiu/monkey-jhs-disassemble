@@ -15,15 +15,15 @@
  * **纯读取**：本模块不写 car_list、不触发任何迁移。
  */
 
-import { HAS_WATCH_ACTION } from '../../constants/status';
+import { HAS_WATCH_ACTION } from '@constants/status';
 
-import type { CarRecord } from '../../core/storage-manager';
-import { queryFilterItems } from '../../core/util/site/filter-scope';
-import { siteSelector } from '../../core/util/site/selectors';
+import type { CarRecord } from '@platform/storage/storage-manager';
+import { queryFilterItems } from '@platform/site/filter-scope';
+import { siteSelector } from '@platform/site/selectors';
 
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
-import { JHS_HIDE_ATTR } from './stf-collect';
+import { JHS_HIDE_ATTR } from '@plugins/status-tag-filter/stf-collect';
 
 /** 星级芯片值前缀（与普通标签芯片的 `dataset.value` 区分）。 */
 export const SCORE_VALUE_PREFIX = 'score:';

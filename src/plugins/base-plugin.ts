@@ -13,25 +13,25 @@ import {
     ACTRESS,
     CENSORED,
     UNCENSORED
-} from '../constants/site';
+} from '@constants/site';
 import {
     EDIT_SVG as editSvg,
     DELETE_SVG as deleteSvg,
     REFRESH_SVG as refreshSvg,
-} from '../resources/icons';
-import { formatWesternCarNum } from '../core/domain/car-num';
-import { featureFlags } from '../core/feature-flags';
-import { failWithToast } from '../core/toast';
-import type { SiteType, PageType } from '../core/page-context';
-import { getActressNames } from '../core/util/site/actress-links';
+} from '@resources/icons';
+import { formatWesternCarNum } from '@kernel/car-num';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { failWithToast } from '@platform/ui/toast';
+import type { SiteType, PageType } from '@platform/runtime/page-context';
+import { getActressNames } from '@platform/site/actress-links';
 import {
     isMaleActorPage,
     queryActorMetaNameRows,
     queryPublishTimeText,
     siteSelector
-} from '../core/util/site/selectors';
-import type { PluginManager } from './plugin-manager';
-import type { PluginMap } from './plugin-registry';
+} from '@platform/site/selectors';
+import type { PluginManager } from '@plugins/plugin-manager';
+import type { PluginMap } from '@plugins/plugin-registry';
 
 /** 番号/影片信息（getPageInfo / getBoxCarInfo 返回结构） */
 interface CarInfo {

@@ -4,17 +4,17 @@
  *
  * 四项职责：构建工具栏 DOM、绑定画质切换点击、绑定动作按钮点击、绑定快进。
  */
-import { YES, NO } from '../../constants/status';
-import { VIDEO_QUALITY_LIST } from '../../constants/video-quality';
+import { YES, NO } from '@constants/status';
+import { VIDEO_QUALITY_LIST } from '@constants/video-quality';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { PreviewVideoPlugin } from '../preview-video-plugin';
-import { fetchDmmPreviewVideo } from './dmm-resolver';
-import { selectAvailableVideoQuality } from './quality-selector';
+import type { PreviewVideoPlugin } from '@plugins/preview-video-plugin';
+import { fetchDmmPreviewVideo } from '@plugins/preview-video/dmm-resolver';
+import { selectAvailableVideoQuality } from '@plugins/preview-video/domain/quality-selector';
 
-import { PreviewVideoActionBtn } from '../../components/preview-video/preview-video-action-btn';
-import { PreviewVideoQualityBtn } from '../../components/preview-video/preview-video-quality-btn';
+import { PreviewVideoActionBtn } from '@components/preview-video/preview-video-action-btn';
+import { PreviewVideoQualityBtn } from '@components/preview-video/preview-video-quality-btn';
 
 /** 预览视频静音状态的 localStorage 键。对应原 L3737/3742。 */
 const VIDEO_MUTED_KEY = 'jhs_videoMuted';

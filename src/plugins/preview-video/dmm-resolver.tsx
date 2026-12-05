@@ -6,12 +6,12 @@
  * VIDEO_QUALITY_LIST 内的画质 .mp4 链接，返回画质 → URL 映射。
  * 结果按番号缓存到 localStorage；失败时回退设置 #fanzaBtn 为搜索页跳转。
  */
-import { VIDEO_QUALITY_LIST } from '../../constants/video-quality';
+import { VIDEO_QUALITY_LIST } from '@constants/video-quality';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { readPersistentMap, writePersistentEntry } from '../../core/storage/persistent-data-store';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
 
-import { SiteResultTag } from '../../components/other-site/site-result-tag';
+import { SiteResultTag } from '@components/other-site/site-result-tag';
 
 /** DMM 预览视频映射的 localStorage 缓存键。对应原 L3385。 */
 const DMM_VIDEO_CACHE_KEY = 'jhs_dmm_video';

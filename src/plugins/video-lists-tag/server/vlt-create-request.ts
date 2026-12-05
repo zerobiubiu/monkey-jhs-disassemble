@@ -1,7 +1,7 @@
 /** 原生与批量新建清单共用请求；批量路径不执行返回脚本，也不提前提交本地关联。 */
-import { getCsrfTokenWithFormFallback } from '../../../core/util/site/csrf';
+import { getCsrfTokenWithFormFallback } from '@platform/site/csrf';
 
-import { fetchPageHtml } from '../../setting/jhs-sync/sync-common';
+import { fetchPageHtml } from '@platform/net/javdb-sync-api';
 
 export function requestCreateList(
     formData: Record<string, string>, csrfToken: string, origin = 'https://javdb.com'

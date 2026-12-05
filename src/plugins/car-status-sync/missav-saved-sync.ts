@@ -12,20 +12,20 @@
  *    父窗口列表页以及其他 MissAV 标签页间毫秒级同步，点击收藏后父窗口卡片立刻刷新。
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import type { TaskSupervisor } from '../../core/task-supervisor';
+import { normalizeCarNum } from '@kernel/car-num';
+import type { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import {
     buildMissavSavedUrl,
     extractMissavSlug,
     isMissavSavedPage
-} from '../../core/util/site/missav-paths';
+} from '@platform/site/missav-paths';
 
 import {
     deleteMissavSaved,
     replaceMissavSaved,
     upsertMissavSaved,
     type MissavSavedItemInput
-} from './missav-saved-db';
+} from '@plugins/car-status-sync/missav-saved-db';
 
 /** 同源跨帧 / 跨标签页广播频道名（连接列表父页与 iframe 详情弹窗）。 */
 export const MISSAV_SAVED_CHANNEL_NAME = 'jhs-missav-saved-sync';

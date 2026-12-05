@@ -5,13 +5,13 @@
  * 调用 Gfriends 仓库按女优名称搜索头像，弹出图片选择网格（含尺寸标签、
  * 加载/出错处理），选中后回填编辑弹窗的头像链接与预览。
  */
-import { loadGfriends } from '../../core/gfriends';
-import { jsxToString } from '../../core/jsx-to-string';
+import { loadGfriends } from '@platform/net/gfriends';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { AvatarSelectDialog } from '../../components/dialogs/avatar-select-dialog';
-import { StyleBlock } from '../../components/misc/style-block';
+import { AvatarSelectDialog } from '@components/dialogs/avatar-select-dialog';
+import { StyleBlock } from '@platform/ui/style-block';
 
-import avatarSelectDialogCssRaw from '../../styles/avatar-select-dialog.css?raw';
+import avatarSelectDialogCssRaw from '@styles/avatar-select-dialog.css?raw';
 
 /**
  * 调用 Gfriends 仓库按女优名称搜索头像，弹出图片选择网格（含尺寸标签、

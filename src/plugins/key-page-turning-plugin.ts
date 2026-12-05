@@ -17,9 +17,9 @@
  * 2. safeClick() 优先原生 click()，兜底派发 MouseEvent（isTrusted 无法伪造）
  * 3. lockLeft/lockRight 防长按方向键连发（需 keyup 解锁才接受下一次）
  */
-import type { PageType } from '../core/page-context';
-import { siteSelector } from '../core/util/site/selectors';
-import { BasePlugin } from './base-plugin';
+import type { PageType } from '@platform/runtime/page-context';
+import { siteSelector } from '@platform/site/selectors';
+import { BasePlugin } from '@plugins/base-plugin';
 
 /** 上一页链接选择器（原脚本顶层 SELECTOR_LEFT）。 */
 const SELECTOR_LEFT = siteSelector('paginationPrevPath');

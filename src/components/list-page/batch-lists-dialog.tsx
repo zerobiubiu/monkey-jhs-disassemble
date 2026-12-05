@@ -1,4 +1,4 @@
-import type { BatchListChoice, BatchListProgress } from '../../types/batch-lists';
+import type { BatchListChoice, BatchListProgress } from '@types-app/batch-lists';
 
 /** 默认保持原评价；只有显式选择已读时才提供星级。 */
 function BatchRatingControls({ disabled }: { disabled: boolean }) {

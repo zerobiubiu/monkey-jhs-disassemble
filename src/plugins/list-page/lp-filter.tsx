@@ -7,30 +7,30 @@
  * 与 renderItemStatusTag（单卡片 status-tag 增量刷新）。
  * 当前页计数（currentPage*）为插件实例字段，经 plugin 透传读写。
  */
-import { isJavdbSite, isSearchOrUserPage, ACTOR } from '../../constants/site';
+import { isJavdbSite, isSearchOrUserPage, ACTOR } from '@constants/site';
 import {
     FILTER_ACTION,
     FAVORITE_ACTION,
     HAS_WATCH_ACTION,
     NO,
     YES
-} from '../../constants/status';
+} from '@constants/status';
 
-import { featureFlags } from '../../core/feature-flags';
-import { jsxToString } from '../../core/jsx-to-string';
-import { reconcileFilterVisibility } from '../../core/util/site/filter-scope';
-import { siteSelector } from '../../core/util/site/selectors';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { reconcileFilterVisibility } from '@platform/site/filter-scope';
+import { siteSelector } from '@platform/site/selectors';
 import {
     STATUS_TAG_CONFIG,
     getStatusTagPositionStyle,
     buildStatusTagHtml,
     injectStatusTag
-} from '../../core/util/util-status-tag';
-import type { StatusTagConfig } from '../../core/util/util-status-tag';
+} from '@platform/ui/util-status-tag';
+import type { StatusTagConfig } from '@platform/ui/util-status-tag';
 
-import type { ListPagePlugin } from '../list-page-plugin';
+import type { ListPagePlugin } from '@plugins/list-page-plugin';
 
-import { PageCountTable } from '../../components/misc/page-count-table';
+import { PageCountTable } from '@components/misc/page-count-table';
 
 /**
  * 增量刷新某个视频卡片的 JHS status-tag。

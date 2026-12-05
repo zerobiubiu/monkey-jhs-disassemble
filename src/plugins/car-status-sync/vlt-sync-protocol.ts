@@ -9,12 +9,12 @@
  * - 消费端严格校验 `validateVltSnapshot` 与颜色/链接安全性，防止损坏载荷污染本地库。
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { sanitizeUrl } from '../../core/jsx-to-string';
-import { withExclusiveLock } from '../../core/sync';
+import { normalizeCarNum } from '@kernel/car-num';
+import { sanitizeUrl } from '@platform/ui/jsx-to-string';
+import { withExclusiveLock } from '@platform/sync/index';
 
-import type { InventoryRecord } from '../video-lists-tag/vlt-db';
-import { gzipToBase64 } from './car-status-columnar';
+import type { InventoryRecord } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { gzipToBase64 } from '@plugins/car-status-sync/car-status-columnar';
 
 /** GM 存储键：JavDB 清单跨站同步全量快照（gzip + base64）。 */
 export const GM_KEY_VLT_SYNC_DATA = 'jhs_vlt_lists_data';

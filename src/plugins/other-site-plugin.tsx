@@ -33,40 +33,40 @@
  * 本类保留同名薄委托方法，内部调用点与运行时 getBean 表面（getMissAvUrl / getSupJavUrl /
  * getEnabledSites / saveEnabledSites 等）签名不变。
  */
-import { isJavdbSite } from '../constants/site';
-import { YES } from '../constants/status';
-import { PRELOAD_FILTER_READY_EVENT, WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '../constants/weekly-recommend';
+import { isJavdbSite } from '@constants/site';
+import { YES } from '@constants/status';
+import { PRELOAD_FILTER_READY_EVENT, WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
 
-import { AsyncTaskQueue } from '../core/async-task-queue';
-import { readExternalVisitStat } from '../core/storage/external-visit-ops';
-import { TaskSupervisor } from '../core/task-supervisor';
-import { jsxToString } from '../core/jsx-to-string';
-import { pageContext, type PageType } from '../core/page-context';
-import { siteSelector } from '../core/util/site/selectors';
+import { AsyncTaskQueue } from '@kernel/async-task-queue';
+import { readExternalVisitStat } from '@platform/storage/external-visit-ops';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { pageContext, type PageType } from '@platform/runtime/page-context';
+import { siteSelector } from '@platform/site/selectors';
 
-import { BasePlugin } from './base-plugin';
-import { getEnabledSites, saveEnabledSites } from './other-site/osp-enabled-sites';
-import { initFilterBar } from './other-site/osp-filter-bar';
+import { BasePlugin } from '@plugins/base-plugin';
+import { getEnabledSites, saveEnabledSites } from '@plugins/other-site/osp-enabled-sites';
+import { initFilterBar } from '@plugins/other-site/osp-filter-bar';
 import {
     cancelPreloadTask,
     preloadListPage,
     retryPreloadTask,
     startPreloadObserver,
     syncAllBadges
-} from './other-site/osp-preload';
-import { destroyPreloadQueuePanel } from './other-site/osp-preload-panel';
-import { PreloadTaskRegistry } from './other-site/osp-preload-tasks';
-import { probeSite } from './other-site/osp-probe';
-import type { SiteConfig } from './other-site/osp-types';
-import { bindExternalVisitCounter, setVisitCounterCarNum } from './other-site/osp-visit-count';
+} from '@plugins/other-site/osp-preload';
+import { destroyPreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
+import { PreloadTaskRegistry } from '@plugins/other-site/osp-preload-tasks';
+import { probeSite } from '@plugins/other-site/osp-probe';
+import type { SiteConfig } from '@plugins/other-site/domain/osp-types';
+import { bindExternalVisitCounter, setVisitCounterCarNum } from '@plugins/other-site/osp-visit-count';
 
-import { OtherSiteBox } from '../components/other-site/other-site-box';
-import { OtherSiteBtn } from '../components/other-site/other-site-btn';
-import { OtherSiteCheckbox } from '../components/other-site/other-site-checkbox';
+import { OtherSiteBox } from '@components/other-site/other-site-box';
+import { OtherSiteBtn } from '@components/other-site/other-site-btn';
+import { OtherSiteCheckbox } from '@components/other-site/other-site-checkbox';
 
-import otherSiteCssRaw from '../styles/other-site-plugin.css?raw';
-import preloadStatusCssRaw from '../styles/preload-status-badge.css?raw';
-import preloadQueuePanelCssRaw from '../styles/other-site/preload-queue-panel.css?raw';
+import otherSiteCssRaw from '@styles/other-site-plugin.css?raw';
+import preloadStatusCssRaw from '@styles/preload-status-badge.css?raw';
+import preloadQueuePanelCssRaw from '@styles/other-site/preload-queue-panel.css?raw';
 
 export class OtherSitePlugin extends BasePlugin {
     /** 命中（单/多结果）背景色。对应原 L4849。 */

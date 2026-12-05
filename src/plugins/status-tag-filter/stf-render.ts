@@ -11,18 +11,18 @@
  * 关键词/演员屏蔽等由黑名单派生的标签不动。**纯补充渲染**：不写 car_list。
  */
 
-import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '../../constants/status';
+import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 import {
     STATUS_TAG_CONFIG,
     buildStatusTagHtml,
     getStatusTagPositionStyle,
     injectStatusTag
-} from '../../core/util/util-status-tag';
-import type { StatusTagConfig } from '../../core/util/util-status-tag';
-import { queryFilterItems } from '../../core/util/site/filter-scope';
+} from '@platform/ui/util-status-tag';
+import type { StatusTagConfig } from '@platform/ui/util-status-tag';
+import { queryFilterItems } from '@platform/site/filter-scope';
 
-import { JHS_HIDE_ATTR } from './stf-collect';
-import { collectMissingStatusTags, getItemCarNum, getStatus } from './stf-score';
+import { JHS_HIDE_ATTR } from '@plugins/status-tag-filter/stf-collect';
+import { collectMissingStatusTags, getItemCarNum, getStatus } from '@plugins/status-tag-filter/stf-score';
 
 /** 状态 → 对应的渲染配置；无配置表示该状态不渲染标签。 */
 function tagConfigForStatus(status: string | null): StatusTagConfig | null {

@@ -5,9 +5,9 @@
  * countNoStatusItems：计算无状态标签的卡片数（排除 jhs 屏蔽卡片）。
  */
 
-import { queryFilterItems } from '../../core/util/site/filter-scope';
+import { queryFilterItems } from '@platform/site/filter-scope';
 
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
 /** 卡片内部 status-tag 选择器；卡片范围由查询调用方或最近卡片校验保证。 */
 export const STATUS_TAG_SELECTOR = '.tags.has-addons .tag.is-success.status-tag';

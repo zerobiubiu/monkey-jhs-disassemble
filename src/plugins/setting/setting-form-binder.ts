@@ -7,20 +7,20 @@
  */
 import { createElement } from 'react';
 
-import { isJavdbSite } from '../../constants/site';
-import { YES, NO } from '../../constants/status';
+import { isJavdbSite } from '@constants/site';
+import { YES, NO } from '@constants/status';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { SettingPlugin } from '../setting-plugin';
+import type { SettingPlugin } from '@plugins/setting-plugin';
 
-import { HelpDialog } from '../../components/dialogs/help-dialog';
-import { StyleBlock } from '../../components/misc/style-block';
+import { HelpDialog } from '@components/dialogs/help-dialog';
+import { StyleBlock } from '@platform/ui/style-block';
 
-import helpDialogCssRaw from '../../styles/help-dialog.css?raw';
+import helpDialogCssRaw from '@styles/help-dialog.css?raw';
 
-export { loadForm, saveForm } from './setting-form-load';
-export { bindClick } from './setting-form-bind';
+export { loadForm, saveForm } from '@plugins/setting/setting-form-load';
+export { bindClick } from '@plugins/setting/setting-form-bind';
 
 /** 初始化简化设置面板表单（回填值 + 绑定即时生效的 change/input 事件）。对应原 L9807-10044。 */
 export async function initSimpleSettingForm(plugin: SettingPlugin): Promise<void> {

@@ -11,10 +11,10 @@
 import {
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
-} from '../video-lists-tag/server/vlt-server-api';
+} from '@plugins/video-lists-tag/video-lists-tag.contract';
 
-import type { CompactionPlan, ReflowMove } from './lr-types';
-import type { JournalEntry, RollbackEntry } from './lr-journal';
+import type { CompactionPlan, ReflowMove } from '@plugins/list-reflow/domain/lr-types';
+import type { JournalEntry, RollbackEntry } from '@plugins/list-reflow/lr-journal';
 import {
     appendRollback,
     clearJournal,
@@ -22,7 +22,7 @@ import {
     loadJournal,
     loadRollback,
     saveJournal
-} from './lr-journal';
+} from '@plugins/list-reflow/lr-journal';
 
 /**
  * 计算压片计划身份签名（doc/81 P1-12）。

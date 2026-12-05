@@ -5,25 +5,25 @@
  * - 命中任意排除芯片（原生标签 / 无标签）→ 隐藏；存在包含芯片时命中任一即显示（OR）。
  * - 协同安全：通过 `reconcileFilterVisibility` 与清单/状态/预加载栏精确组成交集。
  */
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
 import {
     hasActiveSelections,
     matchesIncludeExclude,
     readFilterSelections
-} from '../../core/util/site/filter-chips';
+} from '@platform/site/filter-chips';
 import {
     isHiddenByUnknownScript,
     queryFilterControls,
     queryFilterItems,
     reconcileFilterVisibility
-} from '../../core/util/site/filter-scope';
+} from '@platform/site/filter-scope';
 
 import {
     getItemNativeTags,
     SITE_TAG_HIDDEN_ATTR,
     SITE_TAG_NO_TAG_VALUE
-} from './stgf-collect';
+} from '@plugins/site-tag-filter/stgf-collect';
 
 const JHS_HIDE_ATTR = 'data-hide';
 

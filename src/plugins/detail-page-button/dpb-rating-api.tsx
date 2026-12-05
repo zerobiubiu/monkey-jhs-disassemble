@@ -2,20 +2,20 @@
  * 详情页星星评分组件的 javdb 原生评价 API 与快捷操作。
  * 从 dpb-rating.tsx 提取，逻辑与原实现一致。
  */
-import { FILTER_ACTION, FAVORITE_ACTION, HAS_WATCH_ACTION } from '../../constants/status';
+import { FILTER_ACTION, FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import { getCsrfToken } from '../../core/util/site/csrf';
-import { jsxToString } from '../../core/jsx-to-string';
+import { getCsrfToken } from '@platform/site/csrf';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { readServerReviewState } from './dpb-review-sync';
+import { readServerReviewState } from '@plugins/detail-page-button/dpb-review-sync';
 
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
-import { removeFromNonProtectedListsOnWatch } from '../video-lists-tag/vlt-sync';
-import { isCurrentOpSyncIntent, setOpSyncState, upsertOpSync, type OpSyncRecord } from '../setting/jhs-sync/op-sync-records';
-import { withRatingStateLock, withRatingVideoLock } from '../setting/jhs-sync/rating-locks';
-import { extractVideoId } from '../setting/jhs-sync/sync-common';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import { removeFromNonProtectedListsOnWatch } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { isCurrentOpSyncIntent, setOpSyncState, upsertOpSync, type OpSyncRecord } from '@platform/sync/op-sync-records';
+import { withRatingStateLock, withRatingVideoLock } from '@platform/sync/rating-locks';
+import { extractVideoId } from '@platform/net/javdb-sync-api';
 
-import { QuickBlockConfirmMessage } from '../../components/dpb/quick-block-confirm-message';
+import { QuickBlockConfirmMessage } from '@components/dpb/quick-block-confirm-message';
 
 /** 保留详情页自身点击顺序，同时与列表共用影片网络锁和短账本锁。 */
 function queueRatingSync(

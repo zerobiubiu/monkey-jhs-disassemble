@@ -58,23 +58,23 @@
  *   stf-ui.ts      — createFilterChip / doBuild（入栈或直挂）
  * 本类保留同名薄委托方法，内部调用点签名不变。
  */
-import { STATUS_FILTER_DATA_EVENT } from '../constants/weekly-recommend';
+import { STATUS_FILTER_DATA_EVENT } from '@constants/weekly-recommend';
 
-import { isVideoListContext, type PageType } from '../core/page-context';
-import { normalizeCarNum } from '../core/domain/car-num';
-import { storageRevision } from '../core/storage-revision';
-import { TaskSupervisor } from '../core/task-supervisor';
-import { queryFilterControls } from '../core/util/site/filter-scope';
-import { ensureFilterStack, findListMountPoint, type ListMountPoint } from '../core/util/site/list-mount';
+import { isVideoListContext, type PageType } from '@platform/runtime/page-context';
+import { normalizeCarNum } from '@kernel/car-num';
+import { storageRevision } from '@platform/storage/storage-revision';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { queryFilterControls } from '@platform/site/filter-scope';
+import { ensureFilterStack, findListMountPoint, type ListMountPoint } from '@platform/site/list-mount';
 
-import { BasePlugin } from './base-plugin';
-import { RatingCache } from './rating-display/rating-cache';
-import { applyFilter } from './status-tag-filter/stf-apply';
-import { doBuild, LOG, type StatusFilterBar } from './status-tag-filter/stf-ui';
-import { setCarRecords, setScoreFallbackResolver } from './status-tag-filter/stf-score';
-import { syncStatusTagsWithCarList } from './status-tag-filter/stf-render';
+import { BasePlugin } from '@plugins/base-plugin';
+import { RatingCache } from '@platform/storage/rating-cache/rating-cache';
+import { applyFilter } from '@plugins/status-tag-filter/stf-apply';
+import { doBuild, LOG, type StatusFilterBar } from '@plugins/status-tag-filter/stf-ui';
+import { setCarRecords, setScoreFallbackResolver } from '@plugins/status-tag-filter/stf-score';
+import { syncStatusTagsWithCarList } from '@plugins/status-tag-filter/stf-render';
 
-import statusTagFilterCssRaw from '../styles/status-tag-filter-plugin.css?raw';
+import statusTagFilterCssRaw from '@styles/status-tag-filter-plugin.css?raw';
 
 /**
  * 状态标签筛选插件主类。

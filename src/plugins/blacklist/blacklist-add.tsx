@@ -6,14 +6,14 @@
  *
  * 无循环值导入：本模块仅以 `import type` 依赖 BlacklistPlugin（运行期擦除）。
  */
-import { currentHref } from '../../constants/site';
+import { currentHref } from '@constants/site';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { ActressInfo } from '../base-plugin';
-import type { BlacklistPlugin } from '../blacklist-plugin';
+import type { ActressInfo } from '@plugins/base-plugin';
+import type { BlacklistPlugin } from '@plugins/blacklist-plugin';
 
-import { BlacklistConfirmMessage } from '../../components/blacklist/blacklist-confirm-message';
+import { BlacklistConfirmMessage } from '@components/blacklist/blacklist-confirm-message';
 
 /**
  * 将当前演员/分类加入黑名单，并递归抓取其全部番号。

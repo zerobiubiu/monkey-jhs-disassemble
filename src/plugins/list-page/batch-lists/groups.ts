@@ -1,14 +1,14 @@
 /** 复用详情页合并规则规划逻辑组，并在持久路由与组锁保护下分配具体清单。 */
-import { withExclusiveLock } from '../../../core/sync';
+import { withExclusiveLock } from '@platform/sync/index';
 
-import type { BatchListApplyContext, BatchListChoice, BatchListItem, BatchListRoute } from '../../../types/batch-lists';
+import type { BatchListApplyContext, BatchListChoice, BatchListItem, BatchListRoute } from '@types-app/batch-lists';
 
-import { buildMergeConfig, groupEntries, isMemberFull, nextListName, pickTargetMember } from '../../detail-page-button/dpb-list-merge';
-import type { ListGroup, ListMember, ListMergeConfig } from '../../detail-page-button/dpb-list-merge';
-import { createListForVideo } from '../../video-lists-tag/server/vlt-create-request';
-import { isCurrentListIntent, readCurrentListIntent } from '../../video-lists-tag/server/vlt-intent';
-import { normalizeListName } from '../../video-lists-tag/vlt-helpers';
-import { fetchBatchListDirectory } from './directory';
+import { buildMergeConfig, groupEntries, isMemberFull, nextListName, pickTargetMember } from '@kernel/list-merge';
+import type { ListGroup, ListMember, ListMergeConfig } from '@kernel/list-merge';
+import { createListForVideo } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { isCurrentListIntent, readCurrentListIntent } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { normalizeListName } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { fetchBatchListDirectory } from '@plugins/list-page/batch-lists/directory';
 
 export function physicalListChoice(member: Pick<ListMember, 'listId' | 'name'>): BatchListChoice {
     return { id: member.listId, name: member.name, url: new URL(`/lists/${encodeURIComponent(member.listId)}`, window.location.origin).href };

@@ -14,7 +14,7 @@
  * 视觉样式由 styles/detail-page-button/review-conflict.css 提供；左侧色条按状态
  * 内联注入，与卡片状态标签同色系（收藏青 / 已看金 / 拉黑红）。
  */
-import { BLOCK_COLOR, FAVORITE_COLOR, WATCHED_COLOR } from '../../constants/status';
+import { BLOCK_COLOR, FAVORITE_COLOR, WATCHED_COLOR } from '@constants/status';
 
 /** 选项状态色调（决定按钮左侧色条，与卡片状态标签同色系）。 */
 export type ReviewConflictTone = 'favorite' | 'watched' | 'blocked' | 'none';

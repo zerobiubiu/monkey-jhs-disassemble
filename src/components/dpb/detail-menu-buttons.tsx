@@ -26,7 +26,7 @@
  *   `const menuHtml = jsxToString(<DetailMenuButtons {...props} />)`
  *
  * 统一规定（doc/20-detail-page-button-components-tsx.md）：HTML→组件转换
- * 返回 JSX，经轻量 `jsxToString`（src/core/jsx-to-string，仅类型依赖
+ * 返回 JSX，经轻量 `jsxToString`（src/platform/ui/jsx-to-string，仅类型依赖
  * react，零运行时依赖，不引入 react-dom/server）渲染为 HTML 字符串。
  * 属性值不做转义，与原 jQuery `.after(htmlString)` 行为一致。
  */

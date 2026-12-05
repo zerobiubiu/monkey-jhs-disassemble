@@ -6,7 +6,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { TipIcon } from './tip-icon';
+import { TipIcon } from '@components/setting/tip-icon';
 
 /** SimpleSettingPanel 的属性。 */
 export interface SimpleSettingPanelProps {

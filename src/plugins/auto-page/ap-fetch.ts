@@ -4,12 +4,12 @@
  * 抓取并追加下一页：JavDb 站超过 60 页（c11 类目 30 页）或月度页时走
  * Beyond60Plugin；否则 gmHttp 抓取并校验重复番号后追加。
  */
-import { currentHref, isJavdbSite } from '../../constants/site';
+import { currentHref, isJavdbSite } from '@constants/site';
 
-import { fetchJavdbPageHtml } from '../../core/util/util-fetch-html';
+import { fetchJavdbPageHtml } from '@platform/net/util-fetch-html';
 
-import type { BasePlugin } from '../base-plugin';
-import type { AutoPagePlugin } from '../auto-page-plugin';
+import type { BasePlugin } from '@plugins/base-plugin';
+import type { AutoPagePlugin } from '@plugins/auto-page-plugin';
 
 /**
  * 抓取并追加下一页。JavDb 站超过 60 页（c11 类目 30 页）或月度页时走

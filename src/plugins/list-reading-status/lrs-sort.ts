@@ -4,9 +4,9 @@
  * 覆盖 li 元数据提取、原始顺序索引分配、10 种排序比较（含稳定 tiebreaker）、
  * 应用排序（重排 DOM）。函数以插件实例为首参，复用其排序状态字段。
  */
-import type { ListReadingStatusPlugin } from '../list-reading-status-plugin';
-import { LRS_ORDER_ATTR, type ListMeta } from './lrs-types';
-import { getRating, getLastUri } from './lrs-storage';
+import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
+import { LRS_ORDER_ATTR, type ListMeta } from '@plugins/list-reading-status/domain/lrs-types';
+import { getRating, getLastUri } from '@plugins/list-reading-status/lrs-storage';
 
 /** 从 li 提取排序/筛选所需的元数据。对应原 L827-847。 */
 export function getListMeta(_plugin: ListReadingStatusPlugin, li: Element): ListMeta {

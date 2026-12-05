@@ -1,15 +1,15 @@
-import { WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '../../constants/weekly-recommend';
+import { WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { pageContext } from '../../core/page-context';
-import { TaskSupervisor } from '../../core/task-supervisor';
-import { siteSelector } from '../../core/util/site/selectors';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { pageContext } from '@platform/runtime/page-context';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { siteSelector } from '@platform/site/selectors';
 
-import { ensureBatchSideBarContainer } from './lp-batch';
-import { WeeklyRecommendFilters } from './weekly-recommend-filters';
-import type { OtherSitePlugin } from '../other-site-plugin';
+import { ensureBatchSideBarContainer } from '@plugins/list-page/lp-batch';
+import { WeeklyRecommendFilters } from '@plugins/list-page/weekly-recommend-filters';
+import type { OtherSitePlugin } from '@plugins/other-site/other-site.contract';
 
-import { WeeklyRecommendPanel } from '../../components/list-page/weekly-recommend-panel';
+import { WeeklyRecommendPanel } from '@components/list-page/weekly-recommend-panel';
 
 /** 只调整首页推荐的展示位置，不复制内容、不新增请求或持久化状态。 */
 export class WeeklyRecommendController {

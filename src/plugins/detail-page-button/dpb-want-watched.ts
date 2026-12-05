@@ -2,15 +2,15 @@
  * 详情页「想看/已观看」同步功能模块。
  * 从 detail-page-button-plugin.tsx 提取，逻辑与原实现一致。
  */
-import { isJavdbSite } from '../../constants/site';
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../../constants/status';
+import { isJavdbSite } from '@constants/site';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import { broadcastSend, broadcastSubscribe } from '../../core/util/broadcast';
-import { siteSelector } from '../../core/util/site/selectors';
+import { broadcastSend, broadcastSubscribe } from '@platform/util/broadcast';
+import { siteSelector } from '@platform/site/selectors';
 
-import { removeFromNonProtectedListsOnWatch } from '../video-lists-tag/vlt-sync';
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
-import type { WantWatchedState, WantWatchedSyncPayload } from './dpb-types';
+import { removeFromNonProtectedListsOnWatch } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import type { WantWatchedState, WantWatchedSyncPayload } from '@plugins/detail-page-button/domain/dpb-types';
 
 /**
  * 监听 JavDB 原生「想看/看過」按钮变化，自动同步到 JHS。

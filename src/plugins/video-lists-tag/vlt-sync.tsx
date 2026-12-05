@@ -11,17 +11,17 @@
  * 本文件仅做 re-export，保持 vlt-plugin.ts / dpb-rating.tsx 的导入路径不变。
  */
 
-export { getMovieInfo, getListInfo } from './vlt-helpers';
-export type { MovieInfo, ListInfo } from './vlt-helpers';
+export { getMovieInfo, getListInfo } from '@plugins/video-lists-tag/vlt-helpers';
+export type { MovieInfo, ListInfo } from '@plugins/video-lists-tag/vlt-helpers';
 
-export { handleCheckboxChange, removeFromNonProtectedListsOnWatch } from './vlt-checkbox';
+export { handleCheckboxChange, removeFromNonProtectedListsOnWatch } from '@plugins/video-lists-tag/sync/vlt-checkbox';
 
-export { setupCheckboxListener } from './vlt-server';
+export { setupCheckboxListener } from '@plugins/video-lists-tag/sync/vlt-server';
 
-export { setupCreateListButton } from './vlt-create-list';
+export { setupCreateListButton } from '@plugins/video-lists-tag/vlt-create-list';
 
 export {
     setupListManagementListener,
     removeDetailPageCheckbox,
     updateDetailPageCheckboxLabel
-} from './vlt-list-mgmt';
+} from '@plugins/video-lists-tag/vlt-list-mgmt';

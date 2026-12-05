@@ -10,11 +10,11 @@ import {
     FILTER_ACTION,
     FAVORITE_ACTION,
     HAS_WATCH_ACTION
-} from '../../constants/status';
+} from '@constants/status';
 
-import type { CarRecord } from '../../core/storage-manager';
+import type { CarRecord } from '@platform/storage/storage-manager';
 
-import type { HistoryPlugin } from '../history-plugin';
+import type { HistoryPlugin } from '@plugins/history-plugin';
 
 /**
  * 处理批量操作按钮点击：依按钮类名确定动作，确认后批量移除/改状态。

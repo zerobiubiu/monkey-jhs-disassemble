@@ -47,11 +47,11 @@
  * 6. 再次点击已选中项取消选中并恢复原始顺序
  * 7. waitForContainer 用 MutationObserver 等待 body > section > div 出现
  */
-import { siteSelector } from '../core/util/site/selectors';
+import { siteSelector } from '@platform/site/selectors';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import pageSortCssRaw from '../styles/page-sort-plugin.css?raw';
+import pageSortCssRaw from '@styles/page-sort-plugin.css?raw';
 
 /** 日志前缀。 */
 const LOG = '[pageSort]';

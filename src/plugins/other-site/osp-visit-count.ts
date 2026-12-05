@@ -24,12 +24,12 @@ import {
     readExternalVisitStat,
     recordExternalSiteVisit,
     type ExternalVisitStat
-} from '../../core/storage/external-visit-ops';
+} from '@platform/storage/external-visit-ops';
 import {
     SITE_BTN_ID_ATTR,
     SITE_OPEN_COUNT_CLASS
-} from '../../components/other-site/other-site-btn';
-import { SITE_VISIT_TOTAL_CLASS } from '../../components/other-site/other-site-box';
+} from '@components/other-site/other-site-btn';
+import { SITE_VISIT_TOTAL_CLASS } from '@components/other-site/other-site-box';
 
 let bound = false;
 let currentCarNum = '';

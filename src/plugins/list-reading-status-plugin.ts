@@ -41,9 +41,9 @@
  * 本类保留同名瘦委托方法，内部调用点与运行时 getBean 面保持不变；被委托方法
  * 读写的实例字段去掉 private（编译期修饰符，运行时无变化），以便跨模块访问。
  */
-import { TaskSupervisor } from '../core/task-supervisor';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 import {
     STORAGE_KEY,
     RATING_STORAGE_KEY,
@@ -51,17 +51,17 @@ import {
     FILTER_READ_KEY,
     FILTER_RATING_KEY,
     restoreFromIndexedDB
-} from './list-reading-status/lrs-storage';
-import { ensureHeaderWidgets, processAllItems } from './list-reading-status/lrs-render';
+} from '@plugins/list-reading-status/lrs-storage';
+import { ensureHeaderWidgets, processAllItems } from '@plugins/list-reading-status/lrs-render';
 import {
     loadToolbarState,
     tryBuildToolbar,
     refreshChips,
     restoreToolbarUI,
     applySortAndFilter
-} from './list-reading-status/lrs-toolbar';
+} from '@plugins/list-reading-status/lrs-toolbar';
 
-import listReadingStatusCssRaw from '../styles/list-reading-status-plugin.css?raw';
+import listReadingStatusCssRaw from '@styles/list-reading-status-plugin.css?raw';
 
 /**
  * 清单阅读进度插件主类。

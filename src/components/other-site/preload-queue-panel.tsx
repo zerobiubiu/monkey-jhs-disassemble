@@ -12,8 +12,8 @@
 import type {
     PreloadTaskCounts,
     PreloadTaskStatus
-} from '../../plugins/other-site/osp-preload-tasks';
-import { PRELOAD_TASK_STATUS_TEXT } from '../../plugins/other-site/osp-preload-tasks';
+} from '@plugins/other-site/osp-preload-tasks';
+import { PRELOAD_TASK_STATUS_TEXT } from '@plugins/other-site/osp-preload-tasks';
 
 /** 面板中的一行。 */
 export interface PreloadQueueRow {

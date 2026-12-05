@@ -1,4 +1,4 @@
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
 import {
     bindFilterBarInteraction,
@@ -8,21 +8,21 @@ import {
     initFilterChip,
     matchesIncludeExclude,
     readFilterSelections
-} from '../../core/util/site/filter-chips';
+} from '@platform/site/filter-chips';
 import {
     isHiddenByUnknownScript,
     mountScopedFilterBar,
     queryFilterControls,
     queryFilterItems,
     reconcileFilterVisibility
-} from '../../core/util/site/filter-scope';
-import { FILTER_BAR_PRIORITY, ensureFilterStack } from '../../core/util/site/list-mount';
-import { siteSelector } from '../../core/util/site/selectors';
+} from '@platform/site/filter-scope';
+import { FILTER_BAR_PRIORITY, ensureFilterStack } from '@platform/site/list-mount';
+import { siteSelector } from '@platform/site/selectors';
 
-import type { OtherSitePlugin } from '../other-site-plugin';
-import { getItemPreloadStatus } from './osp-helpers';
-import { PRELOAD_QUEUE_TOGGLE_EVENT } from '../list-page/lp-batch';
-import { togglePreloadQueuePanel } from './osp-preload-panel';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { getItemPreloadStatus } from '@plugins/other-site/domain/osp-helpers';
+import { PRELOAD_QUEUE_TOGGLE_EVENT } from '@plugins/list-page/list-page.contract';
+import { togglePreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
 
 /**
  * 筛选栏芯片定义（固定 4 档：排队中/请求中/成功匹配/匹配失败）。

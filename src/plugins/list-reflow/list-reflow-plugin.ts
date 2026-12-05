@@ -13,15 +13,15 @@
  * - lr-plan.ts — 计划预览渲染
  * - lr-panel.ts — 面板挂载与交互
  */
-import type { PageType, SiteType } from '../../core/page-context';
+import type { PageType, SiteType } from '@platform/runtime/page-context';
 
-import { BasePlugin } from '../base-plugin';
-import { buildMergeConfig } from '../detail-page-button/dpb-list-merge';
-import type { ListMergeConfig } from '../detail-page-button/dpb-list-merge';
-import { getCurrentListId } from './lr-data';
-import { initReflowPanel } from './lr-panel';
+import { BasePlugin } from '@plugins/base-plugin';
+import { buildMergeConfig } from '@kernel/list-merge';
+import type { ListMergeConfig } from '@kernel/list-merge';
+import { getCurrentListId } from '@plugins/list-reflow/lr-data';
+import { initReflowPanel } from '@plugins/list-reflow/lr-panel';
 
-import listReflowCss from '../../styles/list-reflow/list-reflow.css?raw';
+import listReflowCss from '@styles/list-reflow/list-reflow.css?raw';
 
 export class ListReflowPlugin extends BasePlugin {
     /** 运行时合并配置（handle 时从设置加载，复用合并分组规则）。 */

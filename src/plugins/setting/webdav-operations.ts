@@ -7,23 +7,23 @@
  */
 import { createElement } from 'react';
 
-import { withLoading } from '../../core/util/util-async';
-import { decodeBackup } from '../../core/backup-crypto';
-import { stripBackupExtras, applyBackupExtras } from '../../core/backup-extra-storage';
-import { jsxToString } from '../../core/jsx-to-string';
+import { withLoading } from '@kernel/util-async';
+import { decodeBackup } from '@platform/net/backup-crypto';
+import { stripBackupExtras, applyBackupExtras } from '@platform/storage/backup-extra-storage';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { SettingPlugin } from '../setting-plugin';
-import type { BackupFileItem, BackupProvider } from './backup-provider';
+import type { SettingPlugin } from '@plugins/setting-plugin';
+import type { BackupFileItem, BackupProvider } from '@plugins/setting/backup-provider';
 import {
     GM_KEY_WEBDAV_URL,
     GM_KEY_WEBDAV_USERNAME,
     GM_KEY_WEBDAV_PASSWORD,
     GM_KEY_BACKUP_PASSWORD
-} from './setting-keys';
-import { buildBackupPayload, showBackupRestoreResult } from './data-import-export';
+} from '@plugins/setting/domain/setting-keys';
+import { buildBackupPayload, showBackupRestoreResult } from '@plugins/setting/data-import-export';
 
-import { BackupFileDialog } from '../../components/dialogs/backup-file-dialog';
-import { BackupActionCell } from '../../components/misc/backup-action-cell';
+import { BackupFileDialog } from '@components/dialogs/backup-file-dialog';
+import { BackupActionCell } from '@components/misc/backup-action-cell';
 
 /** WebDAV 凭据（校验通过后返回）。 */
 interface WebDavCredentials {

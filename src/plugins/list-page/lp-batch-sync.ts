@@ -1,19 +1,20 @@
 /** 列表页评价后台队列及批量清单操作前的阻塞式补同步。 */
-import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '../../constants/status';
+import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { siteSelector } from '../../core/util/site/selectors';
+import { normalizeCarNum } from '@kernel/car-num';
+import { siteSelector } from '@platform/site/selectors';
 
-import { readServerReviewState } from '../detail-page-button/dpb-review-sync';
+import { readServerReviewState } from '@plugins/detail-page-button/detail-page-button.contract';
 import {
     deleteReview, extractVideoId, fetchPageHtml, findReviewIdInHtml,
     postWantToWatch, postWatched
-} from '../setting/jhs-sync/sync-common';
+} from '@platform/net/javdb-sync-api';
 import {
     cancelOpSyncRecord, getOpSyncRecord, isCurrentOpSyncIntent, listOpSyncRecords, setOpSyncState, upsertOpSync, withStrictOpSyncPersistenceSync,
     type OpSyncKind, type OpSyncOrigin, type OpSyncRecord
-} from '../setting/jhs-sync/op-sync-records';
-import { withRatingStateLock, withRatingVideoLock } from '../setting/jhs-sync/rating-locks';
+} from '@platform/sync/op-sync-records';
+import { withRatingStateLock, withRatingVideoLock } from '@platform/sync/rating-locks';
+import { registerOpSyncControl } from '@platform/sync/op-sync-control';
 
 export type BatchPushKind = 'favorite' | 'watched' | 'unwatch';
 export interface BatchPushItem { carNum: string; url: string }
@@ -401,3 +402,13 @@ export async function cancelOpSync(carNum: string, kind: OpSyncKind): Promise<bo
 export function isOpSyncQueued(carNum: string, kind: OpSyncKind): boolean {
     return queue.some((entry) => entry.carNum === carNum && (entry.recordKind ?? entry.kind) === kind);
 }
+
+// 装配操作同步控制端口（规范 4.3「需要反转依赖 → 端口 + 适配器」）。
+// 设置面板经 `@platform/sync/op-sync-control` 调用本模块的重试/取消能力，
+// 从而不再直接依赖列表域（消除 setting → list-page 的编排边）。
+registerOpSyncControl({
+    isQueued: isOpSyncQueued,
+    retry: retryOpSync,
+    retryFailed: retryFailedOpSync,
+    cancel: cancelOpSync
+});

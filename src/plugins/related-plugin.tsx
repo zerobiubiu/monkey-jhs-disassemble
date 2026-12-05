@@ -29,21 +29,21 @@
  * RelatedItem/RelatedLoadMore/RelatedLoading）已转 TSX 原生 React 组件，
  * 调用点改 jsxToString(<Comp {...props} />)；本文件因含 JSX 重命名为 .tsx。
  */
-import { fetchRelatedCollections as K, type RelatedCollection } from '../constants/api';
-import { YES, NO } from '../constants/status';
+import { fetchRelatedCollections as K, type RelatedCollection } from '@constants/api';
+import { YES, NO } from '@constants/status';
 
-import { jsxToString } from '../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { RelatedItem } from '../components/related/related-item';
+import { RelatedItem } from '@components/related/related-item';
 
-import { SectionContainers } from '../components/shared/section-containers';
-import { SectionEndMessage } from '../components/shared/section-end-message';
-import { SectionErrorMessage } from '../components/shared/section-error-message';
-import { SectionHeader } from '../components/shared/section-header';
-import { SectionLoadMore } from '../components/shared/section-load-more';
-import { SectionStatusMessage } from '../components/shared/section-status-message';
+import { SectionContainers } from '@components/shared/section-containers';
+import { SectionEndMessage } from '@components/shared/section-end-message';
+import { SectionErrorMessage } from '@components/shared/section-error-message';
+import { SectionHeader } from '@components/shared/section-header';
+import { SectionLoadMore } from '@components/shared/section-load-more';
+import { SectionStatusMessage } from '@components/shared/section-status-message';
 
 export class RelatedPlugin extends BasePlugin {
     /** 合集条目序号（渲染时自增）。 */

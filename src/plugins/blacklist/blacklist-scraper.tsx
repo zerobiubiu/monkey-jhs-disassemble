@@ -7,17 +7,17 @@
  *
  * 无循环值导入：本模块仅以 `import type` 依赖 BlacklistPlugin（运行期擦除）。
  */
-import { JAVDB, isJavdbSite } from '../../constants/site';
-import { FILTER_ACTION } from '../../constants/status';
+import { JAVDB, isJavdbSite } from '@constants/site';
+import { FILTER_ACTION } from '@constants/status';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { failWithToast } from '../../core/toast';
-import type { CarSaveInput } from '../../core/storage-manager';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { failWithToast } from '@platform/ui/toast';
+import type { CarSaveInput } from '@platform/storage/storage-manager';
 
-import type { BasePlugin } from '../base-plugin';
-import type { BlacklistPlugin } from '../blacklist-plugin';
+import type { BasePlugin } from '@plugins/base-plugin';
+import type { BlacklistPlugin } from '@plugins/blacklist-plugin';
 
-import { MovieListWrapper } from '../../components/movie/movie-list-wrapper';
+import { MovieListWrapper } from '@components/movie/movie-list-wrapper';
 
 /**
  * 递归遍历演员作品列表页，将每个番号写入鉴定记录（屏蔽动作）。

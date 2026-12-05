@@ -5,29 +5,29 @@
  * VLT 收藏清单 / MissAV 车号状态的导入/导出/同步按钮处理函数。
  */
 
-import { encryptBackupV2, decodeBackup } from '../../core/backup-crypto';
+import { encryptBackupV2, decodeBackup } from '@platform/net/backup-crypto';
 import {
     collectLocalStorageBackup,
     collectPersistentDataBackup,
     collectGmStorageBackup,
     stripBackupExtras,
     applyBackupExtras
-} from '../../core/backup-extra-storage';
-import { flushPersistentData } from '../../core/storage/persistent-data-store';
-import { getCredentialId, DEFAULT_AUTO_BACKUP_CONFIG } from '../../core/auto-backup';
+} from '@platform/storage/backup-extra-storage';
+import { flushPersistentData } from '@platform/storage/persistent-data-store';
+import { getCredentialId, DEFAULT_AUTO_BACKUP_CONFIG } from '@platform/storage/auto-backup';
 
-import { GM_KEY_BACKUP_PASSWORD } from './setting-keys';
-import { publishFullSnapshot, type PublishFailureReason } from '../car-status-sync/car-status-publish';
-import { publishVltSnapshot } from '../car-status-sync/vlt-sync-protocol';
+import { GM_KEY_BACKUP_PASSWORD } from '@plugins/setting/domain/setting-keys';
+import { publishFullSnapshot, type PublishFailureReason } from '@plugins/car-status-sync/car-status-sync.contract';
+import { publishVltSnapshot } from '@plugins/car-status-sync/car-status-sync.contract';
 import {
     columnarToFlat,
     buildJavdbUrl
-} from '../car-status-sync/car-status-columnar';
-import { importLocalDB, exportLocalDB } from '../car-status-sync/car-status-db';
-import { VltDb, type MigrationData } from '../video-lists-tag/vlt-db';
-import { showToast } from '../video-lists-tag/vlt-toast';
+} from '@plugins/car-status-sync/car-status-sync.contract';
+import { importLocalDB, exportLocalDB } from '@plugins/car-status-sync/car-status-sync.contract';
+import { VltDb, type MigrationData } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import { showToast } from '@plugins/video-lists-tag/video-lists-tag.contract';
 
-import type { SettingPlugin } from '../setting-plugin';
+import type { SettingPlugin } from '@plugins/setting-plugin';
 
 /**
  * 触发浏览器下载 JSON 内容（Blob + createObjectURL + anchor）。

@@ -5,15 +5,15 @@
  * 解析详情链接 → 更新按钮与缓存。noHandle 站点读 jhs_other_site_dmm 缓存直接回填；
  * 其余站点走完整搜索-解析-缓存流程，异常按 Just a moment / 重定向 / 404 / 其它分类着色与提示。
  */
-import { AsyncTaskQueue } from '../../core/async-task-queue';
-import { jsxToString } from '../../core/jsx-to-string';
-import { readPersistentMap, replacePersistentMap } from '../../core/storage/persistent-data-store';
+import { AsyncTaskQueue } from '@kernel/async-task-queue';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { readPersistentMap, replacePersistentMap } from '@platform/storage/persistent-data-store';
 
-import type { OtherSitePlugin } from '../other-site-plugin';
-import { isCacheEntryValid } from './osp-helpers';
-import type { SiteConfig, SiteResult } from './osp-types';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { isCacheEntryValid } from '@plugins/other-site/domain/osp-helpers';
+import type { SiteConfig, SiteResult } from '@plugins/other-site/domain/osp-types';
 
-import { SiteResultTag } from '../../components/other-site/site-result-tag';
+import { SiteResultTag } from '@components/other-site/site-result-tag';
 
 /**
  * 单站点探测：查缓存 → 请求搜索页 → 解析详情链接 → 更新按钮与缓存。

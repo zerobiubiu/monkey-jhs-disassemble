@@ -1,18 +1,22 @@
-import { PRELOAD_FILTER_READY_EVENT, STATUS_FILTER_DATA_EVENT } from '../../constants/weekly-recommend';
+import { PRELOAD_FILTER_READY_EVENT, STATUS_FILTER_DATA_EVENT } from '@constants/weekly-recommend';
 
-import { TaskSupervisor } from '../../core/task-supervisor';
-import { FILTER_CHANGE_EVENT } from '../../core/util/site/filter-chips';
-import { siteSelector } from '../../core/util/site/selectors';
-import { queryFilterItems, reconcileFilterVisibility } from '../../core/util/site/filter-scope';
-import type { FilterScope } from '../../types/filter-scope';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { FILTER_CHANGE_EVENT } from '@platform/site/filter-chips';
+import { siteSelector } from '@platform/site/selectors';
+import { queryFilterItems, reconcileFilterVisibility } from '@platform/site/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
-import type { OtherSitePlugin } from '../other-site-plugin';
-import { buildFilterBar, refreshScopedPreloadFilter } from '../other-site/osp-filter-bar';
-import { SITE_TAG_HIDDEN_ATTR } from '../site-tag-filter/stgf-collect';
-import { refreshSiteTagFilterBar } from '../site-tag-filter/stgf-ui';
-import { applyFilter as applyStatusFilter } from '../status-tag-filter/stf-apply';
-import { doBuild } from '../status-tag-filter/stf-ui';
-import { VltTags } from '../video-lists-tag/vlt-tags';
+// 只读筛选上下文（P1-3a）：本域只认识这一个门面，不认识三个筛选域的内部结构。
+import type { OtherSitePlugin } from '@plugins/filter-surface/filter-surface.contract';
+import {
+    SITE_TAG_HIDDEN_ATTR,
+    applyStatusFilter,
+    buildPreloadFilterBar,
+    buildStatusFilterBar,
+    refreshScopedPreloadFilter,
+    refreshSiteTagFilterBar
+} from '@plugins/filter-surface/filter-surface.contract';
+import { VltTags } from '@plugins/video-lists-tag/video-lists-tag.contract';
 
 /** 复用三套筛选组件，仅协调推荐范围的挂载、刷新和生命周期。 */
 export class WeeklyRecommendFilters {
@@ -64,12 +68,12 @@ export class WeeklyRecommendFilters {
         if (this.supervisor.aborted) return;
         this.tags.buildFilterBar();
         this.tags.updateFilterBar();
-        const status = doBuild(undefined, this.scope);
+        const status = buildStatusFilterBar(undefined, this.scope);
         status?._refreshChips();
         applyStatusFilter(this.scope);
         const otherSite = this.getOtherSite?.();
         if (otherSite?.preloadFilterReady && otherSite.preloadStatusEnabled) {
-            buildFilterBar(otherSite, this.scope);
+            buildPreloadFilterBar(otherSite, this.scope);
             refreshScopedPreloadFilter(this.scope);
         }
         refreshSiteTagFilterBar(this.scope);

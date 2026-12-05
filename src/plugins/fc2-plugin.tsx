@@ -18,13 +18,13 @@
  *   x→HAS_DOWN_COLOR  y→HAS_DOWN_TEXT  k→WATCHED_TEXT  S→WATCHED_COLOR
  *   （颜色/文案 8 常量现由 Fc2DetailDialog 组件从 constants/status 导入消费）
  */
-import { currentHref } from '../constants/site';
+import { currentHref } from '@constants/site';
 import {
     FILTER_ACTION,
     FAVORITE_ACTION,
     HAS_WATCH_ACTION,
     HAS_DOWN_ACTION
-} from '../constants/status';
+} from '@constants/status';
 import {
     fetchMovieDetail,
     API_BASE,
@@ -32,21 +32,21 @@ import {
     isAppAuthErrorMessage,
     clearAppAuthToken,
     withAppAuth
-} from '../constants/api';
+} from '@constants/api';
 
-import { openAppLoginDialog } from '../core/auth/app-auth';
-import { jsxToString } from '../core/jsx-to-string';
+import { openAppLoginDialog } from '@platform/net/app-auth';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { Fc2AuthNotice } from '../components/fc2/fc2-auth-notice';
-import { Fc2DetailDialog } from '../components/fc2/fc2-detail-dialog';
-import { Fc2MagnetItem, type Fc2MagnetData } from '../components/fc2/fc2-magnet-item';
-import { Fc2MovieDetail } from '../components/fc2/fc2-movie-detail';
-import { MovieError } from '../components/movie/movie-error';
-import { ScreenLoadingPlaceholder } from '../components/screen/screen-loading-placeholder';
+import { Fc2AuthNotice } from '@components/fc2/fc2-auth-notice';
+import { Fc2DetailDialog } from '@components/fc2/fc2-detail-dialog';
+import { Fc2MagnetItem, type Fc2MagnetData } from '@components/fc2/fc2-magnet-item';
+import { Fc2MovieDetail } from '@components/fc2/fc2-movie-detail';
+import { MovieError } from '@components/movie/movie-error';
+import { ScreenLoadingPlaceholder } from '@components/screen/screen-loading-placeholder';
 
-import fc2PluginCssRaw from '../styles/fc2-plugin.css?raw';
+import fc2PluginCssRaw from '@styles/fc2-plugin.css?raw';
 
 /**
  * FC2 详情弹窗插件。

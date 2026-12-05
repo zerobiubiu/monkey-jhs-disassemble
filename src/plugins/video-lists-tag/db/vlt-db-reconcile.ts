@@ -13,14 +13,14 @@ import {
     randomBootstrapStyle,
     validateSnapshot,
     withState
-} from './vlt-db-core';
+} from '@plugins/video-lists-tag/db/vlt-db-core';
 import type {
     ListReconcileGuard,
     ListReconcileResult,
     ListReconcileSnapshot,
     ListReconcileState,
     MovieRecord
-} from './vlt-db-core';
+} from '@plugins/video-lists-tag/db/vlt-db-core';
 
 /**
  * 获取清单对账守卫和真实关联数。fingerprint 可发现旧版本或外部代码绕过 revision

@@ -24,7 +24,7 @@
  * react-dom/server）。
  */
 
-import { ColoredTextCell } from '../shared/colored-text-cell';
+import { ColoredTextCell } from '@platform/ui/colored-text-cell';
 
 /** ConfirmWarn 的属性。 */
 export interface ConfirmWarnProps {

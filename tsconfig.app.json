@@ -10,7 +10,19 @@
     "paths": {
       "jquery": ["./src/types/jquery-shim.d.ts"],
       "layui-layer": ["./src/types/layui-layer-shim.d.ts"],
-      "tabulator-tables": ["./src/types/tabulator-shim.d.ts"]
+      "tabulator-tables": ["./src/types/tabulator-shim.d.ts"],
+
+      /* 架构路径别名（规范 4.1 R6/R7：消除相对回溯超过一层）
+         必须与 vite.config.ts / vitest.config.ts 的 resolve.alias 保持同步，
+         由 `bun run check:alias` 校验漂移。 */
+      "@kernel/*": ["./src/kernel/*"],
+      "@platform/*": ["./src/platform/*"],
+      "@plugins/*": ["./src/plugins/*"],
+      "@components/*": ["./src/components/*"],
+      "@constants/*": ["./src/constants/*"],
+      "@types-app/*": ["./src/types/*"],
+      "@resources/*": ["./src/resources/*"],
+      "@styles/*": ["./src/styles/*"]
     },
 
     /* Bundler mode */

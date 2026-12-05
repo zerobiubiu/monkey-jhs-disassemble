@@ -1,8 +1,8 @@
-import { TaskSupervisor } from '../../../core/task-supervisor';
-import { getCsrfToken } from '../../../core/util/site/csrf';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { getCsrfToken } from '@platform/site/csrf';
 
-import { isBatchListDialogOpen, runBatchListProgress } from './dialog';
-import { runAutomaticBatchListRecovery } from './service';
+import { isBatchListDialogOpen, runBatchListProgress } from '@plugins/list-page/batch-lists/dialog';
+import { runAutomaticBatchListRecovery } from '@plugins/list-page/batch-lists/service';
 
 /** 仅在脚本运行且联网时恢复；关页后的工作留待下次加载，不依赖常驻后台服务。 */
 export function startBatchListRecovery(): () => void {

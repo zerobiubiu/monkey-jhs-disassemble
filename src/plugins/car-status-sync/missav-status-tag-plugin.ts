@@ -16,72 +16,52 @@
  * 页面加载时先读 GM 存储中的全量数据初始化本地 IndexedDB，之后增量实时更新。
  */
 
-import {
-    KeyedQueue,
-    writeIntent,
-    clearIntent,
-    readPendingIntents,
-    cleanStaleIntents
-} from '../../core/sync';
-import { TaskSupervisor } from '../../core/task-supervisor';
-import { isMissavSavedPage, isVideoDetailPath } from '../../core/util/site/missav-paths';
+import { KeyedQueue, clearIntent, readPendingIntents, cleanStaleIntents
+} from '@platform/sync/index';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { isMissavSavedPage, isVideoDetailPath } from '@platform/site/missav-paths';
 
-import { BasePlugin } from '../base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 import {
-    GM_KEY_CAR_STATUS_DATA,
-    GM_KEY_CAR_STATUS_DELTA,
-    GM_KEY_CAR_STATUS_REVISION,
-    LOG_PREFIX_MISSAV,
-    MISSAV_DB_META_STORE,
-    MISSAV_DB_STORE,
-    MISSAV_SYNC_META_KEY,
-    type CarStatusDeltaPayload,
-    type CarStatusSyncKind,
-    type CarStatusPayload
-} from './car-status-config';
-import { getPayloadRevision, isDeltaPayload, readDeltaJournal, sortDeltaJournal } from './car-status-journal';
-import { gunzipFromBase64, validateColumnarSnapshot } from './car-status-columnar';
+    consumeVltLists as consumeVltListsImpl,
+    applyVltLists as applyVltListsImpl,
+    consumeDeltaJournal as consumeDeltaJournalImpl,
+    consumeFull as consumeFullImpl,
+    applyDelta as applyDeltaImpl,
+    applyFull as applyFullImpl,
+    shouldApply as shouldApplyImpl,
+    markApplied as markAppliedImpl
+} from '@plugins/car-status-sync/missav-status-consume';
+import { registerMissavSyncMenus } from '@plugins/car-status-sync/missav-sync-menus';
+import type { MissavConsumeHost } from '@plugins/car-status-sync/missav-status-consume';
 import {
-    openLocalDB,
-    upsertLocalCars,
-    queryLocalCars,
-    deleteLocalCars,
-    readLocalCarsSelection,
-    readLocalCarsSnapshot,
-    replaceLocalCars,
-    restoreLocalCarsSelection,
-    restoreLocalCarsSnapshot,
-    withSyncRevision
-} from './car-status-db';
-import { renderBadges, isVideoPage } from './missav-renderer';
-import { extractCardIdentity, renderCardMeta } from './missav-card-meta';
-import { createLogger } from './car-status-logger';
+    GM_KEY_CAR_STATUS_DATA, GM_KEY_CAR_STATUS_DELTA, GM_KEY_CAR_STATUS_REVISION, LOG_PREFIX_MISSAV, type CarStatusDeltaPayload, type CarStatusSyncKind, type CarStatusPayload
+} from '@plugins/car-status-sync/domain/car-status-config';
+import { queryLocalCars } from '@plugins/car-status-sync/car-status-db';
+import { renderBadges, isVideoPage } from '@plugins/car-status-sync/missav-renderer';
+import { extractCardIdentity, renderCardMeta } from '@plugins/car-status-sync/missav-card-meta';
+import { createLogger } from '@plugins/car-status-sync/car-status-logger';
 import {
     GM_KEY_VLT_SYNC_DATA,
-    validateVltSnapshot,
     type MissavVltListMeta,
     type MissavVltSyncPayload
-} from './vlt-sync-protocol';
-import {
-    clearMissavVltRevision,
-    queryMissavVltLists,
-    replaceMissavVltData
-} from './missav-vlt-db';
-import { queryMissavSaved } from './missav-saved-db';
+} from '@plugins/car-status-sync/vlt-sync-protocol';
+import { queryMissavVltLists } from '@plugins/car-status-sync/missav-vlt-db';
+import { queryMissavSaved } from '@plugins/car-status-sync/missav-saved-db';
 import {
     observeDetailSaveButton,
     reconcileCurrentSavedPage,
     subscribeMissavSavedEvent,
     syncAllMissavSavedPages
-} from './missav-saved-sync';
+} from '@plugins/car-status-sync/missav-saved-sync';
 
-import missavCardMetaCssRaw from '../../styles/car-status-sync/missav-card-meta.css?raw';
+import missavCardMetaCssRaw from '@styles/car-status-sync/missav-card-meta.css?raw';
 
 const { info: logInfo, ok: logOk, warn: logWarn, err: logErr } = createLogger(LOG_PREFIX_MISSAV);
 
-export class MissavStatusTagPlugin extends BasePlugin {
+export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHost {
     /** 串行消费全量和增量，避免两类 IDB 写入交错（键控串行队列，doc/195）。 */
-    private consumeQueue = new KeyedQueue();
+    readonly consumeQueue = new KeyedQueue();
     /** 统一生命周期管理（广播订阅、详情收藏按钮观察、页面监听清理）。 */
     private supervisor = new TaskSupervisor();
     /** 卡片新增观察器（destroy 时断开；复检 r2 P2）。 */
@@ -89,10 +69,10 @@ export class MissavStatusTagPlugin extends BasePlugin {
     /** 卡片处理防抖定时器（destroy 时清理）。 */
     private cardDebounceTimer: ReturnType<typeof setTimeout> | null = null;
     /** 当前页面实例已应用的最高车辆状态修订号。 */
-    private lastAppliedRevision = -1;
-    private lastAppliedKind: CarStatusSyncKind | null = null;
+    lastAppliedRevision = -1;
+    lastAppliedKind: CarStatusSyncKind | null = null;
     /** 当前页面实例已应用的最高 JavDB 清单修订号。 */
-    private lastAppliedVltRevision = -1;
+    lastAppliedVltRevision = -1;
 
     getName(): string {
         return 'MissavStatusTagPlugin';
@@ -100,6 +80,26 @@ export class MissavStatusTagPlugin extends BasePlugin {
 
     async initCss(): Promise<string> {
         return missavCardMetaCssRaw;
+    }
+
+    /** 重置内存水位线（强制重新同步菜单调用）。 */
+    resetAppliedWatermarks(): void {
+        this.lastAppliedRevision = -1;
+        this.lastAppliedKind = 'delta';
+        this.lastAppliedVltRevision = -1;
+    }
+
+    /** 读取内存水位线（诊断菜单调用）。 */
+    getAppliedWatermarks(): {
+        lastAppliedRevision: number;
+        lastAppliedKind: CarStatusSyncKind | null;
+        lastAppliedVltRevision: number;
+    } {
+        return {
+            lastAppliedRevision: this.lastAppliedRevision,
+            lastAppliedKind: this.lastAppliedKind,
+            lastAppliedVltRevision: this.lastAppliedVltRevision
+        };
     }
 
     destroy(): void {
@@ -115,121 +115,8 @@ export class MissavStatusTagPlugin extends BasePlugin {
     async handle(): Promise<void> {
         logInfo('脚本启动', `页面类型: ${isVideoPage() ? '视频播放页' : '列表页'}`);
 
-        // 1) 注册菜单命令
-        try {
-            GM_registerMenuCommand('🔄 MissAV 刷新标签', () => {
-                this.processAll();
-            });
-        } catch {
-            /* 某些环境不支持 GM_registerMenuCommand */
-        }
-
-        // 强制重新同步菜单：清除水位线后重新消费全量 + 增量 + 归属清单（恢复手段）
-        try {
-            GM_registerMenuCommand('🔄 强制重新同步（清除水位线）', () => {
-                void (async () => {
-                    try {
-                        show.ok('正在清除同步水位线...');
-                        await Promise.all([clearAppliedRevisionLocal(), clearMissavVltRevision()]);
-                        this.lastAppliedRevision = -1;
-                        this.lastAppliedKind = 'delta';
-                        this.lastAppliedVltRevision = -1;
-                        show.ok('水位线已清除，开始重新消费...');
-                        await this.consumeFull(undefined);
-                        await this.consumeDeltaJournal(GM_getValue(GM_KEY_CAR_STATUS_DELTA));
-                        await this.consumeVltLists(undefined);
-                        await this.processAll();
-                        show.ok('强制重新同步完成');
-                    } catch (err: unknown) {
-                        show.error('强制重新同步失败: ' + (err instanceof Error ? err.message : String(err)));
-                    }
-                })();
-            });
-        } catch {
-            /* 某些环境不支持 GM_registerMenuCommand */
-        }
-
-        // 手动同步 MissAV 自身收藏菜单（仅在 top frame 注册，避免 iframe 重复注册）
-        if (window.self === window.top) {
-            try {
-                GM_registerMenuCommand('❤️ 同步 MissAV 自身收藏', () => {
-                    void this.triggerManualSavedSync();
-                });
-            } catch {
-                /* 某些环境不支持 GM_registerMenuCommand */
-            }
-        }
-
-        // 诊断菜单命令：转储跨站同步消费侧状态（doc/191）
-        try {
-            GM_registerMenuCommand('🔍 诊断：跨站同步消费侧', () => {
-                void (async () => {
-                    const delta = GM_getValue(GM_KEY_CAR_STATUS_DELTA);
-                    const data = GM_getValue(GM_KEY_CAR_STATUS_DATA) as Record<string, unknown> | undefined;
-                    const journal: unknown[] = Array.isArray(delta) ? delta : delta ? [delta] : [];
-                    let syncMeta: unknown = null;
-                    let carCount = -1;
-                    let mgt140: unknown = null;
-                    try {
-                        const db = await openLocalDB();
-                        try {
-                            syncMeta = await new Promise((resolve) => {
-                                const tx = db.transaction(MISSAV_DB_META_STORE, 'readonly');
-                                const req = tx.objectStore(MISSAV_DB_META_STORE).get(MISSAV_SYNC_META_KEY);
-                                req.onsuccess = () => resolve(req.result ?? null);
-                                req.onerror = () => resolve(null);
-                            });
-                            carCount = await new Promise<number>((resolve) => {
-                                const tx = db.transaction(MISSAV_DB_STORE, 'readonly');
-                                const req = tx.objectStore(MISSAV_DB_STORE).count();
-                                req.onsuccess = () => resolve(req.result);
-                                req.onerror = () => resolve(-1);
-                            });
-                            mgt140 = await new Promise((resolve) => {
-                                const tx = db.transaction(MISSAV_DB_STORE, 'readonly');
-                                const req = tx.objectStore(MISSAV_DB_STORE).get('MGT-140');
-                                req.onsuccess = () => resolve(req.result ?? null);
-                                req.onerror = () => resolve(null);
-                            });
-                        } finally {
-                            db.close();
-                        }
-                    } catch { /* IDB open may fail */ }
-                    const info = {
-                        site: 'missav',
-                        version: GM_info.script.version,
-                        gmRevision: GM_getValue(GM_KEY_CAR_STATUS_REVISION, 0),
-                        journal: {
-                            length: journal.length,
-                            lastEntries: journal.slice(-3).map((e: unknown) => {
-                                const entry = e as Record<string, unknown>;
-                                return {
-                                    action: entry?.action,
-                                    revision: entry?.revision ?? entry?.ts,
-                                    carNums: Array.isArray(entry?.items)
-                                        ? (entry.items as Array<Record<string, unknown>>).map((i) => i?.carNum)
-                                        : undefined
-                                };
-                            })
-                        },
-                        fullSnapshot: data ? {
-                            revision: data.revision ?? data.ts,
-                            count: data.count,
-                            ready: data.ready
-                        } : null,
-                        idb: { syncMeta, carCount, MGT140: mgt140 },
-                        inMemory: {
-                            lastAppliedRevision: this.lastAppliedRevision,
-                            lastAppliedKind: this.lastAppliedKind
-                        }
-                    };
-                    const text = JSON.stringify(info, null, 2);
-                    console.log('[MissAV 诊断-消费侧]', text);
-                    try { await navigator.clipboard.writeText(text); } catch { /* clipboard may fail */ }
-                    show.ok('诊断信息已输出到控制台并复制到剪贴板');
-                })();
-            });
-        } catch { /* ignore */ }
+        // 菜单注册已拆到 missav-sync-menus（P1-5）：刷新标签 / 强制重同步 / 收藏同步 / 诊断
+        registerMissavSyncMenus(this);
 
         // 2) 注册增量变更监听（实时，不锁不冷却）
         try {
@@ -471,54 +358,16 @@ export class MissavStatusTagPlugin extends BasePlugin {
         }
     }
 
-    /** 消费 JavDB 归属清单跨站全量快照（串行队列 + 修订号门控 + 严格校验）。 */
     async consumeVltLists(payload?: MissavVltSyncPayload): Promise<void> {
-        return this.consumeQueue.enqueue('vlt-consume', () => this.applyVltLists(payload));
+    return consumeVltListsImpl(this, payload);
     }
 
-    private async applyVltLists(payload?: MissavVltSyncPayload): Promise<void> {
-        try {
-            const data: MissavVltSyncPayload | undefined =
-                payload ?? (GM_getValue(GM_KEY_VLT_SYNC_DATA) as MissavVltSyncPayload | undefined);
-            if (!data || typeof data !== 'object' || typeof data.data !== 'string' || !data.data) {
-                return;
-            }
-            if (
-                typeof data.revision !== 'number' ||
-                !Number.isInteger(data.revision) ||
-                data.revision < 0 ||
-                data.ready !== true
-            ) {
-                logWarn('忽略格式无效的归属清单快照');
-                return;
-            }
-            if (data.revision <= this.lastAppliedVltRevision) {
-                return;
-            }
-
-            const raw = await gunzipFromBase64<unknown>(data.data);
-            if (!raw) {
-                logErr('归属清单快照解压失败');
-                return;
-            }
-            const validation = validateVltSnapshot(raw, data.listCount, data.movieCount);
-            if (!validation.ok) {
-                logErr('归属清单快照校验失败，拒绝应用', validation.reason);
-                return;
-            }
-            const res = await replaceMissavVltData(validation.snapshot, data.revision);
-            this.lastAppliedVltRevision = Math.max(this.lastAppliedVltRevision, data.revision);
-            if (res.applied) {
-                logOk('归属清单已同步到本地', `清单 ${res.listCount} 个，覆盖 ${res.movieCount} 部影片`);
-                await this.processAll();
-            }
-        } catch (err: unknown) {
-            logErr('归属清单消费失败', err instanceof Error ? err.message : String(err));
-        }
+    async applyVltLists(payload?: MissavVltSyncPayload): Promise<void> {
+    return applyVltListsImpl(this, payload);
     }
 
     /** 菜单手动触发同步 MissAV 原生收藏并提示结果。 */
-    private async triggerManualSavedSync(): Promise<void> {
+    async triggerManualSavedSync(): Promise<void> {
         show.ok('正在同步 MissAV 收藏列表...');
         const res = await syncAllMissavSavedPages();
         if (res.ok) {
@@ -595,186 +444,29 @@ export class MissavStatusTagPlugin extends BasePlugin {
             attributeFilter: ['alt']
         });
     }
-    /** 消费增量日志（兼容数组 journal 与单对象载荷），按修订号排序后串行应用。 */
     async consumeDeltaJournal(value: unknown): Promise<void> {
-        const journal = sortDeltaJournal(readDeltaJournal(value));
-        for (const delta of journal) {
-            await this.consumeQueue.enqueue('consume', () => this.applyDelta(delta));
-        }
-        // 批量消费完成后统一刷新一次页面（避免每条增量触发一次全页扫描）
-        if (journal.length > 0) {
-            await this.processAll();
-        }
+    return consumeDeltaJournalImpl(this, value);
     }
 
-    /** 全量消费入口：串行队列 + 修订号门控 + 条件回滚。 */
     async consumeFull(payload?: CarStatusPayload): Promise<void> {
-        return this.consumeQueue.enqueue('consume', () => this.applyFull(payload));
+    return consumeFullImpl(this, payload);
     }
 
-    /** 增量应用：修订号门控 + 条件回滚。 */
-    private async applyDelta(delta: CarStatusDeltaPayload): Promise<void> {
-        try {
-            const revision = getPayloadRevision(delta);
-            if (revision < 0 || !isDeltaPayload(delta)) {
-                logWarn('忽略无效增量载荷');
-                return;
-            }
-            if (!this.shouldApply(revision, 'delta')) return;
-            // 意图日志：记录「已接收但未完成消费」，崩溃后下次加载可恢复（doc/195）
-            await writeIntent(revision, 'delta');
-            let rollback: (() => Promise<void>) | undefined;
-            const result = await withSyncRevision(
-                revision,
-                'delta',
-                async () => {
-                    const affectedCarNums = delta.items.map((item) => item.carNum);
-                    const previous = await readLocalCarsSelection(affectedCarNums);
-                    rollback = () => restoreLocalCarsSelection(previous);
-                    if (delta.action === 'upsert') {
-                        const records = delta.items.map((item) => ({
-                            carNum: item.carNum.trim(),
-                            status: (item.status || '').trim(),
-                            url_path: (item.url_path || '').trim()
-                        }));
-                        await upsertLocalCars(records);
-                        logInfo('增量更新', `upsert ${records.length} 条`);
-                    } else {
-                        const carNums = delta.items.map((item) => item.carNum.trim());
-                        await deleteLocalCars(carNums);
-                        logInfo('增量更新', `delete ${carNums.length} 条`);
-                    }
-                },
-                async () => {
-                    if (rollback) await rollback();
-                }
-            );
-            if (!result.applied) {
-                this.markApplied(revision, 'delta');
-                clearIntent(revision);
-                return;
-            }
-            this.markApplied(revision, 'delta');
-            clearIntent(revision);
-            // 增量只是改库：立即按新库重渲染，删除徽标/新增标签无需等下次页面刷新。
-            await this.processAll();
-        } catch (err: unknown) {
-            logErr('增量消费失败', err instanceof Error ? err.message : String(err));
-        }
+    async applyDelta(delta: CarStatusDeltaPayload): Promise<void> {
+    return applyDeltaImpl(this, delta);
     }
 
-    /** 全量应用：严格校验 + 批量对账 + 修订号门控。 */
-    private async applyFull(payload?: CarStatusPayload): Promise<void> {
-        try {
-            // 读取全量快照（双读一致性：防止读取期间 javdb 正在写入导致混合数据，doc/195）
-            let data: CarStatusPayload | undefined =
-                payload ?? (GM_getValue(GM_KEY_CAR_STATUS_DATA) as CarStatusPayload | undefined);
-            if (!payload && data) {
-                const rev1 = data.revision ?? data.ts;
-                await new Promise((resolve) => setTimeout(resolve, 50));
-                const data2 = GM_getValue(GM_KEY_CAR_STATUS_DATA) as CarStatusPayload | undefined;
-                const rev2 = data2 ? (data2.revision ?? data2.ts) : -1;
-                if (rev1 !== rev2) {
-                    logWarn('全量快照双读不一致', `rev1=${rev1} rev2=${rev2}，使用第二次读取结果`);
-                    data = data2;
-                }
-            }
-            if (!data || typeof data !== 'object' || typeof data.data !== 'string' || !data.data) {
-                if (payload !== undefined) logWarn('GM 存储中无全量数据');
-                return;
-            }
-            const revision = getPayloadRevision(data);
-            if (
-                revision < 0 ||
-                !Number.isInteger(data.count) ||
-                data.count < 0 ||
-                (data.mode !== undefined && data.mode !== 'snapshot') ||
-                data.ready === false ||
-                (data.count === 0 && data.ready !== true)
-            ) {
-                logWarn('拒绝未就绪或格式无效的全量快照');
-                return;
-            }
-            if (!this.shouldApply(revision, 'full')) return;
-            // 意图日志：记录「已接收但未完成消费」（doc/195）
-            await writeIntent(revision, 'full');
-            logInfo('全量消费开始', `count=${data.count} hwm=${data.hwm} revision=${revision}`);
-            const store = await gunzipFromBase64<unknown>(data.data);
-            if (!store) {
-                logErr('解压失败（DecompressionStream 不可用？数据损坏？）');
-                return;
-            }
-            const validation = validateColumnarSnapshot(store, data.count);
-            if (!validation.ok) {
-                logErr('全量快照校验失败，拒绝覆盖本地数据', validation.reason);
-                return;
-            }
-            logInfo('解压完成', `${validation.records.length} 条记录`);
-            let rollback: (() => Promise<void>) | undefined;
-            const result = await withSyncRevision(
-                revision,
-                'full',
-                async () => {
-                    const previous = await readLocalCarsSnapshot();
-                    rollback = () => restoreLocalCarsSnapshot(previous);
-                    return replaceLocalCars(validation.records, previous);
-                },
-                async () => {
-                    if (rollback) await rollback();
-                }
-            );
-            if (!result.applied) {
-                this.markApplied(revision, 'full');
-                clearIntent(revision);
-                return;
-            }
-            const { written, deleted } = result.value!;
-            logOk('对账本地 IDB', `写入 ${written} 条，删除 ${deleted} 条`);
-            this.markApplied(revision, 'full');
-            await this.processAll();
-            clearIntent(revision);
-        } catch (err: unknown) {
-            logErr('全量消费失败', err instanceof Error ? err.message : String(err));
-        }
+    async applyFull(payload?: CarStatusPayload): Promise<void> {
+    return applyFullImpl(this, payload);
     }
 
-    /** 拒绝旧修订；同修订号下增量优先于全量，防止慢压缩快照复活已删除记录（协议升级）。 */
-    private shouldApply(revision: number, kind: CarStatusSyncKind): boolean {
-        if (revision < this.lastAppliedRevision) {
-            logWarn('忽略过期同步载荷', `${kind} revision=${revision} < ${this.lastAppliedRevision}`);
-            return false;
-        }
-        if (revision === this.lastAppliedRevision && kind === 'full') {
-            logWarn('忽略重复或落后的全量快照', `revision=${revision}, last=${this.lastAppliedKind || 'none'}`);
-            return false;
-        }
-        return true;
+    shouldApply(revision: number, kind: CarStatusSyncKind): boolean {
+    return shouldApplyImpl(this, revision, kind);
     }
 
-    private markApplied(revision: number, kind: CarStatusSyncKind): void {
-        this.lastAppliedRevision = Math.max(this.lastAppliedRevision, revision);
-        this.lastAppliedKind = kind;
+    markApplied(revision: number, kind: CarStatusSyncKind): void {
+        markAppliedImpl(this, revision, kind);
     }
 
 }
 
-
-
-/**
- * 清除 IDB sync_meta 中的已应用修订号水位线（强制重新同步用）。
- * car-status-db.ts 中 clearAppliedRevision 未导出，此处用已导出的 openLocalDB 本地实现。
- */
-async function clearAppliedRevisionLocal(): Promise<void> {
-    const db = await openLocalDB();
-    try {
-        await new Promise<void>((resolve, reject) => {
-            const tx = db.transaction(MISSAV_DB_META_STORE, 'readwrite');
-            tx.objectStore(MISSAV_DB_META_STORE).delete(MISSAV_SYNC_META_KEY);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error || new Error('清理同步修订号失败'));
-            tx.onabort = () => reject(tx.error || new Error('清理同步修订号事务中止'));
-        });
-    } finally {
-        db.close();
-    }
-}

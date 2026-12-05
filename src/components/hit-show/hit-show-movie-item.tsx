@@ -24,7 +24,7 @@
  * `jsxToString` 渲染为 HTML 字符串（仅类型依赖 react，零运行时依赖，不引入
  * react-dom/server）。属性值不做转义。
  */
-import { _updateImgServer, type RankingMovie } from '../../constants/api';
+import { _updateImgServer, type RankingMovie } from '@constants/api';
 
 
 /** HitShowMovieItem 的属性（movie 为排行影片对象，类型为 RankingMovie）。 */

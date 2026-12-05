@@ -1,7 +1,7 @@
 /**
  * MissAV 多栏筛选数据采集纯函数模块（状态 + MissAV 原生收藏 + JavDB 归属清单）。
  */
-import { STATUS_CONFIG } from '../car-status-sync/car-status-config';
+import { STATUS_CONFIG } from '@plugins/car-status-sync/car-status-sync.contract';
 
 export const NO_TAG_VALUE = 'no-tag';
 export const STATUS_ORDER = ['favorite', 'hasWatch', 'filter', 'hasDown'];

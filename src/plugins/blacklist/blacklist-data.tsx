@@ -6,14 +6,14 @@
  *
  * 无循环值导入：本模块仅以 `import type` 依赖 BlacklistPlugin（运行期擦除）。
  */
-import { ACTOR, ACTRESS } from '../../constants/site';
+import { ACTOR, ACTRESS } from '@constants/site';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import type { CarRecord } from '../../core/storage-manager';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import type { CarRecord } from '@platform/storage/storage-manager';
 
-import type { BlacklistPlugin } from '../blacklist-plugin';
+import type { BlacklistPlugin } from '@plugins/blacklist-plugin';
 
-import { BlacklistDataTypeOptions } from '../../components/blacklist/blacklist-data-type-options';
+import { BlacklistDataTypeOptions } from '@components/blacklist/blacklist-data-type-options';
 
 /**
  * 读取黑名单并按搜索/性别/状态/屏蔽类型过滤，附带聚合每个演员的番号列表。

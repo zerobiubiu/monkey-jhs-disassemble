@@ -6,14 +6,14 @@
  * （1-5 星 input[checked]）。带并发限流（FETCH_CONCURRENCY）与重试
  * （FETCH_RETRY），缓存优先（命中则直接渲染，不重复请求）。
  *
- * 不复用 src/core/gm-http.ts 的 gmRequest：后者对非 2xx reject 且自动
+ * 不复用 src/platform/net/gm-http.ts 的 gmRequest：后者对非 2xx reject 且自动
  * JSON.parse，而评分抓取需要原始 HTML 文本 + 仅按 status===200 判定，
  * 语义不匹配；直接使用全局 GM_xmlhttpRequest 与原脚本零偏差。
  */
-import { RATING_CONFIG } from './rating-config';
-import { RatingCache } from './rating-cache';
-import { RatingRenderer } from './rating-renderer';
-import { RatingUtils } from './rating-utils';
+import { RATING_CONFIG } from '@platform/storage/rating-cache/rating-config';
+import { RatingCache } from '@platform/storage/rating-cache/rating-cache';
+import { RatingRenderer } from '@plugins/rating-display/rating-renderer';
+import { RatingUtils } from '@platform/storage/rating-cache/rating-utils';
 
 /** GM_xmlhttpRequest 响应形状（仅用到的字段）。 */
 interface GmResponse {
@@ -101,7 +101,7 @@ export async function fetchRating(item: HTMLElement): Promise<void> {
             item.dataset.jhsrdLoaded = 'true';
             return;
         }
-        const doc = RatingUtils.parser.parseFromString(res.responseText, 'text/html');
+        const doc = RatingUtils.getParser().parseFromString(res.responseText, 'text/html');
         const rating = parseRating(doc);
         if (rating !== null) {
             RatingCache.set(code, rating);

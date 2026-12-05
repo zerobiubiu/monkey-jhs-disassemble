@@ -31,7 +31,7 @@
  * react-dom/server）。属性值不做转义。
  */
 import type { ReactNode } from 'react';
-import { sanitizeUrl } from '../../core/jsx-to-string';
+import { sanitizeUrl } from '@platform/ui/jsx-to-string';
 
 /** ReviewItem 的属性。 */
 export interface ReviewItemProps {

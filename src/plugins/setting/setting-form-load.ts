@@ -5,18 +5,18 @@
  * saveForm：保存设置表单到 storageManager 并刷新页面/相关插件。
  * 需要插件状态的函数以 SettingPlugin 实例为首参。
  */
-import { YES, NO } from '../../constants/status';
-import { normalizeBatchOperationConcurrency } from '../../constants/batch-operations';
+import { YES, NO } from '@constants/status';
+import { normalizeBatchOperationConcurrency } from '@constants/batch-operations';
 
 import {
     getCredentialId,
     DEFAULT_AUTO_BACKUP_CONFIG,
     type AutoBackupConfig,
     type AutoBackupFrequency
-} from '../../core/auto-backup';
+} from '@platform/storage/auto-backup';
 
-import type { SettingPlugin } from '../setting-plugin';
-import { DEFAULT_LIST_MERGE_PATTERN } from '../detail-page-button/dpb-list-merge';
+import type { SettingPlugin } from '@plugins/setting-plugin';
+import { DEFAULT_LIST_MERGE_PATTERN } from '@kernel/list-merge';
 import {
     GM_KEY_WEBDAV_URL,
     GM_KEY_WEBDAV_USERNAME,
@@ -26,8 +26,8 @@ import {
     GM_KEY_GIT_REPO,
     GM_KEY_GIT_BRANCH,
     GM_KEY_GIT_TOKEN
-} from './setting-keys';
-import { refreshPreloadCacheStats } from './cache-management';
+} from '@plugins/setting/domain/setting-keys';
+import { refreshPreloadCacheStats } from '@plugins/setting/cache-management';
 
 /** 绑定关键词容器的「添加」按钮与回车添加（doc/208 抽取复用）。 */
 function bindKeywordContainer(plugin: SettingPlugin, containerSelector: string, noun: string): void {

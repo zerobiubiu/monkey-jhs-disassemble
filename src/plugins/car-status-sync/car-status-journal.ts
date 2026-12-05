@@ -9,13 +9,13 @@
  * 提取自 missav-status-tag-plugin.ts 与 car-list-reader-plugin.ts（doc/189 协议升级）。
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
+import { normalizeCarNum } from '@kernel/car-num';
 import {
     CAR_STATUS_DELTA_COMPACT_THRESHOLD,
     STATUS_LIST,
     type CarStatusDeltaJournal,
     type CarStatusDeltaPayload
-} from './car-status-config';
+} from '@plugins/car-status-sync/domain/car-status-config';
 
 /** 兼容旧载荷：新协议使用 revision，旧协议回退到 ts（协议升级）。 */
 export function getPayloadRevision(payload: { revision?: number; ts: number }): number {

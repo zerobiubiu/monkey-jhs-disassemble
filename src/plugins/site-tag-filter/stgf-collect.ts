@@ -4,10 +4,10 @@
  * 刻意排除扩展注入的状态标签（`.status-tag`，如已收藏/已观看/已屏蔽）与扩展兜底容器
  * （`.jhs-status-tags`），且不预设任何固定标签列表，始终按当前页面实际内容实时统计。
  */
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
-import { queryFilterItems } from '../../core/util/site/filter-scope';
-import { siteSelector } from '../../core/util/site/selectors';
+import { queryFilterItems } from '@platform/site/filter-scope';
+import { siteSelector } from '@platform/site/selectors';
 
 /** 本筛选器隐藏卡片使用的语义属性（参与 filter-scope 交集协同）。 */
 export const SITE_TAG_HIDDEN_ATTR = 'data-site-tag-hidden';

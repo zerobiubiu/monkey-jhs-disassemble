@@ -2,15 +2,15 @@
  * 详情页星星评分组件与快捷操作功能模块。
  * 从 detail-page-button-plugin.tsx 提取，逻辑与原实现一致。
  */
-import { FILTER_ACTION } from '../../constants/status';
+import { FILTER_ACTION } from '@constants/status';
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
 
-import { RatingBarHtml } from '../../components/dpb/rating-bar-html';
+import { RatingBarHtml } from '@components/dpb/rating-bar-html';
 
-import ratingBarCssRaw from '../../styles/rating-bar.css?raw';
+import ratingBarCssRaw from '@styles/rating-bar.css?raw';
 
 /**
  * 在详情页注入星星评分组件（5星 + 已读 + 收藏）。
@@ -241,4 +241,4 @@ export {
     javdbReviewApi,
     triggerJavdbReview,
     triggerJavdbWant
-} from './dpb-rating-api';
+} from '@plugins/detail-page-button/dpb-rating-api';

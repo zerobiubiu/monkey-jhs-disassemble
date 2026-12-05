@@ -18,16 +18,16 @@ import {
     FAVORITE_TEXT,
     WATCHED_COLOR,
     WATCHED_TEXT
-} from '../../constants/status';
+} from '@constants/status';
 
-import { jsxToString } from '../../core/jsx-to-string';
-import { createTabulatorOptions } from '../../core/util/tabulator-factory';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { createTabulatorOptions } from '@platform/ui/tabulator-factory';
 
-import type { HistoryPlugin } from '../history-plugin';
+import type { HistoryPlugin } from '@plugins/history-plugin';
 
-import { HistoryActionButtons } from '../../components/history/history-action-buttons';
-import { TableLinkParam } from '../../components/misc/table-link-param';
-import { ColoredTextCell } from '../../components/shared/colored-text-cell';
+import { HistoryActionButtons } from '@components/history/history-action-buttons';
+import { TableLinkParam } from '@components/misc/table-link-param';
+import { ColoredTextCell } from '@platform/ui/colored-text-cell';
 
 /**
  * 构建鉴定记录 Tabulator 配置对象（远程分页/排序 + 列定义 + 行选择）。

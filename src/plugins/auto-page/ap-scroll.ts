@@ -8,8 +8,8 @@
  *   「加载全部」浮动按钮的创建、显隐、循环加载与文案更新。
  * setState：设置 loader 的状态类与文案。
  */
-import type { AutoPagePlugin } from '../auto-page-plugin';
-import { BATCH_SIDE_CLASS } from '../list-page/lp-batch';
+import type { AutoPagePlugin } from '@plugins/auto-page-plugin';
+import { BATCH_SIDE_CLASS } from '@constants/list-page';
 
 /** 「加载全部」停靠重试次数（等左侧竖排栏容器出现）。 */
 const LOAD_ALL_DOCK_RETRIES = 10;

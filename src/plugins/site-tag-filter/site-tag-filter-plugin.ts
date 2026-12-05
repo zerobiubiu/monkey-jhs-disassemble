@@ -5,15 +5,15 @@
  * `.status-tag` 收藏/已观看/已屏蔽标签），不预设任何固定标签，按当前页面实际内容动态渲染
  * 筛选芯片并支持多选（OR 逻辑）及「无标签」筛选；监听瀑布流追加与 DOM 变动实时同步。
  */
-import { isVideoListContext, type PageType } from '../../core/page-context';
-import { TaskSupervisor } from '../../core/task-supervisor';
-import { queryFilterControls } from '../../core/util/site/filter-scope';
-import { siteSelector } from '../../core/util/site/selectors';
+import { isVideoListContext, type PageType } from '@platform/runtime/page-context';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { queryFilterControls } from '@platform/site/filter-scope';
+import { siteSelector } from '@platform/site/selectors';
 
-import { BasePlugin } from '../base-plugin';
-import { refreshSiteTagFilterBar } from './stgf-ui';
+import { BasePlugin } from '@plugins/base-plugin';
+import { refreshSiteTagFilterBar } from '@plugins/site-tag-filter/stgf-ui';
 
-import siteTagFilterCssRaw from '../../styles/site-tag-filter/site-tag-filter.css?raw';
+import siteTagFilterCssRaw from '@styles/site-tag-filter/site-tag-filter.css?raw';
 
 /** 判断单个变动节点是否可能影响原生卡片标签统计或列表挂载。 */
 function isRelevantNode(node: Node, target: Node, itemSel: string, tagsSel: string): boolean {

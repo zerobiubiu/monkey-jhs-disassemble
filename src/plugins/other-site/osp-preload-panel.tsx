@@ -12,12 +12,12 @@
  * `OtherSitePlugin.retryPreload / cancelPreload` 薄委托进入预加载编排层。
  */
 
-import { jsxToString } from '../../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { PreloadQueuePanel } from '../../components/other-site/preload-queue-panel';
-import type { PreloadQueueRow } from '../../components/other-site/preload-queue-panel';
+import { PreloadQueuePanel } from '@components/other-site/preload-queue-panel';
+import type { PreloadQueueRow } from '@components/other-site/preload-queue-panel';
 
-import type { OtherSitePlugin } from '../other-site-plugin';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 
 /** 日志前缀（与 osp-preload 一致）。 */
 const PANEL_LOG = '[OtherSite 预加载]';

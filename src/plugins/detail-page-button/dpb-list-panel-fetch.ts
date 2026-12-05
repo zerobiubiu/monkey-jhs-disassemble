@@ -2,11 +2,11 @@
  * 详情页清单面板服务端分页抓取与数据聚合。
  * 从 dpb-list-panel.tsx 提取，逻辑与原实现一致。
  */
-import { fetchSimpleListsPage } from '../../core/util/util-simple-lists';
+import { fetchSimpleListsPage } from '@platform/util/util-simple-lists';
 
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
 
-import type { DetailListPanelElement } from './dpb-list-panel';
+import type { DetailListPanelElement } from '@plugins/detail-page-button/dpb-list-panel';
 
 const LIST_PANEL_MAX_PAGES = 50;
 

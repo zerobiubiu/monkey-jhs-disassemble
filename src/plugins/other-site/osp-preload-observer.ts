@@ -1,14 +1,14 @@
-import { YES } from '../../constants/status';
+import { YES } from '@constants/status';
 
-import { readPersistentMap } from '../../core/storage/persistent-data-store';
-import { siteSelector } from '../../core/util/site/selectors';
+import { readPersistentMap } from '@platform/storage/persistent-data-store';
+import { siteSelector } from '@platform/site/selectors';
 
-import type { OtherSitePlugin } from '../other-site-plugin';
-import { getEnabledSites } from './osp-enabled-sites';
-import { ensureFilterBar, refreshFilterBar } from './osp-filter-bar';
-import { isCacheEntryValid } from './osp-helpers';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { getEnabledSites } from '@plugins/other-site/osp-enabled-sites';
+import { ensureFilterBar, refreshFilterBar } from '@plugins/other-site/osp-filter-bar';
+import { isCacheEntryValid } from '@plugins/other-site/domain/osp-helpers';
 
-import type { PreloadStatus } from '../../components/misc/preload-status-badge';
+import type { PreloadStatus } from '@components/misc/preload-status-badge';
 
 /** 预加载展示层只接收渲染回调，不反向依赖请求编排模块。 */
 export function syncPreloadBadges(

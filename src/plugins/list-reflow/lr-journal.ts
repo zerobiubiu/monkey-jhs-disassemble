@@ -12,7 +12,7 @@ import {
     readPersistentValue,
     removePersistentValue,
     writePersistentValue
-} from '../../core/storage/persistent-data-store';
+} from '@platform/storage/persistent-data-store';
 
 /** 恢复日志条目。 */
 export interface JournalEntry {

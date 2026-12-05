@@ -1,8 +1,8 @@
 /** 完整读取每个视频的新鲜清单目录；不以缺页、登录页或损坏条目规划路由。 */
-import { fetchSimpleListsPage } from '../../../core/util/util-simple-lists';
+import { fetchSimpleListsPage } from '@platform/util/util-simple-lists';
 
-import type { ListMember } from '../../detail-page-button/dpb-list-merge';
-import { extractListNameFromInput, getCheckboxCount } from '../../video-lists-tag/vlt-helpers';
+import type { ListMember } from '@kernel/list-merge';
+import { extractListNameFromInput, getCheckboxCount } from '@plugins/video-lists-tag/video-lists-tag.contract';
 
 export async function fetchBatchListDirectory(videoId: string): Promise<ListMember[]> {
     if (!videoId) throw new Error('无法识别 JavDB 影片 ID');

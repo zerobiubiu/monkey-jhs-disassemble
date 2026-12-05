@@ -1,7 +1,7 @@
 /** 完整清单快照获取：连续两遍抓取全部分页并校验计数、唯一性及顺序稳定性。 */
-import { fetchJavdbPageHtml } from '../../../core/util/util-fetch-html';
+import { fetchJavdbPageHtml } from '@platform/net/util-fetch-html';
 
-import type { ListReconcileSnapshot, MovieRecord } from '../vlt-db';
+import type { ListReconcileSnapshot, MovieRecord } from '@plugins/video-lists-tag/vlt-db';
 
 const MAX_PAGES = 100;
 

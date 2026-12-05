@@ -1,4 +1,4 @@
-import type { BatchListJob, BatchListProgress } from '../../../types/batch-lists';
+import type { BatchListJob, BatchListProgress } from '@types-app/batch-lists';
 
 export function batchListExecutionLockName(): string { return 'jhs:batch-lists:' + window.location.origin; }
 

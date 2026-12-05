@@ -4,8 +4,8 @@
  * checkLoad：loader 距视口底部 PRELOAD_DISTANCE 时触发加载下一页。
  * updateCurrentPageFromScroll：滚动时同步内部页码（不改地址栏）。
  */
-import type { ListWaterfallPlugin } from '../list-waterfall-plugin';
-import { loadNextPage } from './lw-fetch';
+import type { ListWaterfallPlugin } from '@plugins/list-waterfall-plugin';
+import { loadNextPage } from '@plugins/list-waterfall/lw-fetch';
 
 /** 预加载距离：loader 距视口底部多少像素时触发加载下一页。 */
 const PRELOAD_DISTANCE = 800;

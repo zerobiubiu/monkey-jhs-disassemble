@@ -8,18 +8,18 @@ import {
     hasActiveSelections,
     matchesIncludeExclude,
     readFilterSelections
-} from '../../core/util/site/filter-chips';
+} from '@platform/site/filter-chips';
 import {
     isHiddenByUnknownScript,
     queryFilterControls,
     queryFilterItems,
     reconcileFilterVisibility
-} from '../../core/util/site/filter-scope';
+} from '@platform/site/filter-scope';
 
-import type { FilterScope } from '../../types/filter-scope';
+import type { FilterScope } from '@types-app/filter-scope';
 
-import { JHS_HIDE_ATTR, NO_TAG_VALUE, STATUS_TAG_SELECTOR } from './stf-collect';
-import { getItemCarNum, getScore, parseScoreChipValue } from './stf-score';
+import { JHS_HIDE_ATTR, NO_TAG_VALUE, STATUS_TAG_SELECTOR } from '@plugins/status-tag-filter/stf-collect';
+import { getItemCarNum, getScore, parseScoreChipValue } from '@plugins/status-tag-filter/stf-score';
 
 /** 标记本脚本隐藏的卡片（与 jhs 的 data-hide 区分，协同安全设计）。 */
 const HIDDEN_ATTR = 'data-status-tag-hidden';

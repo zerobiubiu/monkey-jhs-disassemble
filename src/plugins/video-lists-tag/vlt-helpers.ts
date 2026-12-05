@@ -4,8 +4,8 @@
  * 提取自 vlt-sync.tsx：无 vlt 模块依赖，仅操作 DOM / 读取页面元素。
  */
 
-import { getActressNames as readActressNames } from '../../core/util/site/actress-links';
-import { siteSelector } from '../../core/util/site/selectors';
+import { getActressNames as readActressNames } from '@platform/site/actress-links';
+import { siteSelector } from '@platform/site/selectors';
 
 /** 日志前缀。 */
 export const LOG_PREFIX = '[JavDB]';

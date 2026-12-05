@@ -15,10 +15,10 @@
  * 幂等：写入后 car_list 就有 score 了，后续监听回调会走 `has-score` 分支。
  */
 
-import { HAS_WATCH_ACTION } from '../../constants/status';
+import { HAS_WATCH_ACTION } from '@constants/status';
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { RatingCache } from './rating-cache';
+import { normalizeCarNum } from '@kernel/car-num';
+import { RatingCache } from '@platform/storage/rating-cache/rating-cache';
 
 /** 日志前缀（与 rating-display 其它模块一致）。 */
 const LOG_PREFIX = '[JHS-Rating]';

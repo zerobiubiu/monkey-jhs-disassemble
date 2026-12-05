@@ -8,4 +8,4 @@
  * 本文件仅做 re-export，保持 vlt-sync.tsx 的导入路径不变。
  */
 
-export { setupCreateListButton } from './vlt-create-list-ui';
+export { setupCreateListButton } from '@plugins/video-lists-tag/ui/vlt-create-list-ui';

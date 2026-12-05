@@ -10,8 +10,8 @@
  * jQuery `.each` 回调按本仓库 base-plugin 既有约定改写为 (index, element) 箭头形式，
  * 规避 noImplicitThis；其余控制流与原脚本一致。
  */
-import type { PageType } from '../core/page-context';
-import { BasePlugin } from './base-plugin';
+import type { PageType } from '@platform/runtime/page-context';
+import { BasePlugin } from '@plugins/base-plugin';
 
 export class DetailPagePlugin extends BasePlugin {
     /** 返回插件名，供 PluginManager 注册去重。对应原 L3333-3335。 */

@@ -6,16 +6,16 @@
  * 切换 CDN 源、自动调整 textarea 高度，保存时回写 storageManager。
  */
 import type { CSSProperties } from 'react';
-import { GFRIENDS_SOURCES, GFRIENDS_CDN_INDEX_KEY, FILETREE_DATA_KEY } from '../../resources/gfriends';
-import { clearCache, getCurrentCdnSource } from '../../core/gfriends';
-import { jsxToString } from '../../core/jsx-to-string';
-import type { FavoriteActress } from '../../core/storage-manager';
+import { GFRIENDS_SOURCES, GFRIENDS_CDN_INDEX_KEY, FILETREE_DATA_KEY } from '@resources/gfriends';
+import { clearCache, getCurrentCdnSource } from '@platform/net/gfriends';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import type { FavoriteActress } from '@platform/storage/storage-manager';
 
-import type { NewVideoPlugin } from '../new-video-plugin';
-import type { FavoriteActressRecord } from './actress-card-renderer';
+import type { NewVideoPlugin } from '@plugins/new-video-plugin';
+import type { FavoriteActressRecord } from '@plugins/new-video/actress-card-renderer';
 
-import { EditActressDialog } from '../../components/dialogs/edit-actress-dialog';
-import { CdnSelectDialog } from '../../components/dialogs/cdn-select-dialog';
+import { EditActressDialog } from '@components/dialogs/edit-actress-dialog';
+import { CdnSelectDialog } from '@components/dialogs/cdn-select-dialog';
 
 /**
  * 打开编辑女优弹窗：预填头像/名称/别名/类别/最新作品/备注，支持搜索头像、

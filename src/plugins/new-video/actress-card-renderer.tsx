@@ -6,15 +6,15 @@
  * 绑定取消收藏/编辑按钮 → 渲染分页。
  */
 import type { CSSProperties } from 'react';
-import { UNCENSORED, CENSORED } from '../../constants/site';
+import { UNCENSORED, CENSORED } from '@constants/site';
 
-import { getCsrfToken } from '../../core/util/site/csrf';
-import { jsxToString } from '../../core/jsx-to-string';
+import { getCsrfToken } from '@platform/site/csrf';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import type { NewVideoPlugin } from '../new-video-plugin';
+import type { NewVideoPlugin } from '@plugins/new-video-plugin';
 
-import { ActressCard } from '../../components/actress/actress-card';
-import { ActressPagination } from '../../components/actress/actress-pagination';
+import { ActressCard } from '@components/actress/actress-card';
+import { ActressPagination } from '@components/actress/actress-pagination';
 
 /**
  * 收藏女优记录结构（storageManager.getFavoriteActressList() 返回元素）。

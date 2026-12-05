@@ -23,7 +23,7 @@
  * react-dom/server）。属性值不做转义，与原始 jQuery `.append(htmlString)`
  * 行为一致。
  */
-import type { ActressWikiInfo } from './actress-info-detail-segment';
+import type { ActressWikiInfo } from '@components/actress/actress-info-detail-segment';
 
 /** ActressInfoStarPageHtml 的属性。 */
 interface ActressInfoStarPageHtmlProps {

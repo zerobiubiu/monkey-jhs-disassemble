@@ -1,13 +1,13 @@
-import { jsxToString } from '../../../core/jsx-to-string';
-import type { BatchListChoice, BatchListItem, BatchListProgress, BatchRatingChoice } from '../../../types/batch-lists';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import type { BatchListChoice, BatchListItem, BatchListProgress, BatchRatingChoice } from '@types-app/batch-lists';
 
-import { emptyBatchListProgress, isBatchListExecutionRunning, recoverBatchListJobs, startBatchListJob } from './service';
-import { fetchBatchListChoices } from './site';
-import { isBatchListJobPending, readBatchListJobs } from './journal';
+import { emptyBatchListProgress, isBatchListExecutionRunning, recoverBatchListJobs, startBatchListJob } from '@plugins/list-page/batch-lists/service';
+import { fetchBatchListChoices } from '@plugins/list-page/batch-lists/site';
+import { isBatchListJobPending, readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 
-import { BatchListsDialogShell, BatchListsFloatingButton, BatchListsPicker, BatchListsProgress, getBatchListProgressState } from '../../../components/list-page/batch-lists-dialog';
+import { BatchListsDialogShell, BatchListsFloatingButton, BatchListsPicker, BatchListsProgress, getBatchListProgressState } from '@components/list-page/batch-lists-dialog';
 
-import batchListsCss from '../../../styles/list-page/batch-lists.css?raw';
+import batchListsCss from '@styles/list-page/batch-lists.css?raw';
 
 let activeDialog: HTMLDialogElement | null = null;
 let activePromise: Promise<void> | null = null;

@@ -17,21 +17,21 @@
  * $ / layer / utils / storageManager / show / clog / gmHttp / loading 已由
  * ../types/globals.d.ts 声明。
  */
-import { jsxToString } from '../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
-import { renderActressCards, renderPagination } from './new-video/actress-card-renderer';
-import type { FavoriteActressRecord } from './new-video/actress-card-renderer';
-import { searchAvatar } from './new-video/avatar-search';
-import { editActress as editActressDialog } from './new-video/edit-actress';
+import { BasePlugin } from '@plugins/base-plugin';
+import { renderActressCards, renderPagination } from '@plugins/new-video/actress-card-renderer';
+import type { FavoriteActressRecord } from '@plugins/new-video/actress-card-renderer';
+import { searchAvatar } from '@plugins/new-video/avatar-search';
+import { editActress as editActressDialog } from '@plugins/new-video/edit-actress';
 
-import { NewVideoDialog } from '../components/dialogs/new-video-dialog';
-import { NewVideoDialogTitle } from '../components/misc/new-video-dialog-title';
+import { NewVideoDialog } from '@components/dialogs/new-video-dialog';
+import { NewVideoDialogTitle } from '@components/misc/new-video-dialog-title';
 
-import newVideoCssRaw from '../styles/new-video-plugin.css?raw';
+import newVideoCssRaw from '@styles/new-video-plugin.css?raw';
 
 /** 收藏女优记录结构（re-export 供外部模块引用）。 */
-export type { FavoriteActressRecord } from './new-video/actress-card-renderer';
+export type { FavoriteActressRecord } from '@plugins/new-video/actress-card-renderer';
 
 export class NewVideoPlugin extends BasePlugin {
     /** 当前分页页码（从 1 开始） */

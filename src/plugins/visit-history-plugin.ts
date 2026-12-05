@@ -16,19 +16,19 @@
  * 存储：独立持久数据 IndexedDB（内存镜像同步读，后端异步写）。备份：经 SettingPlugin.buildBackupPayload 的
  * `__persistentData.visitHistory` 随 WebDav/本地 JSON 导出；旧版 `__localStorage.jhs_visit_history` 仍兼容导入。
  */
-import { isJavdbSite } from '../constants/site';
+import { isJavdbSite } from '@constants/site';
 
-import { TaskSupervisor } from '../core/task-supervisor';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import {
     persistentDataStore,
     readPersistentMap,
     writePersistentEntry
-} from '../core/storage/persistent-data-store';
-import { siteSelector } from '../core/util/site/selectors';
+} from '@platform/storage/persistent-data-store';
+import { siteSelector } from '@platform/site/selectors';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import visitHistoryCssRaw from '../styles/visit-history-tooltip.css?raw';
+import visitHistoryCssRaw from '@styles/visit-history-tooltip.css?raw';
 
 /** localStorage 键：path(pathname+search) → 访问时间戳(ms)。随 WebDav/JSON 备份。 */
 export const VISIT_HISTORY_STORAGE_KEY = 'jhs_visit_history';

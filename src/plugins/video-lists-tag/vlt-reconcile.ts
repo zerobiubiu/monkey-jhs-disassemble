@@ -5,19 +5,19 @@
  * 只有完整分页、总数、唯一性和二次首页稳定性全部通过后才允许写入本地。
  */
 
-import { VltDb } from './vlt-db';
-import type { ListReconcileSnapshot, MovieRecord } from './vlt-db';
-import { showToast } from './vlt-toast';
-import { enqueueAssociationTask, listAssociationKey } from './vlt-lock-queue';
+import { VltDb } from '@plugins/video-lists-tag/vlt-db';
+import type { ListReconcileSnapshot, MovieRecord } from '@plugins/video-lists-tag/vlt-db';
+import { showToast } from '@plugins/video-lists-tag/ui/vlt-toast';
+import { enqueueAssociationTask, listAssociationKey } from '@plugins/video-lists-tag/vlt-lock-queue';
 import {
     getListInfo,
     getMovieInfo,
     setListDisplayedCount,
     withListPanelPending
-} from './vlt-helpers';
-import { postJavdbListMutation } from './server/vlt-server-api';
-import { fetchCompleteListSnapshot } from './server/vlt-reconcile-snapshot';
-import { readCurrentListIntent } from './server/vlt-intent';
+} from '@plugins/video-lists-tag/vlt-helpers';
+import { postJavdbListMutation } from '@plugins/video-lists-tag/server/vlt-server-api';
+import { fetchCompleteListSnapshot } from '@plugins/video-lists-tag/server/vlt-reconcile-snapshot';
+import { readCurrentListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
 
 const LOG_PREFIX = '[JavDB][清单对账]';
 

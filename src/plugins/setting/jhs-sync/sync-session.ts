@@ -11,7 +11,7 @@ import {
     readPersistentValue,
     removePersistentValue,
     writePersistentValue
-} from '../../../core/storage/persistent-data-store';
+} from '@platform/storage/persistent-data-store';
 
 /** 同步阶段。 */
 export type SyncPhase =

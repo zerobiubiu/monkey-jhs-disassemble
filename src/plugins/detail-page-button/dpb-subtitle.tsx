@@ -2,16 +2,16 @@
  * 详情页字幕搜索与预览功能模块。
  * 从 detail-page-button-plugin.tsx 提取，逻辑与原实现一致。
  */
-import { jsxToString } from '../../core/jsx-to-string';
-import { createTabulatorOptions } from '../../core/util/tabulator-factory';
-import { withLoading } from '../../core/util/util-async';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { createTabulatorOptions } from '@platform/ui/tabulator-factory';
+import { withLoading } from '@kernel/util-async';
 
-import type { DetailPageButtonPlugin } from '../detail-page-button-plugin';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
 
-import { SubtitleActionCell } from '../../components/subtitle/subtitle-action-cell';
-import { SubtitleLine } from '../../components/subtitle/subtitle-line';
-import { SubtitlePreviewDialog } from '../../components/subtitle/subtitle-preview-dialog';
-import { SubtitleTableDialog } from '../../components/subtitle/subtitle-table-dialog';
+import { SubtitleActionCell } from '@components/subtitle/subtitle-action-cell';
+import { SubtitleLine } from '@components/subtitle/subtitle-line';
+import { SubtitlePreviewDialog } from '@components/subtitle/subtitle-preview-dialog';
+import { SubtitleTableDialog } from '@components/subtitle/subtitle-table-dialog';
 
 /**
  * 搜索迅雷字幕并以 Tabulator 表格展示。对应原 L6138-6266。

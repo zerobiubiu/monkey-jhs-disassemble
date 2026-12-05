@@ -6,12 +6,12 @@
  * 原子组件构建；密码输入依赖浏览器原生显示/隐藏按钮（无自定义切换）。
  */
 
-import { SettingButton } from '../setting/setting-button';
-import { SettingCheckbox } from '../setting/setting-checkbox';
-import { SettingInput } from '../setting/setting-input';
-import { SettingRow } from '../setting/setting-row';
-import { SettingSection } from '../setting/setting-section';
-import { SettingSelect } from '../setting/setting-select';
+import { SettingButton } from '@components/setting/setting-button';
+import { SettingCheckbox } from '@components/setting/setting-checkbox';
+import { SettingInput } from '@components/setting/setting-input';
+import { SettingRow } from '@components/setting/setting-row';
+import { SettingSection } from '@components/setting/setting-section';
+import { SettingSelect } from '@components/setting/setting-select';
 
 /** BackupPanel 的属性。 */
 export interface BackupPanelProps {

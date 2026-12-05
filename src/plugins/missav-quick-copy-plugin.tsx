@@ -31,11 +31,11 @@
  * 6. insertButtons：prepend 复制按钮 + appendChild JavDB 按钮
  * 7. MutationObserver：监听 document.body subtree，找到目标元素后 disconnect + insertButtons
  */
-import { jsxToString } from '../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { JavDBIcon } from '../components/misc/javdb-icon';
+import { JavDBIcon } from '@components/misc/javdb-icon';
 
 /** 日志前缀。 */
 const LOG = '[MissAV 快速复制]';

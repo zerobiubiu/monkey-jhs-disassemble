@@ -27,7 +27,7 @@
  * 数据回填仍由 openFc2Dialog 的 success 回调及 loadData 持有，组件只负责静态骨架。
  *
  * 统一规定（doc/16-jsx-to-string.md）：HTML→组件转换返回 JSX，经轻量
- * `jsxToString`（src/core/jsx-to-string，仅类型依赖 react，零运行时依赖，不引入
+ * `jsxToString`（src/platform/ui/jsx-to-string，仅类型依赖 react，零运行时依赖，不引入
  * react-dom/server）渲染为 HTML 字符串。style 对象经 styleToCss 还原为 CSS
  * 声明（冒号后无空格、无尾分号，与原模板 CSS 等价），与原 layer.open content
  * 行为一致。
@@ -43,7 +43,7 @@ import {
     HAS_DOWN_TEXT,
     WATCHED_COLOR,
     WATCHED_TEXT
-} from '../../constants/status';
+} from '@constants/status';
 
 /** 第三方资源提示条内联样式：顶部 20px 间距。 */
 const panelInfoStyle: CSSProperties = { marginTop: '20px' };

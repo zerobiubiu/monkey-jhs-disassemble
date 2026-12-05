@@ -19,18 +19,18 @@
  * 保留 finally 关闭 loading 覆盖层、try 内拉取数据的原始控制流；内联 CSS/HTML 已提取为
  * 组件（HitShowToolBar / HitShowMovieItem / HitShowScore / RankingContainers）。
  */
-import { fetchPlaybackRanking, fetchMovieDetail, type RankingMovie } from '../constants/api';
+import { fetchPlaybackRanking, fetchMovieDetail, type RankingMovie } from '@constants/api';
 
-import { jsxToString } from '../core/jsx-to-string';
-import { readPersistentMap, writePersistentEntry } from '../core/storage/persistent-data-store';
-import { withLoading } from '../core/util/util-async';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
+import { withLoading } from '@kernel/util-async';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { HitShowMovieItem } from '../components/hit-show/hit-show-movie-item';
-import { HitShowScore } from '../components/hit-show/hit-show-score';
-import { HitShowToolBar } from '../components/hit-show/hit-show-tool-bar';
-import { RankingContainers } from '../components/movie/ranking-containers';
+import { HitShowMovieItem } from '@components/hit-show/hit-show-movie-item';
+import { HitShowScore } from '@components/hit-show/hit-show-score';
+import { HitShowToolBar } from '@components/hit-show/hit-show-tool-bar';
+import { RankingContainers } from '@components/movie/ranking-containers';
 
 export class HitShowPlugin extends BasePlugin {
     /** 内容容器 jQuery 对象，热播榜单与工具栏挂载点。对应原 L4331。 */

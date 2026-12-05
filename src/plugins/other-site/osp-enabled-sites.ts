@@ -1,4 +1,4 @@
-import type { OtherSitePlugin } from '../other-site-plugin';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 
 /** localStorage 键名。 */
 const ENABLED_SITES_KEY = 'jhs_enabled_sites';

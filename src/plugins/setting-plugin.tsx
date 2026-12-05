@@ -27,59 +27,51 @@
  * - 控制流（分支、try/catch/finally、fire-and-forget .then()、loopDetector、
  *   requestAnimationFrame 滚动监听、FileReader 异步链）与原脚本一致。
  */
-import { isJavdbSite } from '../constants/site';
-import { YES } from '../constants/status';
-import { VIDEO_QUALITY_LIST } from '../constants/video-quality';
+import { isJavdbSite } from '@constants/site';
+import { YES } from '@constants/status';
+import { VIDEO_QUALITY_LIST } from '@constants/video-quality';
 
-import { jsxToString } from '../core/jsx-to-string';
-import { renderDiagnosticsHtml } from '../core/plugin-diagnostics';
-import {
-    DEFAULT_AUTO_BACKUP_CONFIG,
-    shouldAutoBackup,
-    getAutoBackupFileName,
-    markAutoBackupDone,
-    type AutoBackupConfig
-} from '../core/auto-backup';
-import type { WebDavClient, WebDavFileItem } from '../core/webdav';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { renderDiagnosticsHtml } from '@platform/ui/diagnostics/plugin-diagnostics';
+import type { WebDavClient, WebDavFileItem } from '@platform/net/webdav';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
+import { runAutoBackup } from '@plugins/setting/setting-autobackup';
 import {
     loadForm,
     saveForm,
     bindClick,
     initSimpleSettingForm
-} from './setting/setting-form-binder';
+} from '@plugins/setting/setting-form-binder';
 import {
     getCacheStats,
     formatSize,
     refreshCacheStats,
     refreshAllCacheStats,
     refreshPreloadCacheStats
-} from './setting/cache-management';
-import { importData, exportData, buildBackupPayload } from './setting/data-import-export';
+} from '@plugins/setting/cache-management';
+import { importData, exportData, buildBackupPayload } from '@plugins/setting/data-import-export';
 import {
     backupDataByWebDav,
     backupListBtnByWebDav,
-    openFileListDialog,
-    getWebDavCredentialsFromGm
-} from './setting/webdav-operations';
-import { getGitCredentialsFromGm, buildGitClient } from './setting/git-operations';
-import { addLabelTag, addKeyword } from './setting/setting-tag-ops';
-import { isOpSyncQueued } from './list-page/lp-batch-sync';
-import { listOpSyncRecords, summarizeOpSync } from './setting/jhs-sync/op-sync-records';
+    openFileListDialog
+} from '@plugins/setting/webdav-operations';
+import { addLabelTag, addKeyword } from '@plugins/setting/setting-tag-ops';
+import { getOpSyncControl } from '@platform/sync/op-sync-control';
+import { listOpSyncRecords, summarizeOpSync } from '@platform/sync/op-sync-records';
 
-import { SettingDialog } from '../components/setting/setting-dialog';
-import { BackToTopButton } from '../components/misc/back-to-top-button';
-import { CacheItemHtml } from '../components/setting/cache-item-html';
-import { SettingMountBox } from '../components/setting/setting-mount-box';
-import { SimpleSettingPanel } from '../components/setting/simple-setting-panel';
-import { VideoQualityOption } from '../components/setting/video-quality-option';
-import { StyleBlock } from '../components/misc/style-block';
-import { renderOpSyncHtml, renderOpSyncSummaryHtml } from '../components/setting/op-sync-table';
+import { SettingDialog } from '@components/setting/setting-dialog';
+import { BackToTopButton } from '@components/misc/back-to-top-button';
+import { CacheItemHtml } from '@components/setting/cache-item-html';
+import { SettingMountBox } from '@components/setting/setting-mount-box';
+import { SimpleSettingPanel } from '@components/setting/simple-setting-panel';
+import { VideoQualityOption } from '@components/setting/video-quality-option';
+import { StyleBlock } from '@platform/ui/style-block';
+import { renderOpSyncHtml, renderOpSyncSummaryHtml } from '@components/setting/op-sync-table';
 
-import settingCssRaw from '../styles/setting-plugin.css?raw';
-import backToTopCssRaw from '../styles/back-to-top-button.css?raw';
-import horizontalImgCssRaw from '../styles/setting-image-mode-horizontal.css?raw';
+import settingCssRaw from '@styles/setting-plugin.css?raw';
+import backToTopCssRaw from '@styles/back-to-top-button.css?raw';
+import horizontalImgCssRaw from '@styles/setting-image-mode-horizontal.css?raw';
 
 /** 缓存项配置（localStorage 键 + 展示文本 + 说明）。 */
 export interface CacheItem {
@@ -352,7 +344,7 @@ export class SettingPlugin extends BasePlugin {
     refreshOpSync(): void {
         const records = listOpSyncRecords({ limit: 200 });
         const queuedKeys = records
-            .filter((r) => isOpSyncQueued(r.carNum, r.kind))
+            .filter((r) => getOpSyncControl().isQueued(r.carNum, r.kind))
             .map((r) => `${r.carNum}::${r.kind}`);
         $('#op-sync-content').html(renderOpSyncHtml(records, queuedKeys));
         $('#op-sync-summary').html(renderOpSyncSummaryHtml(summarizeOpSync()));
@@ -368,64 +360,9 @@ export class SettingPlugin extends BasePlugin {
         addKeyword(containerSelector, noun);
     }
 
-    /**
-     * 自动备份（增量滚动覆盖，多通道分发；doc/217 由单 WebDav 扩展为 WebDav + Git 双通道）。
-     *
-     * 文件名固定为 `auto_<credentialId>.json`，一个浏览器只保留一份，
-     * 每次自动备份覆盖该文件（不堆叠历史）。备份内容含 credentialId
-     * 与 autoBackupConfig。通道由 settings.backupChannels 开关控制
-     * （缺省 WebDav 开、Git 关）；任一通道成功即标记完成，
-     * 全部失败则下次打开重试。静默执行，失败仅 console.warn 不打扰用户。
-     *
-     * 由 main.tsx 启动序列在插件执行后调用。
-     */
+    /** 自动备份（实现见 setting/setting-autobackup）。 */
     async autoBackup(): Promise<void> {
-        const settings = await storageManager.getSetting();
-        const config: AutoBackupConfig = settings.autoBackupConfig || DEFAULT_AUTO_BACKUP_CONFIG;
-        if (!shouldAutoBackup(config)) return;
-        const channels = (settings.backupChannels || { webdav: true, git: false }) as {
-            webdav?: boolean;
-            git?: boolean;
-        };
-        const webdavCreds = channels.webdav !== false ? getWebDavCredentialsFromGm() : null;
-        const gitCreds = channels.git === true ? getGitCredentialsFromGm() : null;
-        if (!webdavCreds && !gitCreds) return; // 无可用通道，静默跳过
-        const exportText = JSON.stringify(await this.buildBackupPayload(settings));
-        const fileName = getAutoBackupFileName();
-        let succeeded = false;
-        // WebDav 通道
-        if (webdavCreds) {
-            try {
-                const webdavClient = new window.WebDavClient(
-                    webdavCreds.url,
-                    webdavCreds.username,
-                    webdavCreds.password
-                );
-                await webdavClient.backup(this.folderName, fileName, exportText);
-                succeeded = true;
-                console.log('[JHS 自动备份] WebDav 通道完成');
-            } catch (err: unknown) {
-                console.warn(
-                    '[JHS 自动备份] WebDav 通道失败:',
-                    err instanceof Error ? err.message : String(err)
-                );
-            }
-        }
-        // Git 通道（GitHub 兼容族）
-        if (gitCreds) {
-            try {
-                const gitClient = buildGitClient(gitCreds);
-                await gitClient.backup(this.folderName, fileName, exportText);
-                succeeded = true;
-                console.log('[JHS 自动备份] Git 通道完成');
-            } catch (err: unknown) {
-                console.warn(
-                    '[JHS 自动备份] Git 通道失败:',
-                    err instanceof Error ? err.message : String(err)
-                );
-            }
-        }
-        if (succeeded) markAutoBackupDone();
+        return runAutoBackup(this);
     }
 
     // ===== 表单绑定（委托至 setting/setting-form-binder） =====

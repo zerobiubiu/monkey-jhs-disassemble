@@ -28,8 +28,8 @@
  * 3. tryDisable 查找容器并执行禁用
  * 4. MutationObserver 监听 body subtree（模态框动态插入 + 内容异步加载）
  */
-import { TaskSupervisor } from '../core/task-supervisor';
-import { BasePlugin } from './base-plugin';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { BasePlugin } from '@plugins/base-plugin';
 
 /** 日志前缀。 */
 const LOG_PREFIX = '[modalListDisabler]';

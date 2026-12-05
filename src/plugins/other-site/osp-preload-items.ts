@@ -1,6 +1,6 @@
-import { siteQuery } from '../../core/util/site/selectors';
+import { siteQuery } from '@platform/site/selectors';
 
-import type { OtherSitePlugin } from '../other-site-plugin';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 
 /** 找出同番号的全部展示卡片，供任务去重后同步主列表与推荐徽标。 */
 export function findPreloadItemsByCarNum(plugin: OtherSitePlugin, carNum: string): HTMLElement[] {

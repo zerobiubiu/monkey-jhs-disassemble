@@ -1,17 +1,17 @@
 /**
  * 截图墙插件 ScreenShotPlugin —— 从 javstore.net 获取长缩略图。
  */
-import { featureFlags } from '../core/feature-flags';
-import { jsxToString } from '../core/jsx-to-string';
-import { readPersistentMap, writePersistentEntry } from '../core/storage/persistent-data-store';
-import type { PageType } from '../core/page-context';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
+import type { PageType } from '@platform/runtime/page-context';
 
-import { BasePlugin } from './base-plugin';
+import { BasePlugin } from '@plugins/base-plugin';
 
-import { ScreenLoadingPlaceholder } from '../components/screen/screen-loading-placeholder';
-import { ScreenReloading } from '../components/screen/screen-reloading';
-import { ScreenShotFallback } from '../components/screen/screen-shot-fallback';
-import { ScreenShotImage } from '../components/screen/screen-shot-image';
+import { ScreenLoadingPlaceholder } from '@components/screen/screen-loading-placeholder';
+import { ScreenReloading } from '@components/screen/screen-reloading';
+import { ScreenShotFallback } from '@components/screen/screen-shot-fallback';
+import { ScreenShotImage } from '@components/screen/screen-shot-image';
 
 export class ScreenShotPlugin extends BasePlugin {
     getName(): string {

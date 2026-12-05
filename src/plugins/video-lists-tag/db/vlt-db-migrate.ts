@@ -6,8 +6,8 @@
  * - isImported：检查是否已导入数据
  * - exportData：导出全量数据为 MigrationData 格式
  */
-import { withState } from './vlt-db-core';
-import type { MigrationData } from './vlt-db-core';
+import { withState } from '@plugins/video-lists-tag/db/vlt-db-core';
+import type { MigrationData } from '@plugins/video-lists-tag/db/vlt-db-core';
 
 /** 导入迁移数据；四个逻辑对象原子替换。 */
 export async function importData(

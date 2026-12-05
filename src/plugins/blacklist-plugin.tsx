@@ -50,21 +50,21 @@
  *   递归抓取（filterAllVideo / filterActorVideo / parseAndSaveFilterInfo）提取至
  *   ./blacklist/blacklist-scraper，本类保留同名 thin delegate。
  */
-import { isJavdbSite } from '../constants/site';
+import { isJavdbSite } from '@constants/site';
 
-import { jsxToString } from '../core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
-import { BasePlugin } from './base-plugin';
-import { buildBlacklistTableOptions } from './blacklist/blacklist-tabulator';
+import { BasePlugin } from '@plugins/base-plugin';
+import { buildBlacklistTableOptions } from '@plugins/blacklist/blacklist-tabulator';
 import {
     filterAllVideo as _filterAllVideo,
     filterActorVideo as _filterActorVideo,
     parseAndSaveFilterInfo as _parseAndSaveFilterInfo
-} from './blacklist/blacklist-scraper';
-import { addBlacklist as _addBlacklist } from './blacklist/blacklist-add';
-import { getTableData as _getTableData } from './blacklist/blacklist-data';
+} from '@plugins/blacklist/blacklist-scraper';
+import { addBlacklist as _addBlacklist } from '@plugins/blacklist/blacklist-add';
+import { getTableData as _getTableData } from '@plugins/blacklist/blacklist-data';
 
-import { BlacklistDialog } from '../components/blacklist/blacklist-dialog';
+import { BlacklistDialog } from '@components/blacklist/blacklist-dialog';
 
 export class BlacklistPlugin extends BasePlugin {
     /** 全屏 loading 句柄（addBlacklist 执行期间显示，结束/出错时关闭）。 */

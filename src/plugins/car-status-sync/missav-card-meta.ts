@@ -12,10 +12,10 @@
  * - 既无 MissAV 收藏又无 JavDB 清单时放置暗色低对比度 `—` 占位符，保持同行卡片底部齐平。
  */
 
-import { normalizeCarNum } from '../../core/domain/car-num';
-import { extractMissavSlug } from '../../core/util/site/missav-paths';
+import { normalizeCarNum } from '@kernel/car-num';
+import { extractMissavSlug } from '@platform/site/missav-paths';
 
-import { normalizeJavdbListUrl, type MissavVltListMeta } from './vlt-sync-protocol';
+import { normalizeJavdbListUrl, type MissavVltListMeta } from '@plugins/car-status-sync/vlt-sync-protocol';
 
 /** 回退配色池（与 JavDB VltDb 调色板一致）。 */
 const FALLBACK_LIST_COLORS = [

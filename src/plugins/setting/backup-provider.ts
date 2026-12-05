@@ -9,7 +9,7 @@
  * 文件列表弹层（openFileListDialog）面向本接口编程，新增通道零 UI 改造。
  */
 
-import type { WebDavFileItem } from '../../core/webdav';
+import type { WebDavFileItem } from '@platform/net/webdav';
 
 /** 备份文件列表项（沿用 WebDavFileItem 形状：fileId/name/size/createTime）。 */
 export type BackupFileItem = WebDavFileItem;

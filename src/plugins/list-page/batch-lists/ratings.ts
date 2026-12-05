@@ -1,21 +1,21 @@
 /** 组合评价的本地准备与回执交接；只入账，不启动后台网络队列。 */
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../../../constants/status';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
-import { carNumEquals, normalizeCarNum } from '../../../core/domain/car-num';
-import { featureFlags } from '../../../core/feature-flags';
-import { saveCarListGuarded } from '../../../core/storage/car-list-ops';
-import type { CarRecord } from '../../../core/storage/car-list-ops';
+import { carNumEquals, normalizeCarNum } from '@kernel/car-num';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { saveCarListGuarded } from '@platform/storage/car-list-ops';
+import type { CarRecord } from '@platform/storage/car-list-ops';
 
-import type { BatchListItem, BatchListJob, BatchListJournalItem, BatchRatingChoice, BatchRatingIntent } from '../../../types/batch-lists';
+import type { BatchListItem, BatchListJob, BatchListJournalItem, BatchRatingChoice, BatchRatingIntent } from '@types-app/batch-lists';
 
-import { planFavoriteBatch, planWatchedBatch } from '../lp-batch-state';
+import { planFavoriteBatch, planWatchedBatch } from '@plugins/list-page/lp-batch-state';
 import {
     ensureOpSync, listOpSyncRecords, releaseRetainedOpSync, setOpSyncState, withStrictOpSyncPersistenceSync,
     type OpSyncRecord
-} from '../../setting/jhs-sync/op-sync-records';
-import { extractVideoId } from '../../setting/jhs-sync/sync-common';
-import { withRatingStateLock } from '../../setting/jhs-sync/rating-locks';
-import { readBatchListJobs } from './journal';
+} from '@platform/sync/op-sync-records';
+import { extractVideoId } from '@platform/net/javdb-sync-api';
+import { withRatingStateLock } from '@platform/sync/rating-locks';
+import { readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 
 function strictRows(): OpSyncRecord[] {
     return withStrictOpSyncPersistenceSync(() => listOpSyncRecords());
