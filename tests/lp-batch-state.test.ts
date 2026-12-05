@@ -5,14 +5,14 @@
  * 「取消已读」只命中当前已读记录。
  */
 import { describe, expect, it } from 'vitest';
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../src/constants/status';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 import {
     BatchSelection,
     planFavoriteBatch,
     planUnwatchBatch,
     planWatchedBatch
-} from '../src/plugins/list-page/lp-batch-state';
-import type { BatchItemInfo } from '../src/plugins/list-page/lp-batch-state';
+} from '@plugins/list-page/lp-batch-state';
+import type { BatchItemInfo } from '@plugins/list-page/lp-batch-state';
 
 function makeInfos(...carNums: string[]): Map<string, BatchItemInfo> {
     const map = new Map<string, BatchItemInfo>();

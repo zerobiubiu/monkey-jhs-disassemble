@@ -4,7 +4,7 @@
  * 守住「样式表里的标记 ↔ main.tsx 的替换串逐字一致」这条隐性契约：
  * v1.28.15 的「原子化拆分」把注释统一补了内部空格（`/*X*\/` → `/* X *\/`），
  * 导致 `__HIDENAV2__` 与 `__SCROLLBAR__` 两处 CSS 注入**静默失效**（没人报错，
- * 只是样式一直没生效）。标记现由 src/core/style-injector.ts 单点声明，本测试锁住：
+ * 只是样式一直没生效）。标记现由 src/platform/ui/style-injector.ts 单点声明，本测试锁住：
  * 1. 每个标记在其宿主样式表里恰好出现一次，替换后原标记消失、注入内容落位；
  * 2. 替换后样式表里不再残留 `__ABC__` 形式的标记；
  * 3. 全量扫描 src/styles：任何 `/* __X__ *\/` 形式的标记都必须是登记值（防再漂移）。
@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { CSS_PLACEHOLDER, fillCssPlaceholder } from '../src/core/style-injector';
+import { CSS_PLACEHOLDER, fillCssPlaceholder } from '@platform/ui/style-injector';
 
 const STYLE_DIR = path.resolve('src/styles');
 

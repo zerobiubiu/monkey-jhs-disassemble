@@ -4,13 +4,13 @@ import $ from 'jquery';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BasePanel } from '../../src/components/setting-panels/base-panel';
-import { DEFAULT_BATCH_OPERATION_CONCURRENCY, normalizeBatchOperationConcurrency } from '../../src/constants/batch-operations';
-import { jsxToString } from '../../src/core/jsx-to-string';
-import type { SettingPlugin } from '../../src/plugins/setting-plugin';
-import { loadForm, saveForm } from '../../src/plugins/setting/setting-form-load';
+import { BasePanel } from '@components/setting-panels/base-panel';
+import { DEFAULT_BATCH_OPERATION_CONCURRENCY, normalizeBatchOperationConcurrency } from '@constants/batch-operations';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import type { SettingPlugin } from '@plugins/setting-plugin';
+import { loadForm, saveForm } from '@plugins/setting/setting-form-load';
 
-vi.mock('../../src/plugins/setting/cache-management', () => ({ refreshPreloadCacheStats: vi.fn() }));
+vi.mock('@plugins/setting/cache-management', () => ({ refreshPreloadCacheStats: vi.fn() }));
 
 let persisted: Record<string, unknown>;
 const otherSite = {

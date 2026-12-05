@@ -18,7 +18,7 @@ import {
     siteQueryOne,
     siteSelector,
     textMatchesAny
-} from '../src/core/util/site/selectors';
+} from '@platform/site/selectors';
 
 function parse(html: string): Document {
     return new DOMParser().parseFromString(html, 'text/html');

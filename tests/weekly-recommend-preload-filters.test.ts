@@ -2,20 +2,20 @@
 /** 同页两套预加载筛选独立计数和选中，推荐内三栏按标记交集显示。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { FilterScope } from '../src/types/filter-scope';
-import { TaskSupervisor } from '../src/core/task-supervisor';
-import { PRELOAD_QUEUE_TOGGLE_EVENT } from '../src/plugins/list-page/lp-batch';
-import type { OtherSitePlugin } from '../src/plugins/other-site-plugin';
+import type { FilterScope } from '@types-app/filter-scope';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { PRELOAD_QUEUE_TOGGLE_EVENT } from '@plugins/list-page/lp-batch';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import {
     buildFilterBar,
     ensureFilterBar,
     PRELOAD_HIDDEN_ATTR,
     refreshFilterBar,
     refreshScopedPreloadFilter
-} from '../src/plugins/other-site/osp-filter-bar';
-import { togglePreloadQueuePanel } from '../src/plugins/other-site/osp-preload-panel';
+} from '@plugins/other-site/osp-filter-bar';
+import { togglePreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
 
-vi.mock('../src/plugins/other-site/osp-preload-panel', () => ({ togglePreloadQueuePanel: vi.fn() }));
+vi.mock('@plugins/other-site/osp-preload-panel', () => ({ togglePreloadQueuePanel: vi.fn() }));
 
 const supervisors: TaskSupervisor[] = [];
 

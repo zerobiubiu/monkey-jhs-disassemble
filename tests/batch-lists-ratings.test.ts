@@ -1,23 +1,23 @@
 /** 组合评价本地准备、稳定入账与回执交接；不访问网站、不启动后台队列。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../src/constants/status';
-import type { BatchListJob, BatchListItem } from '../src/types/batch-lists';
-import { captureBatchRating, finishBatchRatings, prepareBatchRatings } from '../src/plugins/list-page/batch-lists/ratings';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
+import type { BatchListJob, BatchListItem } from '@types-app/batch-lists';
+import { captureBatchRating, finishBatchRatings, prepareBatchRatings } from '@plugins/list-page/batch-lists/ratings';
 import {
     clearOpSyncTerminal, ensureOpSync, getOpSyncRecord, listOpSyncRecords, releaseRetainedOpSync,
     removeOpSyncRecord, setOpSyncState, setOpSyncStorageForTest, upsertOpSync, withStrictOpSyncPersistenceSync,
     type OpSyncRecord
-} from '../src/plugins/setting/jhs-sync/op-sync-records';
+} from '@platform/sync/op-sync-records';
 
-vi.mock('../src/plugins/setting/jhs-sync/sync-common', () => ({
+vi.mock('@platform/net/javdb-sync-api', () => ({
     extractVideoId: (url: string | undefined) => url?.match(/\/v\/([^/?#]+)/)?.[1] ?? null
 }));
-vi.mock('../src/core/storage/car-list-ops', async (importOriginal) => ({
+vi.mock('@platform/storage/car-list-ops', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     saveCarListGuarded: (...args: unknown[]) => guarded(...args)
 }));
-vi.mock('../src/plugins/list-page/batch-lists/journal', () => ({
+vi.mock('@plugins/list-page/batch-lists/journal', () => ({
     readBatchListJobs: () => structuredClone(persistedJobs)
 }));
 

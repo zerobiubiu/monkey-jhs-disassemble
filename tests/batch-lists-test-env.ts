@@ -1,8 +1,8 @@
 import { vi, type Mock } from 'vitest';
-import type { BatchListChoice, BatchListJob, BatchListJournalItem } from '../src/types/batch-lists';
-import { drainBatchRatings } from '../src/plugins/list-page/lp-batch-sync';
-import { applyBatchListItem } from '../src/plugins/list-page/batch-lists/site';
-import { captureBatchRating, finishBatchRatings, prepareBatchRatings } from '../src/plugins/list-page/batch-lists/ratings';
+import type { BatchListChoice, BatchListJob, BatchListJournalItem } from '@types-app/batch-lists';
+import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
+import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
+import { captureBatchRating, finishBatchRatings, prepareBatchRatings } from '@plugins/list-page/batch-lists/ratings';
 
 export const origin = 'https://javdb.com';
 export const journalKey = 'jhs:batch-list-journal:' + origin;

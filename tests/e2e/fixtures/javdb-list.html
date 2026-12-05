@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>JavDB 仿真 · 影片列表页</title>
+    <style>
+        body { font-family: sans-serif; margin: 0; }
+        .movie-list { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; }
+        .movie-list .item { width: 180px; border: 1px solid #ddd; padding: 8px; }
+        .movie-list .item img { width: 100%; height: 120px; object-fit: cover; background: #eee; }
+    </style>
+</head>
+<body>
+<!--
+  仿真 JavDB 列表页（端到端冒烟用，非真实站点）。
+  只保留增强层依赖的最小结构：
+    .movie-list / .item / a.box / .video-title strong / .score .value / .meta
+  选择器来源：src/platform/site/selectors.ts（唯一权威）。
+-->
+<div class="movie-list">
+    <div class="item">
+        <a class="box" href="/v/smoke001" title="SMOKE-001">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="SMOKE-001">
+        </a>
+        <div class="video-title"><strong>SMOKE-001</strong></div>
+        <div class="score"><span class="value">4.5</span></div>
+        <div class="meta">2026-01-01</div>
+    </div>
+    <div class="item">
+        <a class="box" href="/v/smoke002" title="SMOKE-002">
+            <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="SMOKE-002">
+        </a>
+        <div class="video-title"><strong>SMOKE-002</strong></div>
+        <div class="score"><span class="value">3.5</span></div>
+        <div class="meta">2026-01-02</div>
+    </div>
+</div>
+<!-- 筛选栏挂载锚点（结构式：.tabs.is-boxed 之后、影片列表之前） -->
+<div class="tabs is-boxed"><ul><li><a>全部</a></li></ul></div>
+</body>
+</html>

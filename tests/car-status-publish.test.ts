@@ -16,14 +16,14 @@ import {
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
     type CarStatusPayload
-} from '../src/plugins/car-status-sync/car-status-config';
+} from '@plugins/car-status-sync/domain/car-status-config';
 import {
     __resetPublisherForTest,
     allocateRevision,
     appendDeltaJournal,
     publishFullSnapshot
-} from '../src/plugins/car-status-sync/car-status-publish';
-import type { CarRecord } from '../src/core/storage-manager';
+} from '@plugins/car-status-sync/car-status-publish';
+import type { CarRecord } from '@platform/storage/storage-manager';
 
 /** GM 存储替身（GM_getValue / GM_setValue）。 */
 const gm = new Map<string, unknown>();

@@ -16,7 +16,7 @@ import {
     base64ToUtf8,
     buildContentsPath,
     utf8ToBase64
-} from '../src/plugins/setting/git-backup-client';
+} from '@plugins/setting/git-backup-client';
 
 /** GM_xmlhttpRequest stub 接收的请求细节（最小字段集）。 */
 interface StubDetails {

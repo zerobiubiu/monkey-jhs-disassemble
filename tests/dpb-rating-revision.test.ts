@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ post: vi.fn(), fetchHtml: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-sync', () => ({ removeFromNonProtectedListsOnWatch: vi.fn() }));
-vi.mock('../src/plugins/setting/jhs-sync/sync-common', () => ({
+vi.mock('@plugins/video-lists-tag/vlt-sync', () => ({ removeFromNonProtectedListsOnWatch: vi.fn() }));
+vi.mock('@platform/net/javdb-sync-api', () => ({
     extractVideoId: (url: string) => url?.match(/\/v\/([^/?#]+)/)?.[1] ?? null,
     postWantToWatch: (id: string) => api.post(id, 'favorite', 0),
     postWatched: (id: string, score: number) => api.post(id, 'watched', score),
@@ -12,13 +12,13 @@ vi.mock('../src/plugins/setting/jhs-sync/sync-common', () => ({
     deleteReview: vi.fn()
 }));
 
-import { quickBlock, quickConvertToFav, quickSetHasWatch } from '../src/plugins/detail-page-button/dpb-rating-api';
-import type { DetailPageButtonPlugin } from '../src/plugins/detail-page-button-plugin';
-import { autoSyncReviewState } from '../src/plugins/detail-page-button/dpb-review-sync';
-import { drainBatchRatings, enqueueBatchPush, resetBatchSyncForTest } from '../src/plugins/list-page/lp-batch-sync';
+import { quickBlock, quickConvertToFav, quickSetHasWatch } from '@plugins/detail-page-button/dpb-rating-api';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import { autoSyncReviewState } from '@plugins/detail-page-button/dpb-review-sync';
+import { drainBatchRatings, enqueueBatchPush, resetBatchSyncForTest } from '@plugins/list-page/lp-batch-sync';
 import {
     getOpSyncRecord, setOpSyncStorageForTest, upsertOpSync, type OpSyncRecord
-} from '../src/plugins/setting/jhs-sync/op-sync-records';
+} from '@platform/sync/op-sync-records';
 
 let local: { status: string; score: number };
 let remote: { kind: string; score: number };

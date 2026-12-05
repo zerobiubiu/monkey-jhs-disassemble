@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ post: vi.fn(), fetchHtml: vi.fn(), deleteReview: vi.fn(), findReviewId: vi.fn() }));
-vi.mock('../src/plugins/setting/jhs-sync/sync-common', () => ({
+vi.mock('@platform/net/javdb-sync-api', () => ({
     extractVideoId: (url: string) => url?.match(/\/v\/([^/?#]+)/)?.[1] ?? null,
     postWantToWatch: (id: string) => api.post(id, 'favorite', 0),
     postWatched: (id: string, score: number) => api.post(id, 'watched', score),
@@ -13,11 +13,11 @@ vi.mock('../src/plugins/setting/jhs-sync/sync-common', () => ({
 
 import {
     cancelOpSync, drainBatchRatings, enqueueBatchPush, getBatchSyncStatus, resetBatchSyncForTest, stopBatchSync
-} from '../src/plugins/list-page/lp-batch-sync';
+} from '@plugins/list-page/lp-batch-sync';
 import {
     getOpSyncRecord, listOpSyncRecords, setOpSyncState, setOpSyncStorageForTest, upsertOpSync,
     type OpSyncRecord
-} from '../src/plugins/setting/jhs-sync/op-sync-records';
+} from '@platform/sync/op-sync-records';
 
 const local = new Map<string, { status: string; score?: number }>();
 const server = new Map<string, { kind: string; score: number }>();

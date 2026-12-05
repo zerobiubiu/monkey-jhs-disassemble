@@ -19,7 +19,7 @@
  * 不提供 DOMParser 全局（Node 官方 globals 列表无此 API）。
  */
 import { describe, expect, it } from 'vitest';
-import { CARD_SEL, findDetailUrl, isPlainLeftClick } from '../src/plugins/missav-video-preview/mv-selectors';
+import { CARD_SEL, findDetailUrl, isPlainLeftClick } from '@plugins/missav-video-preview/mv-selectors';
 
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 

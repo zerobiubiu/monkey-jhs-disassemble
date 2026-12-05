@@ -14,7 +14,7 @@ import {
     applyListMountPoint,
     findListMountPoint,
     mountFilterBar
-} from '../src/core/util/site/list-mount';
+} from '@platform/site/list-mount';
 
 afterEach(() => {
     document.body.innerHTML = '';

@@ -3,19 +3,19 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BatchListsPicker, BatchListsProgress } from '../src/components/list-page/batch-lists-dialog';
-import { LpBatchToolbar } from '../src/components/list-page/lp-batch-bar';
-import { jsxToString } from '../src/core/jsx-to-string';
-import { isBatchListDialogOpen, openBatchListDialog, runBatchListProgress } from '../src/plugins/list-page/batch-lists/dialog';
-import type { BatchListChoice, BatchListItem, BatchListJob, BatchListProgress } from '../src/types/batch-lists';
+import { BatchListsPicker, BatchListsProgress } from '@components/list-page/batch-lists-dialog';
+import { LpBatchToolbar } from '@components/list-page/lp-batch-bar';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { isBatchListDialogOpen, openBatchListDialog, runBatchListProgress } from '@plugins/list-page/batch-lists/dialog';
+import type { BatchListChoice, BatchListItem, BatchListJob, BatchListProgress } from '@types-app/batch-lists';
 
 const mocks = vi.hoisted(() => ({ choices: vi.fn(), start: vi.fn(), recover: vi.fn(), jobs: vi.fn(), running: vi.fn() }));
-vi.mock('../src/plugins/list-page/batch-lists/site', () => ({ fetchBatchListChoices: mocks.choices }));
-vi.mock('../src/plugins/list-page/batch-lists/journal', async (importOriginal) => ({
-    ...await importOriginal<typeof import('../src/plugins/list-page/batch-lists/journal')>(),
+vi.mock('@plugins/list-page/batch-lists/site', () => ({ fetchBatchListChoices: mocks.choices }));
+vi.mock('@plugins/list-page/batch-lists/journal', async (importOriginal) => ({
+    ...await importOriginal<typeof import('@plugins/list-page/batch-lists/journal')>(),
     readBatchListJobs: mocks.jobs
 }));
-vi.mock('../src/plugins/list-page/batch-lists/service', () => ({
+vi.mock('@plugins/list-page/batch-lists/service', () => ({
     emptyBatchListProgress: () => ({ total: 0, done: 0, succeeded: 0, failed: 0, pending: 0, phase: 'lists', current: '', ratingTotal: 0, ratingDone: 0, ratingFailed: 0 }),
     startBatchListJob: mocks.start,
     recoverBatchListJobs: mocks.recover,

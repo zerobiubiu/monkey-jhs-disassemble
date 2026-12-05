@@ -8,12 +8,12 @@
  */
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { jsxToString } from '../src/core/jsx-to-string';
-import { PreloadQueuePanel } from '../src/components/other-site/preload-queue-panel';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { PreloadQueuePanel } from '@components/other-site/preload-queue-panel';
 import {
     LpBatchSideBar,
     LpBatchToolbar
-} from '../src/components/list-page/lp-batch-bar';
+} from '@components/list-page/lp-batch-bar';
 
 describe('PreloadQueuePanel 渲染契约', () => {
     it('渲染行（番号/站点/状态）与按状态给出的动作按钮', () => {

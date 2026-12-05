@@ -10,7 +10,7 @@
  */
 import { createElement, Fragment } from 'react';
 import { describe, expect, it } from 'vitest';
-import { jsxToString } from '../src/core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
 describe('jsxToString 文本转义', () => {
     it('转义子节点文本中的 < > &，阻止标签注入', () => {

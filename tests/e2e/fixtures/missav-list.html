@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>MissAV 仿真 · 列表页</title>
+    <style>
+        body { font-family: sans-serif; }
+        .thumbnail.group { display: inline-block; width: 220px; margin: 8px; }
+        .thumbnail.group img { width: 100%; height: 120px; object-fit: cover; background: #eee; }
+    </style>
+</head>
+<body>
+<!--
+  MissAV 仿真列表页（端到端冒烟用，非真实站点）。
+  结构依据 src/platform/site/missav-paths.ts 与 car-status-sync/missav-renderer.ts：
+    .thumbnail.group（卡片容器）/ a（详情链接）/ img（封面）
+-->
+<div class="thumbnail group">
+    <a href="/en/smoke-001">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="SMOKE-001">
+        <div class="truncate">SMOKE-001 仿真标题</div>
+    </a>
+</div>
+<div class="thumbnail group">
+    <a href="/en/smoke-002">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="SMOKE-002">
+        <div class="truncate">SMOKE-002 仿真标题</div>
+    </a>
+</div>
+</body>
+</html>

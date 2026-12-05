@@ -5,7 +5,7 @@
  * 需求 doc/25 Q3：带状态标签（已读/已收藏）的卡片降为最低优先级，排到预加载队列末尾。
  */
 import { describe, expect, it } from 'vitest';
-import { orderItemsByPreloadPriority } from '../src/plugins/other-site/osp-preload-order';
+import { orderItemsByPreloadPriority } from '@plugins/other-site/domain/osp-preload-order';
 
 /** 构造卡片并把它挂到 document 上（HTMLElement 才可比对）。 */
 function makeItems(carNums: string[]): { items: HTMLElement[]; numOf: (el: HTMLElement) => string } {

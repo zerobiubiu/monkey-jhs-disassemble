@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchPageHtml, postWantToWatch, postWatched } from '../src/plugins/setting/jhs-sync/sync-common';
+import { fetchPageHtml, postWantToWatch, postWatched } from '@platform/net/javdb-sync-api';
 
 beforeEach(() => {
     vi.useFakeTimers();

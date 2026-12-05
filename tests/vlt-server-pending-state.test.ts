@@ -4,7 +4,7 @@
  * - 请求未完成时不得显示目标态（避免把处理中误读为已完成）；
  * - 成功后才落地目标态并给出 done 回执；被拒绝时保持原态并给出 failed 回执。
  */
-import type * as VltHelpers from '../src/plugins/video-lists-tag/vlt-helpers';
+import type * as VltHelpers from '@plugins/video-lists-tag/vlt-helpers';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,43 +23,43 @@ const m = vi.hoisted(() => ({
     flash: vi.fn()
 }));
 
-vi.mock('../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: m.toast }));
-vi.mock('../src/plugins/video-lists-tag/vlt-reconcile', () => ({
+vi.mock('@plugins/video-lists-tag/ui/vlt-toast', () => ({ showToast: m.toast }));
+vi.mock('@plugins/video-lists-tag/vlt-reconcile', () => ({
     reconcileListBeforeMutation: m.reconcileBefore,
     reconcileAfterConfirmedMutation: m.reconcileAfter,
     setupAutomaticListReconciliation: vi.fn()
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-lock-queue', () => ({
+vi.mock('@plugins/video-lists-tag/vlt-lock-queue', () => ({
     enqueueAssociationTask: m.enqueue,
     listAssociationKey: (videoId: string, listId: string) => `video:${videoId}::${listId}`
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-checkbox', () => ({
+vi.mock('@plugins/video-lists-tag/sync/vlt-checkbox', () => ({
     handleCheckboxChange: m.handleCheckboxChange
 }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-server-api', () => ({
+vi.mock('@plugins/video-lists-tag/server/vlt-server-api', () => ({
     createPendingJournal: m.createJournal,
     removePendingJournal: m.removeJournal,
     postJavdbListMutation: m.post,
     fetchAuthoritativeCheckboxState: m.authoritative
 }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-server-recover', () => ({
+vi.mock('@plugins/video-lists-tag/server/vlt-server-recover', () => ({
     commitAuthoritativeState: m.commit,
     recoverPendingServerSyncs: vi.fn()
 }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-intent', () => ({
+vi.mock('@plugins/video-lists-tag/server/vlt-intent', () => ({
     isCurrentListIntent: m.currentIntent
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => {
+vi.mock('@plugins/video-lists-tag/vlt-helpers', async (importOriginal) => {
     const actual =
         await importOriginal<typeof VltHelpers>();
     return { ...actual, flashListPanelResult: m.flash };
 });
 
-import { enqueueServerCheckboxMutation } from '../src/plugins/video-lists-tag/vlt-server';
+import { enqueueServerCheckboxMutation } from '@plugins/video-lists-tag/sync/vlt-server';
 import {
     __resetListPanelStateForTesting,
     isListPanelPending
-} from '../src/plugins/video-lists-tag/vlt-helpers';
+} from '@plugins/video-lists-tag/vlt-helpers';
 
 const movie = {
     designation: 'TEST-001',

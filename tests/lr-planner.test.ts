@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { planCompaction } from '../src/plugins/list-reflow/lr-planner';
-import type { PlannerListInput } from '../src/plugins/list-reflow/lr-types';
+import { planCompaction } from '@plugins/list-reflow/lr-planner';
+import type { PlannerListInput } from '@plugins/list-reflow/domain/lr-types';
 
 function list(listId: string, num: number, videoIds: string[]): PlannerListInput {
     return { listId, num, name: `清单${num}`, videoIds };

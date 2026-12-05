@@ -16,10 +16,10 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SettingRow } from '../src/components/setting/setting-row';
-import { SettingToggle } from '../src/components/setting/setting-toggle';
-import { SimpleSettingPanel } from '../src/components/setting/simple-setting-panel';
-import { jsxToString } from '../src/core/jsx-to-string';
+import { SettingRow } from '@components/setting/setting-row';
+import { SettingToggle } from '@components/setting/setting-toggle';
+import { SimpleSettingPanel } from '@components/setting/simple-setting-panel';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 
 /** 把渲染产物挂进 jsdom。 */
 function mount(html: string): void {

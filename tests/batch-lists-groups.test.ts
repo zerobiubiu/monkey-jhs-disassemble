@@ -1,16 +1,16 @@
 /** 聚合清单复用详情页规则；容量、路由、未知创建与跨视频互斥。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { BatchListApplyContext, BatchListChoice, BatchListRoute } from '../src/types/batch-lists';
-import { buildMergeConfig } from '../src/plugins/detail-page-button/dpb-list-merge';
-import type { ListMember } from '../src/plugins/detail-page-button/dpb-list-merge';
-import { fetchBatchListDirectory } from '../src/plugins/list-page/batch-lists/directory';
-import { applyBatchListGroup, buildBatchListChoices } from '../src/plugins/list-page/batch-lists/groups';
-import { createListForVideo } from '../src/plugins/video-lists-tag/server/vlt-create-request';
-import { publishListIntent } from '../src/plugins/video-lists-tag/server/vlt-intent';
+import type { BatchListApplyContext, BatchListChoice, BatchListRoute } from '@types-app/batch-lists';
+import { buildMergeConfig } from '@kernel/list-merge';
+import type { ListMember } from '@kernel/list-merge';
+import { fetchBatchListDirectory } from '@plugins/list-page/batch-lists/directory';
+import { applyBatchListGroup, buildBatchListChoices } from '@plugins/list-page/batch-lists/groups';
+import { createListForVideo } from '@plugins/video-lists-tag/server/vlt-create-request';
+import { publishListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
 
-vi.mock('../src/plugins/list-page/batch-lists/directory', () => ({ fetchBatchListDirectory: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-create-request', () => ({ createListForVideo: vi.fn() }));
+vi.mock('@plugins/list-page/batch-lists/directory', () => ({ fetchBatchListDirectory: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/server/vlt-create-request', () => ({ createListForVideo: vi.fn() }));
 
 const member = (id: string, name: string, count = 1, checked = false, disabled = false): ListMember =>
     ({ listId: id, name, count, checked, disabled, num: 0 });

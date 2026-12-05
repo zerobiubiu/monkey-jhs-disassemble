@@ -3,18 +3,18 @@
 import $ from 'jquery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WEEKLY_RECOMMEND_ITEMS_EVENT } from '../src/constants/weekly-recommend';
-import { initPageContext } from '../src/core/page-context';
-import { refreshItemStatusTag } from '../src/plugins/detail-page-button/dpb-want-watched';
-import type { DetailPageButtonPlugin } from '../src/plugins/detail-page-button-plugin';
-import { revertTranslation } from '../src/plugins/list-page/lp-translate';
-import type { ListPagePlugin } from '../src/plugins/list-page-plugin';
-import { RATING_CONFIG } from '../src/plugins/rating-display/rating-config';
-import { VltDb } from '../src/plugins/video-lists-tag/vlt-db';
-import { VideoListsTagPlugin } from '../src/plugins/video-lists-tag/vlt-plugin';
-import { VltTags } from '../src/plugins/video-lists-tag/vlt-tags';
+import { WEEKLY_RECOMMEND_ITEMS_EVENT } from '@constants/weekly-recommend';
+import { initPageContext } from '@platform/runtime/page-context';
+import { refreshItemStatusTag } from '@plugins/detail-page-button/dpb-want-watched';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import { revertTranslation } from '@plugins/list-page/lp-translate';
+import type { ListPagePlugin } from '@plugins/list-page-plugin';
+import { RATING_CONFIG } from '@platform/storage/rating-cache/rating-config';
+import { VltDb } from '@plugins/video-lists-tag/vlt-db';
+import { VideoListsTagPlugin } from '@plugins/video-lists-tag/vlt-plugin';
+import { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 
-vi.mock('../src/plugins/video-lists-tag/vlt-sync', () => ({
+vi.mock('@plugins/video-lists-tag/vlt-sync', () => ({
     removeFromNonProtectedListsOnWatch: vi.fn(),
     setupCheckboxListener: vi.fn(),
     setupCreateListButton: vi.fn(),
@@ -22,13 +22,13 @@ vi.mock('../src/plugins/video-lists-tag/vlt-sync', () => ({
     removeDetailPageCheckbox: vi.fn(),
     updateDetailPageCheckboxLabel: vi.fn()
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-remote-sync', () => ({ setupListMgmtBroadcastListener: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-sync-listener', () => ({ subscribeTagSync: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-reconcile', () => ({
+vi.mock('@plugins/video-lists-tag/sync/vlt-remote-sync', () => ({ setupListMgmtBroadcastListener: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/sync/vlt-sync-listener', () => ({ subscribeTagSync: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/vlt-reconcile', () => ({
     setAutoReconcileDelay: vi.fn(),
     setAutoServerSyncEnabled: vi.fn()
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-checkbox', () => ({
+vi.mock('@plugins/video-lists-tag/sync/vlt-checkbox', () => ({
     setAutoFavCleanupEnabled: vi.fn(),
     setProtectedKeywords: vi.fn()
 }));

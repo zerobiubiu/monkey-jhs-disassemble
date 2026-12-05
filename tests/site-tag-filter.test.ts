@@ -12,24 +12,24 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pageContext } from '../src/core/page-context';
-import { TaskSupervisor } from '../src/core/task-supervisor';
-import type { FilterScope } from '../src/types/filter-scope';
-import { WeeklyRecommendFilters } from '../src/plugins/list-page/weekly-recommend-filters';
-import type { OtherSitePlugin } from '../src/plugins/other-site-plugin';
-import { buildFilterBar as buildPreloadBar } from '../src/plugins/other-site/osp-filter-bar';
-import { SiteTagFilterPlugin } from '../src/plugins/site-tag-filter/site-tag-filter-plugin';
-import { applySiteTagFilter } from '../src/plugins/site-tag-filter/stgf-apply';
+import { pageContext } from '@platform/runtime/page-context';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import type { FilterScope } from '@types-app/filter-scope';
+import { WeeklyRecommendFilters } from '@plugins/list-page/weekly-recommend-filters';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { buildFilterBar as buildPreloadBar } from '@plugins/other-site/osp-filter-bar';
+import { SiteTagFilterPlugin } from '@plugins/site-tag-filter/site-tag-filter-plugin';
+import { applySiteTagFilter } from '@plugins/site-tag-filter/stgf-apply';
 import {
     SITE_TAG_HIDDEN_ATTR,
     SITE_TAG_NO_TAG_VALUE,
     collectSiteTagCounts,
     countNoSiteTagItems,
     getItemNativeTags
-} from '../src/plugins/site-tag-filter/stgf-collect';
-import { buildSiteTagFilterBar, refreshSiteTagFilterBar } from '../src/plugins/site-tag-filter/stgf-ui';
-import { doBuild as buildStatusBar } from '../src/plugins/status-tag-filter/stf-ui';
-import { VltTags } from '../src/plugins/video-lists-tag/vlt-tags';
+} from '@plugins/site-tag-filter/stgf-collect';
+import { buildSiteTagFilterBar, refreshSiteTagFilterBar } from '@plugins/site-tag-filter/stgf-ui';
+import { doBuild as buildStatusBar } from '@plugins/status-tag-filter/stf-ui';
+import { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 
 let activePlugin: SiteTagFilterPlugin | undefined;
 const supervisors: TaskSupervisor[] = [];

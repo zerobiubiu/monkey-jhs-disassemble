@@ -1,17 +1,17 @@
 /** 完整多清单预写、逐视频并发、关联替代与恢复边界。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { drainBatchRatings } from '../src/plugins/list-page/lp-batch-sync';
-import { applyBatchListItem } from '../src/plugins/list-page/batch-lists/site';
-import { readBatchListJobs } from '../src/plugins/list-page/batch-lists/journal';
-import { captureBatchRating, finishBatchRatings, prepareBatchRatings } from '../src/plugins/list-page/batch-lists/ratings';
-import { publishListIntent, isCurrentListIntent, readCurrentListIntent } from '../src/plugins/video-lists-tag/server/vlt-intent';
-import { recoverBatchListJobs, startBatchListJob } from '../src/plugins/list-page/batch-lists/service';
+import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
+import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
+import { readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { captureBatchRating, finishBatchRatings, prepareBatchRatings } from '@plugins/list-page/batch-lists/ratings';
+import { publishListIntent, isCurrentListIntent, readCurrentListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
+import { recoverBatchListJobs, startBatchListJob } from '@plugins/list-page/batch-lists/service';
 import { finishTimers, installBatchListEnvironment, item, journalItem, journalKey, list, pendingJob, secondList,
     type BatchListTestEnvironment } from './batch-lists-test-env';
 
-vi.mock('../src/plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
-vi.mock('../src/plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
-vi.mock('../src/plugins/list-page/batch-lists/ratings', () => ({ captureBatchRating: vi.fn(), prepareBatchRatings: vi.fn(), finishBatchRatings: vi.fn() }));
+vi.mock('@plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
+vi.mock('@plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
+vi.mock('@plugins/list-page/batch-lists/ratings', () => ({ captureBatchRating: vi.fn(), prepareBatchRatings: vi.fn(), finishBatchRatings: vi.fn() }));
 let env: BatchListTestEnvironment;
 beforeEach(() => { env = installBatchListEnvironment(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -119,7 +119,7 @@ describe('完整预写与多清单恢复', () => {
         env.seed(pendingJob({ items: [successful(1), journalItem(2)] }));
         vi.resetModules();
         // 此用例专门覆盖模块重载，静态导入无法模拟新页面的模块初始化边界。
-        const reloaded = await import('../src/plugins/list-page/batch-lists/service');
+        const reloaded = await import('@plugins/list-page/batch-lists/service');
         expect(await reloaded.recoverBatchListJobs(vi.fn())).toMatchObject({ total: 1, succeeded: 1, pending: 0 });
         expect(applyBatchListItem).toHaveBeenCalledTimes(1);
         expect(vi.mocked(applyBatchListItem).mock.calls[0][0].videoId).toBe('v2');

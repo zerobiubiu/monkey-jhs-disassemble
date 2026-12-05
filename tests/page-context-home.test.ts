@@ -14,7 +14,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/constants/site', () => ({
+vi.mock('@constants/site', () => ({
     isJavdbSite: true,
     isMissavSite: false
 }));
@@ -24,7 +24,7 @@ import {
     initPageContext,
     isJavdbHomePath,
     isVideoListContext
-} from '../src/core/page-context';
+} from '@platform/runtime/page-context';
 
 /** 替身 jQuery：只提供检测用到的 `.movie-list` 计数。 */
 function stubMovieList(count: number): void {

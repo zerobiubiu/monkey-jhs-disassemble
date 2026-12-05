@@ -9,7 +9,7 @@
  * 是否有该番号的已读记录 —— 这样「有记录但标签未渲染」的卡片也能被计入与筛选。
  */
 import { describe, expect, it } from 'vitest';
-import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '../src/constants/status';
+import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 import {
     SCORE_RANGE,
     SCORE_VALUE_PREFIX,
@@ -22,7 +22,7 @@ import {
     setCarRecords,
     collectMissingStatusTags,
     getStatus
-} from '../src/plugins/status-tag-filter/stf-score';
+} from '@plugins/status-tag-filter/stf-score';
 
 /** 构造一条 car_list 记录（只填测试需要的字段）。 */
 function record(carNum: string, status: string, score?: number): never {

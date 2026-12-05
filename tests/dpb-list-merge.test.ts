@@ -21,8 +21,8 @@ import {
     parseListName,
     pickTargetMember,
     sortMembersByNum
-} from '../src/plugins/detail-page-button/dpb-list-merge';
-import type { ListGroup, ListMember, ListMergeConfig } from '../src/plugins/detail-page-button/dpb-list-merge';
+} from '@kernel/list-merge';
+import type { ListGroup, ListMember, ListMergeConfig } from '@kernel/list-merge';
 
 const PATTERN = new RegExp(DEFAULT_LIST_MERGE_PATTERN);
 

@@ -17,8 +17,8 @@ import {
     encryptBackupV2,
     isBackupV2,
     type BackupEnvelopeV2
-} from '../src/core/backup-crypto';
-import { decryptCredential, encryptCredential } from '../src/core/webdav-crypto';
+} from '@platform/net/backup-crypto';
+import { decryptCredential, encryptCredential } from '@platform/net/webdav-crypto';
 
 const PLAIN = JSON.stringify({
     car_list: [{ starId: '1', names: ['A'], status: 1 }],

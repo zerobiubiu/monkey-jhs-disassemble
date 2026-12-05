@@ -8,10 +8,10 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dir, '../..');
 const fixture = `
-import { openBatchListDialog, runBatchListProgress } from '../../src/plugins/list-page/batch-lists/dialog';
-import { recoverBatchListJobs } from '../../src/plugins/list-page/batch-lists/service';
-import { LpBatchToolbar } from '../../src/components/list-page/lp-batch-bar';
-import { jsxToString } from '../../src/core/jsx-to-string';
+import { openBatchListDialog, runBatchListProgress } from '@plugins/list-page/batch-lists/dialog';
+import { recoverBatchListJobs } from '@plugins/list-page/batch-lists/service';
+import { LpBatchToolbar } from '@components/list-page/lp-batch-bar';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 import { createElement } from 'react';
 window.clog = { error: (...args) => console.error(...args) };
 const items = Array.from({length: 5}, (_, i) => ({ carNum: 'DEMO-' + (i+1), url: '/v/demo' + i, videoId: 'demo' + i }));

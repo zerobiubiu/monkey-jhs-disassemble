@@ -7,19 +7,19 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { executeCompactionPlan } from '../src/plugins/list-reflow/lr-execute';
-import type { CompactionPlan, ReflowMove } from '../src/plugins/list-reflow/lr-types';
+import { executeCompactionPlan } from '@plugins/list-reflow/lr-execute';
+import type { CompactionPlan, ReflowMove } from '@plugins/list-reflow/domain/lr-types';
 import {
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
-} from '../src/plugins/video-lists-tag/server/vlt-server-api';
+} from '@plugins/video-lists-tag/server/vlt-server-api';
 
-vi.mock('../src/plugins/video-lists-tag/server/vlt-server-api', () => ({
+vi.mock('@plugins/video-lists-tag/server/vlt-server-api', () => ({
     postJavdbListMutation: vi.fn(),
     fetchAuthoritativeCheckboxState: vi.fn()
 }));
 
-vi.mock('../src/plugins/list-reflow/lr-journal', () => ({
+vi.mock('@plugins/list-reflow/lr-journal', () => ({
     appendRollback: vi.fn(),
     clearJournal: vi.fn(),
     createSessionId: vi.fn(() => 'test-session'),

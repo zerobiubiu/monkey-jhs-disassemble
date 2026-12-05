@@ -7,8 +7,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { refreshMergedRowDisplay } from '../src/plugins/detail-page-button/dpb-list-merge-ui';
-import { updateListPanelEntryState } from '../src/plugins/detail-page-button/dpb-list-panel';
+import { refreshMergedRowDisplay } from '@plugins/detail-page-button/dpb-list-merge-ui';
+import { updateListPanelEntryState } from '@plugins/detail-page-button/dpb-list-panel';
 import {
     __resetListPanelStateForTesting,
     flashListPanelResult,
@@ -16,7 +16,7 @@ import {
     markListPanelPending,
     readListPanelResult,
     withListPanelPending
-} from '../src/plugins/video-lists-tag/vlt-helpers';
+} from '@plugins/video-lists-tag/vlt-helpers';
 
 const LIST_ID = 'L1';
 

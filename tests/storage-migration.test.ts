@@ -106,7 +106,7 @@ function restoreGlobals(): void {
 // The module (storage-manager) references clog/utils at CALL time (inside methods), not at load time.
 // So static import is fine — the globals just need to exist when runMigrations() executes.
 
-import { StorageManager } from '../src/core/storage-manager';
+import { StorageManager } from '@platform/storage/storage-manager';
 
 const SCHEMA_KEY = '__jhs_schema_version';
 

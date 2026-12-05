@@ -4,7 +4,7 @@
  * DOM 勾选框不可用时应直接用本地关联记录走服务端移除（清单名来自 VltDb），
  * 不再空等约 3 秒轮询；并立即把已渲染的勾选框置为未勾选。
  */
-import type * as VltHelpers from '../src/plugins/video-lists-tag/vlt-helpers';
+import type * as VltHelpers from '@plugins/video-lists-tag/vlt-helpers';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,17 +13,23 @@ const mocks = vi.hoisted(() => ({
     enqueueServerCheckboxMutation: vi.fn()
 }));
 
-vi.mock('../src/plugins/video-lists-tag/vlt-db', () => ({
+vi.mock('@plugins/video-lists-tag/vlt-db', () => ({
     VltDb: { queryMoviesLists: mocks.queryMoviesLists }
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-broadcast', () => ({
+vi.mock('@plugins/video-lists-tag/ui/vlt-toast', () => ({ showToast: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/sync/vlt-broadcast', () => ({
     broadcastSyncComplete: vi.fn()
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-server', () => ({
+vi.mock('@plugins/video-lists-tag/sync/vlt-server', () => ({
     enqueueServerCheckboxMutation: mocks.enqueueServerCheckboxMutation
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => {
+// P5 端口反转：vlt-checkbox 已改为依赖 server/vlt-server-port（不再直接依赖 vlt-server）。
+// mock 目标必须跟随端口，否则真实实现会绕过 mock（调用计数恒为 0）。
+vi.mock('@plugins/video-lists-tag/server/vlt-server-port', () => ({
+    enqueueServerCheckboxMutation: mocks.enqueueServerCheckboxMutation,
+    registerServerMutationImpl: vi.fn()
+}));
+vi.mock('@plugins/video-lists-tag/vlt-helpers', async (importOriginal) => {
     const actual = await importOriginal<typeof VltHelpers>();
     return {
         ...actual,
@@ -42,7 +48,7 @@ vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => 
     };
 });
 
-import { removeFromNonProtectedListsOnWatch } from '../src/plugins/video-lists-tag/vlt-checkbox';
+import { removeFromNonProtectedListsOnWatch } from '@plugins/video-lists-tag/sync/vlt-checkbox';
 
 beforeEach(() => {
     document.body.replaceChildren();

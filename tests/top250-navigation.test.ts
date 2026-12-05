@@ -6,11 +6,11 @@ import $ from 'jquery';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Top250Pagination } from '../src/components/top250/top250-pagination';
-import { jsxToString } from '../src/core/jsx-to-string';
-import { HitShowPlugin } from '../src/plugins/hit-show-plugin';
-import { PluginManager } from '../src/plugins/plugin-manager';
-import { Top250Plugin } from '../src/plugins/top250-plugin';
+import { Top250Pagination } from '@components/top250/top250-pagination';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { HitShowPlugin } from '@plugins/hit-show-plugin';
+import { PluginManager } from '@plugins/plugin-manager';
+import { Top250Plugin } from '@plugins/top250-plugin';
 
 const loginDialog = vi.fn();
 

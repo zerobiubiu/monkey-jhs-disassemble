@@ -13,9 +13,10 @@ import {
     APP_AUTH_KEY,
     fetchMovieDetail,
     isAppAuthErrorMessage
-} from '../src/constants/api';
-import { jsxToString } from '../src/core/jsx-to-string';
-import { Fc2AuthNotice } from '../src/components/fc2/fc2-auth-notice';
+} from '@constants/api';
+import { jsxToString } from '@platform/ui/jsx-to-string';
+import { Fc2AuthNotice } from '@components/fc2/fc2-auth-notice';
+import { createStorage } from './helpers/storage-stub';
 
 /** 合法的详情响应（用于只验证请求头的场景）。 */
 const DETAIL_RESPONSE = {
@@ -35,28 +36,6 @@ const DETAIL_RESPONSE = {
 };
 
 const gmGet = vi.fn();
-
-/**
- * 内存版 localStorage 替身：Node 26 的 jsdom 环境不提供 localStorage 全局，
- * 且本套件只关心键值读写语义，不依赖真实存储实现。
- */
-function createStorage(): Storage {
-    const map = new Map<string, string>();
-    return {
-        get length() {
-            return map.size;
-        },
-        clear: () => map.clear(),
-        getItem: (key: string) => (map.has(key) ? (map.get(key) as string) : null),
-        key: (index: number) => Array.from(map.keys())[index] ?? null,
-        removeItem: (key: string) => {
-            map.delete(key);
-        },
-        setItem: (key: string, value: string) => {
-            map.set(key, String(value));
-        }
-    } as Storage;
-}
 
 beforeEach(() => {
     vi.stubGlobal('localStorage', createStorage());

@@ -21,22 +21,22 @@ import {
     SITE_BTN_ID_ATTR,
     SITE_OPEN_COUNT_CLASS,
     OtherSiteBtn
-} from '../src/components/other-site/other-site-btn';
-import { SITE_VISIT_TOTAL_CLASS, OtherSiteBox } from '../src/components/other-site/other-site-box';
+} from '@components/other-site/other-site-btn';
+import { SITE_VISIT_TOTAL_CLASS, OtherSiteBox } from '@components/other-site/other-site-box';
 import {
     __setExternalVisitStoreForTest,
     readExternalVisitStat,
     recordExternalSiteVisit,
     type ExternalVisitStat,
     type ExternalVisitStore
-} from '../src/core/storage/external-visit-ops';
-import { jsxToString } from '../src/core/jsx-to-string';
+} from '@platform/storage/external-visit-ops';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 import {
     __resetVisitCounterForTest,
     bindExternalVisitCounter,
     currentVisitStat,
     setVisitCounterCarNum
-} from '../src/plugins/other-site/osp-visit-count';
+} from '@plugins/other-site/osp-visit-count';
 
 /** 内存统计存储（默认读写替身）。 */
 function createFakeStore(): ExternalVisitStore & { data: Map<string, ExternalVisitStat> } {

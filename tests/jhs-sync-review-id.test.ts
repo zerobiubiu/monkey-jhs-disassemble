@@ -6,7 +6,7 @@
  * 才能调用删除接口；这里覆盖：正常命中、无删除链接、空/异常输入。
  */
 import { describe, expect, it } from 'vitest';
-import { findReviewIdInHtml } from '../src/plugins/setting/jhs-sync/sync-common';
+import { findReviewIdInHtml } from '@platform/net/javdb-sync-api';
 
 /** 造一段带删除链接的 .review-buttons 片段。 */
 function htmlWithDeleteLink(href: string): string {

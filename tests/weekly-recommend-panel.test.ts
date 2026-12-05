@@ -5,14 +5,14 @@ import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '../src/constants/weekly-recommend';
-import { pageContext } from '../src/core/page-context';
-import { dockLoadAllBtn } from '../src/plugins/auto-page/ap-scroll';
-import type { AutoPagePlugin } from '../src/plugins/auto-page-plugin';
-import { ensureBatchSideBar, ensureBatchSideBarContainer } from '../src/plugins/list-page/lp-batch';
-import { WeeklyRecommendController } from '../src/plugins/list-page/weekly-recommend';
+import { WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
+import { pageContext } from '@platform/runtime/page-context';
+import { dockLoadAllBtn } from '@plugins/auto-page/ap-scroll';
+import type { AutoPagePlugin } from '@plugins/auto-page-plugin';
+import { ensureBatchSideBar, ensureBatchSideBarContainer } from '@plugins/list-page/lp-batch';
+import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
 
-vi.mock('../src/core/page-context', () => ({ pageContext: { isHomePage: true } }));
+vi.mock('@platform/runtime/page-context', () => ({ pageContext: { isHomePage: true } }));
 
 const controllers: WeeklyRecommendController[] = [];
 

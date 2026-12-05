@@ -4,7 +4,7 @@
  * 面板的数据源：展示信息（番号/站点）、失败留存、状态计数与容量淘汰。
  */
 import { describe, expect, it } from 'vitest';
-import { PreloadTaskRegistry, isTerminalStatus } from '../src/plugins/other-site/osp-preload-tasks';
+import { PreloadTaskRegistry, isTerminalStatus } from '@plugins/other-site/osp-preload-tasks';
 
 describe('PreloadTaskRegistry', () => {
     it('upsert 写入 queued 记录并保存展示信息', () => {

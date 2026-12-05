@@ -7,11 +7,11 @@
 import $ from 'jquery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NO, YES } from '../src/constants/status';
-import type { ListPagePlugin } from '../src/plugins/list-page-plugin';
-import { bindClick, findCarNumAndHref } from '../src/plugins/list-page/lp-dom';
+import { NO, YES } from '@constants/status';
+import type { ListPagePlugin } from '@plugins/list-page-plugin';
+import { bindClick, findCarNumAndHref } from '@plugins/list-page/lp-dom';
 
-vi.mock('../src/constants/site', () => ({ isJavdbSite: true, isSearchOrUserPage: false, ACTOR: 'actor' }));
+vi.mock('@constants/site', () => ({ isJavdbSite: true, isSearchOrUserPage: false, ACTOR: 'actor' }));
 
 let settings: Record<string, string>;
 let plugin: ListPagePlugin;
