@@ -5,9 +5,9 @@
  * 并装配用例与路由」。插件的实例化与注册正是这一步。
  *
  * 站点拆分（doc/139 Runtime V2）：
- *   - JavDB：34 个常驻插件 + 5 个 feature-flag 可插拔插件；
+ *   - JavDB：35 个常驻插件 + 5 个 feature-flag 可插拔插件（共 40）；
  *   - MissAV：5 个专属插件；
- *   - 两侧互斥注册（`isJavdbSite` / `isMissavSite`）。
+ *   - 合计 45 个，与 docs/plugin-catalog.md、check:docs 校验口径一致。
  *
  * 增删插件必须同步：本文件 + `plugins/plugin-registry.ts` + `docs/plugin-catalog.md`，
  * 由 `bun run check:docs` 校验漂移。

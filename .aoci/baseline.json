@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-10-04T06:02:32Z",
-  "updated_at": "2026-12-05T14:46:53Z",
+  "updated_at": "2026-12-05T14:47:36Z",
   "files": {
     ".dependency-cruiser.mjs": {
       "role": "index",
@@ -107,9 +107,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "16a30e91ed18c23f39dd124f15dc8966a225cd6e7682b38c3e9e395bfc99c797",
-      "size": 478200,
-      "normalized_sha256": "16a30e91ed18c23f39dd124f15dc8966a225cd6e7682b38c3e9e395bfc99c797"
+      "sha256": "681c2441bd34534f416e34f09980901c7a4e49c908447ebb1f0fb1fb1997e790",
+      "size": 478226,
+      "normalized_sha256": "681c2441bd34534f416e34f09980901c7a4e49c908447ebb1f0fb1fb1997e790"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -839,9 +839,9 @@
     },
     "src/bootstrap/plugins.ts": {
       "role": "index",
-      "sha256": "aba48ae18e68e43db34b1485f2f2a7b5a7839d1cdbd29772883ad335c2fc2699",
-      "size": 6939,
-      "normalized_sha256": "aba48ae18e68e43db34b1485f2f2a7b5a7839d1cdbd29772883ad335c2fc2699"
+      "sha256": "894aef885134800ee6891a20a08fc8ecc9cd04d366df3cb150d450d2493c5230",
+      "size": 6971,
+      "normalized_sha256": "894aef885134800ee6891a20a08fc8ecc9cd04d366df3cb150d450d2493c5230"
     },
     "src/bootstrap/viewer.tsx": {
       "role": "index",
