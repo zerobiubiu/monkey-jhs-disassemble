@@ -17,7 +17,7 @@
 | 预加载命中缓存时「读整个 namespace → 改一条 → 整表替换」；徽标文本用 `.text()` 整体替换产生 childList mutation | 匹配到 200KB 搜索页时追加 517ms；追加期 DOM 记录 1075 条 |
 | `getCarList()` 每次深拷贝整表（flag `storageCacheDeepCopy` 默认 true） | 2 万条：冷读 10.7ms、连续 5 次 25.3ms、heap 59.1MB |
 
-此前的幂等短路、O(n²) 扫描、观察者 rAF 合并三个假设均已实测证伪，未采用。
+此前的三个假设经实测修正：「幂等短路能消除大部分成本」被证伪（R3 全量包 `setAttribute`/`textContent` 无收益，同值写仅占 class 240 次中的 40 次）；同值/未变守卫只作为**零副作用的小优化**保留在 §2.4 / §2.6。O(n²) 扫描与观察者 rAF 合并证伪，未采用。
 
 ## 2. 方案
 
