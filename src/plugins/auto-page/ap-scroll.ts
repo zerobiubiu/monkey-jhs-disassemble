@@ -40,7 +40,9 @@ export function checkScrollPosition(plugin: AutoPagePlugin): void {
  * - loadMode=click：展示「点击加载下一页」，由用户点击 loader 再抓取
  */
 export function checkLoad(plugin: AutoPagePlugin): void {
-    if (!plugin.loader) {
+    // loader 被页面重建/移除时直接返回：避免对游离节点做布局读取，
+    // 也避免已销毁实例继续触发翻页。
+    if (!plugin.loader || !plugin.loader.isConnected) {
         return;
     }
     if (plugin.loader.getBoundingClientRect().top < window.innerHeight + plugin.preloadDistance) {

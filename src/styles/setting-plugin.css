@@ -14,13 +14,28 @@ __CSS_TEXT__
     border: 1px solid #ddd;
 }
 
+.cache-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 15px;
+}
+
 .cache-item {
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #fff;
+    padding: 12px;
+    transition: border-color 0.15s ease;
 }
 
 .cache-item:hover {
-    box-shadow: 0 2px 8px rgb(0, 0, 0, 0.1);
-    transform: translateY(-2px);
+    border-color: #cbd5e1;
+}
+
+.cache-item-title {
+    font-weight: 600;
+    font-size: 13px;
+    margin-bottom: 4px;
 }
 
 .tooltip-icon {
@@ -37,15 +52,19 @@ __CSS_TEXT__
     cursor: help;
 }
 
-/* ===== 设置项布局（统一表单网格）===== */
+/* ===== 设置项布局（左文右控，卡片内行）===== */
 .setting-item {
     display: grid;
-    grid-template-columns: 180px 1fr;
+    grid-template-columns: minmax(130px, 180px) minmax(0, 1fr);
     align-items: center;
-    gap: 12px;
-    padding: 8px 12px;
-    border-radius: 6px;
+    gap: 16px;
+    padding: 9px 12px;
+    border-radius: 0;
     transition: background 0.15s ease;
+}
+
+.setting-item + .setting-item {
+    border-top: 1px solid #f1f5f9;
 }
 
 .setting-item:hover {
@@ -59,12 +78,12 @@ __CSS_TEXT__
 .setting-label {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 5px;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     color: #475569;
-    text-align: right;
+    text-align: left;
     min-width: 0;
 }
 
@@ -72,6 +91,18 @@ __CSS_TEXT__
 .setting-label > label,
 .jhs-qs-label > label {
     cursor: pointer;
+}
+
+@container setting-content (width <= 560px) {
+    .setting-item {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: 6px;
+    }
+
+    .cache-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .form-content {
@@ -100,8 +131,8 @@ __CSS_TEXT__
 .setting-item select,
 .setting-item textarea {
     width: 100%;
-    height: 36px;
-    padding: 6px 12px;
+    height: 34px;
+    padding: 6px 10px;
     border: 1px solid #d1d5db;
     border-radius: 6px;
     font-size: 13px;
@@ -230,27 +261,34 @@ __CSS_TEXT__
 /* 快捷浮层内开关：避免被 form-content 通配拉宽（.jhs-toggle 已锁宽，此处仅保留
    历史选择器以防旧 class 残留，新代码直接用 .jhs-toggle） */
 
-/* 面板分区（替代渐变 hr 分隔线） */
+/* 面板分区（卡片：与快捷键管理页一致的 1px 边框 + 6px 圆角） */
 .jhs-setting-section {
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid #e5e7eb;
+    margin: 0 0 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #fff;
+    overflow: hidden;
 }
 
 .jhs-setting-section:first-child {
     margin-top: 0;
-    padding-top: 0;
-    border-top: none;
 }
 
 .jhs-setting-section-title {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 14px;
+    margin: 0;
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    background: #fbfcfd;
+    font-size: 13px;
     font-weight: 600;
-    color: #5d87c2;
-    margin-bottom: 12px;
+    color: #475569;
+}
+
+.jhs-setting-section-body {
+    padding: 4px 0;
 }
 
 /*
@@ -733,30 +771,47 @@ __CSS_TEXT__
  * 若后续需回滚，见 git 历史中本注释所在位置。
  */
 
-/* ===== 侧栏导航 ===== */
+/* ===== 侧栏导航（分组 + 卡片式按钮） ===== */
+.side-menu-group {
+    padding: 0 8px;
+}
+
+.side-menu-group + .side-menu-group {
+    margin-top: 10px;
+}
+
+.side-menu-group-title {
+    padding: 8px 10px 4px;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
 .side-menu-item {
     /* doc/248 audit：侧栏项由 <div> 改为 role=tab 的 <button>，此处重置按钮默认外观 */
     appearance: none;
-    background: transparent;
-    border: none;
-    border-left: 3px solid transparent;
-    border-radius: 0;
-    width: 100%;
-    text-align: left;
-    font-family: inherit;
-    padding: 11px 16px;
-    cursor: pointer;
-    color: #64748b;
-    transition: color 0.2s, background-color 0.2s, border-color 0.2s;
     display: flex;
     align-items: center;
-    gap: 6px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    box-sizing: border-box;
+    color: #475569;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 14px;
-    font-weight: 500;
-    box-sizing: border-box;
+    cursor: pointer;
+    transition:
+        background-color 0.2s,
+        color 0.2s;
 }
 
 .side-menu-item:focus-visible {
@@ -764,28 +819,24 @@ __CSS_TEXT__
     outline-offset: -2px;
 }
 
-.side-menu-item .icon {
-    height: 24px;
-    width: 24px;
-}
-
 .side-menu-item:hover {
-    background-color: rgb(93, 135, 194, 0.08);
-    color: #5d87c2;
+    background-color: #eef2f7;
+    color: #3f6399;
 }
 
 .side-menu-item.active {
-    background-color: rgb(93, 135, 194, 0.12);
-    border-left: 3px solid #5d87c2;
-    color: #5d87c2;
+    background-color: #e8eef6;
+    color: #3f6399;
     font-weight: 600;
 }
 
 /* ===== 内容面板 ===== */
 .content-panel {
     display: none;
-    margin-top: 16px;
-    padding: 0 12px 10px 4px;
+    container: setting-content / inline-size;
+    box-sizing: border-box;
+    margin-top: 0;
+    padding: 16px 20px 20px;
     height: 100%;
     overflow-x: hidden;
     overflow-y: auto;
@@ -903,3 +954,501 @@ input[type='checkbox']:disabled {
     margin-right: var(--jhs-space-xs);
 }
 
+
+/* ===== 快捷键管理面板（doc/86，方案 B）===== */
+#shortcut-panel {
+    container: shortcut-panel / inline-size;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+}
+
+.shortcut-toolbar {
+    flex: 0 0 auto;
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fbfcfd;
+}
+
+.shortcut-toolbar-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+}
+
+.shortcut-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.shortcut-summary {
+    color: #64748b;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.shortcut-filters {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.shortcut-filter {
+    appearance: none;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+        background-color 0.15s,
+        color 0.15s,
+        border-color 0.15s;
+}
+
+.shortcut-filter:hover:not(:disabled) {
+    background: #eef2f7;
+    color: #475569;
+}
+
+.shortcut-filter:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.shortcut-filter.is-active {
+    border-color: #c9d8ea;
+    background: #e8eef6;
+    color: #3f6399;
+}
+
+.shortcut-filter:focus-visible,
+.shortcut-icon-btn:focus-visible {
+    outline: 2px solid #5d87c2;
+    outline-offset: 1px;
+}
+
+.shortcut-icon-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+        background-color 0.15s,
+        color 0.15s;
+}
+
+.shortcut-icon-btn:hover:not(:disabled) {
+    background: #eef2f7;
+    color: #475569;
+}
+
+.shortcut-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.shortcut-reset-all {
+    margin-left: 2px;
+}
+
+.shortcut-conflict-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.shortcut-conflict-bar[hidden] {
+    display: none;
+}
+
+.shortcut-conflict-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #dc2626;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.shortcut-conflict-item {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #b91c1c;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.shortcut-conflict-item:hover {
+    color: #991b1b;
+}
+
+.shortcut-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 10px 12px 16px;
+    overflow-y: auto;
+}
+
+.shortcut-body.is-disabled {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.shortcut-group {
+    margin-bottom: 16px;
+}
+
+.shortcut-group[hidden] {
+    display: none;
+}
+
+.shortcut-group-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 6px;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.shortcut-group-sub {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.shortcut-rows {
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.shortcut-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(170px, 230px) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+}
+
+.shortcut-row + .shortcut-row,
+.shortcut-rating-block {
+    border-top: 1px solid #e2e8f0;
+}
+
+.shortcut-row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.shortcut-row-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.shortcut-row-dot {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4a73b0;
+}
+
+.shortcut-row-dot[hidden] {
+    display: none;
+}
+
+.shortcut-row-hint {
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.shortcut-row-conflict {
+    color: #b91c1c;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.shortcut-row-conflict[hidden] {
+    display: none;
+}
+
+.shortcut-row-control {
+    min-width: 0;
+}
+
+.shortcut-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.shortcut-row-actions [hidden] {
+    display: none;
+}
+
+.shortcut-slot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 34px;
+    padding: 4px 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    transition:
+        border-color 0.15s,
+        background-color 0.15s,
+        box-shadow 0.15s;
+}
+
+.shortcut-slot:hover {
+    border-color: #5d87c2;
+}
+
+.shortcut-slot:focus-within {
+    border-color: #5d87c2;
+    box-shadow: 0 0 0 3px rgb(93, 135, 194, 0.15);
+}
+
+.shortcut-slot.is-empty {
+    border-style: dashed;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.shortcut-slot.is-conflict {
+    border-color: #dc2626;
+    background: #fef2f2;
+    box-shadow: 0 0 0 3px rgb(220, 38, 38, 0.12);
+}
+
+.shortcut-slot.is-recording {
+    border-color: #5d87c2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgb(93, 135, 194, 0.15);
+}
+
+.shortcut-keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    pointer-events: none;
+}
+
+.shortcut-keys kbd {
+    padding: 1px 5px;
+    border: 1px solid #cbd5e1;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #334155;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.shortcut-plus {
+    color: #94a3b8;
+    font-size: 11px;
+    line-height: 1;
+}
+
+.shortcut-slot-empty,
+.shortcut-slot-recording {
+    font-size: 12px;
+    line-height: 1.4;
+    pointer-events: none;
+}
+
+.shortcut-slot-empty {
+    display: none;
+}
+
+.shortcut-slot.is-empty .shortcut-keys {
+    display: none;
+}
+
+.shortcut-slot.is-empty .shortcut-slot-empty {
+    display: inline;
+}
+
+.shortcut-slot-recording {
+    display: none;
+    color: #3f6399;
+}
+
+.shortcut-slot.is-recording .shortcut-keys,
+.shortcut-slot.is-recording .shortcut-slot-empty {
+    display: none;
+}
+
+.shortcut-slot.is-recording .shortcut-slot-recording {
+    display: inline;
+}
+
+/* 透明覆盖输入框：真实值/录制属性/E2E 契约不变，视觉由键位槽承担 */
+.shortcut-slot .shortcut-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: #fff;
+    color: transparent;
+    font-size: 16px;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.shortcut-rating-block {
+    padding: 10px 12px 12px;
+}
+
+.shortcut-rating-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.shortcut-rating-title span {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.shortcut-rating-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.shortcut-rating-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.shortcut-rating-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.shortcut-rating-star {
+    color: #b45309;
+    font-size: 11px;
+    line-height: 1;
+}
+
+.shortcut-slot--compact {
+    min-height: 30px;
+}
+
+@container shortcut-panel (width <= 520px) {
+    .shortcut-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+
+    .shortcut-row-actions {
+        justify-content: flex-end;
+    }
+
+    .shortcut-rating-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .shortcut-filters {
+        flex-wrap: wrap;
+        margin-left: 0;
+    }
+}
+
+@media (pointer: coarse) {
+    .shortcut-icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shortcut-filter,
+    .shortcut-icon-btn,
+    .shortcut-slot {
+        transition: none;
+    }
+}

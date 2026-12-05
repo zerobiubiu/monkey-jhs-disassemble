@@ -45,6 +45,7 @@ import { RatingDisplayPlugin } from '@plugins/rating-display/rating-display-plug
 import { RelatedPlugin } from '@plugins/related-plugin';
 import { ReviewPlugin } from '@plugins/review-plugin';
 import { SettingPlugin } from '@plugins/setting-plugin';
+import { ShortcutPlugin } from '@plugins/shortcuts/shortcut-plugin';
 import { SiteTagFilterPlugin } from '@plugins/site-tag-filter/site-tag-filter-plugin';
 import { StatusTagFilterPlugin } from '@plugins/status-tag-filter-plugin';
 import { Top250Plugin } from '@plugins/top250-plugin';
@@ -81,6 +82,7 @@ export function createPluginManager(): PluginManager {
         manager.register(FoldCategoryPlugin);
         manager.register(HistoryPlugin);
         manager.register(SettingPlugin);
+        manager.register(ShortcutPlugin);
         manager.register(NavBarPlugin);
         manager.register(HitShowPlugin);
         manager.register(Top250Plugin);

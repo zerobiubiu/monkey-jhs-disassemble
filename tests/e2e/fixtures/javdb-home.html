@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <title>JavDB 仿真 · 首页（列表容器迟于 document-idle）</title>
+    <style>body { font-family: sans-serif; margin: 0; }</style>
+</head>
+<body>
+<!--
+  仿真 JavDB 首页的「列表尚未出现」时刻（端到端冒烟用，非真实站点）。
+
+  为什么不放 .movie-list：page-context 在 document-idle 用 .movie-list 判定
+  isListPage；首页列表若晚于该时刻出现，pageType 会停在 home。此时
+  ListPagePlugin.pageTypes 含 home，批量侧栏仍会被创建 —— 本夹具用于验证
+  「首页看得见面板，Ctrl+A 同样生效」这一边界。
+-->
+<div class="tabs is-boxed"><ul><li><a>全部</a></li></ul></div>
+</body>
+</html>

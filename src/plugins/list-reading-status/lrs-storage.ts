@@ -31,15 +31,30 @@ const BACKUP_KEY = 'listReadingStatus_data';
 
 // ---------- 数据层 ----------
 
+/**
+ * 原始字符串 memo：`GM_getValue` 返回已解析的进程内副本，但每次 JSON.parse
+ * 都是真实开销。清单排序的相对比较器每轮 O(n log n) 次调用 getRating/
+ * getLastUri，1000 条时是数万次重复解析；按原始串命中即可零解析返回。
+ * 任何写入都会改变原始串，下一次读取自然失效，无需额外监听。
+ */
+let ratingMemo: { raw: string; map: Record<string, number> } | null = null;
+let lastUriMemo: { raw: string; map: Record<string, { path: string; timestamp: number }> } | null = null;
+let readMemo: { raw: string; set: Set<string> } | null = null;
+
 /** 获取评分映射表。对应原 L34-42。 */
 export function getRatingMap(): Record<string, number> {
-    const raw = GM_getValue(RATING_STORAGE_KEY);
-    if (!raw) return {};
-    try {
-        return JSON.parse(raw);
-    } catch {
-        return {};
+    const raw = GM_getValue(RATING_STORAGE_KEY) || '';
+    if (ratingMemo && ratingMemo.raw === raw) return ratingMemo.map;
+    let map: Record<string, number> = {};
+    if (raw) {
+        try {
+            map = JSON.parse(raw);
+        } catch {
+            map = {};
+        }
     }
+    ratingMemo = { raw, map };
+    return map;
 }
 
 /** 持久化评分映射表（同步到 IndexedDB）。对应原 L48-51。 */
@@ -67,13 +82,18 @@ export function getRating(listId: string): number {
 
 /** 获取最近访问记录映射表。对应原 L86-94。 */
 export function getLastUriMap(): Record<string, { path: string; timestamp: number }> {
-    const raw = GM_getValue(LAST_URI_KEY);
-    if (!raw) return {};
-    try {
-        return JSON.parse(raw);
-    } catch {
-        return {};
+    const raw = GM_getValue(LAST_URI_KEY) || '';
+    if (lastUriMemo && lastUriMemo.raw === raw) return lastUriMemo.map;
+    let map: Record<string, { path: string; timestamp: number }> = {};
+    if (raw) {
+        try {
+            map = JSON.parse(raw);
+        } catch {
+            map = {};
+        }
     }
+    lastUriMemo = { raw, map };
+    return map;
 }
 
 /** 保存当前页面 URI 作为清单的最后访问记录。对应原 L100-108。 */
@@ -101,14 +121,19 @@ export function getLastUri(listId: string): { path: string; timestamp: number } 
 
 /** 获取已标记为"已读完"的清单 ID 集合。对应原 L453-462。 */
 export function getReadSet(): Set<string> {
-    const raw = GM_getValue(STORAGE_KEY);
-    if (!raw) return new Set();
-    try {
-        const arr = JSON.parse(raw);
-        return new Set(Array.isArray(arr) ? arr : []);
-    } catch {
-        return new Set();
+    const raw = GM_getValue(STORAGE_KEY) || '';
+    if (readMemo && readMemo.raw === raw) return readMemo.set;
+    let set = new Set<string>();
+    if (raw) {
+        try {
+            const arr = JSON.parse(raw);
+            set = new Set(Array.isArray(arr) ? arr : []);
+        } catch {
+            set = new Set();
+        }
     }
+    readMemo = { raw, set };
+    return set;
 }
 
 /** 持久化已读完的清单 ID 集合。对应原 L468-471。 */

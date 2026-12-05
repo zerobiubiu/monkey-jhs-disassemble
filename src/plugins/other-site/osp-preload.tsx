@@ -9,7 +9,7 @@
 import { FAVORITE_ACTION, HAS_WATCH_ACTION, YES } from '@constants/status';
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
-import { readPersistentMap, replacePersistentMap } from '@platform/storage/persistent-data-store';
+import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import { siteSelector } from '@platform/site/selectors';
 
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
@@ -335,11 +335,14 @@ async function doPreloadSite(
     try {
         const baseUrl = await siteConfig.getBaseUrl();
         const searchUrl = siteConfig.searchPath(baseUrl, carNum);
+        // 预加载是纯缓存预热：失败不重试（retryCount=1），避免被拦截的站点
+        // 让 40 张卡片各重试 3 次、把队列排空时间拉到 20s；错误仍按 failed 徽标展示。
         const htmlContent = await gmHttp.get(
             searchUrl,
             undefined,
             siteConfig.headers,
-            true
+            true,
+            1
         );
         const $dom = utils.htmlTo$dom(String(htmlContent));
 
@@ -376,10 +379,13 @@ async function doPreloadSite(
         if (resultData) {
             updatePreloadStatus(plugin, $item, siteConfig.id, 'success');
             const storageKey = 'jhs_other_site';
-            const cache: Record<string, unknown> = readPersistentMap<unknown>('otherSite', storageKey);
             const cacheKey = carNum + '_' + siteConfig.id.replace('Btn', '');
-            cache[cacheKey] = { ...resultData, ts: Date.now() };
-            replacePersistentMap('otherSite', storageKey, cache);
+            // 增量写单条：此前是「读出整个 namespace → 改一条 → 整表替换」，
+            // 命中越多写入成本越高；单条写入与缓存规模无关。
+            writePersistentEntry('otherSite', storageKey, cacheKey, {
+                ...resultData,
+                ts: Date.now()
+            });
             console.log(
                 `${PRELOAD_LOG} ✓ ${carNum} ${siteConfig.id.replace('Btn', '')} ${resultData.type === 'single' ? '命中' : '多结果'}`
             );
@@ -473,7 +479,20 @@ function renderPreloadStatus(
         return;
     }
     const { cls, text } = PRELOAD_STATUS_MAP[status];
-    $badge.find('.jhs-ps-badge').attr('class', `jhs-ps-badge ${cls}`).text(text);
+    // 只改 class 与既有文本节点的 nodeValue：整体替换文本会生成 childList
+    // mutation，被页面级 observer 当成「新增内容」反复扫描；characterData
+    // 不在它们的观察范围内，视觉结果完全一致。
+    const badgeEl = $badge.find('.jhs-ps-badge').get(0) as HTMLElement | undefined;
+    if (badgeEl) {
+        const nextClass = `jhs-ps-badge ${cls}`;
+        if (badgeEl.className !== nextClass) badgeEl.className = nextClass;
+        const textNode = badgeEl.firstChild;
+        if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+            if (textNode.nodeValue !== text) textNode.nodeValue = text;
+        } else {
+            badgeEl.textContent = text;
+        }
+    }
     // 实时刷新筛选栏计数（防抖合并频繁的状态变更）
     refreshFilterBar(plugin);
 }

@@ -25,8 +25,8 @@ monkey-jhs-disassemble/
 │   ├── main.tsx            # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
 │   ├── bootstrap/          # 启动装配（css / globals / viewer / logger / plugins / boot）
 │   ├── kernel/             # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-│   ├── platform/           # 平台（80 个）：storage / net / sync / runtime / ui / site / util
-│   ├── plugins/            # 44 个业务上下文；每个域有 <domain>.contract.ts 唯一公开契约
+│   ├── platform/           # 平台（83 个）：storage / net / sync / runtime / ui / site / util
+│   ├── plugins/            # 45 个业务上下文；每个域有 <domain>.contract.ts 唯一公开契约
 │   ├── components/         # React 函数组件（jsxToString 转 HTML 字符串，按插件域分子目录）
 │   ├── constants/          # 站点与领域常量；top250.ts 榜单路径、list-page.ts 布局约定
 │   ├── resources/          # 资源（icons SVG）
@@ -75,17 +75,17 @@ monkey-jhs-disassemble/
 - `getBean<K>(name)` 按名获取插件实例；`processCss()/processPlugins()` 并发执行（按 pageTypes 过滤）
 - `getDiagnostics()` 插件诊断（注册数 + CSS/handle 执行结果 + 耗时）；`destroyAll()` 销毁全部
 
-**`src/plugins/plugin-registry.ts`** — PluginMap 类型映射：40 个插件名 → 具体类 `import type` 映射，零运行时开销；新增插件时添加一行。
+**`src/plugins/plugin-registry.ts`** — PluginMap 类型映射：41 个插件名 → 具体类 `import type` 映射，零运行时开销；新增插件时添加一行。
 
 ### 3.3 插件清单
 
-共 **44 个功能插件**（JavDB 39 + MissAV 5）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 6。
+共 **45 个功能插件**（JavDB 40 + MissAV 5）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 7。
 **完整清单（含职责/来源脚本/flag）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删插件时同步更新该文件。
 
-### 3.4 共享基座 `src/kernel/` + `src/platform/`（89 个）
+### 3.4 共享基座 `src/kernel/` + `src/platform/`（92 个）
 
 - **`src/kernel/`（9 个）**：跨上下文共享的领域原语与纯规则（番号身份、分页状态、任务队列、键控队列、清单合并规则、排序/日期/重试/异步工具）。零 IO、零框架、零 DOM，**项目内出边为空**（R8 门禁强制）。
-- **`src/platform/`（80 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+- **`src/platform/`（83 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
 
 > 二者原合居 `src/core/`（71 文件）；P1 按规范 3.3.5 拆分。`constants/` 与 `types/` 原地保留（已是纯数据/类型层）。
 
@@ -106,7 +106,7 @@ monkey-jhs-disassemble/
 默认主页面查询排除局部范围控件，主列表与浮层均通过 `filter-scope` 隐藏标记组成多栏交集，并通过 `filter-chips` 共享左键包含/右键排除/四栏独立双击单选与栈容器空白双击清空；清单标签跨标签页实时同步永久开启并按番号合批刷新。原生「收起到下次更新」链接在浮层标题内隐藏。
 状态/星级筛选以 `car_list` 索引为权威：跨标签页或详情弹窗写入后按远程修订号重建索引并按索引补齐/清理卡片状态标签（维持单标签不变式：无记录时只清收藏/已观看/已屏蔽三类，有记录需重写时清空该卡全部 `.status-tag` 再注入优先级标签）；已包含/已排除的芯片在计数归零后保活，未选中的零计数仍清理；其他栏变化会重算预加载栏计数；`filterMovieList` 的 hide 模式显隐统一走 `reconcileFilterVisibility` 交集裁决，不得用 `show()/hide()` 覆盖筛选标记。
 
-列表批量操作由 `list-page/lp-batch.tsx` 管理选择与委托，`lp-batch-actions.ts` 负责评价写入。
+列表批量操作由 `list-page/lp-batch.tsx` 管理选择与委托，`lp-batch-actions.ts` 负责评价写入。列表页有选择时双击 ESC（≤400ms）清空选择；弹层/查看器打开时 ESC 优先关闭、不清空。
 `list-page/batch-lists/` 按网站适配、GM 持久日志、执行器、恢复调度与模态交互分层；
 `service.ts` 完整预写多选清单与评价，`executor.ts` 按视频调度 worker，每部依次结算评价及所有所选清单后才释放槽位。
 并发设置键 `batchOperationConcurrency` 位于基础配置，默认 2；设置与执行共用 `constants/batch-operations.ts` 的正整数归一化。
@@ -171,10 +171,17 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 
 **修改设置面板前必须理解**：
 
-`SettingDialog`（`src/components/setting-dialog.tsx`）返回完整设置弹窗 HTML：外层 flex 容器 =
-固定 140px 侧栏（`.side-menu-item[data-panel=...]`）+ 内容区（`.content-panel`）。现有侧栏项：
+`SettingDialog`（`src/components/setting/setting-dialog.tsx`）返回完整设置弹窗 HTML：外层 flex 容器 =
+固定 196px 分组侧栏（`.side-menu-item[data-panel=...]`）+ 内容区（`.content-panel`）。现有侧栏项：
 
-💾 backup-panel（数据备份）· ⚙️ base-panel（基础配置）· 🚫 filter-panel（屏蔽配置）· 🌐 domain-panel（外部网站）· 🧹 cache-panel（清理缓存）· 📋 vlt-panel（清单管理器）· 🎬 missav-panel（MissAV 同步）· ⚡ preload-panel（预加载配置）· 📊 diagnostics-panel（插件诊断）
+侧栏按三组排列（无 emoji 卡片式按钮）：
+- **数据与配置**：backup-panel（数据备份）· base-panel（基础配置）· filter-panel（屏蔽配置）· domain-panel（外部网站）
+- **内容与工具**：cache-panel（缓存管理）· vlt-panel（清单管理器）· preload-panel（预加载配置）· shortcut-panel（快捷键）
+- **同步与诊断**：fav-sync-panel（收藏同步）· missav-panel（MissAV 同步）· op-sync-panel（操作同步）· diagnostics-panel（插件诊断）
+
+面板统一视觉标准（与快捷键页一致）：分区为白底卡片（1px 边框 + 6px 圆角），表单行左文右控（`minmax(130px,180px) + 1fr`），内容区经命名容器 `setting-content` 在宽度 ≤560px 时切单列；控件 34px 高、6px 圆角；面板独立滚动。
+
+- **快捷键页**：由 `@constants/shortcuts` 动作目录驱动。布局为顶部固定工具栏（总开关 + 实时摘要 + 范围筛选 + 全部恢复默认）+ 独立滚动主体（全局 / 列表页 / 详情页与批量浮条 / 详情页专属四组，评分 1–5 星合并为矩阵）；状态纯逻辑在 `platform/ui/shortcut-panel-state.ts`，DOM 同步与键帽渲染在 `plugins/setting/shortcut-panel-dom.ts`，录制与面板事件在 `plugins/setting/shortcut-recorder.ts`。键位槽是「视觉键帽层 + 透明覆盖 `.shortcut-input`」，真实值与 `data-shortcut-recording`（esc-layer 依赖）保持不变；保存写入 `setting.shortcutEnabled` / `setting.shortcutBindings`，保存后立即 `ShortcutPlugin.refreshConfig()`。工具栏「修复冲突」按目录顺序保留每组第一个动作，其余分配避开已用键与浏览器保留键的 `Alt+Shift+*` 推荐键，修复只改面板值、保存后生效。分发器监听在 `window` 捕获阶段并在命中时 `stopImmediatePropagation`，页面内优先于 document 级内容脚本；浏览器级扩展命令（chrome.commands）不进入页面事件流，无法被页面拦截。
 
 - **打开**：`SettingPlugin.openSettingDialog(panel, cb)` → `layer.open({ content: jsxToString(<SettingDialog/>) })` → success 回调中 `loadForm()` + `bindClick()`
 - **面板切换**：`bindClick()` 绑定 `.side-menu-item` click：切 active、显隐 `.content-panel`；cache-panel 隐藏 saveBtn 显示 clean-all；vlt-panel 与 diagnostics-panel 均隐藏 saveBtn + 隐藏 clean-all；其他面板显示 saveBtn + 隐藏 clean-all

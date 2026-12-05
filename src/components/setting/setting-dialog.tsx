@@ -23,6 +23,7 @@ import { SyncPanel } from '@components/setting-panels/sync-panel';
 import { ListManagerPanel } from '@components/setting-panels/list-manager-panel';
 import { FavSyncPanel } from '@components/setting-panels/fav-sync-panel';
 import { PreloadPanel } from '@components/setting-panels/preload-panel';
+import { ShortcutPanel } from '@components/setting-panels/shortcut-panel';
 import { DiagnosticsPanel } from '@components/setting-panels/diagnostics-panel';
 import { OpSyncPanel } from '@components/setting-panels/op-sync-panel';
 
@@ -37,6 +38,40 @@ export interface SettingDialogProps {
     /** 是否 JavDb 站点（控制高亮演员/分类标签项的 do-hide 类）。 */
     isJavdbSite: boolean;
 }
+
+/** 侧栏分组（无 emoji：分组标题承担信息层级）。 */
+const SIDEBAR_GROUPS: ReadonlyArray<{
+    title: string;
+    items: ReadonlyArray<{ panel: string; label: string; title?: string }>;
+}> = [
+    {
+        title: '数据与配置',
+        items: [
+            { panel: 'backup-panel', label: '数据备份' },
+            { panel: 'base-panel', label: '基础配置' },
+            { panel: 'filter-panel', label: '屏蔽配置' },
+            { panel: 'domain-panel', label: '外部网站', title: '第三方视频资源域名配置' }
+        ]
+    },
+    {
+        title: '内容与工具',
+        items: [
+            { panel: 'cache-panel', label: '缓存管理' },
+            { panel: 'vlt-panel', label: '清单管理器' },
+            { panel: 'preload-panel', label: '预加载配置', title: '视频流外部网站预加载配置' },
+            { panel: 'shortcut-panel', label: '快捷键', title: '快捷键管理与改键' }
+        ]
+    },
+    {
+        title: '同步与诊断',
+        items: [
+            { panel: 'fav-sync-panel', label: '收藏同步', title: 'JHS ↔ JavDB 双向增量同步' },
+            { panel: 'missav-panel', label: 'MissAV 同步' },
+            { panel: 'op-sync-panel', label: '操作同步', title: '视频操作在插件与网站的同步状态' },
+            { panel: 'diagnostics-panel', label: '插件诊断', title: '插件执行状态诊断' }
+        ]
+    }
+];
 
 /**
  * 渲染完整设置弹层的 JSX。
@@ -64,137 +99,42 @@ export function SettingDialog({
         panelName === id ? 'true' : 'false';
     return (
         <div style={{ display: 'flex', height: '100%' }}>
-            <div
+<div
                 role="tablist"
                 aria-orientation="vertical"
                 aria-label="设置面板"
                 style={{
-                    width: '170px',
+                    width: '196px',
                     flexShrink: 0,
-                    padding: '12px 0',
+                    padding: '10px 0',
                     background: '#fbfcfd',
                     borderRight: '1px solid #e2e8f0',
                     overflowY: 'auto'
                 }}
             >
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('backup-panel')}
-                    tabIndex={panelName === 'backup-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'backup-panel' ? 'active' : ''}`}
-                    id="tab-backup-panel" data-panel="backup-panel"
-                >
-                    <span aria-hidden="true">💾</span> 数据备份
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('base-panel')}
-                    tabIndex={panelName === 'base-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'base-panel' ? 'active' : ''}`}
-                    id="tab-base-panel" data-panel="base-panel"
-                >
-                    <span aria-hidden="true">⚙️</span> 基础配置
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('filter-panel')}
-                    tabIndex={panelName === 'filter-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'filter-panel' ? 'active' : ''}`}
-                    id="tab-filter-panel" data-panel="filter-panel"
-                >
-                    <span aria-hidden="true">🚫</span> 屏蔽配置
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('domain-panel')}
-                    tabIndex={panelName === 'domain-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'domain-panel' ? 'active' : ''}`}
-                    id="tab-domain-panel" data-panel="domain-panel"
-                    title="第三方视频资源域名配置"
-                >
-                    <span aria-hidden="true">🌐</span> 外部网站
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('cache-panel')}
-                    tabIndex={panelName === 'cache-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'cache-panel' ? 'active' : ''}`}
-                    id="tab-cache-panel" data-panel="cache-panel"
-                >
-                    <span aria-hidden="true">🧹</span> 缓存管理
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('vlt-panel')}
-                    tabIndex={panelName === 'vlt-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'vlt-panel' ? 'active' : ''}`}
-                    id="tab-vlt-panel" data-panel="vlt-panel"
-                >
-                    <span aria-hidden="true">📋</span> 清单管理器
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('fav-sync-panel')}
-                    tabIndex={panelName === 'fav-sync-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'fav-sync-panel' ? 'active' : ''}`}
-                    id="tab-fav-sync-panel" data-panel="fav-sync-panel"
-                    title="JHS ↔ JavDB 双向增量同步"
-                >
-                    <span aria-hidden="true">🔄</span> 收藏同步
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('missav-panel')}
-                    tabIndex={panelName === 'missav-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'missav-panel' ? 'active' : ''}`}
-                    id="tab-missav-panel" data-panel="missav-panel"
-                >
-                    <span aria-hidden="true">🎬</span> MissAV 同步
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('preload-panel')}
-                    tabIndex={panelName === 'preload-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'preload-panel' ? 'active' : ''}`}
-                    id="tab-preload-panel" data-panel="preload-panel"
-                    title="视频流外部网站预加载配置"
-                >
-                    <span aria-hidden="true">⚡</span> 预加载配置
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('diagnostics-panel')}
-                    tabIndex={panelName === 'diagnostics-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'diagnostics-panel' ? 'active' : ''}`}
-                    id="tab-diagnostics-panel" data-panel="diagnostics-panel"
-                    title="插件执行状态诊断"
-                >
-                    <span aria-hidden="true">📊</span> 插件诊断
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ariaSelected('op-sync-panel')}
-                    tabIndex={panelName === 'op-sync-panel' ? 0 : -1}
-                    className={`side-menu-item ${panelName === 'op-sync-panel' ? 'active' : ''}`}
-                    id="tab-op-sync-panel" data-panel="op-sync-panel"
-                    title="视频操作在插件与网站的同步状态"
-                >
-                    <span aria-hidden="true">🔁</span> 操作同步
-                </button>
-            </div>
-
-            <div
+                {SIDEBAR_GROUPS.map((group) => (
+                    <div className="side-menu-group" role="presentation" key={group.title}>
+                        <div className="side-menu-group-title" role="presentation">
+                            {group.title}
+                        </div>
+                        {group.items.map((item) => (
+                            <button
+                                key={item.panel}
+                                type="button"
+                                role="tab"
+                                aria-selected={ariaSelected(item.panel)}
+                                tabIndex={panelName === item.panel ? 0 : -1}
+                                className={`side-menu-item ${panelName === item.panel ? 'active' : ''}`}
+                                id={`tab-${item.panel}`}
+                                data-panel={item.panel}
+                                title={item.title}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                ))}
+            </div>            <div
                 style={{
                     flex: 1,
                     display: 'flex',
@@ -221,7 +161,6 @@ export function SettingDialog({
                         panelId="missav-panel"
                         panelName={panelName}
                         title="MissAV 状态标签同步"
-                        icon="🎬"
                         description={
                             <>
                                 在 MissAV 站点显示 JHS 鉴定状态标签（已收藏/已观看/已屏蔽/已下载）与
@@ -246,9 +185,10 @@ export function SettingDialog({
                         fileInputId="missav-file-input"
                     />
                     <PreloadPanel panelName={panelName} />
+                    <ShortcutPanel panelName={panelName} />
+                    <DiagnosticsPanel panelName={panelName} />
+                    <OpSyncPanel panelName={panelName} />
                 </div>
-                <DiagnosticsPanel panelName={panelName} />
-                <OpSyncPanel panelName={panelName} />
                 <div
                     style={{
                         flexShrink: 0,
@@ -263,7 +203,7 @@ export function SettingDialog({
                     }}
                 >
                     <button id="saveBtn" className="jhs-btn jhs-btn--success">
-                        <span aria-hidden="true">🗃️</span> 保存设置
+                        保存设置
                     </button>
                     {/* 底栏只放「保存设置」。危险动作的入口属于它自己那个面板（见 cache-panel）。 */}
                 </div>

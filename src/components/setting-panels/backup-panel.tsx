@@ -35,15 +35,15 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
             <SettingSection>
                 <div style={{ display: 'flex', gap: '10px' }}>
                     <SettingButton id="importBtn" color="pink">
-                        📥 导入数据
+                        导入数据
                     </SettingButton>
                     <SettingButton id="exportBtn" color="mint">
-                        📤 导出数据
+                        导出数据
                     </SettingButton>
                 </div>
             </SettingSection>
 
-            <SettingSection title="WebDav 备份" icon="☁️">
+            <SettingSection title="WebDav 备份">
                 <SettingRow label="WebDav备份">
                     <div style={{ display: 'flex', gap: '8px' }}>
                         <SettingButton id="webdavBackupListBtn" color="primary">
@@ -72,7 +72,7 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
                 </SettingRow>
             </SettingSection>
 
-            <SettingSection title="Git 备份（GitHub 兼容）" icon="🔀">
+            <SettingSection title="Git 备份（GitHub 兼容）">
                 <SettingRow label="Git备份">
                     <div style={{ display: 'flex', gap: '8px' }}>
                         <SettingButton id="gitBackupListBtn" color="primary">
@@ -104,7 +104,7 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
                 </SettingRow>
             </SettingSection>
 
-            <SettingSection title="自动备份" icon="⏰">
+            <SettingSection title="自动备份">
                 <SettingRow label="启用自动备份">
                     <SettingCheckbox
                         id="enableAutoBackup"

@@ -36,7 +36,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
             className="content-panel" role="tabpanel" aria-labelledby="tab-vlt-panel" 
             style={{ display: panelName === 'vlt-panel' ? 'block' : 'none' }}
         >
-            <SettingSection title="序号合并" icon="🗂️">
+            <SettingSection title="序号合并">
                 <SettingToggle
                     id="listMergeEnabled"
                     label="启用序号清单合并"
@@ -67,7 +67,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                 </div>
             </SettingSection>
 
-            <SettingSection title="排序显示" icon="📐">
+            <SettingSection title="排序显示">
                 <SettingRow
                     label="默认排序方式:"
                     tooltip="详情页清单面板打开时的默认排序（字段+方向，仍可在面板内临时切换）"
@@ -83,7 +83,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                 </SettingRow>
             </SettingSection>
 
-            <SettingSection title="编号整理" icon="⚙️">
+            <SettingSection title="编号整理">
                 <SettingToggle
                     id="listReflowEnabled"
                     label="启用清单页编号整理"
@@ -91,7 +91,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                 />
             </SettingSection>
 
-            <SettingSection title="压实执行" icon="🚀">
+            <SettingSection title="压实执行">
                 <SettingRow
                     label="请求间隔(毫秒):"
                     tooltip="压实搬运时每个加入/移除请求之间的间隔；越大越温和、越慢，建议 300–800"
@@ -118,7 +118,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                 </SettingRow>
             </SettingSection>
 
-            <SettingSection title="自动收藏联动" icon="⭐">
+            <SettingSection title="自动收藏联动">
                 <SettingToggle
                     id="autoFavCleanupEnabled"
                     label="启用自动收藏/移除联动"
@@ -143,7 +143,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                 </div>
             </SettingSection>
 
-            <SettingSection title="对账校准" icon="🔄">
+            <SettingSection title="对账校准">
                 <SettingToggle
                     id="autoServerSync"
                     label="打开页面时自动校验同步"
@@ -157,7 +157,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                 </SettingRow>
             </SettingSection>
 
-            <SettingSection title="数据管理" icon="💾">
+            <SettingSection title="数据管理">
                 <p
                     style={{
                         margin: '0 0 16px 0',

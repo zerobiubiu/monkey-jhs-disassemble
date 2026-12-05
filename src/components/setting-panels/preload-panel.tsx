@@ -30,7 +30,7 @@ export function PreloadPanel({ panelName }: PreloadPanelProps) {
                 display: panelName === 'preload-panel' ? 'block' : 'none'
             }}
         >
-            <SettingSection title="预加载行为" icon="⚡">
+            <SettingSection title="预加载行为">
                 <SettingToggle
                     id="enablePreload"
                     label="列表页预加载"
@@ -61,7 +61,7 @@ export function PreloadPanel({ panelName }: PreloadPanelProps) {
                 </SettingRow>
             </SettingSection>
 
-            <SettingSection title="预加载站点" icon="🌍">
+            <SettingSection title="预加载站点">
                 <SettingRow label="预加载站点:">
                     <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
                         <SettingCheckbox id="preload-enable-missAvBtn" label="MissAv" />
@@ -79,7 +79,7 @@ export function PreloadPanel({ panelName }: PreloadPanelProps) {
                 </p>
             </SettingSection>
 
-            <SettingSection title="缓存状态" icon="📦">
+            <SettingSection title="缓存状态">
                 <SettingRow label="预加载缓存状态:">
                     <div
                         id="preload-cache-stats"

@@ -160,13 +160,20 @@ export function saveSingleCar(input: CarSaveInput, list: CarRecord[]): void {
     }
 }
 
-/** 获取全部番号记录。 @returns carList（空时返回 []） */
+/**
+ * 获取全部番号记录。 @returns carList（空时返回 []）
+ *
+ * 返回**数组浅拷贝**：列表结构（增删/排序）与缓存隔离，记录对象仍共享。
+ * 记录字段的写入一律经 `saveCar/updateCarInfo` 等存储操作（它们自己改缓存并落库），
+ * 读取方（筛选、历史、预加载、统计）只读字段，浅拷贝足够。
+ * 深拷贝整表在 2 万条时约 5ms/次，而启动与每次追加都有多个读取方调用。
+ */
 export async function getCarList(sm: StorageManager): Promise<CarRecord[]> {
     if (featureFlags.storageCacheDeepCopy) {
         if (!sm.cacheCarList) {
             sm.cacheCarList = (await sm.forage.getItem(sm.car_list_key)) || [];
         }
-        return utils.copyObj(sm.cacheCarList ?? []);
+        return (sm.cacheCarList ?? []).slice();
     }
     return (await sm.forage.getItem(sm.car_list_key)) || [];
 }

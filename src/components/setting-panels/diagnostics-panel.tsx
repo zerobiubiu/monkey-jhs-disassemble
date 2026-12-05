@@ -27,14 +27,14 @@ export function DiagnosticsPanel({ panelName }: DiagnosticsPanelProps) {
                 overflowY: 'auto'
             }}
         >
-            <SettingSection title="插件执行状态" icon="📊">
+            <SettingSection title="插件执行状态">
                 <div id="diagnostics-content" />
                 <div style={{ marginTop: '12px' }}>
                     <button id="copy-diagnostics-btn" className="jhs-btn jhs-btn--primary" type="button">
-                        📋 复制诊断报告
+                        复制诊断报告
                     </button>
                     <button id="refresh-diagnostics-btn" className="jhs-btn jhs-btn--ghost" type="button" style={{ marginLeft: '8px' }}>
-                        🔄 刷新诊断
+                        刷新诊断
                     </button>
                 </div>
             </SettingSection>

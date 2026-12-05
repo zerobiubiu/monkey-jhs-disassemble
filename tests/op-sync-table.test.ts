@@ -41,8 +41,8 @@ describe('op-sync-table 渲染', () => {
 
         expect(html).toContain('data-carnum="ABC-001"');
         expect(html).toContain('data-kind="watched"');
-        expect(html).toContain('已读 3★');
-        expect(html).toContain('✅ 已同步');
+        expect(html).toContain('已读 3 星');
+        expect(html).toContain('已同步');
         expect(html).toContain('op-sync-row--success');
         expect(html).toContain('data-act="retry"');
         expect(html).toContain('data-act="cancel"');
@@ -58,7 +58,7 @@ describe('op-sync-table 渲染', () => {
 
         expect(html).toContain('待推送（排队中）');
         expect(html).toContain('待推送（已中断）');
-        expect(html).toContain('❌ 失败：HTTP 503');
+        expect(html).toContain('失败：HTTP 503');
         expect(html).toContain('op-sync-row--failed');
     });
 
@@ -70,10 +70,10 @@ describe('op-sync-table 渲染', () => {
             record({ carNum: 'D', kind: 'filter' })
         ]);
 
-        expect(html).toContain('♥ 收藏（想看）');
+        expect(html).toContain('收藏（想看）');
         expect(html).toContain('已读（0 星）');
         expect(html).toContain('取消已读（删评价）');
-        expect(html).toContain('🚫 拉黑（已读 0 星）');
+        expect(html).toContain('拉黑（已读 0 星）');
     });
 
     it('摘要按状态拼接计数', () => {

@@ -28,8 +28,6 @@ export interface SyncPanelProps {
     panelName: string;
     /** 分区标题。 */
     title: string;
-    /** 标题前缀图标（emoji）。 */
-    icon: string;
     /** 描述内容（支持 JSX）。 */
     description: ReactNode;
     /** 按钮列表。 */
@@ -48,7 +46,6 @@ export function SyncPanel({
     panelId,
     panelName,
     title,
-    icon,
     description,
     buttons,
     statusId,
@@ -64,7 +61,7 @@ export function SyncPanel({
                 display: panelName === panelId ? 'block' : 'none'
             }}
         >
-            <SettingSection title={title} icon={icon}>
+            <SettingSection title={title}>
                 <p
                     style={{
                         margin: '0 0 16px 0',

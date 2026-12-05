@@ -149,14 +149,27 @@ export function rightClick(
 }
 
 /**
+ * 共享 DOMParser 实例：解析是无状态的，复用可省去每次调用创建解析器的开销。
+ *
+ * 预加载会对每张卡片解析一次整页 HTML，构造器开销虽小但次数多；
+ * 惰性创建（不在模块顶层 new），避免测试环境没有 DOMParser 时导入即失败。
+ */
+let sharedHtmlParser: DOMParser | null = null;
+
+/** 取得共享 DOMParser（首次调用时创建）。 */
+function getHtmlParser(): DOMParser {
+    sharedHtmlParser ??= new DOMParser();
+    return sharedHtmlParser;
+}
+
+/**
  * 将 HTML 字符串解析为 jQuery 包装的文档（原 htmlTo$dom）。
  * @param html HTML 字符串
  * @returns $(DOMParser 解析的 Document)
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object, $ is untyped global
 export function htmlTo$dom(html: string): any {
-    const parser = new DOMParser();
-    return $(parser.parseFromString(html, 'text/html'));
+    return $(getHtmlParser().parseFromString(html, 'text/html'));
 }
 
 /**

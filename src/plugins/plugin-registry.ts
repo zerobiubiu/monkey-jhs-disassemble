@@ -42,6 +42,7 @@ import type { RelatedPlugin } from '@plugins/related-plugin';
 import type { ReviewPlugin } from '@plugins/review-plugin';
 import type { ScreenShotPlugin } from '@plugins/screenshot-plugin';
 import type { SettingPlugin } from '@plugins/setting-plugin';
+import type { ShortcutPlugin } from '@plugins/shortcuts/shortcut-plugin';
 import type { SiteTagFilterPlugin } from '@plugins/site-tag-filter/site-tag-filter-plugin';
 import type { StatusTagFilterPlugin } from '@plugins/status-tag-filter-plugin';
 import type { Top250Plugin } from '@plugins/top250-plugin';
@@ -91,6 +92,7 @@ export interface PluginMap {
     ReviewPlugin: ReviewPlugin;
     ScreenShotPlugin: ScreenShotPlugin;
     SettingPlugin: SettingPlugin;
+    ShortcutPlugin: ShortcutPlugin;
     SiteTagFilterPlugin: SiteTagFilterPlugin;
     StatusTagFilterPlugin: StatusTagFilterPlugin;
     Top250Plugin: Top250Plugin;

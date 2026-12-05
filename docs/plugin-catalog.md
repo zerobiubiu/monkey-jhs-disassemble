@@ -9,7 +9,7 @@
 
 ## 1. 插件清单
 
-共 44 个功能插件（JavDB 39 + MissAV 5）。多模块插件的子目录拆分见各插件源码目录（`src/plugins/<name>/`）。
+共 45 个功能插件（JavDB 40 + MissAV 5）。多模块插件的子目录拆分见各插件源码目录（`src/plugins/<name>/`）。
 
 ### 1.1 主脚本拆分插件（21 个）
 
@@ -70,12 +70,13 @@
 | ImageRecognitionPlugin | imageRecognitionPlugin | 以图识图 |
 | Fc2By123AvPlugin | fc2By123AvPlugin | 123Av FC2 浏览 |
 
-### 1.4 新增功能插件（6 个）
+### 1.4 新增功能插件（7 个）
 
 本项目自创（非原始脚本拆分/集成/升级）
 
 | 插件 | 职责 |
 |------|------|
+| ShortcutPlugin | 可配置快捷键：单一全局 keydown 分发器 + 设置「快捷键」管理页（录制改键/清除/恢复默认/冲突提示）；详情页收藏/已看/屏蔽/聚焦清单搜索/预告片，列表页上下页与回顶，全局设置与日志开关；方向键翻页由本插件按默认键位接管（KeyPageTurningPlugin 只保留动作实现） |
 | VisitHistoryPlugin | 访问记录：详情页元数据链接悬浮「最近打开时间」 |
 | ListReflowPlugin | 清单页编号整理：压实计划预览（期1）+ 压实执行引擎（期2） |
 | SiteTagFilterPlugin | 站点原生卡片标签筛选：实时采集卡片 `div.tags.has-addons` 内原生 `span`（排除 `.status-tag`），不预设名单动态渲染芯片，支持左键包含/右键排除/双击单选、无标签/瀑布流增量刷新与推荐浮层交集协同 |
@@ -85,7 +86,7 @@
 
 ## 2. 共享基座 `src/kernel/` + `src/platform/`
 
-共 **89 个文件**：`kernel/`（共享内核）9 + `platform/`（平台）80。
+共 **92 个文件**：`kernel/`（共享内核）9 + `platform/`（平台）83。
 
 **为什么二分（规范 3.3.5）**：
 - `kernel/` 只放跨上下文共享的**领域原语与纯规则**（番号身份 / 分页状态 / 纯工具函数），零 IO、零框架、零 DOM，对项目内任何上层出边为空。
@@ -107,7 +108,7 @@
 | util-retry.ts | 重试工具 |
 | util-async.ts | 异步工具（withLoading / sleep 等） |
 
-### 2.2 平台 `src/platform/`（80 个，按子目录聚合）
+### 2.2 平台 `src/platform/`（83 个，按子目录聚合）
 
 | 文件 | 职责 |
 |------|------|
@@ -115,7 +116,7 @@
 | net/ | 7 个文件：gm-http（GM_xmlhttpRequest 封装：GET/POST/分块下载/重试）、webdav（客户端）、webdav-crypto（AES-GCM 凭证加解密）、backup-crypto（备份口令派生与明文/V1/V2 统一解码）、util-fetch-html（同源 fetch 规避 Cloudflare 403）、gfriends（GFriends 数据）、app-auth（移动端 API 登录共享入口；/v1/sessions 提交流程，供 Top250 与 FC2 复用，doc/80） |
 | sync/ | 3 个文件：sync-lock（withExclusiveLock，Web Locks 包装、不可用时降级直接执行）、sync-intent-journal（意图日志，崩溃后恢复消费）、index（barrel） |
 | runtime/ | 5 个文件：task-supervisor（AbortSignal 统一生命周期管理）、feature-flags（升级特性开关，localStorage 可覆盖）、page-context（集中式页面类型检测 + pageContext 单例）、libs（第三方库 CDN @require externalGlobals + 挂全局 + 库 CSS）、jquery-global（jquery 副作用模块，先于 layer 挂 window.jQuery） |
-| ui/ | 24 个文件（含子目录）：jsx-to-string（轻量 JSX→HTML 字符串渲染器，替代 react-dom/server）、style-injector（injectCss + CSS 占位符）、toast（Toastify 封装 show.ok/error/success）、loading（加载遮罩）、layer-wrapper（layer.js 包装 + ESC 栈）、tooltip、viewer（Viewer.js 配置）、util-status-tag（状态标签 HTML）、status-tag-html（标签 HTML 片段）、style-block（style 块片段）、scroll-top-icon（回顶图标）、colored-text-cell（着色文本单元格）、login-dialog（移动端 API 登录表单，app-auth 的视图）、tabulator-factory（Tabulator 工厂）、util-popup、util-download、util-clipboard；`log/` 4 个（logger 日志控制台 clog、logger-panel 面板渲染、logger-log-entry 日志条目、log-colored 着色）；`diagnostics/` 3 个（plugin-diagnostics 插件诊断表格 + 纯文本报告 + GM 菜单、diagnostics-table、diagnostics-wrapper） |
+| ui/ | 27 个文件（含子目录）：jsx-to-string（轻量 JSX→HTML 字符串渲染器，替代 react-dom/server）、style-injector（injectCss + CSS 占位符）、toast（Toastify 封装 show.ok/error/success）、loading（加载遮罩）、layer-wrapper（layer.js 包装 + ESC 栈）、tooltip、viewer（Viewer.js 配置）、util-status-tag（状态标签 HTML）、status-tag-html（标签 HTML 片段）、style-block（style 块片段）、scroll-top-icon（回顶图标）、colored-text-cell（着色文本单元格）、login-dialog（移动端 API 登录表单，app-auth 的视图）、tabulator-factory（Tabulator 工厂）、util-popup、util-download、util-clipboard、shortcut-keys（键位规范化/解析/匹配）、shortcut-hub（全局 keydown 分发中心）；`log/` 4 个（logger 日志控制台 clog、logger-panel 面板渲染、logger-log-entry 日志条目、log-colored 着色）；`diagnostics/` 3 个（plugin-diagnostics 插件诊断表格 + 纯文本报告 + GM 菜单、diagnostics-table、diagnostics-wrapper） |
 | site/ | 7 个文件：selectors（站点原生选择器注册表 + 多语言变体，唯一权威）、actress-links（演员链接新旧结构兼容）、csrf（CSRF 令牌读取）、filter-chips（四栏共享三态芯片：包含/排除/双击单选/栈容器清空）、filter-scope（主流与浮层筛选范围、挂载与隐藏交集）、list-mount（筛选栏挂载锚点：结构式→宽松式→容器首元素）、missav-paths（MissAV 视频页/收藏页路径判定、slug 提取、收藏页地址构造） |
 | util/ | 10 个文件：common-util（retry/htmlTo$dom/getUrlParam/isMobile/loopDetector）、util-dom、util-misc、util-cookie、util-url、util-simple-lists、util-translate、broadcast（三重广播总线：GM_setValue / localStorage / CustomEvent，支持 AbortSignal）、back-to-top、esc-layer |
 

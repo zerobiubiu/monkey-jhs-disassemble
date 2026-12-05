@@ -6,8 +6,9 @@
  * 按钮（data-key），由调用方循环拼接为 cacheItemsHtml 后注入 SettingDialog
  * 的 cache-panel。
  *
- * class：cache-item + jhs-btn jhs-btn--{色} {clean,view,export}-btn、data-key、
- * 内联 style 原样不动；text / cacheKey / title / size / count 通过 props 注入。
+ * class：cache-item + jhs-btn jhs-btn--{色} {clean,view,export}-btn、data-key；
+ * 卡片边框/圆角/内边距由 .cache-item 统一提供；text / cacheKey / title / size / count
+ * 通过 props 注入。
  *
  * 注：原 prop 名 `key` 与 React 保留 prop `key` 冲突（JSX transform 会将
  * `key={...}` 提取到 element.key 而非 props），故重命名为 `cacheKey`。
@@ -20,7 +21,7 @@
 
 /** CacheItemHtml 的属性。 */
 export interface CacheItemHtmlProps {
-    /** 缓存项标题（如 "🎥 预览视频缓存"）。 */
+    /** 缓存项标题（如 "预览视频缓存"）。 */
     text: string;
     /** localStorage 键（data-key + data-cache-key）；原 `key` prop 因与 React 保留 prop 冲突而改名。 */
     cacheKey: string;
@@ -38,16 +39,8 @@ export interface CacheItemHtmlProps {
  */
 export function CacheItemHtml({ text, cacheKey, title, size, count }: CacheItemHtmlProps) {
     return (
-        <div
-            className="cache-item"
-            data-cache-key={cacheKey}
-            style={{
-                border: '1px solid #eee',
-                borderRadius: '8px',
-                padding: '12px'
-            }}
-        >
-            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>{text}</div>
+        <div className="cache-item" data-cache-key={cacheKey}>
+            <div className="cache-item-title">{text}</div>
             <div style={{ fontSize: '12px', color: 'var(--jhs-color-text-secondary)', marginBottom: '8px' }}>
                 <span className="cache-size">{size}</span>
                 {' · '}
