@@ -7,9 +7,9 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { renderOpSyncHtml, renderOpSyncSummaryHtml } from '../src/components/setting/op-sync-table';
+import { renderOpSyncHtml, renderOpSyncSummaryHtml } from '@components/setting/op-sync-table';
 
-import type { OpSyncRecord } from '../src/plugins/setting/jhs-sync/op-sync-records';
+import type { OpSyncRecord } from '@platform/sync/op-sync-records';
 
 /** 构造一条记录。 */
 function record(patch: Partial<OpSyncRecord> = {}): OpSyncRecord {

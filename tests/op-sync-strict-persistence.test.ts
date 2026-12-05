@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     OP_SYNC_GM_KEY, getOpSyncRecord, listOpSyncRecords, setOpSyncState,
     setOpSyncStorageForTest, upsertOpSync, withStrictOpSyncPersistence, withStrictOpSyncPersistenceSync, type OpSyncRecord
-} from '../src/plugins/setting/jhs-sync/op-sync-records';
+} from '@platform/sync/op-sync-records';
 
 let raw: unknown;
 let read: ReturnType<typeof vi.fn>;

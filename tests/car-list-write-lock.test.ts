@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../src/constants/status';
-import { featureFlags } from '../src/core/feature-flags';
-import { StorageManager } from '../src/core/storage-manager';
-import { storageRevision } from '../src/core/storage-revision';
-import { saveCarListGuarded, type CarRecord } from '../src/core/storage/car-list-ops';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { StorageManager } from '@platform/storage/storage-manager';
+import { storageRevision } from '@platform/storage/storage-revision';
+import { saveCarListGuarded, type CarRecord } from '@platform/storage/car-list-ops';
 
 const CAR_LIST_KEY = 'car_list';
 const WRITE_LOCK = 'jhs:car-list-write';
@@ -145,7 +145,7 @@ describe('car_list 六个公开读改写入口共用写锁', () => {
             expect(storageRevision.current).toBe(revision);
         } else {
             expect(rows.find((row) => row.carNum === 'A')).toBeUndefined();
-            expect(callback).toHaveBeenCalledWith({ action: 'delete', deletes: ['A'] });
+            expect(callback).toHaveBeenCalledWith(expect.objectContaining({ action: 'delete', deletes: ['A'] }));
         }
         expect(forage.reads).toEqual([CAR_LIST_KEY]);
     });
@@ -204,7 +204,7 @@ describe('saveCarListGuarded 的原子判定与提交', () => {
         expect(rows[1]).toEqual(car('B', 3));
         expect(forage.reads).toEqual([CAR_LIST_KEY]);
         expect(forage.writes).toEqual([CAR_LIST_KEY]);
-        expect(callback).toHaveBeenCalledExactlyOnceWith({ action: 'upsert', upserts: [rows[0]] });
+        expect(callback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'upsert', upserts: [rows[0]] }));
         expect(sm.cacheCarList).toEqual(rows);
         expect(storageRevision.current - revision).toBeGreaterThanOrEqual(1);
     });

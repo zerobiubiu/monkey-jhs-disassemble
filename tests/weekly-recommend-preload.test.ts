@@ -3,14 +3,15 @@
 import $ from 'jquery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '../src/constants/weekly-recommend';
-import { OtherSitePlugin } from '../src/plugins/other-site-plugin';
-import { cancelPreloadTask, enqueuePreloadTask, preloadListPage, syncAllBadges } from '../src/plugins/other-site/osp-preload';
-import { observePreloadLists } from '../src/plugins/other-site/osp-preload-observer';
+import { WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
+import { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { cancelPreloadTask, enqueuePreloadTask, preloadListPage, syncAllBadges } from '@plugins/other-site/osp-preload';
+import { observePreloadLists } from '@plugins/other-site/osp-preload-observer';
+import { createStorage } from './helpers/storage-stub';
 
 const state = vi.hoisted(() => ({ cache: {} as Record<string, unknown> }));
-vi.mock('../src/core/page-context', () => ({ pageContext: { isHomePage: true } }));
-vi.mock('../src/core/storage/persistent-data-store', () => ({
+vi.mock('@platform/runtime/page-context', () => ({ pageContext: { isHomePage: true } }));
+vi.mock('@platform/storage/persistent-data-store', () => ({
     readPersistentMap: () => state.cache,
     replacePersistentMap: (_namespace: string, _key: string, next: Record<string, unknown>) => {
         state.cache = next;
@@ -71,7 +72,7 @@ beforeEach(() => {
     vi.stubGlobal('utils', { htmlTo$dom: (html: string) => $(html) });
     vi.stubGlobal('clog', { error: vi.fn(), warn: vi.fn(), debug: vi.fn() });
     window.isDetailPage = false;
-    localStorage.clear();
+    vi.stubGlobal('localStorage', createStorage());
 });
 
 afterEach(() => {

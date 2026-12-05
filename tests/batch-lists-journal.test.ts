@@ -1,7 +1,7 @@
 /** 旧版仅在迁移专用用例中出现；新格式负责逐关联完成态和逐视频评价责任。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BatchListJob } from '../src/types/batch-lists';
-import { isBatchListJobPending, persistBatchListProgress, readBatchListJobs, writeBatchListJobs } from '../src/plugins/list-page/batch-lists/journal';
+import type { BatchListJob } from '@types-app/batch-lists';
+import { isBatchListJobPending, persistBatchListProgress, readBatchListJobs, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 
 const origin = 'https://javdb.com';
 const key = 'jhs:batch-list-journal:' + origin;

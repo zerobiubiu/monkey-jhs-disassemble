@@ -1,22 +1,23 @@
 // @vitest-environment jsdom
 /** 附加存储恢复不能吞掉写入错误或只校验内存镜像。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyBackupExtras, stripBackupExtras } from '../../src/core/backup-extra-storage';
-import { PersistentDataStore } from '../../src/core/storage/persistent-data-store';
-import type { PersistentDataBackend, PersistentDataRecord } from '../../src/core/storage/persistent-data-backend';
+import { applyBackupExtras, stripBackupExtras } from '@platform/storage/backup-extra-storage';
+import { PersistentDataStore } from '@platform/storage/persistent-data-store';
+import type { PersistentDataBackend, PersistentDataRecord } from '@platform/storage/persistent-data-backend';
+import { createStorage } from '../helpers/storage-stub';
 
 const persistent = vi.hoisted(() => ({
     isInitialized: true, isActive: true,
     replaceNamespace: vi.fn(async () => undefined),
     verifyNamespaces: vi.fn(async () => undefined)
 }));
-vi.mock('../../src/core/storage/persistent-data-store', async (importOriginal) => ({
+vi.mock('@platform/storage/persistent-data-store', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(), persistentDataStore: persistent
 }));
 let gm: Map<string, unknown>;
 beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.clear();
+    vi.stubGlobal('localStorage', createStorage());
     gm = new Map();
     persistent.isInitialized = true;
     persistent.isActive = true;
@@ -37,11 +38,11 @@ describe('附加数据校验', () => {
         expect(localStorage.getItem('jhs_sortMethod')).toBe('');
     });
     it('localStorage 写入异常不能被吞掉', async () => {
-        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('配额不足'); });
+        vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('配额不足'); });
         await expect(applyBackupExtras({ ls: { jhs_sortMethod: 'score' } })).rejects.toThrow('配额不足');
     });
     it('localStorage 静默丢写不能显示成功', async () => {
-        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+        vi.spyOn(localStorage, 'setItem').mockImplementation(() => {});
         await expect(applyBackupExtras({ ls: { jhs_sortMethod: 'score' } })).rejects.toThrow(/恢复校验失败/);
     });
     it('GM 写入异常不能被吞掉', async () => {

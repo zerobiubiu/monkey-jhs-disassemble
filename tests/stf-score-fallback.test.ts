@@ -7,12 +7,12 @@
  * 回退源通过 `setScoreFallbackResolver` 注入，因此本模块保持零插件依赖、可直接单测。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HAS_WATCH_ACTION, FAVORITE_ACTION } from '../src/constants/status';
+import { HAS_WATCH_ACTION, FAVORITE_ACTION } from '@constants/status';
 import {
     getScore,
     setCarRecords,
     setScoreFallbackResolver
-} from '../src/plugins/status-tag-filter/stf-score';
+} from '@plugins/status-tag-filter/stf-score';
 
 /** 造一条 car_list 记录（score 缺省表示「记录里没有 score 字段」）。 */
 function record(carNum: string, status: string, score?: number): Record<string, unknown> {

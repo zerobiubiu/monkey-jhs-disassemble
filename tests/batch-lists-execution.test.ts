@@ -1,15 +1,15 @@
 /** 执行权、运行发布和停止/继续的跨页行为；不依赖恢复调度器的实现细节。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { drainBatchRatings } from '../src/plugins/list-page/lp-batch-sync';
-import { applyBatchListItem } from '../src/plugins/list-page/batch-lists/site';
-import { readBatchListJobs } from '../src/plugins/list-page/batch-lists/journal';
-import { isBatchListExecutionRunning, recoverBatchListJobs, runAutomaticBatchListRecovery, startBatchListJob } from '../src/plugins/list-page/batch-lists/service';
+import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
+import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
+import { readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { isBatchListExecutionRunning, recoverBatchListJobs, runAutomaticBatchListRecovery, startBatchListJob } from '@plugins/list-page/batch-lists/service';
 import { executionKey, executionLock, finishTimers, installBatchListEnvironment, item, journalKey, list, pendingJob, secondList,
     type BatchListTestEnvironment } from './batch-lists-test-env';
 
-vi.mock('../src/plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
-vi.mock('../src/plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
-vi.mock('../src/plugins/list-page/batch-lists/ratings', () => ({ captureBatchRating: vi.fn(), prepareBatchRatings: vi.fn(), finishBatchRatings: vi.fn() }));
+vi.mock('@plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
+vi.mock('@plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
+vi.mock('@plugins/list-page/batch-lists/ratings', () => ({ captureBatchRating: vi.fn(), prepareBatchRatings: vi.fn(), finishBatchRatings: vi.fn() }));
 let env: BatchListTestEnvironment;
 beforeEach(() => { env = installBatchListEnvironment(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });

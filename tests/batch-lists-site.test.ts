@@ -2,25 +2,30 @@
 /** 清单适配安全契约：完整目录、权威状态确认、元数据保留与有界网络等待。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchSimpleListsPage } from '../src/core/util/util-simple-lists';
-import { applyBatchListItem, fetchBatchListChoices } from '../src/plugins/list-page/batch-lists/site';
-import { withState } from '../src/plugins/video-lists-tag/db/vlt-db-core';
-import { handleCheckboxChange } from '../src/plugins/video-lists-tag/vlt-checkbox';
-import { enqueueAssociationTask } from '../src/plugins/video-lists-tag/vlt-lock-queue';
-import { publishListIntent } from '../src/plugins/video-lists-tag/server/vlt-intent';
+import { fetchSimpleListsPage } from '@platform/util/util-simple-lists';
+import { applyBatchListItem, fetchBatchListChoices } from '@plugins/list-page/batch-lists/site';
+import { withState } from '@plugins/video-lists-tag/db/vlt-db-core';
+import { handleCheckboxChange } from '@plugins/video-lists-tag/sync/vlt-checkbox';
+import { enqueueAssociationTask } from '@plugins/video-lists-tag/vlt-lock-queue';
+import { publishListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
 import {
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
-} from '../src/plugins/video-lists-tag/server/vlt-server-api';
+} from '@plugins/video-lists-tag/server/vlt-server-api';
 
-vi.mock('../src/core/util/util-simple-lists', () => ({ fetchSimpleListsPage: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/db/vlt-db-core', () => ({ withState: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-checkbox', () => ({ handleCheckboxChange: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-lock-queue', () => ({
+vi.mock('@platform/util/util-simple-lists', () => ({ fetchSimpleListsPage: vi.fn() }));
+// P4 契约化后，跨域 import 经 video-lists-tag.contract 加载，会连带引入 vlt-db 等内部模块。
+// 因此这里必须保留原模块其余导出（否则 mock 缺 sync 等符号导致整个套件失败）。
+vi.mock('@plugins/video-lists-tag/db/vlt-db-core', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    withState: vi.fn()
+}));
+vi.mock('@plugins/video-lists-tag/sync/vlt-checkbox', () => ({ handleCheckboxChange: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/vlt-lock-queue', () => ({
     listAssociationKey: (videoId: string, listId: string) => `video:${videoId}::${listId}`,
     enqueueAssociationTask: vi.fn(async (_key: string, task: () => Promise<void>) => task())
 }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-server-api', () => ({
+vi.mock('@plugins/video-lists-tag/server/vlt-server-api', () => ({
     fetchAuthoritativeCheckboxState: vi.fn(),
     postJavdbListMutation: vi.fn()
 }));
@@ -222,7 +227,7 @@ describe('applyBatchListItem', () => {
 
 describe('postJavdbListMutation 请求边界', () => {
     it('权威查询可读取第 51 页目标，完整目录中缺失的目标不伪报存在', async () => {
-        const actual = await vi.importActual<typeof import('../src/plugins/video-lists-tag/server/vlt-server-api')>('../src/plugins/video-lists-tag/server/vlt-server-api');
+        const actual = await vi.importActual<typeof import('@plugins/video-lists-tag/server/vlt-server-api')>('../src/plugins/video-lists-tag/server/vlt-server-api');
         vi.mocked(fetchSimpleListsPage).mockImplementation(async (url) => {
             const page = Number(new URL(url).searchParams.get('page') || 1);
             return {
@@ -236,7 +241,7 @@ describe('postJavdbListMutation 请求边界', () => {
 
     it('真实网络等待最多 15 秒；超时只标记不确定，不伪报失败或成功', async () => {
         vi.useFakeTimers();
-        const actual = await vi.importActual<typeof import('../src/plugins/video-lists-tag/server/vlt-server-api')>('../src/plugins/video-lists-tag/server/vlt-server-api');
+        const actual = await vi.importActual<typeof import('@plugins/video-lists-tag/server/vlt-server-api')>('../src/plugins/video-lists-tag/server/vlt-server-api');
         document.head.innerHTML = '<meta name="csrf-token" content="test-token">';
         const fetchMock = vi.fn((_url: string, options: RequestInit) => new Promise((_resolve, reject) => {
             options.signal?.addEventListener('abort', () => reject(new Error('请求超时')));

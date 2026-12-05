@@ -14,7 +14,7 @@ import {
     isDeltaPayload,
     readDeltaJournal,
     sortDeltaJournal
-} from '../src/plugins/car-status-sync/car-status-journal';
+} from '@plugins/car-status-sync/car-status-journal';
 
 // ---------------------------------------------------------------------------
 // 辅助工厂：构造合法/非法载荷

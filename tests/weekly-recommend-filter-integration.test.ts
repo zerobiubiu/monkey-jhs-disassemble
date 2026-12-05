@@ -4,16 +4,16 @@ import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PRELOAD_FILTER_READY_EVENT, STATUS_FILTER_DATA_EVENT } from '../src/constants/weekly-recommend';
-import { HAS_WATCH_ACTION } from '../src/constants/status';
-import type { FilterScope } from '../src/types/filter-scope';
-import type { OtherSitePlugin } from '../src/plugins/other-site-plugin';
-import { WeeklyRecommendFilters } from '../src/plugins/list-page/weekly-recommend-filters';
-import { WeeklyRecommendController } from '../src/plugins/list-page/weekly-recommend';
-import { pageContext } from '../src/core/page-context';
-import { setCarRecords } from '../src/plugins/status-tag-filter/stf-score';
+import { PRELOAD_FILTER_READY_EVENT, STATUS_FILTER_DATA_EVENT } from '@constants/weekly-recommend';
+import { HAS_WATCH_ACTION } from '@constants/status';
+import type { FilterScope } from '@types-app/filter-scope';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { WeeklyRecommendFilters } from '@plugins/list-page/weekly-recommend-filters';
+import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
+import { pageContext } from '@platform/runtime/page-context';
+import { setCarRecords } from '@plugins/status-tag-filter/stf-score';
 
-vi.mock('../src/core/page-context', () => ({ pageContext: { isHomePage: true } }));
+vi.mock('@platform/runtime/page-context', () => ({ pageContext: { isHomePage: true } }));
 
 const instances: Array<{ destroy(): void }> = [];
 

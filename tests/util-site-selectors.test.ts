@@ -7,7 +7,7 @@
  * detached HTML（list-page 的 GMHttp 详情页补录）都走同一兼容逻辑。
  */
 import { describe, expect, it } from 'vitest';
-import { getActressNames, queryActressLinks } from '../src/core/util/site/actress-links';
+import { getActressNames, queryActressLinks } from '@platform/site/actress-links';
 
 function parse(html: string): Document {
     return new DOMParser().parseFromString(html, 'text/html');

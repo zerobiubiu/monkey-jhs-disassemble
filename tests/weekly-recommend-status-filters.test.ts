@@ -2,15 +2,15 @@
 /** 同一状态/星级筛选器在主流和推荐范围独立运行，交集由真实标记协调。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HAS_WATCH_ACTION } from '../src/constants/status';
-import { pageContext } from '../src/core/page-context';
-import type { CarRecord } from '../src/core/storage-manager';
-import type { FilterScope } from '../src/types/filter-scope';
-import { StatusTagFilterPlugin } from '../src/plugins/status-tag-filter-plugin';
-import { applyFilter } from '../src/plugins/status-tag-filter/stf-apply';
-import { collectStatusTagCounts, countNoStatusItems } from '../src/plugins/status-tag-filter/stf-collect';
-import { collectMissingStatusTags, countWatchedByScore, setCarRecords, setScoreFallbackResolver } from '../src/plugins/status-tag-filter/stf-score';
-import { doBuild, type StatusFilterBar } from '../src/plugins/status-tag-filter/stf-ui';
+import { HAS_WATCH_ACTION } from '@constants/status';
+import { pageContext } from '@platform/runtime/page-context';
+import type { CarRecord } from '@platform/storage/storage-manager';
+import type { FilterScope } from '@types-app/filter-scope';
+import { StatusTagFilterPlugin } from '@plugins/status-tag-filter-plugin';
+import { applyFilter } from '@plugins/status-tag-filter/stf-apply';
+import { collectStatusTagCounts, countNoStatusItems } from '@plugins/status-tag-filter/stf-collect';
+import { collectMissingStatusTags, countWatchedByScore, setCarRecords, setScoreFallbackResolver } from '@plugins/status-tag-filter/stf-score';
+import { doBuild, type StatusFilterBar } from '@plugins/status-tag-filter/stf-ui';
 
 let scope: FilterScope;
 let activePlugin: StatusTagFilterPlugin | undefined;

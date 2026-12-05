@@ -8,8 +8,8 @@ import type {
     PersistentDataBackend,
     PersistentDataMeta,
     PersistentDataRecord
-} from '../src/core/storage/persistent-data-backend';
-import { PersistentDataStore } from '../src/core/storage/persistent-data-store';
+} from '@platform/storage/persistent-data-backend';
+import { PersistentDataStore } from '@platform/storage/persistent-data-store';
 
 const NAMESPACE = 'visitHistory';
 

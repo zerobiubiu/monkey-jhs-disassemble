@@ -15,12 +15,12 @@ import {
     buildMissavSavedUrl,
     extractMissavSlug,
     isMissavSavedPage
-} from '../src/core/util/site/missav-paths';
+} from '@platform/site/missav-paths';
 import {
     buildVltSnapshot,
     normalizeJavdbListUrl,
     validateVltSnapshot
-} from '../src/plugins/car-status-sync/vlt-sync-protocol';
+} from '@plugins/car-status-sync/vlt-sync-protocol';
 import {
     extractSavedItemsFromDoc,
     findDetailSaveButton,
@@ -28,11 +28,11 @@ import {
     isValidSavedPageDoc,
     observeDetailSaveButton,
     readDetailSaveButtonState
-} from '../src/plugins/car-status-sync/missav-saved-sync';
-import * as savedDb from '../src/plugins/car-status-sync/missav-saved-db';
-import { TaskSupervisor } from '../src/core/task-supervisor';
-import { renderCardMeta } from '../src/plugins/car-status-sync/missav-card-meta';
-import { MissavVideoPreviewPlugin } from '../src/plugins/missav-video-preview/missav-video-preview-plugin';
+} from '@plugins/car-status-sync/missav-saved-sync';
+import * as savedDb from '@plugins/car-status-sync/missav-saved-db';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { renderCardMeta } from '@plugins/car-status-sync/missav-card-meta';
+import { MissavVideoPreviewPlugin } from '@plugins/missav-video-preview/missav-video-preview-plugin';
 
 const parseHtml = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 

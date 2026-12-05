@@ -9,16 +9,16 @@
 import $ from 'jquery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../src/constants/status';
-import type { CarRecord } from '../src/core/storage-manager';
-import { TaskSupervisor } from '../src/core/task-supervisor';
-import { getChipState } from '../src/core/util/site/filter-chips';
-import type { OtherSitePlugin } from '../src/plugins/other-site-plugin';
-import { buildFilterBar as buildPreloadBar } from '../src/plugins/other-site/osp-filter-bar';
-import { applyFilter as applyStatusFilter } from '../src/plugins/status-tag-filter/stf-apply';
-import { syncStatusTagsWithCarList } from '../src/plugins/status-tag-filter/stf-render';
-import { setCarRecords } from '../src/plugins/status-tag-filter/stf-score';
-import { doBuild as buildStatusBar, type StatusFilterBar } from '../src/plugins/status-tag-filter/stf-ui';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
+import type { CarRecord } from '@platform/storage/storage-manager';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { getChipState } from '@platform/site/filter-chips';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { buildFilterBar as buildPreloadBar } from '@plugins/other-site/osp-filter-bar';
+import { applyFilter as applyStatusFilter } from '@plugins/status-tag-filter/stf-apply';
+import { syncStatusTagsWithCarList } from '@plugins/status-tag-filter/stf-render';
+import { setCarRecords } from '@plugins/status-tag-filter/stf-score';
+import { doBuild as buildStatusBar, type StatusFilterBar } from '@plugins/status-tag-filter/stf-ui';
 
 const supervisors: TaskSupervisor[] = [];
 

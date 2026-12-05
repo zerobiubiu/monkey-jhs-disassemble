@@ -2,10 +2,10 @@
 /** 新建清单运输复用与批量无 DOM 副作用；仅用请求替身，不访问真实网站。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fetchPageHtml } from '../src/plugins/setting/jhs-sync/sync-common';
-import { createListForVideo, requestCreateList } from '../src/plugins/video-lists-tag/server/vlt-create-request';
+import { fetchPageHtml } from '@platform/net/javdb-sync-api';
+import { createListForVideo, requestCreateList } from '@plugins/video-lists-tag/server/vlt-create-request';
 
-vi.mock('../src/plugins/setting/jhs-sync/sync-common', () => ({ fetchPageHtml: vi.fn() }));
+vi.mock('@platform/net/javdb-sync-api', () => ({ fetchPageHtml: vi.fn() }));
 const form = '<body><div id="modal-save-list"><form id="new_list"><input name="video_id" value="v1"><input name="authenticity_token" value="test-token"><input name="list[name]" data-list-target="listNewNameInput" value=""><input type="submit" name="commit" value="create"></form></div></body>';
 let gm: ReturnType<typeof vi.fn>;
 

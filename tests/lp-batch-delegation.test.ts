@@ -7,8 +7,8 @@
  * 本测试锁定：两处容器（浮出操作条 + 左侧常驻竖排栏）内的按钮都必须被识别。
  */
 import { describe, expect, it } from 'vitest';
-import { ensureBatchSideBar, isBatchUiControl } from '../src/plugins/list-page/lp-batch';
-import { ensureBatchSideSlot } from '../src/plugins/list-page/lp-batch';
+import { ensureBatchSideBar, isBatchUiControl } from '@plugins/list-page/lp-batch';
+import { ensureBatchSideSlot } from '@plugins/list-page/lp-batch';
 
 /** 造一段指定容器类名下的按钮结构。 */
 function htmlWith(containerClass: string): HTMLElement {

@@ -6,8 +6,8 @@
  * `persistRating` 的 IO 部分依赖 storageManager（运行时全局），此处只覆盖纯判定。
  */
 import { describe, expect, it } from 'vitest';
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../src/constants/status';
-import { decideRatingPersist } from '../src/plugins/rating-display/rating-persist';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
+import { decideRatingPersist } from '@plugins/rating-display/rating-persist';
 
 describe('decideRatingPersist', () => {
     it('已读且无 score → write（补空缺）', () => {

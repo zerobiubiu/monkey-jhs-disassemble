@@ -9,12 +9,12 @@
  */
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { jsxToString } from '../src/core/jsx-to-string';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 import {
     ReviewConflictDialog,
     type ReviewConflictChoice
-} from '../src/components/dpb/review-conflict-dialog';
-import { BLOCK_COLOR, FAVORITE_COLOR, WATCHED_COLOR } from '../src/constants/status';
+} from '@components/dpb/review-conflict-dialog';
+import { BLOCK_COLOR, FAVORITE_COLOR, WATCHED_COLOR } from '@constants/status';
 
 /** 渲染弹窗并解析为 DOM。 */
 function renderDialog(local: ReviewConflictChoice, server: ReviewConflictChoice): HTMLElement {

@@ -2,17 +2,17 @@
 /** 推荐区解析清单标签，但不参与主列表清单与预加载筛选统计。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TaskSupervisor } from '../src/core/task-supervisor';
-import { initFilterBar } from '../src/plugins/other-site/osp-filter-bar';
-import type { OtherSitePlugin } from '../src/plugins/other-site-plugin';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { initFilterBar } from '@plugins/other-site/osp-filter-bar';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import {
     applyFilter,
     collectAllUniqueTags,
     collectTagCounts,
     countNoTagItems,
     TAG_HIDDEN_ATTR
-} from '../src/plugins/video-lists-tag/vlt-filter-apply';
-import { VltTags } from '../src/plugins/video-lists-tag/vlt-tags';
+} from '@plugins/video-lists-tag/ui/vlt-filter-apply';
+import { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 
 function card(id: string, tag: string, status: string): string {
     return `<div id="${id}" class="item"><a href="/v/${id}">

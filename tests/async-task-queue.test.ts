@@ -5,7 +5,7 @@
  * 模块内 `clog.error` 是全局对象（main.tsx 注入），测试里以 stub 提供。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AsyncTaskQueue } from '../src/core/async-task-queue';
+import { AsyncTaskQueue } from '@kernel/async-task-queue';
 
 /** 建一个可手动兑现的 Promise（用于精确控制并发时序）。 */
 function deferred(): { promise: Promise<void>; resolve: () => void } {

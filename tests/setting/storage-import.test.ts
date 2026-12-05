@@ -2,9 +2,9 @@
 /** 主数据恢复回归：替身保留 localforage 提前退出语义，不能再用忽略返回值的遍历。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { StorageManager } from '../../src/core/storage-manager';
-import { backupValuesEqual, restoreBackupEntries } from '../../src/core/storage/backup-restore';
-import type { BackupRestoreStore } from '../../src/types/backup-restore';
+import { StorageManager } from '@platform/storage/storage-manager';
+import { backupValuesEqual, restoreBackupEntries } from '@platform/storage/backup-restore';
+import type { BackupRestoreStore } from '@types-app/backup-restore';
 
 class Store implements BackupRestoreStore {
     data = new Map<string, unknown>();

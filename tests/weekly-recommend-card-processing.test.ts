@@ -3,14 +3,14 @@
 import $ from 'jquery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ACTOR } from '../src/constants/site';
-import { FAVORITE_ACTION, FAVORITED_TEXT, FILTER_ACTION, HAS_WATCH_ACTION, NO, WATCHED_TEXT, YES } from '../src/constants/status';
-import type { ListPagePlugin } from '../src/plugins/list-page-plugin';
-import { bindClick, findCarNumAndHref, showCarNumBox } from '../src/plugins/list-page/lp-dom';
-import { filterMovieList } from '../src/plugins/list-page/lp-filter';
+import { ACTOR } from '@constants/site';
+import { FAVORITE_ACTION, FAVORITED_TEXT, FILTER_ACTION, HAS_WATCH_ACTION, NO, WATCHED_TEXT, YES } from '@constants/status';
+import type { ListPagePlugin } from '@plugins/list-page-plugin';
+import { bindClick, findCarNumAndHref, showCarNumBox } from '@plugins/list-page/lp-dom';
+import { filterMovieList } from '@plugins/list-page/lp-filter';
 
-vi.mock('../src/constants/site', () => ({ isJavdbSite: true, isSearchOrUserPage: false, ACTOR: 'actor' }));
-vi.mock('../src/core/feature-flags', () => ({ featureFlags: { caseInsensitiveCarNum: true, movieShowTypeVisibility: true } }));
+vi.mock('@constants/site', () => ({ isJavdbSite: true, isSearchOrUserPage: false, ACTOR: 'actor' }));
+vi.mock('@platform/runtime/feature-flags', () => ({ featureFlags: { caseInsensitiveCarNum: true, movieShowTypeVisibility: true } }));
 
 const COUNT_KEYS = [
     'currentPageFilterCount', 'currentPageFavoriteCount', 'currentPageHasWatchCount',

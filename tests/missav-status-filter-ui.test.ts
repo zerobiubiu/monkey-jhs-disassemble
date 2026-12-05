@@ -15,8 +15,8 @@ import {
     FILTER_EXCLUDED_CLASS,
     FILTER_STATE_ATTR,
     RIGHT_DOUBLE_CLICK_MS
-} from '../src/core/util/site/filter-chips';
-import { MissavStatusFilterPlugin } from '../src/plugins/missav-status-filter/missav-status-filter-plugin';
+} from '@platform/site/filter-chips';
+import { MissavStatusFilterPlugin } from '@plugins/missav-status-filter/missav-status-filter-plugin';
 
 /** 构造列表页 body：挂载点 + grid（2 favorite + 1 hasWatch + 1 filter + 1 无标签，各带包装 DIV）。 */
 function buildPage(): void {

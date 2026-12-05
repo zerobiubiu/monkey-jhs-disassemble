@@ -7,9 +7,9 @@
 import $ from 'jquery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FAVORITE_ACTION } from '../src/constants/status';
-import { filterMovieList } from '../src/plugins/list-page/lp-filter';
-import type { ListPagePlugin } from '../src/plugins/list-page-plugin';
+import { FAVORITE_ACTION } from '@constants/status';
+import { filterMovieList } from '@plugins/list-page/lp-filter';
+import type { ListPagePlugin } from '@plugins/list-page-plugin';
 
 function card(id: string, attrs = ''): string {
     return `<div class="item" id="${id}" ${attrs}><a class="box" href="/v/${id}">

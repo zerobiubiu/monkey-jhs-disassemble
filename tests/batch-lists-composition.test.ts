@@ -2,20 +2,21 @@
 /** 真实组合执行器、评价准备和账本接线；网站适配与网络排空使用隔离替身。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HAS_WATCH_ACTION } from '../src/constants/status';
-import { StorageManager } from '../src/core/storage-manager';
-import type { CarRecord } from '../src/core/storage/car-list-ops';
-import { readBatchListJobs } from '../src/plugins/list-page/batch-lists/journal';
-import { recoverBatchListJobs, startBatchListJob } from '../src/plugins/list-page/batch-lists/service';
-import { applyBatchListItem } from '../src/plugins/list-page/batch-lists/site';
-import { drainBatchRatings } from '../src/plugins/list-page/lp-batch-sync';
+import { HAS_WATCH_ACTION } from '@constants/status';
+import { StorageManager } from '@platform/storage/storage-manager';
+import { storageRevision } from '@platform/storage/storage-revision';
+import type { CarRecord } from '@platform/storage/car-list-ops';
+import { readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { recoverBatchListJobs, startBatchListJob } from '@plugins/list-page/batch-lists/service';
+import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
+import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
 import {
     getOpSyncRecord, listOpSyncRecords, setOpSyncState, setOpSyncStorageForTest, upsertOpSync,
     type OpSyncRecord
-} from '../src/plugins/setting/jhs-sync/op-sync-records';
+} from '@platform/sync/op-sync-records';
 
-vi.mock('../src/plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
-vi.mock('../src/plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
+vi.mock('@plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
+vi.mock('@plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
 
 const origin = 'https://javdb.com';
 const item = { carNum: 'TEST-001', videoId: 'v1', url: `${origin}/v/v1` };
@@ -90,10 +91,18 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+/**
+ * 模拟「本地已提交、账本登记前中断」。
+ *
+ * 注意：P7 起 car_list 领域事件监听器异常被**隔离**（规范 5.7：领域事件是
+ * best-effort，不得影响已提交的写入），因此不能再借变更回调抛错来中断流程。
+ * 这里改在  注入一次性异常 —— 它紧跟
+ *  之后执行，语义仍是「已落盘、后续记账未完成」。
+ */
 function interruptAfterLocalCommit(): void {
-    sm.setCarListChangeCallback(vi.fn().mockImplementationOnce(() => {
+    vi.spyOn(storageRevision, 'increment').mockImplementationOnce(() => {
         throw new Error('本地已提交，账本登记前中断');
-    }));
+    });
 }
 
 describe('评价与清单的真实组合恢复', () => {

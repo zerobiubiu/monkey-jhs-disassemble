@@ -2,11 +2,11 @@
 /** 推荐与主流复用清单筛选组件，各自保有计数、三态选中（包含/排除）及显隐范围；已移除筛选模式下拉与自动刷新开关。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { FilterScope } from '../src/types/filter-scope';
-import { FILTER_EXCLUDED_CLASS } from '../src/core/util/site/filter-chips';
-import { VltDb } from '../src/plugins/video-lists-tag/vlt-db';
-import { TAG_HIDDEN_ATTR } from '../src/plugins/video-lists-tag/vlt-filter-apply';
-import { VltTags } from '../src/plugins/video-lists-tag/vlt-tags';
+import type { FilterScope } from '@types-app/filter-scope';
+import { FILTER_EXCLUDED_CLASS } from '@platform/site/filter-chips';
+import { VltDb } from '@plugins/video-lists-tag/vlt-db';
+import { TAG_HIDDEN_ATTR } from '@plugins/video-lists-tag/ui/vlt-filter-apply';
+import { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 
 function card(id: string, tags: string[]): string {
     return `<div id="${id}" class="item">${tags.map((tag) =>

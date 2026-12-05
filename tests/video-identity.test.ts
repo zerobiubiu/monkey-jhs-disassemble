@@ -1,13 +1,13 @@
 /**
  * 番号身份领域模块单测（doc/46 领域重构试点）。
  *
- * 覆盖 `src/core/domain/car-num.ts` 的三种归一化策略、匹配键/等价判定与
+ * 覆盖 `src/kernel/car-num.ts` 的三种归一化策略、匹配键/等价判定与
  * 西方番号格式化规则。用例口径来自各调用点在重构前的实测行为：
  * 迁移必须逐字保语义（同一入参 → 同一出参），因此这里同时是回归基线。
  */
 import { describe, expect, it } from 'vitest';
 
-import { carNumEquals, carNumKey, formatWesternCarNum, normalizeCarNum } from '../src/core/domain/car-num';
+import { carNumEquals, carNumKey, formatWesternCarNum, normalizeCarNum } from '@kernel/car-num';
 
 describe('normalizeCarNum（upper：存储键口径）', () => {
     it('去空白并大写', () => {

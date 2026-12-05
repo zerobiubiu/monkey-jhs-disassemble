@@ -19,7 +19,7 @@ import {
     checkCacheProbe,
     readCacheProbeSnapshot,
     type SettingsReader
-} from '../src/core/plugin-diagnostics';
+} from '@platform/ui/diagnostics/plugin-diagnostics';
 
 /** GM 存储替身。 */
 function installGmStub() {

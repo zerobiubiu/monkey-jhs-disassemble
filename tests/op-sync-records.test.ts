@@ -20,7 +20,7 @@ import {
     summarizeOpSync,
     upsertOpSync,
     type OpSyncRecord
-} from '../src/plugins/setting/jhs-sync/op-sync-records';
+} from '@platform/sync/op-sync-records';
 
 /** 内存存储替身：可观测写入、可注入脏数据。 */
 function createStorageStub() {

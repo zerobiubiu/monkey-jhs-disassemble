@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { OpSyncRecord } from '../src/plugins/setting/jhs-sync/op-sync-records';
-import type * as BatchQueue from '../src/plugins/list-page/lp-batch-sync';
-import type * as RatingLedger from '../src/plugins/setting/jhs-sync/op-sync-records';
+import type { OpSyncRecord } from '@platform/sync/op-sync-records';
+import type * as BatchQueue from '@plugins/list-page/lp-batch-sync';
+import type * as RatingLedger from '@platform/sync/op-sync-records';
 
 const api = vi.hoisted(() => ({ post: vi.fn(), fetchHtml: vi.fn() }));
-vi.mock('../src/plugins/setting/jhs-sync/sync-common', () => ({
+vi.mock('@platform/net/javdb-sync-api', () => ({
     extractVideoId: (url: string) => url?.match(/\/v\/([^/?#]+)/)?.[1] ?? null,
     postWantToWatch: (id: string) => api.post(id, 'favorite', 0),
     postWatched: (id: string, score: number) => api.post(id, 'watched', score),
@@ -28,9 +28,9 @@ const target = (id: string) => [{ carNum: id, url: `/v/${id}` }];
 /** 刻意重新加载模块模拟独立页面缓存，静态导入会共享队列而掩盖跨页锁缺失。 */
 async function createContext(): Promise<Context> {
     vi.resetModules();
-    const ledger = await import('../src/plugins/setting/jhs-sync/op-sync-records');
+    const ledger = await import('@platform/sync/op-sync-records');
     ledger.setOpSyncStorageForTest({ read: () => structuredClone(disk), write: (rows) => { disk = structuredClone(rows); } });
-    const queue = await import('../src/plugins/list-page/lp-batch-sync');
+    const queue = await import('@plugins/list-page/lp-batch-sync');
     await queue.enqueueBatchPush([], 'favorite', 0, { pacingMs: 0 });
     const context = { queue, ledger };
     contexts.push(context);

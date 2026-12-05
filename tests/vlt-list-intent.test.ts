@@ -1,52 +1,52 @@
 /** 跨入口最新意图：真实权威、原生预写和恢复；网络与 IndexedDB 使用替身。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { writePersistentValueAndWait } from '../src/core/storage/persistent-data-store';
-import { handleCheckboxChange } from '../src/plugins/video-lists-tag/vlt-checkbox';
-import { enqueueAssociationTask } from '../src/plugins/video-lists-tag/vlt-lock-queue';
-import { enqueueServerCheckboxMutation } from '../src/plugins/video-lists-tag/vlt-server';
-import { isCurrentListIntent, publishListIntent, readCurrentListIntent } from '../src/plugins/video-lists-tag/server/vlt-intent';
+import { writePersistentValueAndWait } from '@platform/storage/persistent-data-store';
+import { handleCheckboxChange } from '@plugins/video-lists-tag/sync/vlt-checkbox';
+import { enqueueAssociationTask } from '@plugins/video-lists-tag/vlt-lock-queue';
+import { enqueueServerCheckboxMutation } from '@plugins/video-lists-tag/sync/vlt-server';
+import { isCurrentListIntent, publishListIntent, readCurrentListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
 import {
     createPendingJournal,
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
-} from '../src/plugins/video-lists-tag/server/vlt-server-api';
-import type { PendingServerSync } from '../src/plugins/video-lists-tag/server/vlt-server-api';
-import { commitAuthoritativeState, recoverPendingServerSyncs } from '../src/plugins/video-lists-tag/server/vlt-server-recover';
+} from '@plugins/video-lists-tag/server/vlt-server-api';
+import type { PendingServerSync } from '@plugins/video-lists-tag/server/vlt-server-api';
+import { commitAuthoritativeState, recoverPendingServerSyncs } from '@plugins/video-lists-tag/server/vlt-server-recover';
 
 let pendingStore: Map<string, PendingServerSync>;
 let gmStore: Map<string, unknown>;
 let gmSet: ReturnType<typeof vi.fn>;
 
-vi.mock('../src/core/storage/persistent-data-store', () => ({
+vi.mock('@platform/storage/persistent-data-store', () => ({
     writePersistentValueAndWait: vi.fn(async (_namespace, key: string, _legacy, value: PendingServerSync) => {
         pendingStore.set(key, structuredClone(value));
     }),
     readPersistentPrefix: vi.fn(() => Object.fromEntries(pendingStore)),
     removePersistentValue: vi.fn((_namespace, key: string) => { pendingStore.delete(key); })
 }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-server-api', async (importOriginal) => {
+vi.mock('@plugins/video-lists-tag/server/vlt-server-api', async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
     return { ...actual, fetchAuthoritativeCheckboxState: vi.fn(), postJavdbListMutation: vi.fn() };
 });
-vi.mock('../src/plugins/video-lists-tag/vlt-db', () => ({ VltDb: {
+vi.mock('@plugins/video-lists-tag/vlt-db', () => ({ VltDb: {
     getListReconcileState: vi.fn(async () => ({ inventory: null, actualCount: 0, hasDesignation: false }))
 } }));
-vi.mock('../src/plugins/video-lists-tag/vlt-checkbox', () => ({ handleCheckboxChange: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-reconcile', () => ({
+vi.mock('@plugins/video-lists-tag/sync/vlt-checkbox', () => ({ handleCheckboxChange: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/vlt-reconcile', () => ({
     reconcileListWithJavdb: vi.fn(async () => true),
     reconcileAfterConfirmedMutation: vi.fn(async () => true),
     reconcileListBeforeMutation: vi.fn(async () => undefined),
     setupAutomaticListReconciliation: vi.fn()
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => ({
+vi.mock('@plugins/video-lists-tag/ui/vlt-toast', () => ({ showToast: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/vlt-helpers', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     setListCheckboxState: vi.fn(), setListCheckboxBusy: vi.fn(), setListDisplayedCount: vi.fn(),
     flashListPanelResult: vi.fn(), markListPanelPending: vi.fn(),
     withListPanelPending: (_listId: string, task: () => Promise<unknown>) => task()
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-lock-queue', async (importOriginal) => ({
+vi.mock('@plugins/video-lists-tag/vlt-lock-queue', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     enqueueAssociationTask: vi.fn(async (_key: string, task: () => Promise<void>) => task())
 }));

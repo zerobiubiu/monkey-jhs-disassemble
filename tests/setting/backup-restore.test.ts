@@ -3,20 +3,20 @@
 import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { encryptBackupV2 } from '../../src/core/backup-crypto';
-import { applyBackupExtras } from '../../src/core/backup-extra-storage';
-import { decryptCredential, encryptCredential } from '../../src/core/webdav-crypto';
-import type { SettingPlugin } from '../../src/plugins/setting-plugin';
-import type { BackupProvider } from '../../src/plugins/setting/backup-provider';
-import { importData } from '../../src/plugins/setting/data-import-export';
-import { openFileListDialog } from '../../src/plugins/setting/webdav-operations';
+import { encryptBackupV2 } from '@platform/net/backup-crypto';
+import { applyBackupExtras } from '@platform/storage/backup-extra-storage';
+import { decryptCredential, encryptCredential } from '@platform/net/webdav-crypto';
+import type { SettingPlugin } from '@plugins/setting-plugin';
+import type { BackupProvider } from '@plugins/setting/backup-provider';
+import { importData } from '@plugins/setting/data-import-export';
+import { openFileListDialog } from '@plugins/setting/webdav-operations';
 
-vi.mock('../../src/plugins/car-status-sync/car-status-publish', () => ({ publishFullSnapshot: vi.fn() }));
-vi.mock('../../src/plugins/car-status-sync/car-status-columnar', () => ({ columnarToFlat: vi.fn(), buildJavdbUrl: vi.fn() }));
-vi.mock('../../src/plugins/car-status-sync/car-status-db', () => ({ importLocalDB: vi.fn(), exportLocalDB: vi.fn() }));
-vi.mock('../../src/plugins/video-lists-tag/vlt-db', () => ({ VltDb: {} }));
-vi.mock('../../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: vi.fn() }));
-vi.mock('../../src/core/backup-extra-storage', async (importOriginal) => {
+vi.mock('@plugins/car-status-sync/car-status-publish', () => ({ publishFullSnapshot: vi.fn() }));
+vi.mock('@plugins/car-status-sync/car-status-columnar', () => ({ columnarToFlat: vi.fn(), buildJavdbUrl: vi.fn() }));
+vi.mock('@plugins/car-status-sync/car-status-db', () => ({ importLocalDB: vi.fn(), exportLocalDB: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/vlt-db', () => ({ VltDb: {} }));
+vi.mock('@plugins/video-lists-tag/ui/vlt-toast', () => ({ showToast: vi.fn() }));
+vi.mock('@platform/storage/backup-extra-storage', async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
     return { ...actual, applyBackupExtras: vi.fn(async () => undefined) };
 });

@@ -3,19 +3,19 @@
 import $ from 'jquery';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '../src/constants/status';
-import { siteSelector } from '../src/core/util/site/selectors';
-import { BasePlugin } from '../src/plugins/base-plugin';
-import { applyFilter } from '../src/plugins/status-tag-filter/stf-apply';
+import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
+import { siteSelector } from '@platform/site/selectors';
+import { BasePlugin } from '@plugins/base-plugin';
+import { applyFilter } from '@plugins/status-tag-filter/stf-apply';
 import {
     collectStatusTagCounts,
     countNoStatusItems
-} from '../src/plugins/status-tag-filter/stf-collect';
+} from '@plugins/status-tag-filter/stf-collect';
 import {
     collectMissingStatusTags,
     countWatchedByScore,
     setCarRecords
-} from '../src/plugins/status-tag-filter/stf-score';
+} from '@plugins/status-tag-filter/stf-score';
 
 function card(id: string, tag = ''): string {
     return `<div id="${id}" class="item"><a class="box" href="/v/${id}">

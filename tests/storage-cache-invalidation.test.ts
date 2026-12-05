@@ -7,7 +7,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { invalidateCachesFor } from '../src/core/storage/cache-invalidation';
+import { invalidateCachesFor } from '@platform/storage/cache-invalidation';
 
 /** 缓存失效替身：记录被调用的清理方法。 */
 function createTargetStub() {

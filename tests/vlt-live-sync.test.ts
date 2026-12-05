@@ -9,17 +9,17 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { pageContext } from '../src/core/page-context';
-import { VltDb } from '../src/plugins/video-lists-tag/vlt-db';
-import { VideoListsTagPlugin } from '../src/plugins/video-lists-tag/vlt-plugin';
+import { pageContext } from '@platform/runtime/page-context';
+import { VltDb } from '@plugins/video-lists-tag/vlt-db';
+import { VideoListsTagPlugin } from '@plugins/video-lists-tag/vlt-plugin';
 import {
     LAST_SYNC_KEY,
     SYNC_COMPLETE_EVENT,
     createTagSyncDeduper,
     shouldProcessTagSync,
     subscribeTagSync
-} from '../src/plugins/video-lists-tag/vlt-sync-listener';
-import { VltTags } from '../src/plugins/video-lists-tag/vlt-tags';
+} from '@plugins/video-lists-tag/sync/vlt-sync-listener';
+import { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 
 type GmListener = (name: string, oldVal: unknown, newVal: unknown, remote: boolean) => void;
 

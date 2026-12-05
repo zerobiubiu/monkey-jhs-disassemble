@@ -12,9 +12,9 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HAS_WATCH_ACTION } from '../src/constants/status';
-import { featureFlags } from '../src/core/feature-flags';
-import { StorageManager } from '../src/core/storage-manager';
+import { HAS_WATCH_ACTION } from '@constants/status';
+import { featureFlags } from '@platform/runtime/feature-flags';
+import { StorageManager } from '@platform/storage/storage-manager';
 
 /** localforage 替身（沿用 tests/ 既有约定：Map 支撑 getItem/setItem）。 */
 class FakeForage {

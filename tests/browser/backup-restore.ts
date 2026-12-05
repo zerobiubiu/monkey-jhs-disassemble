@@ -47,15 +47,15 @@ Object.assign(globalThis, {
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
 
 try {
-    const { StorageManager } = await import('../../src/core/storage-manager');
-    const { openFileListDialog } = await import('../../src/plugins/setting/webdav-operations');
-    const { importData } = await import('../../src/plugins/setting/data-import-export');
-    const { encryptBackupV2 } = await import('../../src/core/backup-crypto');
-    const { encryptCredential } = await import('../../src/core/webdav-crypto');
-    const { backupValuesEqual } = await import('../../src/core/storage/backup-restore');
-    const { persistentDataStore } = await import('../../src/core/storage/persistent-data-store');
-    const { IndexedDbBackend } = await import('../../src/core/storage/persistent-data-backend');
-    const { GM_KEY_BACKUP_PASSWORD } = await import('../../src/plugins/setting/setting-keys');
+    const { StorageManager } = await import('@platform/storage/storage-manager');
+    const { openFileListDialog } = await import('@plugins/setting/webdav-operations');
+    const { importData } = await import('@plugins/setting/data-import-export');
+    const { encryptBackupV2 } = await import('@platform/net/backup-crypto');
+    const { encryptCredential } = await import('@platform/net/webdav-crypto');
+    const { backupValuesEqual } = await import('@platform/storage/backup-restore');
+    const { persistentDataStore } = await import('@platform/storage/persistent-data-store');
+    const { IndexedDbBackend } = await import('@platform/storage/persistent-data-backend');
+    const { GM_KEY_BACKUP_PASSWORD } = await import('@plugins/setting/domain/setting-keys');
     const getGm = globalThis.GM_getValue;
     Object.assign(globalThis, { GM_getValue: (key: string, fallback: unknown) =>
         key === GM_KEY_BACKUP_PASSWORD ? 'probe-password' : getGm(key, fallback) });

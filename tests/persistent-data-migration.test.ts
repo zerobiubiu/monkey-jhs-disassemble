@@ -5,8 +5,8 @@ import {
     type PersistentDataBackend,
     type PersistentDataMeta,
     type PersistentDataRecord
-} from '../src/core/storage/persistent-data-store';
-import { migratePersistentData } from '../src/core/storage/persistent-data-migration';
+} from '@platform/storage/persistent-data-store';
+import { migratePersistentData } from '@platform/storage/persistent-data-migration';
 
 class FakeBackend implements PersistentDataBackend {
     records = new Map<string, PersistentDataRecord>();

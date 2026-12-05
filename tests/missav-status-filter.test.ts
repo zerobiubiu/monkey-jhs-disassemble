@@ -22,9 +22,9 @@ import {
     collectStatusCounts,
     getItemStatus,
     statusToLabel
-} from '../src/plugins/missav-status-filter/mstf-collect';
-import { isVideoDetailPath } from '../src/core/util/site/missav-paths';
-import { applyFilter, shouldShow } from '../src/plugins/missav-status-filter/mstf-apply';
+} from '@plugins/missav-status-filter/mstf-collect';
+import { isVideoDetailPath } from '@platform/site/missav-paths';
+import { applyFilter, shouldShow } from '@plugins/missav-status-filter/mstf-apply';
 
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 

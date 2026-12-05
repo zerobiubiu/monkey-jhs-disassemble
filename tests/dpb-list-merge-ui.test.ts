@@ -19,30 +19,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
-import type { ListGroup } from '../src/plugins/detail-page-button/dpb-list-merge';
+import type { ListGroup } from '@kernel/list-merge';
 import {
     buildMergedRow,
     forwardListGroupChange,
     refreshMergedRowDisplay
-} from '../src/plugins/detail-page-button/dpb-list-merge-ui';
-import type { DetailListPanelElement } from '../src/plugins/detail-page-button/dpb-list-panel';
-import type { DetailPageButtonPlugin } from '../src/plugins/detail-page-button-plugin';
-import { VltDb } from '../src/plugins/video-lists-tag/vlt-db';
-import { enqueueServerCheckboxMutation } from '../src/plugins/video-lists-tag/vlt-server';
+} from '@plugins/detail-page-button/dpb-list-merge-ui';
+import type { DetailListPanelElement } from '@plugins/detail-page-button/dpb-list-panel';
+import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import { VltDb } from '@plugins/video-lists-tag/vlt-db';
+import { enqueueServerCheckboxMutation } from '@plugins/video-lists-tag/sync/vlt-server';
 
-vi.mock('../src/plugins/video-lists-tag/vlt-server', () => ({
+vi.mock('@plugins/video-lists-tag/sync/vlt-server', () => ({
     enqueueServerCheckboxMutation: vi.fn(async () => undefined),
     fetchAuthoritativeCheckboxState: vi.fn(async () => null),
     setupCheckboxListener: vi.fn()
 }));
 
-vi.mock('../src/plugins/video-lists-tag/vlt-db', () => ({
+vi.mock('@plugins/video-lists-tag/vlt-db', () => ({
     VltDb: {
         queryMoviesLists: vi.fn(async () => ({}))
     }
 }));
 
-vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => {
+vi.mock('@plugins/video-lists-tag/vlt-helpers', async (importOriginal) => {
     const actual = await importOriginal<Record<string, unknown>>();
     return {
         ...actual,

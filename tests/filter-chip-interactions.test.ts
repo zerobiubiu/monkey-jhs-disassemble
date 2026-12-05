@@ -9,22 +9,22 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HAS_WATCH_ACTION } from '../src/constants/status';
-import type { CarRecord } from '../src/core/storage-manager';
-import { TaskSupervisor } from '../src/core/task-supervisor';
+import { HAS_WATCH_ACTION } from '@constants/status';
+import type { CarRecord } from '@platform/storage/storage-manager';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import {
     FILTER_EXCLUDED_CLASS,
     FILTER_STATE_ATTR,
     RIGHT_DOUBLE_CLICK_MS
-} from '../src/core/util/site/filter-chips';
-import type { FilterScope } from '../src/types/filter-scope';
-import { WeeklyRecommendFilters } from '../src/plugins/list-page/weekly-recommend-filters';
-import type { OtherSitePlugin } from '../src/plugins/other-site-plugin';
-import { buildFilterBar as buildPreloadBar } from '../src/plugins/other-site/osp-filter-bar';
-import { buildSiteTagFilterBar } from '../src/plugins/site-tag-filter/stgf-ui';
-import { setCarRecords } from '../src/plugins/status-tag-filter/stf-score';
-import { doBuild as buildStatusBar } from '../src/plugins/status-tag-filter/stf-ui';
-import { VltTags } from '../src/plugins/video-lists-tag/vlt-tags';
+} from '@platform/site/filter-chips';
+import type { FilterScope } from '@types-app/filter-scope';
+import { WeeklyRecommendFilters } from '@plugins/list-page/weekly-recommend-filters';
+import type { OtherSitePlugin } from '@plugins/other-site-plugin';
+import { buildFilterBar as buildPreloadBar } from '@plugins/other-site/osp-filter-bar';
+import { buildSiteTagFilterBar } from '@plugins/site-tag-filter/stgf-ui';
+import { setCarRecords } from '@plugins/status-tag-filter/stf-score';
+import { doBuild as buildStatusBar } from '@plugins/status-tag-filter/stf-ui';
+import { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 
 const supervisors: TaskSupervisor[] = [];
 const destroyables: Array<{ destroy(): void }> = [];

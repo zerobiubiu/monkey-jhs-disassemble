@@ -12,8 +12,8 @@ import {
     planBatchPush,
     resetBatchSyncForTest,
     stopBatchSync
-} from '../src/plugins/list-page/lp-batch-sync';
-import { withRatingStateLock } from '../src/plugins/setting/jhs-sync/rating-locks';
+} from '@plugins/list-page/lp-batch-sync';
+import { withRatingStateLock } from '@platform/sync/rating-locks';
 
 describe('planBatchPush', () => {
     it('从 /v/{id} 解析 videoId 并透传 kind / score', () => {

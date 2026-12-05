@@ -24,7 +24,7 @@ import {
     collectCarNums,
     liftDataSrcToSrc,
     MAP_SEL
-} from '../src/plugins/missav-auto-page/map-selectors';
+} from '@plugins/missav-auto-page/map-selectors';
 
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 

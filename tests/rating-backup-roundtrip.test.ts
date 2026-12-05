@@ -14,8 +14,8 @@
  * 无需 fake-indexeddb 依赖；environment: jsdom。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { HAS_WATCH_ACTION } from '../src/constants/status';
-import { StorageManager } from '../src/core/storage-manager';
+import { HAS_WATCH_ACTION } from '@constants/status';
+import { StorageManager } from '@platform/storage/storage-manager';
 
 /** in-memory fake forage（Map 后端）。 */
 class FakeForage {

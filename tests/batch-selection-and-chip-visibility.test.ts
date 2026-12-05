@@ -5,8 +5,8 @@
  *    无状态标签」一致的展示口径）。
  */
 import { describe, expect, it } from 'vitest';
-import { BatchSelection } from '../src/plugins/list-page/lp-batch-state';
-import { SCORE_VALUE_PREFIX, visibleScoreChips } from '../src/plugins/status-tag-filter/stf-score';
+import { BatchSelection } from '@plugins/list-page/lp-batch-state';
+import { SCORE_VALUE_PREFIX, visibleScoreChips } from '@plugins/status-tag-filter/stf-score';
 
 describe('BatchSelection 批量选择', () => {
     it('addAll 取并集，保留已有选择', () => {

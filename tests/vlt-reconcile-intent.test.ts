@@ -2,9 +2,9 @@
 /** 真实自动补推与清单写事务在最新明确意图面前必须服从，不能反向重放旧关联。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ListReconcileSnapshot, MovieRecord } from '../src/plugins/video-lists-tag/vlt-db';
-import type { VltState } from '../src/plugins/video-lists-tag/db/vlt-db-core';
-import { isCurrentListIntent, publishListIntent } from '../src/plugins/video-lists-tag/server/vlt-intent';
+import type { ListReconcileSnapshot, MovieRecord } from '@plugins/video-lists-tag/vlt-db';
+import type { VltState } from '@plugins/video-lists-tag/db/vlt-db-core';
+import { isCurrentListIntent, publishListIntent } from '@plugins/video-lists-tag/server/vlt-intent';
 
 let local: VltState;
 let fetched: ListReconcileSnapshot;
@@ -12,28 +12,28 @@ let lockHook: (() => void) | null;
 let beforeWrite: (() => void) | null;
 let post: ReturnType<typeof vi.fn>;
 let queue: ReturnType<typeof vi.fn>;
-let reconcile: typeof import('../src/plugins/video-lists-tag/vlt-reconcile');
-let database: typeof import('../src/plugins/video-lists-tag/vlt-db');
+let reconcile: typeof import('@plugins/video-lists-tag/vlt-reconcile');
+let database: typeof import('@plugins/video-lists-tag/vlt-db');
 
-vi.mock('../src/plugins/video-lists-tag/db/vlt-db-core', async (importOriginal) => ({
+vi.mock('@plugins/video-lists-tag/db/vlt-db-core', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     withState: vi.fn(async (mode: string, task: (state: VltState) => unknown) => {
         if (mode === 'readwrite') beforeWrite?.();
         return task(local);
     })
 }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-reconcile-snapshot', () => ({
+vi.mock('@plugins/video-lists-tag/server/vlt-reconcile-snapshot', () => ({
     fetchCompleteListSnapshot: vi.fn(async () => structuredClone(fetched))
 }));
-vi.mock('../src/plugins/video-lists-tag/server/vlt-server-api', () => ({
+vi.mock('@plugins/video-lists-tag/server/vlt-server-api', () => ({
     postJavdbListMutation: (...args: unknown[]) => post(...args)
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-lock-queue', async (importOriginal) => ({
+vi.mock('@plugins/video-lists-tag/vlt-lock-queue', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     enqueueAssociationTask: (...args: unknown[]) => queue(...args)
 }));
-vi.mock('../src/plugins/video-lists-tag/vlt-toast', () => ({ showToast: vi.fn() }));
-vi.mock('../src/plugins/video-lists-tag/vlt-helpers', async (importOriginal) => ({
+vi.mock('@plugins/video-lists-tag/ui/vlt-toast', () => ({ showToast: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/vlt-helpers', async (importOriginal) => ({
     ...await importOriginal<Record<string, unknown>>(),
     getMovieInfo: vi.fn(() => ({ designation: 'TEST-001', info: { href: 'https://javdb.com/v/v1' } })),
     setListDisplayedCount: vi.fn()
@@ -66,8 +66,8 @@ beforeEach(async () => {
     beforeWrite = null;
     post = vi.fn(async () => ({ kind: 'confirmed', message: 'ok' }));
     queue = vi.fn(async (_key: string, task: () => Promise<void>) => { lockHook?.(); await task(); });
-    reconcile = await import('../src/plugins/video-lists-tag/vlt-reconcile');
-    database = await import('../src/plugins/video-lists-tag/vlt-db');
+    reconcile = await import('@plugins/video-lists-tag/vlt-reconcile');
+    database = await import('@plugins/video-lists-tag/vlt-db');
 });
 
 afterEach(() => {

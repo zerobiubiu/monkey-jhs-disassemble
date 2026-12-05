@@ -16,7 +16,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
-import { lookupVisitTime } from '../src/plugins/visit-history-plugin';
+import { lookupVisitTime } from '@plugins/visit-history-plugin';
 
 describe('lookupVisitTime 精确匹配', () => {
     it('pathname+search 完全一致时直接命中', () => {

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { describeVisitAge } from '../src/plugins/visit-history-plugin';
+import { describeVisitAge } from '@plugins/visit-history-plugin';
 
 const DAY = 86_400_000;
 const NOW = 1_700_000_000_000;
