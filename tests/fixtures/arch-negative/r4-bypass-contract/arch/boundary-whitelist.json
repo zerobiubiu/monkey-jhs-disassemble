@@ -1,0 +1,15 @@
+{
+    "version": 1,
+    "framework": { "modules": [] },
+    "edges": [
+        {
+            "from": "orders",
+            "to": "lists",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "R4 负例：域对已登记（故 R3 通过），但引用未命中契约入口。",
+            "expires": "应改走 src/plugins/lists/lists.contract.ts。",
+            "targets": ["src/plugins/lists/vlt-internal.ts"]
+        }
+    ]
+}

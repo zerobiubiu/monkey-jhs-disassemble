@@ -1,0 +1,180 @@
+{
+    "version": 3,
+    "about": [
+        "跨上下文（插件域）依赖白名单 —— 规范 4.1 R3 / 4.3「白名单语义」。",
+        "上下文间默认严格隔离；本文件只登记真实存在的边，每条边说明理由与到期条件。",
+        "禁止整体放行、合并模块、临时豁免来刷绿门禁（规范 4.3）。",
+        "",
+        "由 scripts/check-arch.ts 读取并与 depcruise 实际边集合双向校验：",
+        "  - 实际存在但未登记 → FAIL（新增未声明的边）",
+        "  - 已登记但实际不存在 → FAIL（陈旧条目，必须清理）",
+        "  - 登记的 target 不在允许集合内 → FAIL（防止整体放行）",
+        "",
+        "当前状态（v2.0.1）：23 条边 / 14 对，全部 keep-contract。",
+        "历史裁决过程见 docs/decisions/0002-contract-and-cycle.md。"
+    ],
+    "framework": {
+        "about": "插件框架三件套不是业务上下文，所有插件域均可依赖（基类 / 注册表 / 管理器）。",
+        "modules": [
+            "src/plugins/base-plugin.ts",
+            "src/plugins/plugin-manager.ts",
+            "src/plugins/plugin-registry.ts"
+        ]
+    },
+    "edges": [
+        {
+            "from": "list-page",
+            "to": "video-lists-tag",
+            "count": 5,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（5 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/video-lists-tag/video-lists-tag.contract.ts"
+            ]
+        },
+        {
+            "from": "detail-page-button",
+            "to": "video-lists-tag",
+            "count": 5,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（4 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/video-lists-tag/video-lists-tag.contract.ts"
+            ]
+        },
+        {
+            "from": "missav-status-filter",
+            "to": "car-status-sync",
+            "count": 2,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（2 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/car-status-sync/car-status-sync.contract.ts"
+            ]
+        },
+        {
+            "from": "car-status-sync",
+            "to": "video-lists-tag",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/video-lists-tag/video-lists-tag.contract.ts"
+            ]
+        },
+        {
+            "from": "list-page",
+            "to": "detail-page-button",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/detail-page-button/detail-page-button.contract.ts"
+            ]
+        },
+        {
+            "from": "list-page",
+            "to": "filter-surface",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "每周推荐浮层只读复用筛选能力；P1-3a 抽出 filter-surface 门面后，list-page 不再认识三个筛选域。",
+            "expires": "无（门面即最终形态；契约导出稳定即可）",
+            "targets": [
+                "src/plugins/filter-surface/filter-surface.contract.ts"
+            ]
+        },
+        {
+            "from": "filter-surface",
+            "to": "other-site",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "只读筛选上下文转接外站预加载筛选栏的构建与局部刷新。",
+            "expires": "无（只读门面）",
+            "targets": [
+                "src/plugins/other-site/other-site.contract.ts"
+            ]
+        },
+        {
+            "from": "filter-surface",
+            "to": "site-tag-filter",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "只读筛选上下文转接站点原生标签筛选栏的刷新与隐藏属性。",
+            "expires": "无（只读门面）",
+            "targets": [
+                "src/plugins/site-tag-filter/site-tag-filter.contract.ts"
+            ]
+        },
+        {
+            "from": "filter-surface",
+            "to": "status-tag-filter",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "只读筛选上下文转接状态/星级筛选栏的构建与应用（不写状态）；原 list-page 直连边已消除。",
+            "expires": "无（只读门面）",
+            "targets": [
+                "src/plugins/status-tag-filter/status-tag-filter.contract.ts"
+            ]
+        },
+        {
+            "from": "other-site",
+            "to": "list-page",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/list-page/list-page.contract.ts"
+            ]
+        },
+        {
+            "from": "list-reflow",
+            "to": "video-lists-tag",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/video-lists-tag/video-lists-tag.contract.ts"
+            ]
+        },
+        {
+            "from": "missav-auto-page",
+            "to": "car-status-sync",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/car-status-sync/car-status-sync.contract.ts"
+            ]
+        },
+        {
+            "from": "setting",
+            "to": "car-status-sync",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/car-status-sync/car-status-sync.contract.ts"
+            ]
+        },
+        {
+            "from": "setting",
+            "to": "video-lists-tag",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
+            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
+            "targets": [
+                "src/plugins/video-lists-tag/video-lists-tag.contract.ts"
+            ]
+        }
+    ]
+}

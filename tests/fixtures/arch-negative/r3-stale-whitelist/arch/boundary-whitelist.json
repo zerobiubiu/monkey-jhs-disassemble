@@ -1,0 +1,15 @@
+{
+    "version": 1,
+    "framework": { "modules": [] },
+    "edges": [
+        {
+            "from": "orders",
+            "to": "lists",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "R3 白名单腐化负例：登记了实际不存在的边。",
+            "expires": "本夹具用于验证门禁能发现陈旧条目。",
+            "targets": ["src/plugins/lists/vlt-internal.ts"]
+        }
+    ]
+}

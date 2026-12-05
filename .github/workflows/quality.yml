@@ -1,0 +1,68 @@
+# 质量门禁：类型 / 规范 / 测试 / 架构边界
+#
+# 与 release.yml 的关系：
+#   release.yml 只负责「构建 + 发布」，它在 build 失败时会阻断发布；
+#   本工作流负责「验证」——把本地已有的 lint / 测试 / 6 道 check 搬进 CI，
+#   任何一项失败都阻断合并与发布。
+#
+# 为什么必须存在：
+#   规范 10.1 基础项要求「CI 已接入依赖检查与环检测，失败阻断合并」。
+#   在此之前门禁只在开发机本地生效，破坏契约或引入依赖环的提交仍能发布。
+#
+# 触发：推送到任意分支 + 所有 PR。
+name: 质量门禁
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+
+      - name: 类型检查
+        run: bun x tsc -b --force
+
+      - name: 构建（含产物生成，供版本门禁与端到端检查）
+        run: bun x vite build
+
+      - name: ESLint
+        run: bun run lint
+
+      - name: Stylelint
+        run: bun run lint:css
+
+      - name: 单元与接线测试
+        run: bun run test
+
+      # 六道独立门禁（互不依赖，但任一失败即阻断）
+      - name: 结构门禁（行数 / 目录扁平度棘轮）
+        run: bun run check:structure
+
+      - name: 架构门禁（R1–R8 + 白名单 + 运行时环 + 引用深度）
+        run: bun run check:arch
+
+      - name: 别名一致性门禁
+        run: bun run check:alias
+
+      - name: 文档一致性门禁
+        run: bun run check:docs
+
+      - name: 站点选择器门禁
+        run: bun run check:selectors
+
+      - name: 版本一致性门禁
+        run: bun run check:version

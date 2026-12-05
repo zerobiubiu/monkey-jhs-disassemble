@@ -2,7 +2,9 @@
  * check-site-selectors.ts — 站点选择器依赖棘轮门禁
  *
  * 目的：防止**新增**对 JavDB/MissAV 原生 DOM 的裸选择器字面量。
- * 新增站点选择器必须先进 `src/core/util/site/selectors.ts` 注册表，再从注册表取用。
+ * 新增站点选择器必须先进 `src/platform/site/selectors.ts` 注册表，再从注册表取用。
+ * （P1 迁移后注册表从 `src/core/util/site/selectors.ts` 移至此处 —— 站点选择器
+ * 属「站点适配」纯技术能力，归 platform/site。）
  *
  * 机制（仿 check-structure.ts 的棘轮）：以 `scripts/site-selector-baseline.json`
  * 记录每个文件的**现状计数**，只允许下降、不允许上升；新文件出现即失败。
@@ -80,10 +82,14 @@ const SITE_SIGNATURES: readonly string[] = [
     "#navbar-menu"
 ];
 
-/** 合法持有站点字面量的文件（注册表与其先例）——豁免。 */
+/**
+ * 合法持有站点字面量的文件（注册表与其先例）——豁免。
+ *
+ * P1 迁移后路径变更，见文件头说明。
+ */
 const EXEMPT_FILES: readonly string[] = [
-    "src/core/util/site/selectors.ts",
-    "src/core/util/site/actress-links.ts"
+    "src/platform/site/selectors.ts",
+    "src/platform/site/actress-links.ts"
 ];
 
 const SRC = "src";
