@@ -134,3 +134,17 @@ bun run check:version              # 版本号一致
 ```
 
 真实浏览器验收：`bun run verify:restore:browser`（独立 Chrome 配置，不接触用户数据）。
+
+## 8. 上游档案（archetype）去向
+
+原始单文件脚本与 16 个集成来源脚本**已从工作树移除**，仅保留在 git 历史中：
+
+```bash
+git log --diff-filter=D -- archetype                 # 定位删除提交
+git show <删除提交>^:archetype/jhs.user.js           # 取回原始主脚本
+git show <删除提交>^:archetype/videoListsTag.user.js # 取回某个集成脚本
+```
+
+源码中形如「原 `archetype/jhs.user.js` L5144」的注释属**历史溯源坐标**，
+路径已不存在，按上述方式从 git 历史取回对照物。MIT 归属声明见根 `README.md`
+与 `LICENSE`。

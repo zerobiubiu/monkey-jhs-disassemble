@@ -7,7 +7,7 @@
 
 ## 1. 项目概述
 
-将单文件混淆用户脚本 `archetype/jhs.user.js`（11605 行）拆分重构为基于
+将原始单文件混淆用户脚本（11605 行，已归档于 git 历史）拆分重构为基于
 `vite-plugin-monkey` + React + TypeScript + SWC 的工程化项目。
 要求打包产物在功能逻辑与执行效果上与原始脚本零偏差。后续集成了多个独立油猴脚本，
 形成 JavDB / MissAV 双站增强工具箱，插件计数与站点拆分见 §3.3。
@@ -25,7 +25,7 @@ monkey-jhs-disassemble/
 │   ├── main.tsx            # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
 │   ├── bootstrap/          # 启动装配（css / globals / viewer / logger / plugins / boot）
 │   ├── kernel/             # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-│   ├── platform/           # 平台（78 个）：storage / net / sync / runtime / ui / site / util
+│   ├── platform/           # 平台（80 个）：storage / net / sync / runtime / ui / site / util
 │   ├── plugins/            # 44 个业务上下文；每个域有 <domain>.contract.ts 唯一公开契约
 │   ├── components/         # React 函数组件（jsxToString 转 HTML 字符串，按插件域分子目录）
 │   ├── constants/          # 站点与领域常量；top250.ts 榜单路径、list-page.ts 布局约定
@@ -33,12 +33,10 @@ monkey-jhs-disassemble/
 │   ├── styles/             # CSS 文件（?raw import via initCss，含 list-reflow/ 等子目录）
 │   └── types/              # 类型声明（globals.d.ts）
 ├── arch/                   # 架构契约：path-aliases.ts（别名单一来源）、boundary-whitelist.json、arch-baseline.json
-├── archetype/              # 原始脚本 + 独立油猴脚本（只读参考）
 ├── docs/                   # 文档中心（索引、规范与要求见 docs/README.md）
 ├── tests/                  # Vitest 单元/接线测试；browser/ 隔离 Chrome 验收；e2e/ 仿真站点冒烟
 ├── dist/                   # 构建产物（vite build 清空重建）
 ├── CHANGELOG.md            # 更新日志（直接存放于根目录）
-├── .agents/skills/         # Agent skills（userscript-integration）
 ├── PRODUCT.md              # 产品定位、品牌个性与界面设计原则
 └── vite.config.ts / tsconfig*.json / package.json / bun.lock
 ```
@@ -184,7 +182,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 
 ## 5. 独立脚本集成流程
 
-详见 `.agents/skills/userscript-integration/SKILL.md`。关键步骤：
+集成流程如下（原 `.agents/skills/userscript-integration/` 已归档到 git 历史，可用 `git log --diff-filter=D -- .agents` 找回）：
 1. 6 维度调研（站点/GM_API/数据源/事件源/网络/主项目冲突）
 2. 冲突排查（grep 关键操作符到 src/）
 3. 模块拆分（单文件 or 子目录）
@@ -199,7 +197,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 
 - `entry: 'src/main.tsx'`；`userscript`：name/namespace/version/match/include/grant/connect/run-at
 - `grant`：GM_xmlhttpRequest/GM_openInTab/GM_setValue/GM_getValue/GM_addValueChangeListener/GM_registerMenuCommand/unsafeWindow
-- `@require`：7 库 CDN 引入（build.externalGlobals 自动生成，URL 与 archetype 一致）；parallel_GM_xmlhttpRequest URL 失效不引入
+- `@require`：7 库 CDN 引入（build.externalGlobals 自动生成，URL 与原始脚本一致）；parallel_GM_xmlhttpRequest URL 失效不引入
 - `css.lightningcss.errorRecovery: true`（layer.css IE hack 容错）；`build.minify` 默认 esbuild（terser 可选已回退）
 
 ### 6.1.1 版本号自动递增规则（强制）

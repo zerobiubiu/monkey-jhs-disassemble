@@ -13,7 +13,7 @@
 
 ### 1.1 主脚本拆分插件（21 个）
 
-来自 `archetype/jhs.user.js`
+来自原始主脚本 `jhs.user.js`（源码已归档于 git 历史，见 [architecture/README.md](architecture/README.md) §8）
 
 | 插件 | 职责 |
 |------|------|
@@ -41,7 +41,7 @@
 
 ### 1.2 独立脚本集成插件（12 个）
 
-来自 `archetype/*.user.js`
+来自独立脚本 `*.user.js`（源码已归档于 git 历史，见 [architecture/README.md](architecture/README.md) §8）
 
 | 插件 | 来源脚本 |
 |------|----------|
@@ -72,7 +72,7 @@
 
 ### 1.4 新增功能插件（6 个）
 
-本项目自创（非 archetype 拆分/集成/升级）
+本项目自创（非原始脚本拆分/集成/升级）
 
 | 插件 | 职责 |
 |------|------|

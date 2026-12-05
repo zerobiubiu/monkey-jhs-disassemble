@@ -175,7 +175,7 @@ export default {
         // 规范 4.4 第 1 条：扫描源码单元，排除生成代码与测试夹具。
         // 只排除真正的测试目录；tests/ 在 src/ 之外，天然不在扫描范围。
         doNotFollow: {
-            path: 'node_modules|dist|archetype|\\.tmp-arch|tests/browser'
+            path: 'node_modules|dist|tests/browser'
         },
         exclude: {
             // 规范 4.4 第 4 条：上下文根（纯类型再导出）不参与环检测。
