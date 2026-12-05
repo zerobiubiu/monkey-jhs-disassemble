@@ -10,7 +10,7 @@ import {
     postWantToWatch, postWatched
 } from '@platform/net/javdb-sync-api';
 import {
-    cancelOpSyncRecord, getOpSyncRecord, isCurrentOpSyncIntent, listOpSyncRecords, setOpSyncState, upsertOpSync, withStrictOpSyncPersistenceSync,
+    cancelOpSyncRecord, getOpSyncRecord, isCurrentOpSyncIntent, listOpSyncRecords, setOpSyncState, upsertOpSync, withOpSyncBatch, withStrictOpSyncPersistenceSync,
     type OpSyncKind, type OpSyncOrigin, type OpSyncRecord
 } from '@platform/sync/op-sync-records';
 import { withRatingStateLock, withRatingVideoLock } from '@platform/sync/rating-locks';
@@ -68,7 +68,7 @@ export async function enqueueBatchPush(
     if (options?.pacingMs !== undefined) pacingMs = options.pacingMs;
     const { entries, skipped } = planBatchPush(items, kind, score);
     const generation = queueGeneration;
-    await withRatingStateLock(() => {
+    await withRatingStateLock(() => withOpSyncBatch(() => {
         for (const item of items) {
             const recordKind = options?.recordKind ?? kind;
             const record = upsertOpSync({ ...item, kind: recordKind, score, origin: options?.origin ?? 'list' });
@@ -84,7 +84,7 @@ export async function enqueueBatchPush(
             }
         }
         if (generation === queueGeneration) queue.push(...entries);
-    });
+    }));
     if (skipped.length) clog.warn(`[列表页批量操作] ${skipped.length} 项缺少 videoId: ${skipped.join(', ')}`);
     if (entries.length && generation === queueGeneration) schedule(0);
     return entries.length;
