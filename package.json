@@ -16,7 +16,7 @@
         "check:structure": "bun run scripts/check-structure.ts",
         "check:arch": "bun run scripts/check-arch.ts",
         "check:alias": "bun run scripts/check-alias.ts",
-        "check:docs": "bun run scripts/check-doc-catalog.ts",
+        "check:docs": "bun run scripts/check-doc-catalog.ts && bun run scripts/check-doc-links.ts",
         "check:selectors": "bun run scripts/check-site-selectors.ts",
         "check:version": "bun run scripts/check-version-sync.ts",
         "verify:userscript:e2e": "bun run tests/e2e/run-userscript-smoke.ts"

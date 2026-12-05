@@ -6,12 +6,15 @@
 
 ## 1. 文档索引与说明
 
-项目文档体系由两类组成：
+项目文档体系由三类组成：
 
-- **阶段文档**（`docs/NN-主题.md`）：按时间线合并的 11 份历史档案，覆盖原 `doc/01`~`doc/242` 全部历史变更。内容已精简融合（含义与原文档一致，删除构建输出回放、逐条验证步骤等过程性细节），保留背景/根因、方案与决策、实施要点、结果（版本/产物/测试）、演进链与遗留问题。
-- **变更文档**（`docs/NN-描述.md`，NN 从 12 继续递增）：每次 `src/` 代码变更的随行记录（规范见 §3.1）。文件编号与阶段文档连续。
+- **阶段文档**（01–11）：按时间线精简融合的上游 242 份变更档案。
+- **变更文档**（12–84）：每次 `src/` 变更的随行记录，**编号全局连续、不重排**。
+  代码与测试中有约 539 处 `doc/NN` 引用，因此这些文件即使内容被后续文档取代也**保留原编号**，
+  由 §1.5 的「替代与废弃关系」标注去向。
+- **架构 / 决策 / 参考文档**：现状说明、ADR、站点事实与插件目录（§1.3、§1.4）。
 
-### 1.1 文档索引（阶段文档 + 变更文档）
+### 1.1 阶段文档（01–11，上游 doc/01–242 融合）
 
 | 文件 | 类型 | 阶段 / 编号 | 内容概览 |
 |------|------|-------------|----------|
@@ -26,6 +29,15 @@
 | `09-reuse-and-cross-site-sync.md` | 阶段 | 复用收敛与跨站同步（doc/180–199） | CSS 复用、pageTypes 门控修复、XSS 加固、跨站同步协议演进（187→195）、共享基础设施 |
 | `10-list-management.md` | 阶段 | 清单功能深化（doc/200–217） | 清单序号合并、编号整理压实（期0–期2）、清单管理器、收藏双向同步、Git 备份通道 |
 | `11-missav-and-finale.md` | 阶段 | MissAV 专区与收尾（doc/218–242） | MissAV 专区功能（瀑布流/筛选/预览弹窗）、评价状态自动校验、CDN @require 反转、依赖升级 |
+
+### 1.2 变更文档（12–84，按版本分段）
+
+#### 1.2.1 v1.46.3–v1.46.17（12–25）
+
+存储迁移、站点适配与筛选基础、评分持久化。
+
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
 | `12-indexeddb-persistent-data-migration.md` | 变更 | v1.46.3–1.46.4 | JavDB 大型 localStorage 缓存与恢复日志迁移；保留现有 JavDB/MissAV IndexedDB 和 GM 跨站同步 |
 | `13-merged-row-uncheck-silent-failure.md` | 变更 | 已被 doc/41 修复 | 详情页合并行「取消」动作端与展示端共用同一原生 checkbox 查找器导致的静默失败；现场取证、代码定位与候选修法。缺陷本体由 `41-merged-row-uncheck-fix.md`（v1.47.3）修复 |
 | `14-visit-history-no-limit-and-fallback-lookup.md` | 变更 | v1.46.5 | 访问记录取消 5000 条上限；新增 `lookupVisitTime` 回退匹配（同 pathname 最新记录），修复翻页/筛选参数不一致时误报「无访问记录」 |
@@ -40,6 +52,13 @@
 | `23-locale-zh-cn-adaptation.md` | 变更 | v1.46.14 | JavDB 简体中文（`?locale=zh-CN`）适配：`a[title="複製番號"]` 在简体/英文下失效（致命，carNum 断链），改走语言无关的 `.panel-block.first-block a[data-clipboard-text]`；注册表新增 `SITE_TEXT_VARIANTS` 多语言变体 + `textMatchesAny`/`queryActorMetaNameRows`/`isMaleActorPage`/`queryPublishTimeText`；三语言 fetch 实测取证 |
 | `24-read-status-score-filter.md` | 变更 | v1.46.15–1.46.16 | 已读星级筛选（第 1 项增量）：`stf-score.ts`（car_list → `carNum→{status,score}` 索引，0–5 归一化）+ 筛选栏 6 个星级芯片（`0星`…`5星`）+ `stf-apply` 星级匹配；**判定不依赖 DOM 是否渲染「已读」标签**。增量二：`stf-render.ts` 从缓存**补渲染**缺失的状态标签（注入点三级回退）。共新增 13 用例 |
 | `25-preload-priority-deprioritize-stated.md` | 变更 | v1.46.17 | 预加载优先级（第 2 项上半）：新增纯函数 `osp-preload-order.ts` 的 `orderItemsByPreloadPriority`，把带状态标签（已读/已收藏）的卡片稳定重排到队列末尾；判定以 car_list 为准（不依赖 DOM 标签）；新增 5 用例 |
+
+#### 1.2.2 v1.46.18–v1.47.0（26–38）
+
+预加载面板、批量操作与后台同步、操作同步记录、详情页非阻塞。
+
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
 | `26-preload-request-list-panel.md` | 变更 | v1.46.18 | 批量预加载请求列表面板（第 2 项下半）：`AsyncTaskQueue` 增任务句柄（getTasks/cancel/prioritize + 取消自检）；新增 `PreloadTaskRegistry`（失败留存/容量淘汰）与浮层面板（「请求列表」入口 → 队列可视化 + 重试/取消/置顶）；`enqueuePreloadTask` 抽取供首轮与重试共用；取消同步清除卡片徽标。新增 20 用例 |
 | `27-list-batch-actions.md` | 变更 | v1.46.19 | 列表页勾选式批量操作（第 3 项，收口）：纯逻辑 `lp-batch-state.ts`（勾选集合 + 收藏/已读/取消已读三类写入计划）+ 卡片勾选框与底部工具栏（复用 status-tag 注入点）+ 新增存储原语 `clearCarWatchStatus`（**只清 status、保留记录**）。新增 9 用例 |
 | `28-missing-score-fallback-ratingcache.md` | 变更 | v1.46.20 | **修正 doc/24 §7 的错误判断**：缺失 score 的可信来源就是已实现的「JavDB 个人评分」机制（`rating-display` 的 `RatingCache`）。索引新增 `hasScore`（区分「无 score」与「评 0 分」）+ 可选**注入式**回退源 `setScoreFallbackResolver`；插件加载缓存并注册变更钩子（抓分后芯片计数自动刷新）。仍**不写 car_list**。新增 8 用例 |
@@ -53,6 +72,13 @@
 | `36-batch-bar-ratingbar-parity.md` | 变更 | v1.46.31 | 批量操作条**与详情页快捷评分条完全同构**（实测反馈六轮）：删除本地紧凑类/覆盖，星(26px)与三态按钮(`padding 5px 16px`/14px/6px 圆角)直接用 `rating-bar.css`（并补由 `ListPagePlugin.initCss()` 在列表页注入该样式表）；结构改两行（星行 + 动作行）；**悬停预览补 JS**（`pointerover` → 第 N 颗及其前面全部 `is-preview`，`pointerleave` 清除）。新增 2 用例 |
 | `37-detail-page-status-ops-non-blocking.md` | 变更 | v1.46.33 | 详情页状态操作**不阻塞**（实测：关详情页/切弹窗要等站点响应）：定位到真正阻塞点是 `closePage()` 前 `await waitForPendingPush()` —— 该 pending 把「本地 journal 写入」与「全量快照**上传**」混在一个 Promise 里（doc/195 初衷是保护本地 GM 写入）；拆为 `pendingJournal`（关页只等它，毫秒级）/ `pendingPush`（含上传，由修订号门控在下次加载自愈续传）；三处静默 `.catch(() => {})` 改为 `clog.warn` + 非阻塞 `show.error`；`quickBlock` 关页前补本地持久化等待。含未决项：站点**原生**想看/看过按钮的乐观写入需真实 DOM 样本，不猜选择器 |
 | `38-operation-sync-status-panel.md` | 变更 | v1.47.0 | 「视频操作同步状态」设置面板（可查 + 可操作）：批量/详情页的网站推送原只有**内存队列 + 聚合计数**（关页即失、无逐条信息、失败原因只能翻日志）→ 新增**持久化逐条记录** `op-sync-records`（状态机 pending/running/success/failed/cancelled，GM 键单存，容量 400、优先淘汰终态，不进备份、不改 schema）；`lp-batch-sync` 入队/step/缺 videoId 均记账并暴露 `retryOpSync`/`retryFailedOpSync`/`cancelOpSync`；详情页三条路径带 `origin:'detail'` 记账；新增设置面板（摘要 + 表格 + 刷新/重试全部失败/清理已结束 + 行内重试/取消），取消与失败**不回滚**本地状态。新增 17 用例 |
+
+#### 1.2.3 v1.47.1–v1.48.5（39–52）
+
+缓存分流失效、诊断探针、死代码清理、领域重构试点、挂载与筛选栏顺序。
+
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
 | `39-cache-invalidation-split-by-write-kind.md` | 变更 | v1.47.1 | 「打开新视频弹窗要等旧视频操作落库」的根因：`lp-dom` 打开路径 `await getSetting('dialogOpenDetail')` 本应命中内存缓存，但 `main.tsx` 的 `onRemoteChange` 对**任何**远程变更都清设置缓存 → 详情页 iframe 每写一次 car_list 就把父页设置缓存清掉 → 下次点卡片的设置读取落到 **IndexedDB**，而同源 IDB 读写串行、排在写事务之后。修法：修订号拆为「数据 / 设置」两条（`incrementSettings()`），新增 `invalidateCachesFor(kind)` 分流失效（数据不带设置、设置不带数据）；附带发现 `clean_cacheSettingObj` 广播无监听者。新增 4 用例 |
 | `40-builtin-cache-probe.md` | 变更 | v1.47.2 | 内置缓存诊断探针：油猴沙箱下由 GM 菜单两条命令执行（①记录快照 ②检查是否被数据写入连带清空；OK/BAD/WARN 判据 → 日志面板 + 剪贴板）；只读 `cacheSettingObj`，不写任何数据。新增 7 用例（34 文件 / 349 用例） |
 | `41-merged-row-uncheck-fix.md` | 变更 | v1.47.3 | 合并行「取消」静默失败修复（承接 `13`）：原生派发失败重试一次、仍失败走 VLT 服务端管线兜底（未解析成员按本地关联纳入取消范围）；未知成员保持半选、不再伪装成已取消；加入路由与本地 `VltDb` 关联交叉校验，防「塞进同组第二个清单」。新增 13 用例（35 文件 / 362 用例） |
@@ -67,6 +93,13 @@
 | `50-filter-bar-order.md` | 变更 | v1.48.3 | 三根筛选栏顺序权威：统一栈容器 `jhs-filter-stack` + `FILTER_BAR_PRIORITY`（筛选 10 / 状态 20 / 预加载 30）+ `mountFilterBar()`，顺序与并发挂载先后无关；删除预加载栏重复的挂载链与「搬到状态栏之后」逻辑；新增 3 条顺序用例（41 文件/416 用例） |
 | `51-home-dom-consolidation.md` | 变更 | v1.48.4 | 首页两处 DOM 收敛：隐藏站点原生「大封面/小封面」（注册表键 + 按页面 CSS 占位符，不动站点 DOM）；我方按钮组（新作品检测/黑名单）加 `isHomePage` 守卫不在首页显示；抽出 `isJavdbHomePath()` 统一首页判定；报告按钮组在其它列表页的覆盖面（未删组件） |
 | `52-list-page-button-removal.md` | 变更 | v1.48.5 | 删除列表页按钮组组件（`ListPageButtonPlugin` + 模板组件）：引用盘点零残留；`sortItems()` 迁入 `list-page-plugin` 保留排序能力、选择器改走注册表；`waitCheckCount`/`.jhs-toolbar-menu-btn` 仍有消费者故保留；插件 44→43、组件 140→139、选择器基线收紧至 258 |
+
+#### 1.2.4 v1.48.5–v1.50.0（53–70）
+
+设计审计与 impeccable 收口、备份恢复、每周推荐、批量清单与恢复、Top250、站点标签筛选。
+
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
 | `53-setting-layer-polish.md` | 变更 | v1.48.5 | 设置弹层 `/impeccable polish` 独立复核：critique 快照两条 P1 经核实已由 doc/248（侧栏 tablist + 方向键导航）与 doc/249（危险动作回本面板）实现；本轮新修两处——`.jhs-qs-tip` 补 `role="img"` + `aria-label`（读屏不再只念「问号」）、`cache-panel` 两处信息性文本从 `ink-muted #999`（2.85:1）改 `--jhs-color-text-secondary`（4.69:1）；记录未做项（按钮/开关体系收敛属 distill、其余 13 处 `#999` 属项目级）。补写：原提交引用了本文但文档当时未落盘 |
 | `54-design-audit-src.md` | 审计 | v1.48.5 快照 | `/impeccable audit src` 技术质量审计快照：健康度 11/20（无障碍 2 / 性能 3 / 主题化 2 / 响应式 2 / 实现完整性 2）；P1 三项（开关命中区 40×22 且标签不可点、次级文字在浅底 4.28–3.80、`prefers-reduced-motion` 全局 0.01ms 杀灭）；P2 四项（双问号实现其一无可访问名、`#f40` 白底 3.45、TSX 令牌覆盖率 0.5%、固定宽度窄视口）；含仪器限制与检测器误报声明 |
 | `55-impeccable-batch-closure.md` | 变更 | v1.48.6 | 六条命令收口：`document`（两条新 Named Rule + 存量实测写入设计系统、侧车重生成）· `adapt`（开关透明 `::after` 命中区 40×44 + 标签 `<label for>` 联动、问号提示留在 label 外）· `animate`（减动改「减少而非抹平」：停循环与 10 处位移动效、保留状态过渡）· `distill`（两套逐字相同的问号提示 CSS 收敛为 `tip-icon.tsx` + `.jhs-tip-icon`）· `polish`（信息性文本 `#999` 5 处、浅底危险文字 `#f40` 3 处；登记用途与移植保真豁免记录在案）；**顺带修复既有缺陷**：v1.28.15 注释格式化导致 `__HIDENAV2__`/`__SCROLLBAR__` 两处 CSS 注入静默失效（占位符单点声明 + 契约测试）；新增 2 个测试文件（9 用例），套件 43 文件/428 用例 |
@@ -85,6 +118,13 @@
 | [`68-top250-native-pagination.md`](68-top250-native-pagination.md) | 变更 | v1.49.5 | 原站榜单不再被增强入口劫持；区分主导航、原生分页与增强页，记录浏览器 GET 验收及项目文档口径修正 |
 | [`69-top250-host-route.md`](69-top250-host-route.md) | 变更 | v1.49.6 | 更正 doc/68 增强入口的旧承载路由；记录线上 404 与登录重定向、真实 HTTP 导航回归及字幕筛选传递 |
 | [`70-site-native-tag-filter.md`](70-site-native-tag-filter.md) | 变更 | v1.50.0 | 新增站点原生卡片标签筛选插件 `SiteTagFilterPlugin`：实时采集 `div.tags.has-addons` 原生 `span`（排除 `.status-tag`），不预设名单动态渲染，支持无标签筛选、瀑布流增量、推荐浮层与主列表四栏交集协同 |
+
+#### 1.2.5 v1.51.0–v2.0.1（71–84）
+
+筛选联动、MissAV 专區、清单中间态、评价冲突、FC2 登录、全量审计与架构重构。
+
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
 | [`71-filter-interaction-and-always-on-vlt-sync.md`](71-filter-interaction-and-always-on-vlt-sync.md) | 变更 | v1.51.0 | 移除清单筛选模式下拉与自动刷新开关；新增四栏共享三态筛选引擎（左键包含/右键排除/四栏独立双击单选/空白区双击全清）；按永久实时同步重构清单同步去重、合批刷新与 `AbortSignal` 生命周期 |
 | [`72-filter-stack-layout-refinement.md`](72-filter-stack-layout-refinement.md) | 变更 | v1.51.1 | 筛选区 `.jhs-filter-stack`（含推荐浮层）整体布局精修：CSS Grid + `subgrid` 四栏列对齐、统一边车分组容器与外大于内间距、四栏统一暗色适配、修复预加载激活态圆点隐身、窄容器 `@container` 单列自适应与触控目标增强 |
 | [`73-filter-stack-frameless-canvas.md`](73-filter-stack-frameless-canvas.md) | 变更 | v1.51.2 | 移除 `.jhs-filter-stack` 额外背景/外框/圆角容器使其直接融入 JavDB 原站画布，标签左对齐贴齐 `.tabs` 与 `.movie-list` 左轴，保留 `subgrid` 芯片列对齐、暗色适配与窄屏堆叠 |
@@ -100,12 +140,12 @@
 | [`83-fc2-normal-video-test.md`](83-fc2-normal-video-test.md) | 变更 | v1.53.8 | FC2 常规化特殊测试版：站点已放开 FC2 详情页权限，删除列表/瀑布流卡片点击的 FC2 分流（封面走常规 iframe 详情弹窗/新标签，标题委托整体移除恢复原生导航）；Fc2Plugin 与访问记录/collection_codes 入口保留待实机验证后评估清理 |
 | [`84-architecture-refactor-unified-spec.md`](84-architecture-refactor-unified-spec.md) | 变更 | v2.0.0–2.0.1 | 按统一规范重构（P0–P8）：kernel/platform 二分、8 个别名改写 1393 处 import、main.tsx 443→71、9 域契约化、vlt 环端口反转、R4/R5/R7/R8 清零、门禁与负例矩阵、仿真站点端到端冒烟、96 文件/1073 用例；§7 为 v2.0.1 遗留收敛 |
 
-### 1.2 架构与决策文档（固定名称 / 目录内编号，持续维护）
+### 1.3 架构与决策文档（固定名称 / 目录内编号，持续维护）
 
-架构现状与不可变决策单独成目录，与阶段文档、变更文档并列：
+架构现状与不可变决策单独成目录：
 
-| 文件 | 类型 | 内容概览 |
-|------|------|----------|
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
 | [`architecture/README.md`](architecture/README.md) | 架构（现状） | 分级与裁量、物理结构映射、上下文清单、R1–R8 门禁状态、事件与一致性模型、存储事务缺口、验证方式 |
 | [`architecture/change-simulations.md`](architecture/change-simulations.md) | 架构（验证） | 规范 7.1 六类变更场景模拟（规则/用例/技术/数据结构/UI/新功能）与必要变更占比 |
 | [`architecture/tech-debt.md`](architecture/tech-debt.md) | 架构（债务） | 技术债登记：11 项（存储一致性 / 类型安全 / 全局单例 / 领域覆盖 / UI 归属 / 认知索引 / 测试覆盖 / 依赖升级），含移除条件 |
@@ -115,14 +155,32 @@
 > 模块级声明：`src/plugins/<domain>/MODULE.md`（22 个有内部结构的域）记录文件清单、契约导出、
 > 实际协作边与相关测试；35 个单文件插件的声明见 [`plugin-catalog.md`](plugin-catalog.md)。
 
-### 1.2 站点参考文档（固定名称，持续维护）
+### 1.4 站点参考文档（固定名称，持续维护）
 
-记录宿主站点（JavDB）自身的视觉语言与 DOM 结构，作为增强层“并入原站”原则的事实基线与开发依据。随站点改版更新，不占编号。
+记录宿主站点（JavDB）自身的视觉语言与 DOM 结构，作为增强层“并入原站”原则的事实基线与开发依据。
+随站点改版更新，不占编号。
 
-| 文件 | 类型 | 内容概览 |
-|------|------|----------|
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
 | `javdb-site-style.md` | 参考 | JavDB 站点视觉风格：Bulma 基座、字体栈、Bulma 语义色 + JavDB 自有强调色（导航 `#0a0a0a`、演员链接 `#f09`、评分 `#fc8300`）、暗色主题、圆角/阴影、布局与断点、组件规则、与增强层对接要点 |
 | `javdb-site-structure.md` | 参考 | JavDB 站点结构：页面类型与通用骨架、详情/列表/演员/标签/用户清单/系列/榜单/搜索页的 DOM 层级与容器关系、扩展注入标记、选择器实测计数 |
+
+### 1.5 替代与废弃关系
+
+| 原文档 | 状态 | 去向 / 依据 |
+|------|------|------------|
+| `13-merged-row-uncheck-silent-failure.md` | 🚫 已废弃 | 缺陷本体由 `41-merged-row-uncheck-fix.md` 修复；13 保留为现场取证记录 |
+| `28-missing-score-fallback-ratingcache.md` | ⚠️ 部分过期 | 对 doc/24 需求③的修正已被 24 的实现吸收 |
+| `54-design-audit-src.md` | ⚠️ 已过期 | 审计快照，后续动作见 `55-impeccable-batch-closure.md` |
+| `57-cloud-import-effect-verification.md` | ⚠️ 已过期 | 排查记录，修复与验收见 `58-backup-full-restore-and-verification.md` |
+| `85-architecture-backlog-closure.md` | 🚫 已删除 | 已并入 `84-architecture-refactor-unified-spec.md` §7（原文件仅在 git 历史） |
+
+### 1.6 归并与保留说明
+
+- 规范 §3.2 要求「变更文档积累约 20 份时按时间线归并」；本项目因**代码大量引用 doc 编号**，
+  采用**保留原文件 + 版本分段索引 + 替代关系标注**的方式替代删除式归并，避免 539 处引用悬空。
+- 后续变更继续按 85、86… 递增；阶段性可新增「阶段文档」并以固定名称（不占编号）承载跨版本综述。
+- 新增文档必须回本索引补行，并更新 `CHANGELOG.md`；`bun run check:docs` 会校验链接有效性与目录计数。
 
 ## 2. 文档规范
 
@@ -184,7 +242,7 @@
 - 大变更（新增/删除插件、架构调整）必须独立一份 doc。
 - 文档必须包含：背景、方案、实施（修改文件清单）、执行验证记录（tsc + vite build 输出）、后续验证建议。
 - 同时更新本 README 的文档索引（§1.1 新增一行）+ 根目录 `CHANGELOG.md` + `vite.config.ts` version（按 AGENTS.md §6.1.1 规则）。
-- 新增/删除插件或核心模块时，同步更新 [`plugin-catalog.md`](plugin-catalog.md)（AGENTS.md §3.3/§3.4 的目录数据落点），并用 `bun run check:docs` 校验（插件集合/计数/站点拆分/`src/core/` 文件数四项一致性门禁）。
+- 新增/删除插件或核心模块时，同步更新 [`plugin-catalog.md`](plugin-catalog.md)（AGENTS.md §3.3/§3.4 的目录数据落点），并用 `bun run check:docs` 校验（catalog 一致性 + 文档链接/索引完整性）。
 - **禁止**只改代码不写文档就回复用户。
 
 ### 3.2 编号与定期归并

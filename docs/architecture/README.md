@@ -8,7 +8,7 @@
 
 | 维度 | 取值 | 依据 |
 | :--- | :--- | :--- |
-| 规范级别 | **L3（全域）** | 用户明确决策；与规范 1.2 第 7 条「只在核心域投入完整战术 DDD」冲突，理由与重审条件见 [ADR-0001](decisions/0001-full-l3-dev-frame.md) |
+| 规范级别 | **L3（全域）** | 用户明确决策；与规范 1.2 第 7 条「只在核心域投入完整战术 DDD」冲突，理由与重审条件见 [ADR-0001](../decisions/0001-full-l3-dev-frame.md) |
 | 部署形态 | 单文件用户脚本（Modular Monolith） | `vite-plugin-monkey` 打包为单个 `.user.js` |
 | 运行时 | Tampermonkey（浏览器扩展沙箱 + 页面 DOM） | JavDB / MissAV 双站 |
 | 存储 | 三套异构：IndexedDB（localforage，有事务）、GM 存储（无事务）、Web Locks（锁） | 见 §6 |
@@ -53,7 +53,7 @@ src/
 
 ## 3. 上下文清单
 
-完整职责/文件清单见 [`plugin-catalog.md`](plugin-catalog.md)。按协作关系分三类：
+完整职责/文件清单见 [`plugin-catalog.md`](../plugin-catalog.md)。按协作关系分三类：
 
 | 类别 | 域 | 说明 |
 | :--- | :--- | :--- |
