@@ -9,6 +9,7 @@ import {
     collectChipStates,
     getChipState,
     initFilterChip,
+    applyChipTone,
     type ChipFilterState
 } from '@platform/site/filter-chips';
 import {
@@ -20,6 +21,7 @@ import { mountScopedFilterBar, queryFilterControls } from '@platform/site/filter
 
 import type { FilterScope } from '@types-app/filter-scope';
 
+import { STATUS_TAG_CONFIG } from '@platform/ui/util-status-tag';
 import { collectStatusTagCounts, countNoStatusItems, NO_TAG_VALUE } from '@plugins/status-tag-filter/stf-collect';
 import { applyFilter } from '@plugins/status-tag-filter/stf-apply';
 import {
@@ -61,6 +63,13 @@ export function createFilterChip(
     chip.dataset.value = value;
     if (count !== undefined) chip.dataset.count = String(count);
     initFilterChip(chip, { includeClass: INCLUDE_CLASS, initialState: state });
+    if (!isNoTag && value.startsWith(SCORE_VALUE_PREFIX)) {
+        applyChipTone(chip, '#ffc107', '#fff');
+        chip.style.setProperty('--jhs-chip-solid', '#d97706');
+    } else if (!isNoTag) {
+        const matched = Object.values(STATUS_TAG_CONFIG).find((cfg) => cfg.text === labelText);
+        if (matched) applyChipTone(chip, matched.color, '#fff');
+    }
     return chip;
 }
 

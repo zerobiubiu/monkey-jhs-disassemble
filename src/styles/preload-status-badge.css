@@ -116,6 +116,35 @@
     background-color: #dc2626;
 }
 
+.preload-filter-chip[data-value='queued'] {
+    --jhs-chip-bg: #f3f4f6;
+    --jhs-chip-fg: #4b5563;
+    --jhs-chip-border: #d1d5db;
+    --jhs-chip-solid: #6b7280;
+}
+
+.preload-filter-chip[data-value='requesting'] {
+    --jhs-chip-bg: #fff7ed;
+    --jhs-chip-fg: #c2410c;
+    --jhs-chip-border: #fdba74;
+    --jhs-chip-solid: #d97706;
+}
+
+.preload-filter-chip[data-value='success'] {
+    --jhs-chip-bg: #ecfdf3;
+    --jhs-chip-fg: #157347;
+    --jhs-chip-border: #a7f3d0;
+    --jhs-chip-solid: #198754;
+}
+
+.preload-filter-chip[data-value='failed'] {
+    --jhs-chip-bg: #fef2f2;
+    --jhs-chip-fg: #b91c1c;
+    --jhs-chip-border: #fecaca;
+    --jhs-chip-solid: #dc2626;
+}
+
+
 .preload-filter-chip.active[data-value] .pf-dot {
     background-color: #fff;
 }

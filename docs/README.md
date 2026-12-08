@@ -30,7 +30,7 @@
 | `10-list-management.md` | 阶段 | 清单功能深化（doc/200–217） | 清单序号合并、编号整理压实（期0–期2）、清单管理器、收藏双向同步、Git 备份通道 |
 | `11-missav-and-finale.md` | 阶段 | MissAV 专区与收尾（doc/218–242） | MissAV 专区功能（瀑布流/筛选/预览弹窗）、评价状态自动校验、CDN @require 反转、依赖升级 |
 
-### 1.2 变更文档（12–96，按版本分段）
+### 1.2 变更文档（12–98，按版本分段）
 
 #### 1.2.1 v1.46.3–v1.46.17（12–25）
 
@@ -161,7 +161,7 @@
 |------|------|-------------|----------|
 | [`91-cross-site-missav-saved-score-and-group.md`](91-cross-site-missav-saved-score-and-group.md) | 变更 | v2.8.0 | MissAV 原生收藏反向镜像（独立 GM 键/修订号/发布锁，空快照也发布）→ JavDB 卡片/详情徽标与第五栏筛选；已读评分跨站透传（MissAV 徽标 `★N` + 星级筛选，协议 v2）；MissAV 同番号卡片折叠（版本优先级、展开还位、筛选联动、收藏页禁用）与 `platform/site/missav-grid-cell` 共享件；每周推荐浮层经 `filter-surface` 接入第五栏；插件 45→47、platform 83→84；106 文件 / 1228 用例、e2e 8 页面 / 89 项 |
 
-#### 1.2.9 v2.9.0–2.9.4（92–96）
+#### 1.2.9 v2.9.0–2.9.6（92–98）
 
 | 文件 | 类型 | 阶段 / 编号 | 内容概览 |
 |------|------|-------------|----------|
@@ -170,6 +170,10 @@
 | [`94-missav-sync-speed-badge-tooltip-and-filter-dnd.md`](94-missav-sync-speed-badge-tooltip-and-filter-dnd.md) | 变更 | v2.9.2 | MissAV 收藏同步改为首页识总页后 6 路并发抓取（429/503 自动降速重试 + 单条进度提示 + 落库直发免回查 IDB + 防抖降至 50ms）；移除 JavDB 视频详情页 MissAV 收藏展示；JavDB 卡片左下角角标改为低亮度半透明纯心形圆标（保留点击直达）；根治状态标签悬停空白块（空 `data-tip=""` 防护）；JavDB 筛选栈支持顶层行垂直与紧凑行三槽水平拖放排序并持久化记忆 |
 | [`95-filter-stack-five-rows-and-ui-refinement.md`](95-filter-stack-five-rows-and-ui-refinement.md) | 变更 | v2.9.3 | 将 JavDB 筛选栈「预加载 / 标签 / MissAV」重新展开为独立多行（五栏全部直属 `.jhs-filter-stack`、移除紧凑行包裹）；拖放排序收敛为五栏任意垂直重排并自动迁移旧版紧凑行配置；按 Refactoring UI 精修五栏 UI（克制工具表面、subgrid 列对齐、6px/1px 工具芯片、虚线次级无标签、五栏统一高对比实色激活态与生效行抓手点亮），完整保留全部既有筛选与推荐浮层能力 |
 | [`96-filter-stack-javdb-native-palette.md`](96-filter-stack-javdb-native-palette.md) | 变更 | v2.9.4 | 校准 JavDB 五栏筛选组件视觉以严格融入宿主 Bulma 风格：移除 v2.9.3 新增的外框与冷灰底板改为无底透贴原站画布；全部中性色、暗色灰、行分割线、扁平 4px 芯片、抓手/落点链接蓝与 MissAV/排除态统一迁回 JavDB 原站 Bulma 色板（`docs/javdb-site-style.md`） |
+| [`97-filter-stack-panel-background.md`](97-filter-stack-panel-background.md) | 变更 | v2.9.5 | 筛选栈放回带底板的工具表面：亮 `#f8fafc` / 暗 `#1a1c20` 圆角框；芯片保持 Bulma 白底细框与 subgrid 列对齐；行标签改为 `#475569` 以在底板上达到 AA |
+| [`98-filter-chip-source-colors.md`](98-filter-chip-source-colors.md) | 变更 | v2.9.6 | 筛选芯片改成按内容宽度、行内左对齐的凸起格，并按来源标签上色：站内标签抄卡片 `.tag`，状态用状态色，清单用标签 style，MissAV 已收藏用玫瑰，预加载用四态色 |
+
+
 
 ### 1.3 架构与决策文档（固定名称 / 目录内编号，持续维护）
 
@@ -206,6 +210,8 @@
 | `57-cloud-import-effect-verification.md` | ⚠️ 已过期 | 排查记录，修复与验收见 `58-backup-full-restore-and-verification.md` |
 | `72-filter-stack-layout-refinement.md` | ⚠️ 部分更新 | 布局原则（无框透贴 / subgrid / 暗色 / 窄屏）仍有效；「四栏各占一行」的行结构由 `92-ui-redesign-shoelace-rating-filters-and-sandbox.md` 更新为三栏同行紧凑行 |
 | `73-filter-stack-frameless-canvas.md` | ⚠️ 部分更新 | 无框画布与列对齐结论仍有效；行结构变更同 `92`（紧凑行取代表达） |
+| `96-filter-stack-javdb-native-palette.md` | ⚠️ 部分更新 | 芯片 Bulma 色板与 subgrid 仍有效；「去掉底板、透贴画布」由 `97-filter-stack-panel-background.md` 撤销 |
+
 | `85-architecture-backlog-closure.md` | 🚫 已删除 | 已并入 `84-architecture-refactor-unified-spec.md` §7（原文件仅在 git 历史） |
 
 ### 1.6 归并与保留说明

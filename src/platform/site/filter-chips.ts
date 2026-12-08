@@ -330,3 +330,36 @@ export function bindFilterContainerClear(container: HTMLElement): void {
         clearFilterContainer(container);
     });
 }
+
+/**
+ * 把来源标签的底色/字色写到筛选芯片上。
+ * 实色徽章（浅字）休息态用浅底，选中时 `--jhs-chip-solid` 回到原色。
+ */
+export function applyChipTone(el: HTMLElement, bg: string, fg: string): void {
+    const channels = (color: string): [number, number, number] | null => {
+        const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(color.trim());
+        if (short) {
+            const expand = (c: string) => parseInt(c + c, 16);
+            return [expand(short[1]), expand(short[2]), expand(short[3])];
+        }
+        const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
+        if (hex) {
+            const n = parseInt(hex[1], 16);
+            return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+        const rgb = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(color.trim());
+        if (!rgb) return null;
+        return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+    };
+    const shade = (fill: [number, number, number], target: number, ratio: number): string =>
+        `rgb(${fill.map((n) => Math.round(n + (target - n) * ratio)).join(' ')})`;
+    const ink = channels(fg);
+    const lightInk = !!ink && (0.2126 * ink[0] + 0.7152 * ink[1] + 0.0722 * ink[2]) / 255 > 0.72;
+    const fill = channels(bg);
+    const tintable = lightInk && fill;
+    el.style.setProperty('--jhs-chip-bg', tintable ? shade(fill, 255, 0.92) : bg);
+    el.style.setProperty('--jhs-chip-fg', tintable ? shade(fill, 0, 0.6) : fg);
+    if (tintable) el.style.setProperty('--jhs-chip-border', shade(fill, 255, 0.55));
+    el.style.setProperty('--jhs-chip-solid', lightInk ? bg : fg);
+    el.classList.add('jhs-chip-toned');
+}

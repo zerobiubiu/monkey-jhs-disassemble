@@ -13,9 +13,11 @@ import {
     collectChipStates,
     getChipState,
     initFilterChip,
+    applyChipTone,
     type ChipFilterState
 } from '@platform/site/filter-chips';
 import { mountScopedFilterBar, queryFilterControls } from '@platform/site/filter-scope';
+import { siteSelector } from '@platform/site/selectors';
 import { FILTER_BAR_PRIORITY, ensureFilterStack } from '@platform/site/list-mount';
 
 import { applySiteTagFilter } from '@plugins/site-tag-filter/stgf-apply';
@@ -54,6 +56,17 @@ export function createSiteTagChip(
     chip.dataset.count = String(count);
     chip.textContent = `${labelText} ${count}`;
     initFilterChip(chip, { includeClass: INCLUDE_CLASS, initialState: state });
+    if (!isNoTag) {
+        const match = [...document.querySelectorAll(siteSelector('listNativeTag'))].find(
+            (el) => (el.textContent?.trim() ?? '') === labelText
+        );
+        if (match) {
+            const painted = getComputedStyle(match);
+            if (painted.backgroundColor && painted.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+                applyChipTone(chip, painted.backgroundColor, painted.color);
+            }
+        }
+    }
     return chip;
 }
 

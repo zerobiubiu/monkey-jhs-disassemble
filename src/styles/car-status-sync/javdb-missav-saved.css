@@ -5,7 +5,7 @@
  * - 列表卡片徽标覆盖在封面左下角：低亮度暗色半透明磨砂圆标 + 半透明玫瑰心形，
  *   静默不抢眼，悬停柔和提亮提示可点击直达；与右下角 `.jhs-user-rating` 左右对称，
  *   覆盖在封面上天然保证高对比度，明暗主题共用一套；
- * - 第五栏筛选与 `filter-chip-base.css` 保持像素级同构（无底透贴、subgrid 列对齐、
+ * - 第五栏筛选与 `filter-chip-base.css` 保持像素级同构（栈底板由基础样式提供、subgrid 列对齐、
  *   `4px` 扁平圆角、Bulma 中性灰 `#dbdbdb` / `#4a4a4a` 与暗色 `#242424` / `#3a3a3a`，
  *   激活态沿用 Bulma `.is-danger.is-light` 柔玫底 `#feecf0` + `#f14668` 边 + `#cc0f35` 字，
  *   自然融入原站不刺眼）。
@@ -76,7 +76,6 @@
     column-gap: var(--jhs-space-md, 12px);
     align-items: start;
     padding-block: 6px;
-    border-bottom: 1px solid #ededed;
     user-select: none;
 }
 
@@ -87,20 +86,15 @@
     }
 }
 
-.jhs-filter-stack > .jhs-missav-saved-filter-bar:last-child,
-.jhs-weekly-recommend-filters > .jhs-missav-saved-filter-bar:last-child {
-    border-bottom: none;
-}
-
 .jhs-missav-saved-filter-label {
     display: inline-flex;
     align-items: center;
     justify-self: start;
-    min-height: 26px;
+    min-height: 24px;
     padding-right: 2px;
     font-size: var(--jhs-font-size-sm, 12px);
     font-weight: 500;
-    color: #7a7a7a;
+    color: #475569;
     line-height: 1.4;
     white-space: nowrap;
     transition: color var(--jhs-transition-fast, 150ms ease);
@@ -114,6 +108,7 @@
 .jhs-missav-saved-filter-chips {
     display: flex;
     flex-wrap: wrap;
+    align-content: center;
     align-items: center;
     gap: 6px;
     min-inline-size: 0;
@@ -122,8 +117,12 @@
 .jhs-missav-saved-filter-chip {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    min-height: 26px;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 0;
+    min-height: 24px;
     padding: 2px 9px;
     font-family: inherit;
     font-size: var(--jhs-font-size-sm, 12px);
@@ -134,33 +133,39 @@
     border-radius: 4px;
     cursor: pointer;
     user-select: none;
-    border: 1px solid #dbdbdb;
-    background: #fff;
-    color: #4a4a4a;
-    transition:
-        color var(--jhs-transition-fast, 150ms ease),
-        background-color var(--jhs-transition-fast, 150ms ease),
-        border-color var(--jhs-transition-fast, 150ms ease),
-        opacity var(--jhs-transition-fast, 150ms ease);
+    border: 1px solid var(--jhs-chip-border, #c5c5c5);
+    background: var(--jhs-chip-bg, #fff);
+    color: var(--jhs-chip-fg, #4a4a4a);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 45%),
+        0 1px 1px rgb(15 23 42 / 8%);
+}
+
+.jhs-missav-saved-filter-chip[data-value='saved'] {
+    --jhs-chip-bg: #fff1f2;
+    --jhs-chip-fg: #be123c;
+    --jhs-chip-border: #fecdd3;
+    --jhs-chip-solid: #cc0f35;
 }
 
 .jhs-missav-saved-filter-chip:not(.active, .jhs-filter-excluded):hover {
-    border-color: #b5b5b5;
-    background: #f5f5f5;
-    color: #363636;
+    border-color: var(--jhs-chip-fg, #8a8a8a);
 }
 
-/* 对齐 Bulma `.is-danger.is-light`（#cc0f35 on #feecf0 对比度 5.45:1 ≥ AA），柔和不刺眼 */
+/* 实色只给已收藏；未收藏选中用中性深灰 */
 .jhs-missav-saved-filter-chip.active {
-    border-color: #f14668;
-    background: #feecf0;
-    color: #cc0f35;
+    background: var(--jhs-chip-solid, #4a4a4a);
+    border-color: var(--jhs-chip-solid, #4a4a4a);
+    color: #fff;
     font-weight: 600;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
 }
 
-.jhs-missav-saved-filter-chip.active:hover {
-    border-color: #da1039;
-    background: #fde0e6;
+.jhs-missav-saved-filter-chip[data-value='saved'].active,
+.jhs-missav-saved-filter-chip[data-value='saved'].active:hover {
+    background: var(--jhs-chip-solid, #cc0f35);
+    border-color: var(--jhs-chip-solid, #cc0f35);
+    color: #fff;
 }
 
 .jhs-missav-saved-filter-chip:focus-visible {
@@ -185,9 +190,6 @@
 
 /* ==================== 暗色主题 ==================== */
 
-:root[data-theme='dark'] .jhs-missav-saved-filter-bar {
-    border-bottom-color: #2a2a2a;
-}
 
 :root[data-theme='dark'] .jhs-missav-saved-filter-label {
     color: #a3a3a3;
@@ -200,26 +202,26 @@
 }
 
 :root[data-theme='dark'] .jhs-missav-saved-filter-chip:not(.active, .jhs-filter-excluded) {
-    background: #242424;
-    border-color: #3a3a3a;
-    color: #e0e0e0;
+    background: var(--jhs-chip-bg, #242424);
+    border-color: var(--jhs-chip-border, #5a5a5a);
+    color: var(--jhs-chip-fg, #e0e0e0);
 }
 
 :root[data-theme='dark'] .jhs-missav-saved-filter-chip:not(.active, .jhs-filter-excluded):hover {
-    background: #2f2f2f;
-    border-color: #555;
-    color: #fff;
+    border-color: var(--jhs-chip-fg, #888);
 }
 
 :root[data-theme='dark'] .jhs-missav-saved-filter-chip.active {
-    border-color: rgb(241 70 104 / 60%);
-    background: rgb(241 70 104 / 20%);
-    color: #ffb3c1;
+    background: var(--jhs-chip-solid, #4a4a4a);
+    border-color: var(--jhs-chip-solid, #4a4a4a);
+    color: #fff;
 }
 
-:root[data-theme='dark'] .jhs-missav-saved-filter-chip.active:hover {
-    border-color: #f14668;
-    background: rgb(241 70 104 / 28%);
+:root[data-theme='dark'] .jhs-missav-saved-filter-chip[data-value='saved'].active,
+:root[data-theme='dark'] .jhs-missav-saved-filter-chip[data-value='saved'].active:hover {
+    background: var(--jhs-chip-solid, #cc0f35);
+    border-color: var(--jhs-chip-solid, #cc0f35);
+    color: #fff;
 }
 
 :root[data-theme='dark'] .jhs-missav-saved-filter-chip:focus-visible {

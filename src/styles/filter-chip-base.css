@@ -2,9 +2,9 @@
  * JavDB 五栏筛选栈 + 芯片共享基础样式 —— status / video-lists-tag / preload / site-tag / missav-saved。
  *
  * 严格对齐宿主 JavDB / Bulma 原站视觉基线（docs/javdb-site-style.md · PRODUCT.md）：
- * - 零外框透贴画布：`.jhs-filter-stack` 与 `.jhs-weekly-recommend-filters` 不加额外底色、外框或阴影，
- *   直接融入原站亮/暗画布，与上方 `.tabs`、下方 `.movie-list` 左边缘齐平；行间仅用原站 `.panel-block`
- *   同款 `#ededed`（暗色 `#2a2a2a`）细线分隔，空栈自动隐藏。
+ * - 五栏放回带底板的工具表面：亮 `#f8fafc` + `1px solid #e2e8f0`，暗 `#1a1c20` + `#2a2d34`，
+ *   `8px` 圆角、`padding: 2px 14px`。芯片仍用原站 Bulma `.button` 白底细框。
+ *   底板 `#f8fafc` 上行标签用 `#475569`（`#7a7a7a` 只有 4.11:1）。
  * - 五栏独立展开 + `subgrid` 列对齐：状态 / 筛选 / 预加载 / 标签 / MissAV 全部独立成行，
  *   共享标签列宽与芯片左齐主轴，自然折行零跳动；容器 `<= 520px` 自动切单列堆叠。
  * - 原站 Bulma 中性灰与扁平工具控件：未选芯片复用原站 `.button` 配色（`#fff` 底 + `1px solid #dbdbdb`
@@ -16,14 +16,17 @@
  * 注入方式：main.tsx 顶层 injectCss（始终注入，与 design-tokens.css 同级）。
  */
 
-/* ---------- 筛选区统一栈容器（无底无框直接透贴原站画布，五栏独立展开 + subgrid 列对齐） ---------- */
+/* ---------- 筛选区：带底板的五栏栈（subgrid 列对齐） ---------- */
 .jhs-filter-stack,
 .jhs-weekly-recommend-filters {
     container: jhs-filter-stack / inline-size;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--jhs-space-md, 12px);
-    background: transparent;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 2px 14px;
 }
 
 .jhs-filter-stack {
@@ -46,7 +49,6 @@
     column-gap: var(--jhs-space-md, 12px);
     align-items: start;
     padding-block: 6px;
-    border-bottom: 1px solid #ededed;
     user-select: none;
 }
 
@@ -63,11 +65,6 @@
     }
 }
 
-.jhs-filter-stack > :last-child,
-.jhs-weekly-recommend-filters > :last-child {
-    border-bottom: none;
-}
-
 /* ---------- 筛选栏前缀标签（对齐 Bulma 次级灰 `#7a7a7a`，生效行加深至 `#363636`） ---------- */
 .status-tag-filter-label,
 .jhs-vlt-filter-label,
@@ -76,11 +73,11 @@
     display: inline-flex;
     align-items: center;
     justify-self: start;
-    min-height: 26px;
+    min-height: 24px;
     padding-right: 2px;
     font-size: var(--jhs-font-size-sm, 12px);
     font-weight: 500;
-    color: #7a7a7a;
+    color: #475569;
     line-height: 1.4;
     white-space: nowrap;
     transition: color var(--jhs-transition-fast, 150ms ease);
@@ -250,20 +247,24 @@
 .jhs-site-tag-filter-chips {
     display: flex;
     flex-wrap: wrap;
+    align-content: center;
     align-items: center;
     gap: 6px;
-    min-inline-size: 0;
 }
 
-/* ---------- 芯片基础（扁平 4px 圆角 + 原站 Bulma `.button` 中性灰，无外加阴影） ---------- */
+/* ---------- 芯片基础：内容宽度 + 凸起边，颜色由 --jhs-chip-* 承接来源标签 ---------- */
 .status-tag-filter-chip,
 .jhs-vlt-filter-chip,
 .preload-filter-chip,
 .jhs-site-tag-filter-chip {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    min-height: 26px;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 0;
+    min-height: 24px;
     padding: 2px 9px;
     font-size: var(--jhs-font-size-sm, 12px);
     font-weight: 500;
@@ -273,14 +274,18 @@
     border-radius: 4px;
     cursor: pointer;
     user-select: none;
-    border: 1px solid #dbdbdb;
-    background: #fff;
-    color: #4a4a4a;
+    border: 1px solid var(--jhs-chip-border, #c5c5c5);
+    background: var(--jhs-chip-bg, #fff);
+    color: var(--jhs-chip-fg, #4a4a4a);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 45%),
+        0 1px 1px rgb(15 23 42 / 8%);
     transition:
         color var(--jhs-transition-fast, 150ms ease),
         background-color var(--jhs-transition-fast, 150ms ease),
         border-color var(--jhs-transition-fast, 150ms ease),
-        opacity var(--jhs-transition-fast, 150ms ease);
+        box-shadow var(--jhs-transition-fast, 150ms ease),
+        transform var(--jhs-transition-fast, 150ms ease);
 }
 
 .status-tag-filter-chip:focus-visible,
@@ -291,24 +296,25 @@
     outline-offset: 1px;
 }
 
-/* 未选中悬停对齐 Bulma `.button:hover` / `.is-light` */
+/* 未选中悬停只加深描边，不抬起、不改来源色 */
 .status-tag-filter-chip:not(.active, .jhs-filter-excluded):hover,
 .jhs-vlt-filter-chip:not(.jhs-vlt-active, .jhs-filter-excluded):hover,
 .preload-filter-chip:not(.active, .jhs-filter-excluded):hover,
 .jhs-site-tag-filter-chip:not(.active, .jhs-filter-excluded):hover {
-    border-color: #b5b5b5;
-    background: #f5f5f5;
-    color: #363636;
+    border-color: var(--jhs-chip-fg, #8a8a8a);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 55%),
+        0 1px 2px rgb(15 23 42 / 12%);
 }
 
-/* 无标签/无状态芯片：透明虚线退居次级，不与真实标签抢权重 */
+/* 无标签/无状态：虚线退居次级，底用中性实色，避免网格留洞 */
 .status-tag-filter-chip.no-status:not(.active, .jhs-filter-excluded),
 .jhs-vlt-filter-chip.jhs-vlt-no-tag:not(.jhs-vlt-active, .jhs-filter-excluded),
 .jhs-site-tag-filter-chip.is-no-tag:not(.active, .jhs-filter-excluded) {
     border-style: dashed;
     border-color: #dbdbdb;
-    background: transparent;
-    color: #7a7a7a;
+    background: #fff;
+    color: #475569;
 }
 
 .status-tag-filter-chip.no-status:not(.active, .jhs-filter-excluded):hover,
@@ -357,11 +363,10 @@
 }
 
 /* ---------- 暗色主题统一适配（纯中性暗灰，严格对齐 JavDB `:root[data-theme='dark']`） ---------- */
-:root[data-theme='dark'] .status-tag-filter-bar,
-:root[data-theme='dark'] .jhs-vlt-filter-bar,
-:root[data-theme='dark'] .preload-filter-bar,
-:root[data-theme='dark'] .jhs-site-tag-filter-bar {
-    border-bottom-color: #2a2a2a;
+:root[data-theme='dark'] .jhs-filter-stack,
+:root[data-theme='dark'] .jhs-weekly-recommend-filters {
+    background: #1a1c20;
+    border-color: #2a2d34;
 }
 
 :root[data-theme='dark'] .status-tag-filter-label,
@@ -426,18 +431,16 @@
 :root[data-theme='dark'] .jhs-vlt-filter-chip:not(.jhs-vlt-active, .jhs-filter-excluded),
 :root[data-theme='dark'] .preload-filter-chip:not(.active, .jhs-filter-excluded),
 :root[data-theme='dark'] .jhs-site-tag-filter-chip:not(.active, .jhs-filter-excluded) {
-    background: #242424;
-    border-color: #3a3a3a;
-    color: #e0e0e0;
+    background: var(--jhs-chip-bg, #242424);
+    border-color: var(--jhs-chip-border, #5a5a5a);
+    color: var(--jhs-chip-fg, #e0e0e0);
 }
 
 :root[data-theme='dark'] .status-tag-filter-chip:not(.active, .jhs-filter-excluded):hover,
 :root[data-theme='dark'] .jhs-vlt-filter-chip:not(.jhs-vlt-active, .jhs-filter-excluded):hover,
 :root[data-theme='dark'] .preload-filter-chip:not(.active, .jhs-filter-excluded):hover,
 :root[data-theme='dark'] .jhs-site-tag-filter-chip:not(.active, .jhs-filter-excluded):hover {
-    background: #2f2f2f;
-    border-color: #555;
-    color: #fff;
+    border-color: var(--jhs-chip-fg, #888);
 }
 
 :root[data-theme='dark'] .status-tag-filter-chip:focus-visible,
@@ -450,7 +453,7 @@
 :root[data-theme='dark'] .status-tag-filter-chip.no-status:not(.active, .jhs-filter-excluded),
 :root[data-theme='dark'] .jhs-vlt-filter-chip.jhs-vlt-no-tag:not(.jhs-vlt-active, .jhs-filter-excluded),
 :root[data-theme='dark'] .jhs-site-tag-filter-chip.is-no-tag:not(.active, .jhs-filter-excluded) {
-    background: transparent;
+    background: #242424;
     border-color: #3f3f3f;
     color: #9a9a9a;
 }

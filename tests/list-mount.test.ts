@@ -250,11 +250,13 @@ describe('jhs-filter-stack — 五栏独立展开与顺序权威', () => {
         expect(document.querySelector('.jhs-filter-stack')).toBeNull();
     });
 
-    it('样式表透贴原站画布（无额外背景框）、subgrid 五栏独立展开，无紧凑行残留规则', () => {
+    it('样式表使用带底板的五栏栈、subgrid 独立展开，无紧凑行残留规则', () => {
         const baseCss = readFileSync('src/styles/filter-chip-base.css', 'utf8');
         const missavCss = readFileSync('src/styles/car-status-sync/javdb-missav-saved.css', 'utf8');
 
-        expect(baseCss).toContain('background: transparent');
+        expect(baseCss).toContain('background: #f8fafc');
+        expect(baseCss).toContain('background: #1a1c20');
+        expect(baseCss).toContain('border-radius: 8px');
         expect(baseCss).toContain('grid-template-columns: subgrid');
         expect(baseCss).not.toContain('.jhs-filter-compact-row');
         expect(baseCss).toContain('border-radius: 4px');

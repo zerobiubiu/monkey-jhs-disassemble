@@ -10,6 +10,7 @@ import {
     collectChipStates,
     getChipState,
     initFilterChip,
+    applyChipTone,
     type ChipFilterState
 } from '@platform/site/filter-chips';
 import { queryFilterControls, mountScopedFilterBar } from '@platform/site/filter-scope';
@@ -88,6 +89,22 @@ export function refreshChips(plugin: VltTags, chipsContainer: HTMLElement): void
             count: allCounts[tagName] ?? 0,
             state: savedStates.get(tagName) ?? 'none'
         });
+        const styled = Object.values(plugin.getTagsCache() ?? {})
+            .flat()
+            .find((entry) => entry.name === tagName && entry.style?.bg && entry.style.text);
+        if (styled?.style) {
+            applyChipTone(chip, styled.style.bg, styled.style.text);
+        } else {
+            const link = [...document.querySelectorAll('.jhs-vlt-tag-link')].find(
+                (el) => (el.textContent?.trim() ?? '') === tagName
+            );
+            if (link) {
+                const painted = getComputedStyle(link);
+                if (painted.backgroundColor && painted.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+                    applyChipTone(chip, painted.backgroundColor, painted.color);
+                }
+            }
+        }
         chipsContainer.appendChild(chip);
     });
 }

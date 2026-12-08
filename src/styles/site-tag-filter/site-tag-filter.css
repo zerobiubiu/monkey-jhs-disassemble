@@ -19,9 +19,10 @@
 
 .jhs-site-tag-filter-chip.active,
 .jhs-site-tag-filter-chip.active:hover {
-    background: var(--jhs-color-primary-hover);
-    border-color: var(--jhs-color-primary-hover);
+    background: var(--jhs-chip-solid, var(--jhs-color-primary-hover));
+    border-color: var(--jhs-chip-solid, var(--jhs-color-primary-hover));
     color: var(--jhs-color-bg);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
 }
 
 .jhs-site-tag-filter-chip.is-no-tag {

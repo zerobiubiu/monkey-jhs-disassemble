@@ -7,9 +7,10 @@
  */
 
 .status-tag-filter-chip.active {
-    background: #198754;
-    border-color: #198754;
+    background: var(--jhs-chip-solid, #198754);
+    border-color: var(--jhs-chip-solid, #198754);
     color: #fff;
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
 }
 
 .status-tag-filter-chip.no-status {
