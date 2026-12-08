@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pageContext } from '@platform/runtime/page-context';
+import { FILTER_BAR_ORDER_STORAGE_KEY } from '@platform/site/filter-bar-order';
 import { VltDb } from '@plugins/video-lists-tag/vlt-db';
 import { VideoListsTagPlugin } from '@plugins/video-lists-tag/vlt-plugin';
 import {
@@ -141,7 +142,11 @@ describe('VltTags 合批实时刷新与插件生命周期', () => {
 
         const tags = new VltTags();
         await tags.initExistingItems();
-        expect(GM_getValue).not.toHaveBeenCalled();
+        // 挂载筛选栏会读取共享排序键；VLT 自身不得再读写任何自动刷新开关 GM 键
+        const vltGmReads = vi
+            .mocked(GM_getValue)
+            .mock.calls.filter(([key]) => key !== FILTER_BAR_ORDER_STORAGE_KEY);
+        expect(vltGmReads).toEqual([]);
         expect(GM_setValue).not.toHaveBeenCalled();
 
         // 连续入队 A-1 与 B-2 → 50ms 后合批查询一次

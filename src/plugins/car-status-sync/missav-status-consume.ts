@@ -20,11 +20,21 @@ import { getPayloadRevision, isDeltaPayload, readDeltaJournal, sortDeltaJournal 
 import { replaceMissavVltData } from '@plugins/car-status-sync/missav-vlt-db';
 import { validateVltSnapshot } from '@plugins/car-status-sync/vlt-sync-protocol';
 import { clearIntent, writeIntent } from '@platform/sync/index';
-import { LOG_PREFIX_MISSAV, GM_KEY_CAR_STATUS_DATA } from '@plugins/car-status-sync/domain/car-status-config';
+import {
+    CAR_STATUS_SCORE_UNKNOWN,
+    GM_KEY_CAR_STATUS_DATA,
+    LOG_PREFIX_MISSAV
+} from '@plugins/car-status-sync/domain/car-status-config';
 import { GM_KEY_VLT_SYNC_DATA } from '@plugins/car-status-sync/vlt-sync-protocol';
 
 const { info: logInfo, ok: logOk, warn: logWarn, err: logErr } = createLogger(LOG_PREFIX_MISSAV);
 
+
+/** 增量应用的可选行为（`consumeDeltaJournal` 批内跳过逐条渲染）。 */
+export interface ApplyDeltaOptions {
+    /** 跳过应用后的页面重渲染（批量消费结束时统一渲染一次）。 */
+    skipRender?: boolean;
+}
 
 /** 管线所需的插件能力与状态（由 MissavStatusTagPlugin 实现）。 */
 export interface MissavConsumeHost {
@@ -37,7 +47,7 @@ export interface MissavConsumeHost {
     /** 串行消费队列（键控）。 */
     readonly consumeQueue: { enqueue<T>(key: string, task: () => Promise<T>): Promise<T> };
     /** 应用车辆状态增量。 */
-    applyDelta(delta: CarStatusDeltaPayload): Promise<void>;
+    applyDelta(delta: CarStatusDeltaPayload, options?: ApplyDeltaOptions): Promise<void>;
     /** 应用车辆状态全量。 */
     applyFull(payload?: CarStatusPayload): Promise<void>;
     /** 应用归属清单快照。 */
@@ -95,11 +105,15 @@ export async function applyVltLists(plugin: MissavConsumeHost, payload?: MissavV
 /** 消费增量日志（兼容数组 journal 与单对象载荷），按修订号排序后串行应用。 */
 export async function consumeDeltaJournal(plugin: MissavConsumeHost, value: unknown): Promise<void> {
         const journal = sortDeltaJournal(readDeltaJournal(value));
+        const revisionBefore = plugin.lastAppliedRevision;
         for (const delta of journal) {
-            await plugin.consumeQueue.enqueue('consume', () => plugin.applyDelta(delta));
+            // 批内跳过逐条渲染，避免 N+1 次全页扫描
+            await plugin.consumeQueue.enqueue('consume', () =>
+                plugin.applyDelta(delta, { skipRender: true })
+            );
         }
-        // 批量消费完成后统一刷新一次页面（避免每条增量触发一次全页扫描）
-        if (journal.length > 0) {
+        // 至少成功应用过一条（修订号水位线前进）时统一刷新一次页面
+        if (journal.length > 0 && plugin.lastAppliedRevision > revisionBefore) {
             await plugin.processAll();
         }
     }
@@ -110,7 +124,11 @@ export async function consumeFull(plugin: MissavConsumeHost, payload?: CarStatus
     }
 
 /** 增量应用：修订号门控 + 条件回滚。 */
-export async function applyDelta(plugin: MissavConsumeHost, delta: CarStatusDeltaPayload): Promise<void> {
+export async function applyDelta(
+    plugin: MissavConsumeHost,
+    delta: CarStatusDeltaPayload,
+    options: ApplyDeltaOptions = {}
+): Promise<void> {
         try {
             const revision = getPayloadRevision(delta);
             if (revision < 0 || !isDeltaPayload(delta)) {
@@ -132,7 +150,11 @@ export async function applyDelta(plugin: MissavConsumeHost, delta: CarStatusDelt
                         const records = delta.items.map((item) => ({
                             carNum: item.carNum.trim(),
                             status: (item.status || '').trim(),
-                            url_path: (item.url_path || '').trim()
+                            url_path: (item.url_path || '').trim(),
+                            // 透传已读评分：0..5 为明确星级（0 = 未评分），
+                            // -1（未知哨兵）映射为 undefined 以清除旧评分。
+                            score:
+                                item.score === CAR_STATUS_SCORE_UNKNOWN ? undefined : item.score
                         }));
                         await upsertLocalCars(records);
                         logInfo('增量更新', `upsert ${records.length} 条`);
@@ -153,8 +175,10 @@ export async function applyDelta(plugin: MissavConsumeHost, delta: CarStatusDelt
             }
             markApplied(plugin, revision, 'delta');
             clearIntent(revision);
-            // 增量只是改库：立即按新库重渲染，删除徽标/新增标签无需等下次页面刷新。
-            await plugin.processAll();
+            // 增量只是改库：默认立即按新库重渲染；批量消费时由调用方统一渲染一次。
+            if (!options.skipRender) {
+                await plugin.processAll();
+            }
         } catch (err: unknown) {
             logErr('增量消费失败', err instanceof Error ? err.message : String(err));
         }
@@ -201,7 +225,7 @@ export async function applyFull(plugin: MissavConsumeHost, payload?: CarStatusPa
                 logErr('解压失败（DecompressionStream 不可用？数据损坏？）');
                 return;
             }
-            const validation = validateColumnarSnapshot(store, data.count);
+            const validation = validateColumnarSnapshot(store, data.count, data.schemaVersion);
             if (!validation.ok) {
                 logErr('全量快照校验失败，拒绝覆盖本地数据', validation.reason);
                 return;

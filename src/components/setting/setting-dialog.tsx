@@ -1,17 +1,16 @@
 /**
  * SettingDialog —— 完整设置弹层（React 函数组件，JSX）。
  *
- * 左侧栏（backup/base/filter/domain/cache/vlt/missav/preload/diagnostics）
- * + 右侧各面板（拆分为 setting-panels/ 子组件）+ 底部保存/清理按钮。
+ * 现代桌面设置页布局：
+ * - 左侧 220px 导航（搜索 + 三组共 12 个面板，16×16 线性图标）；
+ * - 右侧主区：各面板独立滚动、内部限宽 720px 居中；
+ * - 底部操作栏：未保存脏态指示器 + 「保存设置」。
  *
- * 各面板 JSX 已拆分至 `./setting-panels/` 子目录，本文件仅保留侧栏菜单、
- * 外层 flex 容器与底部按钮。面板组件返回的 DOM 结构（id/class/style/嵌套）
- * 与原内联 JSX 完全一致，jsxToString 输出不变。
+ * 壳层根节点 `.jhs-settings-shell` 由 `setting-shell.ts` 在弹层打开后挂
+ * `sl-theme-light` / `sl-theme-dark`，所有颜色走语义变量，不写死色值。
  *
- * 渲染方式：本组件返回 JSX（React 元素）。供 openSettingDialog 中
- * `layer.open({ content })` 消费时，需先用 `jsxToString` 转为 HTML 字符串：
- *   `layer.open({ content: jsxToString(<SettingDialog {...props} />), ... })`
- * 事件绑定（loadForm/bindClick/saveForm）仍由 openSettingDialog 持有。
+ * 渲染方式：返回 JSX，供 openSettingDialog 中 `jsxToString` 转 HTML 字符串后
+ * 交给 `layer.open({ content })`；事件绑定仍由 openSettingDialog 持有。
  */
 
 import { BackupPanel } from '@components/setting-panels/backup-panel';
@@ -26,6 +25,7 @@ import { PreloadPanel } from '@components/setting-panels/preload-panel';
 import { ShortcutPanel } from '@components/setting-panels/shortcut-panel';
 import { DiagnosticsPanel } from '@components/setting-panels/diagnostics-panel';
 import { OpSyncPanel } from '@components/setting-panels/op-sync-panel';
+import { PanelIcon, type PanelIconName } from '@components/setting/panel-icon';
 
 /** SettingDialog 的属性。 */
 export interface SettingDialogProps {
@@ -39,36 +39,36 @@ export interface SettingDialogProps {
     isJavdbSite: boolean;
 }
 
-/** 侧栏分组（无 emoji：分组标题承担信息层级）。 */
+/** 侧栏分组（图标承担视觉锚点，文字承担语义）。 */
 const SIDEBAR_GROUPS: ReadonlyArray<{
     title: string;
-    items: ReadonlyArray<{ panel: string; label: string; title?: string }>;
+    items: ReadonlyArray<{ panel: string; label: string; icon: PanelIconName; title?: string }>;
 }> = [
     {
         title: '数据与配置',
         items: [
-            { panel: 'backup-panel', label: '数据备份' },
-            { panel: 'base-panel', label: '基础配置' },
-            { panel: 'filter-panel', label: '屏蔽配置' },
-            { panel: 'domain-panel', label: '外部网站', title: '第三方视频资源域名配置' }
+            { panel: 'backup-panel', label: '数据备份', icon: 'backup' },
+            { panel: 'base-panel', label: '基础配置', icon: 'base' },
+            { panel: 'filter-panel', label: '屏蔽配置', icon: 'filter' },
+            { panel: 'domain-panel', label: '外部网站', icon: 'domain', title: '第三方视频资源域名配置' }
         ]
     },
     {
         title: '内容与工具',
         items: [
-            { panel: 'cache-panel', label: '缓存管理' },
-            { panel: 'vlt-panel', label: '清单管理器' },
-            { panel: 'preload-panel', label: '预加载配置', title: '视频流外部网站预加载配置' },
-            { panel: 'shortcut-panel', label: '快捷键', title: '快捷键管理与改键' }
+            { panel: 'cache-panel', label: '缓存管理', icon: 'cache' },
+            { panel: 'vlt-panel', label: '清单管理器', icon: 'list' },
+            { panel: 'preload-panel', label: '预加载配置', icon: 'preload', title: '视频流外部网站预加载配置' },
+            { panel: 'shortcut-panel', label: '快捷键', icon: 'shortcut', title: '快捷键管理与改键' }
         ]
     },
     {
         title: '同步与诊断',
         items: [
-            { panel: 'fav-sync-panel', label: '收藏同步', title: 'JHS ↔ JavDB 双向增量同步' },
-            { panel: 'missav-panel', label: 'MissAV 同步' },
-            { panel: 'op-sync-panel', label: '操作同步', title: '视频操作在插件与网站的同步状态' },
-            { panel: 'diagnostics-panel', label: '插件诊断', title: '插件执行状态诊断' }
+            { panel: 'fav-sync-panel', label: '收藏同步', icon: 'favSync', title: 'JHS ↔ JavDB 双向增量同步' },
+            { panel: 'missav-panel', label: 'MissAV 同步', icon: 'missav' },
+            { panel: 'op-sync-panel', label: '操作同步', icon: 'opSync', title: '视频操作在插件与网站的同步状态' },
+            { panel: 'diagnostics-panel', label: '插件诊断', icon: 'diagnostics', title: '插件执行状态诊断' }
         ]
     }
 ];
@@ -91,65 +91,73 @@ export function SettingDialog({
      * 计算 `aria-selected` 值。
      *
      * 必须返回字符串（而非布尔）：`aria-selected` 不是 HTML 布尔属性，
-     * 裸属性等价于空串、`false` 被省略则属性缺失，二者都不是合法 ARIA——
-     * 读屏无法区分「未选中」与「属性不存在」。`jsxToString` 已按此约定
-     * 处理 `aria-*`（见 core/jsx-to-string.ts），此处显式给字符串以对齐。
+     * 裸属性等价于空串、`false` 被省略则属性缺失，二者都不是合法 ARIA。
      */
     const ariaSelected = (id: string): 'true' | 'false' =>
         panelName === id ? 'true' : 'false';
     return (
-        <div style={{ display: 'flex', height: '100%' }}>
-<div
-                role="tablist"
-                aria-orientation="vertical"
-                aria-label="设置面板"
-                style={{
-                    width: '196px',
-                    flexShrink: 0,
-                    padding: '10px 0',
-                    background: '#fbfcfd',
-                    borderRight: '1px solid #e2e8f0',
-                    overflowY: 'auto'
-                }}
-            >
-                {SIDEBAR_GROUPS.map((group) => (
-                    <div className="side-menu-group" role="presentation" key={group.title}>
-                        <div className="side-menu-group-title" role="presentation">
-                            {group.title}
-                        </div>
-                        {group.items.map((item) => (
-                            <button
-                                key={item.panel}
-                                type="button"
-                                role="tab"
-                                aria-selected={ariaSelected(item.panel)}
-                                tabIndex={panelName === item.panel ? 0 : -1}
-                                className={`side-menu-item ${panelName === item.panel ? 'active' : ''}`}
-                                id={`tab-${item.panel}`}
-                                data-panel={item.panel}
-                                title={item.title}
+        <div className="jhs-settings-shell">
+            <aside className="jhs-settings-sidebar">
+                <div className="jhs-set-search">
+                    <sl-input
+                        id="jhs-setting-search"
+                        size="small"
+                        clearable
+                        placeholder="搜索设置项..."
+                        aria-label="搜索设置项"
+                    >
+                        <span slot="prefix" className="jhs-set-search-icon">
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.75"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                                focusable="false"
                             >
-                                {item.label}
-                            </button>
-                        ))}
-                    </div>
-                ))}
-            </div>            <div
-                style={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    height: '100%'
-                }}
-            >
+                                <circle cx="11" cy="11" r="7" />
+                                <path d="m20 20-3.2-3.2" />
+                            </svg>
+                        </span>
+                    </sl-input>
+                </div>
                 <div
-                    style={{
-                        flex: 1,
-                        margin: '0 10px',
-                        paddingBottom: '20px',
-                        overflow: 'hidden'
-                    }}
+                    className="jhs-set-nav"
+                    role="tablist"
+                    aria-orientation="vertical"
+                    aria-label="设置面板"
                 >
+                    {SIDEBAR_GROUPS.map((group) => (
+                        <div className="side-menu-group" role="presentation" key={group.title}>
+                            <div className="side-menu-group-title" role="presentation">
+                                {group.title}
+                            </div>
+                            {group.items.map((item) => (
+                                <button
+                                    key={item.panel}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={ariaSelected(item.panel)}
+                                    tabIndex={panelName === item.panel ? 0 : -1}
+                                    className={`side-menu-item ${panelName === item.panel ? 'active' : ''}`}
+                                    id={`tab-${item.panel}`}
+                                    data-panel={item.panel}
+                                    title={item.title}
+                                >
+                                    <PanelIcon name={item.icon} />
+                                    <span className="side-menu-item-label">{item.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            </aside>
+            <div className="jhs-settings-main">
+                <div className="jhs-settings-content">
                     <BackupPanel panelName={panelName} />
                     <BasePanel panelName={panelName} qualityOptionsHtml={qualityOptionsHtml} isJavdbSite={isJavdbSite} />
                     <FilterPanel panelName={panelName} />
@@ -167,6 +175,10 @@ export function SettingDialog({
                                 JavDB 归属清单标签。
                                 <br />
                                 数据通过油猴 GM 存储跨域同步，无需后端服务器。
+                                <br />
+                                <strong>JavDB → MissAV</strong>：状态与已读评分同步为 MissAV 卡片/详情页徽标与星级筛选。
+                                <br />
+                                <strong>MissAV → JavDB</strong>：原生收藏同步为 JavDB 卡片/详情页徽标与第五栏筛选。
                                 <br />
                                 <strong>立即同步</strong>：读取当前 car_list 与归属清单并推送到 GM 存储。
                                 <br />
@@ -189,23 +201,19 @@ export function SettingDialog({
                     <DiagnosticsPanel panelName={panelName} />
                     <OpSyncPanel panelName={panelName} />
                 </div>
-                <div
-                    style={{
-                        flexShrink: 0,
-                        padding: '14px 20px',
-                        textAlign: 'right',
-                        borderTop: '1px solid #e2e8f0',
-                        background: '#fbfcfd',
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        gap: '10px',
-                        alignItems: 'center'
-                    }}
-                >
-                    <button id="saveBtn" className="jhs-btn jhs-btn--success">
+                <div className="jhs-set-footer">
+                    <div
+                        id="jhs-setting-dirty-indicator"
+                        className="jhs-set-dirty"
+                        role="status"
+                        aria-live="polite"
+                    >
+                        <span className="jhs-set-dirty-dot" aria-hidden="true" />
+                        有未保存的更改
+                    </div>
+                    <sl-button id="saveBtn" variant="primary" size="small">
                         保存设置
-                    </button>
-                    {/* 底栏只放「保存设置」。危险动作的入口属于它自己那个面板（见 cache-panel）。 */}
+                    </sl-button>
                 </div>
             </div>
         </div>

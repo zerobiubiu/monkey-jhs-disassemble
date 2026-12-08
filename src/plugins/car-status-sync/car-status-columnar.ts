@@ -9,9 +9,12 @@
  * 远低于 GM 存储限制，适合跨域传递。
  */
 
+import { HAS_WATCH_ACTION } from '@constants/status';
 import { normalizeCarNum } from '@kernel/car-num';
 import type { CarRecord } from '@platform/storage/storage-manager';
 import {
+    CAR_STATUS_SCORE_UNKNOWN,
+    normalizeCarStatusScore,
     STATUS_LIST,
     VIDEO_ROUTE_PREFIX,
     type ColumnarStore,
@@ -81,14 +84,18 @@ export function buildJavdbUrl(urlPath: string): string {
  * @returns byStatus 列存分组；dropped 无效记录数；malformed url 异常数
  */
 export function toColumnar(carList: CarRecord[]): {
-    byStatus: Record<string, { carNums: string[]; urls: string[]; update_date: string[] }>;
+    byStatus: Record<
+        string,
+        { carNums: string[]; urls: string[]; update_date: string[]; scores?: number[] }
+    >;
     dropped: number;
     malformed: number;
 } {
-    // status -> Map(carNum -> {url, updateDate})
-    const groups: Record<string, Map<string, { url: string; updateDate: string }>> = Object.create(
-        null
-    );
+    // status -> Map(carNum -> {url, updateDate, score})
+    const groups: Record<
+        string,
+        Map<string, { url: string; updateDate: string; score: number }>
+    > = Object.create(null);
     let dropped = 0;
     let malformed = 0;
 
@@ -111,24 +118,46 @@ export function toColumnar(carList: CarRecord[]): {
         const { code, malformed: bad } = normalizeUrl(item.url);
         if (bad) malformed++;
 
+        // 仅 hasWatch 桶收集评分；未知评分记 -1（v3 哨兵），明确 0 星保留 0。
+        const score =
+            status === HAS_WATCH_ACTION
+                ? (normalizeCarStatusScore(item.score) ?? CAR_STATUS_SCORE_UNKNOWN)
+                : CAR_STATUS_SCORE_UNKNOWN;
+
         // 同 carNum 在同一 status 重复时，后写覆盖（保留 updateDate 最新原则由 carList 自身排序保证）
-        groups[status].set(item.carNum, { url: code, updateDate: item.updateDate || '' });
+        groups[status].set(item.carNum, { url: code, updateDate: item.updateDate || '', score });
     }
 
     // Map → 列存数组
-    const byStatus: Record<string, { carNums: string[]; urls: string[]; update_date: string[] }> =
-        {};
+    const byStatus: Record<
+        string,
+        { carNums: string[]; urls: string[]; update_date: string[]; scores?: number[] }
+    > = {};
     for (const status of Object.keys(groups)) {
         const map = groups[status];
         const carNums: string[] = [];
         const urls: string[] = [];
         const update_date: string[] = [];
-        for (const [carNum, { url, updateDate }] of map) {
+        const scores: number[] = [];
+        let hasScore = false;
+        for (const [carNum, { url, updateDate, score }] of map) {
             carNums.push(carNum);
             urls.push(url);
             update_date.push(updateDate);
+            if (status === HAS_WATCH_ACTION) {
+                scores.push(score);
+                // 任一 0..5（含明确 0 星）即输出评分列；全未知（-1）时省略省体积。
+                if (score >= 0) hasScore = true;
+            }
         }
-        byStatus[status] = { carNums, urls, update_date };
+        const column: { carNums: string[]; urls: string[]; update_date: string[]; scores?: number[] } = {
+            carNums,
+            urls,
+            update_date
+        };
+        // 全未评分时省略 scores 列，节省体积（旧快照亦无该列）。
+        if (status === HAS_WATCH_ACTION && hasScore) column.scores = scores;
+        byStatus[status] = column;
     }
 
     return { byStatus, dropped, malformed };
@@ -141,25 +170,48 @@ export function toColumnar(carList: CarRecord[]): {
  * 列存: {filter:{carNums:[],urls:[]}, favorite:{...}, ...}
  * 行式: [{carNum, status, url_path}, ...]
  *
+ * 评分解码按快照协议版本区分（v3 起精确区分明确 0 星与未知评分）：
+ * - `schemaVersion >= 3`：0..5 原样回填（0 = 明确未评分），-1 = 未知省略；
+ * - 旧快照（默认 v2）：0 与 -1 一律视为未知省略，仅 1..5 回填（零破坏兼容）。
+ *
  * @param store 列存数据（解压后的 ColumnarStore 或部分 status）
+ * @param schemaVersion 快照协议版本（缺失按旧口径 v2 处理）
  * @returns 行式记录数组
  */
-export function columnarToFlat(store: Record<string, StatusColumn>): Array<{
+export function columnarToFlat(
+    store: Record<string, StatusColumn>,
+    schemaVersion = 2
+): Array<{
     carNum: string;
     status: string;
     url_path: string;
+    score?: number;
 }> {
-    const records: Array<{ carNum: string; status: string; url_path: string }> = [];
+    const records: Array<{ carNum: string; status: string; url_path: string; score?: number }> = [];
+    // v3 起 0 是「明确 0 星」；旧口径 0 仍是「未知/无评分」。
+    const minKnownScore = schemaVersion >= 3 ? 0 : 1;
     for (const status of Object.keys(store)) {
         const group = store[status];
         if (!group || !group.carNums || !group.urls) continue;
-        const { carNums, urls } = group;
+        const { carNums, urls, scores } = group;
         for (let i = 0; i < carNums.length; i++) {
-            records.push({
+            const record: { carNum: string; status: string; url_path: string; score?: number } = {
                 carNum: carNums[i],
                 status,
                 url_path: urls[i]
-            });
+            };
+            const score = scores?.[i];
+            // 仅 hasWatch 桶的有效整数回填评分；未知（-1 或旧口径 0）省略。
+            if (
+                status === HAS_WATCH_ACTION &&
+                typeof score === 'number' &&
+                Number.isInteger(score) &&
+                score >= minKnownScore &&
+                score <= 5
+            ) {
+                record.score = score;
+            }
+            records.push(record);
         }
     }
     return records;
@@ -260,6 +312,8 @@ export interface ValidatedCarStatusRecord {
     carNum: string;
     status: string;
     url_path: string;
+    /** 仅 hasWatch 且明确 0..5 时存在（v3 起 0 = 未评分；未知评分省略）。 */
+    score?: number;
 }
 
 /** 列存校验结果（协议升级）。 */
@@ -267,16 +321,17 @@ export type ColumnarValidationResult =
     | { ok: true; records: ValidatedCarStatusRecord[]; count: number }
     | { ok: false; reason: string };
 
-const COLUMNAR_IMPORT_META_KEYS = new Set([
-    'count',
-    'count_total',
-    'high_water_mark',
-    'hwm',
-    'mode',
-    'ready',
-    'revision',
-    'ts'
-]);
+const COLUMNAR_IMPORT_META_KEYS: Record<string, true> = {
+    count: true,
+    count_total: true,
+    high_water_mark: true,
+    hwm: true,
+    mode: true,
+    ready: true,
+    revision: true,
+    ts: true,
+    schemaVersion: true
+};
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -302,10 +357,15 @@ function isSafeUrlPath(value: string): boolean {
  * 严格校验来自 GM 的列存快照（协议升级），再允许其进入 replaceLocalCars。
  * 不能只依赖 count：损坏载荷可能让 carNums 数量看似正确但 urls 缺项，
  * 之后会被写入层过滤并触发「空快照删除全部旧数据」。
+ *
+ * @param store 解压后的列存
+ * @param expectedCount 声明的总记录数
+ * @param schemaVersion 快照协议版本（缺失按旧口径 v2：0 视为未知评分）
  */
 export function validateColumnarSnapshot(
     store: unknown,
-    expectedCount: unknown
+    expectedCount: unknown,
+    schemaVersion = 2
 ): ColumnarValidationResult {
     if (!Number.isInteger(expectedCount) || (expectedCount as number) < 0) {
         return { ok: false, reason: '快照 count 必须是非负整数' };
@@ -338,6 +398,27 @@ export function validateColumnarSnapshot(
         ) {
             return { ok: false, reason: `状态 ${status} 的 update_date 长度或类型无效` };
         }
+        // 可选评分列：旧快照无 scores 正常通过；存在则严格校验长度与 -1..5 整数取值
+        // （-1 = 未知评分哨兵，0..5 = 明确星级）。
+        const rawScores = rawGroup.scores;
+        if (rawScores !== undefined) {
+            if (
+                !Array.isArray(rawScores) ||
+                rawScores.length !== carNums.length ||
+                !rawScores.every(
+                    (value) =>
+                        typeof value === 'number' &&
+                        Number.isInteger(value) &&
+                        value >= CAR_STATUS_SCORE_UNKNOWN &&
+                        value <= 5
+                )
+            ) {
+                return { ok: false, reason: `状态 ${status} 的 scores 列非法（长度或取值）` };
+            }
+        }
+        const scoreColumn = rawScores as number[] | undefined;
+        // v3 起 0 是「明确 0 星」；旧快照 0 仍按未知处理（零破坏兼容）。
+        const minKnownScore = schemaVersion >= 3 ? 0 : 1;
         for (let index = 0; index < carNums.length; index++) {
             const carNum = carNums[index].trim();
             const urlPath = urls[index].trim();
@@ -352,7 +433,17 @@ export function validateColumnarSnapshot(
                 return { ok: false, reason: `快照包含重复番号：${carNum}` };
             }
             seenCarNums.add(normalizedCarNum);
-            records.push({ carNum, status, url_path: urlPath });
+            const record: ValidatedCarStatusRecord = { carNum, status, url_path: urlPath };
+            const score = scoreColumn?.[index];
+            if (
+                status === HAS_WATCH_ACTION &&
+                typeof score === 'number' &&
+                score >= minKnownScore &&
+                score <= 5
+            ) {
+                record.score = score;
+            }
+            records.push(record);
         }
     }
     const count = expectedCount as number;
@@ -380,11 +471,12 @@ export function parseColumnarImport(value: unknown): ValidatedCarStatusRecord[] 
     if (statusKeys.length === 0) {
         throw new Error('列存导入文件不包含任何已知状态分组');
     }
-    const allowedRootKeys = new Set(COLUMNAR_IMPORT_META_KEYS);
-    if (hasGroups) allowedRootKeys.add('groups');
+    const allowedRootKeys: Record<string, true> = { ...COLUMNAR_IMPORT_META_KEYS };
+    if (hasGroups) allowedRootKeys.groups = true;
     for (const key of Object.keys(root)) {
         if (!hasGroups && statusSet.has(key)) continue;
-        if (!allowedRootKeys.has(key)) {
+        // 用自有属性判定，避免 constructor/toString/__proto__ 命中原型链被误放行。
+        if (!Object.prototype.hasOwnProperty.call(allowedRootKeys, key)) {
             throw new Error(`列存导入文件包含未知字段：${key}`);
         }
     }
@@ -410,7 +502,21 @@ export function parseColumnarImport(value: unknown): ValidatedCarStatusRecord[] 
             return sum + group.carNums.length;
         }, 0);
     }
-    const validation = validateColumnarSnapshot(store, expectedCount);
+    const declaredVersion = root.schemaVersion;
+    if (
+        declaredVersion !== undefined &&
+        (typeof declaredVersion !== 'number' ||
+            !Number.isInteger(declaredVersion) ||
+            declaredVersion < 0)
+    ) {
+        throw new Error('列存导入文件的协议版本必须是非负整数');
+    }
+    // 缺失协议版本的历史文件按 v2 口径解码（0 视为未知评分）。
+    const validation = validateColumnarSnapshot(
+        store,
+        expectedCount,
+        typeof declaredVersion === 'number' ? declaredVersion : 2
+    );
     if (!validation.ok) throw new Error(validation.reason);
     return validation.records;
 }

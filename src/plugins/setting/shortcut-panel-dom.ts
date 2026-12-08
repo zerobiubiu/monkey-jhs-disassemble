@@ -23,6 +23,7 @@ import {
     type ShortcutConflictText,
     type ShortcutFilter
 } from '@platform/ui/shortcut-panel-state';
+import { getSwitchChecked } from '@plugins/setting/setting-control-io';
 
 /** 当前筛选（打开弹层时回到「全部」）。 */
 let activeFilter: ShortcutFilter = 'all';
@@ -176,7 +177,7 @@ export function refreshShortcutPanelState(): void {
     renderConflictBar(formatShortcutConflicts(state, SHORTCUT_DEFINITIONS));
     applyShortcutFilter();
     const toggle = document.getElementById('shortcutEnabled');
-    applyEnabledState(toggle instanceof HTMLInputElement ? toggle.checked : true);
+    applyEnabledState(toggle ? getSwitchChecked('shortcutEnabled') : true);
 }
 
 /**

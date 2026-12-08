@@ -78,7 +78,13 @@ export class MissavVideoPreviewPlugin extends BasePlugin {
                 if (!card || !isPlainLeftClick(e)) return;
                 // 放行状态徽章（.missav-status-tag）与底部独立信息区（.jhs-missav-card-meta：MissAV 收藏与 JavDB 清单链接），
                 // 避免点击清单跳转或滚轮浏览清单条时误触发视频预览弹窗。
-                if (target?.closest('.missav-status-tag, .jhs-missav-card-meta')) return;
+                // 同番号折叠的展开/收起按钮与全局切换条同属页面操作控件，点击只切折叠。
+                if (
+                    target?.closest(
+                        '.missav-status-tag, .jhs-missav-card-meta, .jhs-missav-group-toggle, .jhs-missav-group-bar'
+                    )
+                )
+                    return;
                 const url = findDetailUrl(card);
                 if (!url) return;
                 e.preventDefault();

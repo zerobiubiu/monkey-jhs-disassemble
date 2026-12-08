@@ -92,7 +92,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
         label: '全选',
         scope: 'list',
         defaultKeys: 'Ctrl+A',
-        hint: '勾选当前列表全部视频（等同左侧「全选」）'
+        hint: '勾选当前可见列表全部视频；再次触发先取消再全选刷新（等同左侧「全选」）'
     },
     {
         id: 'batch-invert',

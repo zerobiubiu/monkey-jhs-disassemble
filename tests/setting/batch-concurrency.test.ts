@@ -59,11 +59,12 @@ describe('批量操作并发设置', () => {
     it('缺省为2，允许正整数且不设置业务上限；保存并重开后恢复修改值', async () => {
         const input = await openBasePanel();
         expect(input.value).toBe('2');
-        expect(input.type).toBe('number');
-        expect(input.min).toBe('1');
-        expect(input.step).toBe('1');
-        expect(input.max).toBe('');
-        expect(input.labels?.length).toBe(1);
+        // Shoelace `<sl-input>` 以宿主属性承载类型与数值约束（原生 input 位于 shadow DOM）。
+        expect(input.getAttribute('type')).toBe('number');
+        expect(input.getAttribute('min')).toBe('1');
+        expect(input.getAttribute('step')).toBe('1');
+        expect(input.hasAttribute('max')).toBe(false);
+        expect(document.querySelector('label[for="batchOperationConcurrency"]')).not.toBeNull();
         input.value = '7';
         await saveForm(plugin);
         expect(persisted.batchOperationConcurrency).toBe(7);

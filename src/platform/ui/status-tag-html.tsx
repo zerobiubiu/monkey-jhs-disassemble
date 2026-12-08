@@ -79,6 +79,8 @@ function parsePositionStyle(positionStyle: string): CSSProperties {
  */
 export function StatusTagHtml({ text, color, dataTip, positionStyle }: StatusTagHtmlProps) {
     const posStyle = parsePositionStyle(positionStyle);
+    // 空文案不写 data-tip=""：否则全局 tooltip 会为状态标签渲染空的白色提示块。
+    const tip = dataTip.trim() ? dataTip : undefined;
     const spanStyle: CSSProperties = {
         marginRight: '5px',
         borderRadius: '10px',
@@ -88,7 +90,7 @@ export function StatusTagHtml({ text, color, dataTip, positionStyle }: StatusTag
         ...posStyle
     };
     return (
-        <span className="tag is-success status-tag" data-tip={dataTip} title="" style={spanStyle}>
+        <span className="tag is-success status-tag" data-tip={tip} title="" style={spanStyle}>
             {text}
         </span>
     );

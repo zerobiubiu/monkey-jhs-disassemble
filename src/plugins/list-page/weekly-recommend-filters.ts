@@ -9,10 +9,14 @@ import type { FilterScope } from '@types-app/filter-scope';
 // 只读筛选上下文（P1-3a）：本域只认识这一个门面，不认识三个筛选域的内部结构。
 import type { OtherSitePlugin } from '@plugins/filter-surface/filter-surface.contract';
 import {
+    MISSAV_SAVED_HIDDEN_ATTR,
+    MISSAV_SAVED_INDEX_EVENT,
     SITE_TAG_HIDDEN_ATTR,
     applyStatusFilter,
     buildPreloadFilterBar,
     buildStatusFilterBar,
+    destroyMissavSavedFilterScope,
+    refreshMissavSavedFilterBar,
     refreshScopedPreloadFilter,
     refreshSiteTagFilterBar
 } from '@plugins/filter-surface/filter-surface.contract';
@@ -44,6 +48,8 @@ export class WeeklyRecommendFilters {
         });
         this.supervisor.addEventListener(document, PRELOAD_FILTER_READY_EVENT, () => this.refresh());
         this.supervisor.addEventListener(document, STATUS_FILTER_DATA_EVENT, () => this.refresh());
+        // 跨站收藏镜像更新（MissAV → JavDB）后同步刷新推荐浮层的第五栏。
+        this.supervisor.addEventListener(document, MISSAV_SAVED_INDEX_EVENT, () => this.refresh());
     }
 
     private schedule(): void {
@@ -77,16 +83,19 @@ export class WeeklyRecommendFilters {
             refreshScopedPreloadFilter(this.scope);
         }
         refreshSiteTagFilterBar(this.scope);
+        refreshMissavSavedFilterBar(this.scope);
     }
 
     destroy(): void {
         this.supervisor.abort();
+        destroyMissavSavedFilterScope(this.scope);
         queryFilterItems(this.scope).forEach((item) => {
             const attributes = [
                 'data-status-tag-hidden',
                 'data-video-lists-tag-hidden',
                 'data-preload-hidden',
-                SITE_TAG_HIDDEN_ATTR
+                SITE_TAG_HIDDEN_ATTR,
+                MISSAV_SAVED_HIDDEN_ATTR
             ];
             if (!attributes.some((attribute) => item.hasAttribute(attribute))) return;
             attributes.forEach((attribute) => item.removeAttribute(attribute));

@@ -4,6 +4,7 @@
  * MissAv / SupJav 域名输入，基于 setting/ 原子组件构建。
  */
 
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingInput } from '@components/setting/setting-input';
 import { SettingRow } from '@components/setting/setting-row';
 import { SettingSection } from '@components/setting/setting-section';
@@ -27,11 +28,15 @@ export function DomainPanel({ panelName }: DomainPanelProps) {
                 display: panelName === 'domain-panel' ? 'block' : 'none'
             }}
         >
+            <PanelHeader
+                title="外部网站"
+                description="配置第三方视频资源的站点域名，用于预加载与资源跳转。"
+            />
             <SettingSection title="第三方视频资源域名">
-                <SettingRow label="域名 - MissAv:">
+                <SettingRow label="域名 - MissAv" description="例如 https://missav.ws">
                     <SettingInput id="missAvUrl" />
                 </SettingRow>
-                <SettingRow label="域名 - SupJav:">
+                <SettingRow label="域名 - SupJav" description="例如 https://supjav.com">
                     <SettingInput id="supJavUrl" />
                 </SettingRow>
             </SettingSection>

@@ -5,6 +5,7 @@
  * 原子组件构建。
  */
 
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingSection } from '@components/setting/setting-section';
 
 /** FilterPanel 的属性。 */
@@ -26,19 +27,22 @@ export function FilterPanel({ panelName }: FilterPanelProps) {
                 display: panelName === 'filter-panel' ? 'block' : 'none'
             }}
         >
+            <PanelHeader
+                title="屏蔽配置"
+                description="按标题关键词屏蔽不想看到的视频，支持随时增删关键词。"
+            />
             <SettingSection title="屏蔽关键词">
                 <div id="filterKeywordContainer" className="filter-keyword-container">
                     <div className="tag-box"></div>
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <div className="filter-keyword-input-row">
                         <input
                             type="text"
                             className="keyword-input"
                             placeholder="输入关键词后按回车添加"
-                            style={{ flex: 1 }}
                         />
-                        <a className="add-tag-btn jhs-btn jhs-btn--primary" style={{ flexShrink: 0 }}>
+                        <sl-button className="add-tag-btn" variant="primary" size="small">
                             添加
-                        </a>
+                        </sl-button>
                     </div>
                 </div>
             </SettingSection>

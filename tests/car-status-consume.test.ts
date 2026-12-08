@@ -10,11 +10,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+    compactDeltaJournal,
     getPayloadRevision,
     isDeltaPayload,
     readDeltaJournal,
     sortDeltaJournal
 } from '@plugins/car-status-sync/car-status-journal';
+import { normalizeLocalRecord } from '@plugins/car-status-sync/car-status-db';
+import type { CarStatusDeltaPayload } from '@plugins/car-status-sync/domain/car-status-config';
 
 // ---------------------------------------------------------------------------
 // 辅助工厂：构造合法/非法载荷
@@ -284,5 +287,123 @@ describe('端到端：javdb 写入 → missav 读取消费', () => {
 
         const sorted = sortDeltaJournal(journal);
         expect(getPayloadRevision(sorted[0])).toBe(5000);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// isDeltaPayload：可选评分 score（-1..5 有限整数，-1 = 未知评分）
+// ---------------------------------------------------------------------------
+
+describe('isDeltaPayload：score 校验', () => {
+    const upsertWithScore = (score: unknown) => ({
+        action: 'upsert',
+        items: [{ carNum: 'ABC-123', status: 'hasWatch', url_path: '/v/abc', score }],
+        ts: 1721800000000,
+        revision: 1
+    });
+
+    it('缺失 score → true（旧载荷兼容）', () => {
+        expect(isDeltaPayload(makeUpsert({ items: [{ carNum: 'ABC-1', status: 'hasWatch', url_path: 'x' }] }))).toBe(true);
+    });
+
+    it('-1（未知）与 0..5（明确星级）合法', () => {
+        for (const score of [-1, 0, 1, 5]) {
+            expect(isDeltaPayload(upsertWithScore(score))).toBe(true);
+        }
+    });
+
+    it('越界 / 非整数 / 非数值一律拒绝', () => {
+        for (const score of [6, -2, 3.5, NaN, '3', null]) {
+            expect(isDeltaPayload(upsertWithScore(score))).toBe(false);
+        }
+    });
+
+    it('delete 项不因 score 被拒', () => {
+        expect(isDeltaPayload(makeDelete({ items: [{ carNum: 'ABC-1', score: 9 }] }))).toBe(true);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// 增量日志压缩：按番号保留最终项（含 score 覆盖）
+// ---------------------------------------------------------------------------
+
+describe('compactDeltaJournal：评分随压缩保留', () => {
+    it('同一番号后到的 upsert 覆盖先到的 score（含 0 覆盖旧分）', () => {
+        const filler = Array.from({ length: 258 }, (_, index) => ({
+            carNum: `F-${index}`,
+            status: 'favorite',
+            url_path: `f${index}`
+        }));
+        const journal: CarStatusDeltaPayload[] = [
+            {
+                action: 'upsert',
+                items: [{ carNum: 'T-1', status: 'hasWatch', url_path: 't1', score: 5 }],
+                ts: 1,
+                revision: 1
+            },
+            { action: 'upsert', items: filler, ts: 1, revision: 1 },
+            {
+                action: 'upsert',
+                items: [{ carNum: 'T-1', status: 'hasWatch', url_path: 't1', score: 0 }],
+                ts: 2,
+                revision: 2
+            }
+        ];
+
+        const compacted = compactDeltaJournal(journal);
+        const target = compacted
+            .flatMap((payload) => payload.items)
+            .find((item) => item.carNum === 'T-1');
+
+        expect(target?.score).toBe(0);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// 存储层归一化：LocalCarStatusRecord.score 保留/清除口径
+// ---------------------------------------------------------------------------
+
+describe('normalizeLocalRecord：score 口径', () => {
+    it('hasWatch + 1..5 保留 score，番号转大写', () => {
+        const result = normalizeLocalRecord({
+            carNum: 'abc-1',
+            status: 'hasWatch',
+            url_path: 'abc1',
+            score: 4
+        });
+        expect(result).toMatchObject({ carNum: 'ABC-1', status: 'hasWatch', score: 4 });
+    });
+
+    it('score:0 保留为明确 0 星（v3，不可当 falsy 丢掉）', () => {
+        const result = normalizeLocalRecord({
+            carNum: 'ABC-1',
+            status: 'hasWatch',
+            url_path: 'abc1',
+            score: 0
+        });
+        expect(result.score).toBe(0);
+    });
+
+    it('状态切到非已读时省略 score（自动清除旧评分）', () => {
+        const result = normalizeLocalRecord({
+            carNum: 'ABC-1',
+            status: 'favorite',
+            url_path: 'abc1',
+            score: 5
+        });
+        expect(result.score).toBeUndefined();
+    });
+
+    it('越界 / 非整数评分抛错', () => {
+        for (const score of [7, -1, 3.5, NaN]) {
+            expect(() =>
+                normalizeLocalRecord({
+                    carNum: 'ABC-1',
+                    status: 'hasWatch',
+                    url_path: 'abc1',
+                    score
+                })
+            ).toThrow();
+        }
     });
 });

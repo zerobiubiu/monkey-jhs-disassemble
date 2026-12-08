@@ -5,6 +5,7 @@
  * setting/ 原子组件构建（分区容器包裹动态内容）。
  */
 
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingSection } from '@components/setting/setting-section';
 
 /** DiagnosticsPanel 的属性。 */
@@ -27,15 +28,19 @@ export function DiagnosticsPanel({ panelName }: DiagnosticsPanelProps) {
                 overflowY: 'auto'
             }}
         >
+            <PanelHeader
+                title="插件诊断"
+                description="查看各插件执行状态，并复制完整诊断报告。"
+            />
             <SettingSection title="插件执行状态">
                 <div id="diagnostics-content" />
                 <div style={{ marginTop: '12px' }}>
-                    <button id="copy-diagnostics-btn" className="jhs-btn jhs-btn--primary" type="button">
+                    <sl-button id="copy-diagnostics-btn" variant="primary" size="small">
                         复制诊断报告
-                    </button>
-                    <button id="refresh-diagnostics-btn" className="jhs-btn jhs-btn--ghost" type="button" style={{ marginLeft: '8px' }}>
+                    </sl-button>
+                    <sl-button id="refresh-diagnostics-btn" variant="default" size="small">
                         刷新诊断
-                    </button>
+                    </sl-button>
                 </div>
             </SettingSection>
         </div>

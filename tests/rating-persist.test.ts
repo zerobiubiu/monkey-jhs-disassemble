@@ -14,6 +14,10 @@ describe('decideRatingPersist', () => {
         expect(decideRatingPersist({ status: HAS_WATCH_ACTION }, 4)).toBe('write');
     });
 
+    it('已读且无 score + 网站确认 0 星 → write（落库 0，避免下次又变未知）', () => {
+        expect(decideRatingPersist({ status: HAS_WATCH_ACTION }, 0)).toBe('write');
+    });
+
     it('已读且 score 为 undefined/null → write', () => {
         expect(decideRatingPersist({ status: HAS_WATCH_ACTION, score: undefined }, 3)).toBe('write');
         expect(decideRatingPersist({ status: HAS_WATCH_ACTION, score: null }, 3)).toBe('write');
@@ -35,7 +39,7 @@ describe('decideRatingPersist', () => {
     });
 
     it('非法评分（越界 / 非有限数）→ invalid-rating', () => {
-        expect(decideRatingPersist({ status: HAS_WATCH_ACTION }, 0)).toBe('invalid-rating');
+        expect(decideRatingPersist({ status: HAS_WATCH_ACTION }, -1)).toBe('invalid-rating');
         expect(decideRatingPersist({ status: HAS_WATCH_ACTION }, 6)).toBe('invalid-rating');
         expect(decideRatingPersist({ status: HAS_WATCH_ACTION }, NaN)).toBe('invalid-rating');
         expect(decideRatingPersist({ status: HAS_WATCH_ACTION }, Infinity)).toBe('invalid-rating');

@@ -8,6 +8,9 @@
  * 事务语义：每个函数各自开一个 IndexedDB 事务；跨函数的一致性由调用方
  * 用快照 + 回滚补偿（导入失败会恢复快照与修订号），不是单事务。
  */
+import { HAS_WATCH_ACTION } from '@constants/status';
+import { normalizeCarNum } from '@kernel/car-num';
+import { withExclusiveLock } from '@platform/sync/sync-lock';
 import {
     clearAppliedRevision,
     normalizeLocalRecord,
@@ -25,31 +28,41 @@ import {
     MISSAV_DB_STORE,
     MISSAV_SYNC_LOCK_NAME
 } from '@plugins/car-status-sync/domain/car-status-config';
-import { normalizeCarNum } from '@kernel/car-num';
-import { withExclusiveLock } from '@platform/sync/sync-lock';
 
 /**
  * 导出本地 IndexedDB 全量数据为 JSON（供 WebDav 备份用）。
  * @returns 行式记录数组 [{carNum, status, url}]
  */
 export async function exportLocalDB(): Promise<
-    Array<{ carNum: string; status: string; url: string }>
+    Array<{ carNum: string; status: string; url: string; score?: number }>
 > {
     const db = await openLocalDB();
     try {
         return await new Promise((resolve, reject) => {
             const tx = db.transaction(MISSAV_DB_STORE, 'readonly');
             const store = tx.objectStore(MISSAV_DB_STORE);
-            const result: Array<{ carNum: string; status: string; url: string }> = [];
+            const result: Array<{ carNum: string; status: string; url: string; score?: number }> = [];
             const req = store.openCursor();
             req.onsuccess = (event: Event) => {
                 const cursor = (event.target as IDBRequest<IDBCursorWithValue>).result;
                 if (cursor) {
-                    result.push({
+                    const record: { carNum: string; status: string; url: string; score?: number } = {
                         carNum: cursor.value.carNum,
                         status: cursor.value.status,
                         url: cursor.value.url
-                    });
+                    };
+                    const score = cursor.value.score;
+                    // 仅导出有效已读评分（v3：0..5，0 = 明确未评分）；旧记录无 score 时保持缺省。
+                    if (
+                        typeof score === 'number' &&
+                        Number.isInteger(score) &&
+                        score >= 0 &&
+                        score <= 5 &&
+                        cursor.value.status === HAS_WATCH_ACTION
+                    ) {
+                        record.score = score;
+                    }
+                    result.push(record);
                     cursor.continue();
                 } else {
                     resolve(result);
@@ -250,12 +263,17 @@ export async function replaceLocalCars(
  * @returns 写入条数
  */
 export async function importLocalDB(
-    records: Array<{ carNum: string; status: string; url: string }>
+    records: Array<{ carNum: string; status: string; url: string; score?: number }>
 ): Promise<number> {
     return withExclusiveLock(MISSAV_SYNC_LOCK_NAME, async () => {
         if (!Array.isArray(records)) throw new Error('导入记录必须是数组');
         const normalizedRecords = records.map((record) =>
-            normalizeLocalRecord({ carNum: record?.carNum, status: record?.status, url_path: record?.url })
+            normalizeLocalRecord({
+                carNum: record?.carNum,
+                status: record?.status,
+                url_path: record?.url,
+                score: record?.score
+            })
         );
         const [previousCars, previousRevision] = await Promise.all([
             readLocalCarsSnapshot(),

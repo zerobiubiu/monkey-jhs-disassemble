@@ -31,6 +31,9 @@ export interface StoredMissavSavedRecord {
     savedAt: number;
 }
 
+/** 完整收藏记录（对外统一名称，供反向镜像发布使用）。 */
+export type MissavSavedRecord = StoredMissavSavedRecord;
+
 /** MissAV 原生收藏同步元数据。 */
 export interface MissavSavedMeta {
     key: string;
@@ -220,6 +223,41 @@ export async function queryMissavSaved(slugs: string[]): Promise<Set<string>> {
             tx.oncomplete = () => resolve(matched);
             tx.onerror = () => resolve(new Set());
             tx.onabort = () => resolve(new Set());
+        });
+    } finally {
+        db.close();
+    }
+}
+
+/**
+ * 读取本地全部 MissAV 原生收藏记录（反向镜像发布用）。
+ *
+ * 与 `readMissavSavedMeta` 的「失败降级为空」不同，这里读取失败会 reject：
+ * 若把 IDB 瞬时错误当成空集合发布，会清空 JavDB 侧的全部收藏徽标。
+ */
+export async function getAllMissavSavedRecords(): Promise<MissavSavedRecord[]> {
+    const db = await openLocalDB();
+    try {
+        return await new Promise<MissavSavedRecord[]>((resolve, reject) => {
+            const tx = db.transaction(MISSAV_DB_SAVED_STORE, 'readonly');
+            const req = tx.objectStore(MISSAV_DB_SAVED_STORE).getAll();
+            req.onsuccess = () => {
+                const rows = Array.isArray(req.result)
+                    ? (req.result as Partial<StoredMissavSavedRecord>[])
+                    : [];
+                resolve(
+                    rows
+                        .filter(
+                            (row): row is StoredMissavSavedRecord =>
+                                typeof row?.slug === 'string' &&
+                                row.slug.length > 0 &&
+                                typeof row.carNum === 'string' &&
+                                typeof row.savedAt === 'number'
+                        )
+                        .map((row) => ({ slug: row.slug, carNum: row.carNum, savedAt: row.savedAt }))
+                );
+            };
+            req.onerror = () => reject(req.error || new Error('读取 MissAV 收藏记录失败'));
         });
     } finally {
         db.close();

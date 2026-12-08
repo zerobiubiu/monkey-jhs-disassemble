@@ -1,8 +1,8 @@
 /**
- * SettingToggle —— iOS 风格开关行原子组件。
+ * SettingToggle —— 开关设置行（Shoelace `<sl-switch>`）。
  *
- * SettingRow + `.jhs-toggle` 复选框（setting-plugin.css 提供 40×22 圆角滑块
- * 外观，选中态 #22c55e）。id 供 jQuery 绑定。
+ * 标签与开关的联动由 `setting-shell.ts` 的点击委托负责（自定义元素内部的
+ * 表单控件位于 shadow DOM，原生 `label[for]` 不跨影子边界生效）。
  */
 
 import { SettingRow } from '@components/setting/setting-row';
@@ -13,6 +13,8 @@ export interface SettingToggleProps {
     id: string;
     /** 标签文案。 */
     label: string;
+    /** 行内副说明。 */
+    description?: string;
     /** 悬停提示文案（渲染为 data-tip 问号图标）。 */
     tooltip?: string;
     /** 附加在 .setting-item 上的类（如 do-hide）。 */
@@ -21,13 +23,18 @@ export interface SettingToggleProps {
 
 /**
  * 渲染开关设置行。
- * @returns SettingRow 包裹的 `.jhs-toggle` 复选框 JSX（标签经 `for` 联动，
- * 命中区由 CSS 的 `::after` 向外括到 40×44）。
+ * @returns SettingRow 包裹的 `<sl-switch>` JSX。
  */
-export function SettingToggle({ id, label, tooltip, className }: SettingToggleProps) {
+export function SettingToggle({ id, label, description, tooltip, className }: SettingToggleProps) {
     return (
-        <SettingRow label={label} tooltip={tooltip} className={className} controlId={id}>
-            <input id={id} type="checkbox" className="jhs-toggle" />
+        <SettingRow
+            label={label}
+            description={description}
+            tooltip={tooltip}
+            className={className}
+            controlId={id}
+        >
+            <sl-switch id={id} className="jhs-set-switch" size="small" aria-label={label} />
         </SettingRow>
     );
 }

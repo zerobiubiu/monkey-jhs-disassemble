@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>JavDB Sandbox - 首页</title><style>
+  * { box-sizing: border-box; }
+  :root { --sb-bg: #fff; --sb-fg: #363636; --sb-card: #fff; --sb-border: #e5e7eb; --sb-muted: #6c757d; }
+  :root[data-theme="dark"] { --sb-bg: #141414; --sb-fg: #e5e7eb; --sb-card: #1f1f1f; --sb-border: #303030; --sb-muted: #9ca3af; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif; background: var(--sb-bg); color: var(--sb-fg); }
+  .navbar { background: #0a0a0a; color: #fff; padding: 10px 20px; display: flex; gap: 16px; align-items: center; font-size: 14px; }
+  .navbar a { color: #e5e7eb; text-decoration: none; }
+  .navbar-end { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+  section.section { padding: 16px 20px 48px; }
+  .container { max-width: 1320px; margin: 0 auto; }
+  .tabs.is-boxed ul { list-style: none; display: flex; gap: 6px; padding: 0; margin: 12px 0; border-bottom: 1px solid var(--sb-border); }
+  .tabs.is-boxed li a { display: block; padding: 6px 14px; color: var(--sb-fg); text-decoration: none; border: 1px solid transparent; border-radius: 4px 4px 0 0; font-size: 13px; }
+  .tabs.is-boxed li.is-active a { border-color: var(--sb-border); border-bottom-color: var(--sb-bg); background: var(--sb-bg); font-weight: 600; }
+  .movie-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
+  .movie-list .item { position: relative; background: var(--sb-card); border: 1px solid var(--sb-border); border-radius: 6px; overflow: hidden; }
+  .movie-list .item a.box { display: block; padding: 8px; color: inherit; text-decoration: none; }
+  .movie-list .item .cover { position: relative; aspect-ratio: 16/10; overflow: hidden; border-radius: 4px; background: #1e293b; }
+  .movie-list .item .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .movie-list .item .video-title { margin-top: 8px; font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .movie-list .item .score, .movie-list .item .meta { font-size: 12px; color: var(--sb-muted); margin-top: 4px; }
+  .tags.has-addons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .tag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11px; background: #eef2ff; color: #3730a3; }
+  .tag.is-info.is-light { background: #e0f2fe; color: #0369a1; }
+  .tag.is-warning.is-light { background: #fef3c7; color: #92400e; }
+  .tag.is-success { background: #48c774; color: #fff; }
+  .video-meta-panel { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-top: 16px; }
+  .video-meta-panel img.video-cover { width: 100%; border-radius: 6px; display: block; }
+  .panel-block { padding: 8px 12px; border-bottom: 1px solid var(--sb-border); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .button { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border: 1px solid var(--sb-border); border-radius: 4px; background: var(--sb-card); color: var(--sb-fg); cursor: pointer; font-size: 13px; }
+  .pagination { display: flex; gap: 8px; justify-content: center; margin-top: 24px; }
+  .pagination a { padding: 6px 12px; border: 1px solid var(--sb-border); border-radius: 4px; color: inherit; text-decoration: none; font-size: 13px; }
+  .actor-tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+</style></head><body>
+    <nav class="navbar is-black" role="navigation">
+    <a class="navbar-item" href="/"><strong>JAVDB SANDBOX</strong></a>
+    <a class="navbar-item" href="/">首页</a>
+    <a class="navbar-item" href="/tags">类别列表</a>
+    <a class="navbar-item" href="/v/DEMO01">视频详情</a>
+    <a class="navbar-item" href="/actors/DEMO">演员页</a>
+    <a class="navbar-item" href="/lists/DEMO">自建清单</a>
+    <div class="navbar-end"><div class="navbar-item"><span>演示用户</span></div></div>
+  </nav>
+    <section class="section"><div class="container">
+      <h1 class="title is-5">每週推薦</h1>
+      <p class="subtitle is-6">更新時間 2026-10-01 <a href="#collapse">收起到下次更新</a></p>
+      <div id="recommend-container">
+        <div class="movie-list h cols-4 vcols-8">
+          <div class="item">
+    <a href="/v/DEMO01" class="box" title="DEMO-001 示例作品一（4星已看 + MissAV 多版本收藏）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%233b5998%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-001%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-001 封面" /></div>
+      <div class="video-title"><strong>DEMO-001</strong> 示例作品一（4星已看 + MissAV 多版本收藏）</div>
+      <div class="score"><span class="value">4.6分, 由120人評價</span></div>
+      <div class="meta">2026-10-01</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span><span class="tag is-warning is-light">中字</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO02" class="box" title="DEMO-002 示例作品二（0星已看测试）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%23475569%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-002%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-002 封面" /></div>
+      <div class="video-title"><strong>DEMO-002</strong> 示例作品二（0星已看测试）</div>
+      <div class="score"><span class="value">4.2分, 由88人評價</span></div>
+      <div class="meta">2026-10-02</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO03" class="box" title="DEMO-003 示例作品三（未知评分已看）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%230f766e%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-003%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-003 封面" /></div>
+      <div class="video-title"><strong>DEMO-003</strong> 示例作品三（未知评分已看）</div>
+      <div class="score"><span class="value">4.8分, 由210人評價</span></div>
+      <div class="meta">2026-10-03</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span><span class="tag is-warning is-light">高清</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO04" class="box" title="DEMO-004 示例作品四（已收藏 + MissAV 单版本收藏）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%236d28d9%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-004%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-004 封面" /></div>
+      <div class="video-title"><strong>DEMO-004</strong> 示例作品四（已收藏 + MissAV 单版本收藏）</div>
+      <div class="score"><span class="value">4.1分, 由55人評價</span></div>
+      <div class="meta">2026-10-04</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">中字</span></div>
+    </a>
+  </div>
+        </div>
+      </div>
+      <div class="tabs is-boxed"><ul>
+    <li class="is-active"><a href="/tags">全部</a></li>
+    <li><a href="/tags?f=download">含磁鏈</a></li>
+    <li><a href="/tags?f=cnsub">含字幕</a></li>
+  </ul></div>
+      <div class="movie-list h cols-4 vcols-8">
+        <div class="item">
+    <a href="/v/DEMO01" class="box" title="DEMO-001 示例作品一（4星已看 + MissAV 多版本收藏）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%233b5998%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-001%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-001 封面" /></div>
+      <div class="video-title"><strong>DEMO-001</strong> 示例作品一（4星已看 + MissAV 多版本收藏）</div>
+      <div class="score"><span class="value">4.6分, 由120人評價</span></div>
+      <div class="meta">2026-10-01</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span><span class="tag is-warning is-light">中字</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO02" class="box" title="DEMO-002 示例作品二（0星已看测试）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%23475569%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-002%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-002 封面" /></div>
+      <div class="video-title"><strong>DEMO-002</strong> 示例作品二（0星已看测试）</div>
+      <div class="score"><span class="value">4.2分, 由88人評價</span></div>
+      <div class="meta">2026-10-02</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO03" class="box" title="DEMO-003 示例作品三（未知评分已看）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%230f766e%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-003%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-003 封面" /></div>
+      <div class="video-title"><strong>DEMO-003</strong> 示例作品三（未知评分已看）</div>
+      <div class="score"><span class="value">4.8分, 由210人評價</span></div>
+      <div class="meta">2026-10-03</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span><span class="tag is-warning is-light">高清</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO04" class="box" title="DEMO-004 示例作品四（已收藏 + MissAV 单版本收藏）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%236d28d9%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-004%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-004 封面" /></div>
+      <div class="video-title"><strong>DEMO-004</strong> 示例作品四（已收藏 + MissAV 单版本收藏）</div>
+      <div class="score"><span class="value">4.1分, 由55人評價</span></div>
+      <div class="meta">2026-10-04</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">中字</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO05" class="box" title="DEMO-005 示例作品五（未标记普通卡片）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%23334155%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-005%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-005 封面" /></div>
+      <div class="video-title"><strong>DEMO-005</strong> 示例作品五（未标记普通卡片）</div>
+      <div class="score"><span class="value">3.9分, 由31人評價</span></div>
+      <div class="meta">2026-10-05</div>
+      <div class="tags has-addons"></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO06" class="box" title="DEMO-006 示例作品六（5星已看 + 清单归属）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%231d4ed8%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-006%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-006 封面" /></div>
+      <div class="video-title"><strong>DEMO-006</strong> 示例作品六（5星已看 + 清单归属）</div>
+      <div class="score"><span class="value">4.5分, 由96人評價</span></div>
+      <div class="meta">2026-10-06</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span><span class="tag is-warning is-light">中字</span><span class="tag is-warning is-light">高清</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO07" class="box" title="DEMO-007 示例作品七（仅清单归属卡片）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%230369a1%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-007%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-007 封面" /></div>
+      <div class="video-title"><strong>DEMO-007</strong> 示例作品七（仅清单归属卡片）</div>
+      <div class="score"><span class="value">4.3分, 由64人評價</span></div>
+      <div class="meta">2026-10-07</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">含磁鏈</span></div>
+    </a>
+  </div>
+<div class="item">
+    <a href="/v/DEMO08" class="box" title="DEMO-008 示例作品八（屏蔽状态对照）">
+      <div class="cover"><img loading="lazy" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%234338ca%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-008%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-008 封面" /></div>
+      <div class="video-title"><strong>DEMO-008</strong> 示例作品八（屏蔽状态对照）</div>
+      <div class="score"><span class="value">3.7分, 由19人評價</span></div>
+      <div class="meta">2026-10-08</div>
+      <div class="tags has-addons"><span class="tag is-info is-light">高清</span></div>
+    </a>
+  </div>
+      </div>
+      <nav class="pagination"><a class="pagination-next" href="?page=2">下一頁</a><a href="?page=2">2</a><a href="?page=3">3</a></nav>
+    </div></section>
+  </body></html>

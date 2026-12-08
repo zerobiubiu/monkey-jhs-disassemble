@@ -27,6 +27,7 @@ import type { ListReflowPlugin } from '@plugins/list-reflow/list-reflow-plugin';
 import type { ListWaterfallPlugin } from '@plugins/list-waterfall-plugin';
 import type { MagnetHubPlugin } from '@plugins/magnet-hub-plugin';
 import type { MissavAutoPagePlugin } from '@plugins/missav-auto-page/missav-auto-page-plugin';
+import type { MissavCardGroupPlugin } from '@plugins/missav-card-group/missav-card-group-plugin';
 import type { MissavQuickCopyPlugin } from '@plugins/missav-quick-copy-plugin';
 import type { MissavStatusFilterPlugin } from '@plugins/missav-status-filter/missav-status-filter-plugin';
 import type { MissavVideoPreviewPlugin } from '@plugins/missav-video-preview/missav-video-preview-plugin';
@@ -50,6 +51,7 @@ import type { TranslatePlugin } from '@plugins/translate-plugin';
 import type { VisitHistoryPlugin } from '@plugins/visit-history-plugin';
 import type { WantAndWatchedVideosPlugin } from '@plugins/want-and-watched-videos-plugin';
 import type { CarListReaderPlugin } from '@plugins/car-status-sync/car-list-reader-plugin';
+import type { JavdbMissavSavedPlugin } from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-plugin';
 import type { MissavStatusTagPlugin } from '@plugins/car-status-sync/missav-status-tag-plugin';
 import type { VideoListsTagPlugin } from '@plugins/video-lists-tag/vlt-plugin';
 
@@ -69,6 +71,7 @@ export interface PluginMap {
     HistoryPlugin: HistoryPlugin;
     HitShowPlugin: HitShowPlugin;
     ImageRecognitionPlugin: ImageRecognitionPlugin;
+    JavdbMissavSavedPlugin: JavdbMissavSavedPlugin;
     KeyPageTurningPlugin: KeyPageTurningPlugin;
     ListPagePlugin: ListPagePlugin;
     ListReadingStatusPlugin: ListReadingStatusPlugin;
@@ -76,6 +79,7 @@ export interface PluginMap {
     ListWaterfallPlugin: ListWaterfallPlugin;
     MagnetHubPlugin: MagnetHubPlugin;
     MissavAutoPagePlugin: MissavAutoPagePlugin;
+    MissavCardGroupPlugin: MissavCardGroupPlugin;
     MissavQuickCopyPlugin: MissavQuickCopyPlugin;
     MissavStatusFilterPlugin: MissavStatusFilterPlugin;
     MissavStatusTagPlugin: MissavStatusTagPlugin;

@@ -45,6 +45,78 @@ describe('BatchSelection 批量选择', () => {
     });
 });
 
+describe('BatchSelection.selectAll 连点全选 = 取消再全选刷新', () => {
+    it('首次全选为纯并集（不刷新），可见项全部选中', () => {
+        const selection = new BatchSelection();
+        expect(selection.selectAll(['a-1', 'B-2', 'c-3'])).toBe(false);
+        expect(selection.size).toBe(3);
+        expect(selection.has('a-1')).toBe(true);
+        expect(selection.has('b-2')).toBe(true);
+        expect(selection.has('c-3')).toBe(true);
+    });
+
+    it('可见项被过滤后再全选：清空残留的隐藏选中，仅保留当前可见', () => {
+        const selection = new BatchSelection();
+        selection.selectAll(['a-1', 'b-2', 'c-3']);
+        // C 被隐藏 → 可见 [A, B]
+        expect(selection.selectAll(['a-1', 'b-2'])).toBe(true);
+        expect(selection.list().sort()).toEqual(['a-1', 'b-2']);
+        expect(selection.has('c-3')).toBe(false);
+    });
+
+    it('切换筛选器（旧可见项全部隐藏）：上一轮即全选 → 清空后只选新可见项', () => {
+        const selection = new BatchSelection();
+        selection.selectAll(['a-1', 'b-2']);
+        expect(selection.selectAll(['c-3', 'd-4'])).toBe(true);
+        expect(selection.list().sort()).toEqual(['c-3', 'd-4']);
+        expect(selection.has('a-1')).toBe(false);
+        expect(selection.has('b-2')).toBe(false);
+    });
+
+    it('可见列表为空时再全选：清空残留的隐藏选中', () => {
+        const selection = new BatchSelection();
+        selection.selectAll(['a-1', 'b-2']);
+        expect(selection.selectAll([])).toBe(true);
+        expect(selection.size).toBe(0);
+        // 空全选后不再处于「上一轮全选」态
+        expect(selection.selectAll(['a-1'])).toBe(false);
+        expect(selection.list()).toEqual(['a-1']);
+    });
+
+    it('手动勾选后首次全选只并入，再次全选才清掉隐藏的手动选中', () => {
+        const selection = new BatchSelection();
+        selection.toggle('x-9');
+        // X 被隐藏，可见 [A, B]
+        expect(selection.selectAll(['a-1', 'b-2'])).toBe(false);
+        expect(selection.list().sort()).toEqual(['a-1', 'b-2', 'x-9']);
+        expect(selection.selectAll(['a-1', 'b-2'])).toBe(true);
+        expect(selection.list().sort()).toEqual(['a-1', 'b-2']);
+    });
+
+    it('可见项已被手动勾满（仍有隐藏选中）：一次全选即刷新', () => {
+        const selection = new BatchSelection();
+        selection.toggle('x-9');
+        selection.toggle('a-1');
+        selection.toggle('b-2');
+        expect(selection.selectAll(['a-1', 'b-2'])).toBe(true);
+        expect(selection.list().sort()).toEqual(['a-1', 'b-2']);
+    });
+
+    it('toggle / invert / clear 复位「上一轮全选」标记', () => {
+        const selection = new BatchSelection();
+        selection.selectAll(['a-1']);
+        selection.toggle('a-1');
+        expect(selection.selectAll(['a-1', 'b-2'])).toBe(false);
+        expect(selection.list().sort()).toEqual(['a-1', 'b-2']);
+
+        selection.invert([]);
+        expect(selection.selectAll(['a-1'])).toBe(true);
+
+        selection.clear();
+        expect(selection.selectAll(['a-1'])).toBe(false);
+    });
+});
+
 describe('visibleScoreChips 星级芯片可见档位', () => {
     it('只返回当前页有卡片的档位（不再铺开 0–5）', () => {
         expect(visibleScoreChips({ 3: 5, 5: 1 }, new Set())).toEqual([3, 5]);

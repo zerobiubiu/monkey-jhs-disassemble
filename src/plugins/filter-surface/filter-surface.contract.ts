@@ -26,6 +26,13 @@ export { applyFilter as applyStatusFilter, doBuild as buildStatusFilterBar } fro
 export { SITE_TAG_HIDDEN_ATTR, refreshSiteTagFilterBar } from '@plugins/site-tag-filter/site-tag-filter.contract';
 
 export {
+    MISSAV_SAVED_HIDDEN_ATTR,
+    MISSAV_SAVED_INDEX_EVENT,
+    destroyMissavSavedFilterScope,
+    refreshMissavSavedFilterBar
+} from '@plugins/car-status-sync/car-status-sync.contract';
+
+export {
     buildFilterBar as buildPreloadFilterBar,
     refreshScopedPreloadFilter
 } from '@plugins/other-site/other-site.contract';

@@ -7,6 +7,7 @@
 
 import { SettingColorRow } from '@components/setting/setting-color-row';
 import { SettingInput } from '@components/setting/setting-input';
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingRow } from '@components/setting/setting-row';
 import { SettingSection } from '@components/setting/setting-section';
 import { SettingSelect } from '@components/setting/setting-select';
@@ -35,89 +36,95 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                 display: panelName === 'base-panel' ? 'block' : 'none'
             }}
         >
+            <PanelHeader
+                title="基础配置"
+                description="控制页面展示方式、播放画质、网络并发与日志行为。"
+            />
             <SettingSection title="展示配置">
-                <SettingRow label="打开待鉴定|已收藏 窗口数:">
+                <SettingRow label="打开待鉴定|已收藏 窗口数:" description="一次最多同时打开的详情页数量">
                     <SettingInput id="waitCheckCount" type="number" min="1" max="20" />
                 </SettingRow>
                 <SettingRow label="已鉴定标签展示位置:">
                     <SettingSelect id="tagPosition">
-                        <option value="rightTop">右上</option>
-                        <option value="leftTop">左上</option>
+                        <sl-option value="rightTop">右上</sl-option>
+                        <sl-option value="leftTop">左上</sl-option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingRow
                     label="已鉴定内容展示方式"
-                    tooltip="hide=直接隐藏；visibility=透明占位保留布局"
+                    description="hide 直接隐藏；visibility 透明占位以保留布局。"
                 >
                     <SettingSelect id="movieShowType">
-                        <option value="hide">隐藏 (hide)</option>
-                        <option value="visibility">透明占位 (visibility)</option>
+                        <sl-option value="hide">隐藏 (hide)</sl-option>
+                        <sl-option value="visibility">透明占位 (visibility)</sl-option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingToggle
                     id="enableSaveActressCarInfo"
                     label="鉴定补录演员信息"
-                    tooltip="在列表页进行鉴定是获取不到演员名称的, 开启后, 额外解析详情页补录演员名称, 因发请求解析费时, 会被以往慢1秒左右"
+                    description="列表页鉴定时额外解析详情页补录演员名，每次约慢 1 秒。"
                 />
             </SettingSection>
 
             <SettingSection title="播放与评论">
-                <SettingRow label="预览视频默认画质:">
+                <SettingRow label="预览视频默认画质">
                     <SettingSelect
                         id="videoQuality"
+                        placeholder="默认（自动最高画质）"
                         dangerouslySetInnerHTML={{
                             __html: qualityOptionsHtml
                         }}
                     />
                 </SettingRow>
-                <SettingRow label="评论区条数:">
+                <SettingRow label="评论区条数">
                     <SettingSelect id="reviewCount">
-                        <option value="10">10条</option>
-                        <option value="20">20条</option>
-                        <option value="30">30条</option>
-                        <option value="40">40条</option>
-                        <option value="50">50条</option>
+                        <sl-option value="10">10条</sl-option>
+                        <sl-option value="20">20条</sl-option>
+                        <sl-option value="30">30条</sl-option>
+                        <sl-option value="40">40条</sl-option>
+                        <sl-option value="50">50条</sl-option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingToggle
                     id="enableFavoriteActresses"
                     label="高亮已收藏演员"
-                    tooltip="详情页, 对已收藏的演员进行边框高亮提醒"
+                    description="详情页对已收藏演员加边框提醒。"
                     className={isJavdbSite ? '' : 'do-hide'}
                 />
                 <SettingColorRow
                     numberId="highlightedTagNumber"
                     colorId="highlightedTagColor"
                     labelId="highlightedTagLabel"
-                    label="分类标签|高亮演员-边框样式:"
+                    label="分类标签|高亮演员-边框样式"
                     className={isJavdbSite ? '' : 'do-hide'}
                 />
             </SettingSection>
 
             <SettingSection title="网络请求">
-                <SettingRow label="请求超时时间(毫秒):">
+                <SettingRow label="请求超时时间（毫秒）">
                     <SettingInput id="httpTimeout" type="number" min="1000" max="10000" />
                 </SettingRow>
-                <SettingRow label="请求失败重试次数:">
+                <SettingRow label="请求失败重试次数">
                     <SettingInput id="httpRetryCount" type="number" min="1" max="10" />
                 </SettingRow>
                 <SettingRow
-                    label="批量操作并发视频数:"
+                    label="批量操作并发视频数"
                     controlId="batchOperationConcurrency"
-                    tooltip="评价与清单按视频并发执行；每部完成评价及全部所选清单后再处理下一部。默认 2，填写正整数。"
+                    description="每部完成评价及全部所选清单后再处理下一部。"
+                    tooltip="默认 2，填写正整数。"
                 >
                     <SettingInput id="batchOperationConcurrency" type="number" min="1" step="1" />
                 </SettingRow>
             </SettingSection>
 
             <SettingSection title="日志">
-                <SettingRow label="启用控制台日志:">
+                <SettingRow label="启用控制台日志">
                     <SettingSelect id="enableClog">
-                        <option value="no">禁用</option>
-                        <option value="yes">开启</option>
+                        <sl-option value="no">禁用</sl-option>
+                        <sl-option value="yes">开启</sl-option>
                     </SettingSelect>
                 </SettingRow>
-                <SettingRow label="日志最大行数:">
+                <SettingRow label="日志最大行数">
                     <SettingInput id="clogMsgCount" type="number" min="100" max="3000" />
                 </SettingRow>
             </SettingSection>

@@ -5,6 +5,7 @@
  * 原子组件构建（分区容器包裹动态内容）。
  */
 
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingSection } from '@components/setting/setting-section';
 
 /** CachePanel 的属性。 */
@@ -28,60 +29,28 @@ export function CachePanel({ panelName, cacheItemsHtml }: CachePanelProps) {
                 display: panelName === 'cache-panel' ? 'block' : 'none'
             }}
         >
+            <PanelHeader
+                title="缓存管理"
+                description="查看各类本地缓存占用，并按需安全清理。"
+            />
             <SettingSection title="缓存管理">
-                <div
-                    style={{
-                        justifyContent: 'space-between',
-                        alignItems: 'baseline',
-                        gap: '12px',
-                        marginBottom: '12px'
-                    }}
-                >
-                    <span
-                        id="cache-total-size"
-                        style={{
-                            fontSize: '13px',
-                            color: 'var(--jhs-color-text-secondary)'
-                        }}
-                    />
+                <div className="jhs-set-cache-head">
+                    <span id="cache-total-size" className="jhs-set-cache-total" />
                     {/* 批量清理属于本面板的动作，放在本面板内——不放底栏，
                         以免与全局的「保存设置」抢同一个栅位（doc/249）。 */}
-                    {/* 用裸 .jhs-btn（非 --compact）：--compact 带 flex:1，会把按钮拉满整行 */}
-                    <button id="clean-all" type="button" className="jhs-btn jhs-btn--danger">
+                    <sl-button id="clean-all" variant="danger" size="small">
                         清理全部缓存
-                    </button>
+                    </sl-button>
                 </div>
-                <p
-                    style={{
-                        color: 'var(--jhs-color-text-secondary)',
-                        fontSize: '12px',
-                        margin: '0 0 16px 0'
-                    }}
-                >
-                    以下操作不会对核心数据造成影响，可安全清理
-                </p>
+                <p className="jhs-set-note">以下操作不会对核心数据造成影响，可安全清理</p>
                 <div
                     className="cache-grid"
                     dangerouslySetInnerHTML={{
                         __html: cacheItemsHtml
                     }}
                 />
-                <div
-                    id="cache-data-display"
-                    style={{
-                        marginTop: '20px',
-                        display: 'none'
-                    }}
-                >
-                    <pre
-                        style={{
-                            background: '#f5f5f5',
-                            padding: '10px',
-                            borderRadius: '5px',
-                            maxHeight: '400px',
-                            overflow: 'auto'
-                        }}
-                    />
+                <div id="cache-data-display" className="jhs-set-cache-display">
+                    <pre />
                 </div>
             </SettingSection>
         </div>

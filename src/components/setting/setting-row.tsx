@@ -13,6 +13,8 @@ import { TipIcon } from '@components/setting/tip-icon';
 export interface SettingRowProps {
     /** 标签文案。 */
     label: string;
+    /** 行内副说明（释放原问号提示里的常用说明）。 */
+    description?: string;
     /** 悬停提示文案（渲染为 data-tip 问号图标）。 */
     tooltip?: string;
     /** 控件列内容。 */
@@ -25,19 +27,37 @@ export interface SettingRowProps {
      * 避免点提示误触控件。
      */
     controlId?: string;
+    /** 块级控件（多行文本域 / 关键词容器）：上下堆叠而非左右分栏。 */
+    stacked?: boolean;
 }
 
 /**
- * 渲染一行设置项：右侧对齐标签 + 控件列。
+ * 渲染一行设置项：左侧信息列（标题 + 副说明）+ 右侧控件列。
  * @returns `.setting-item` JSX。
  */
-export function SettingRow({ label, tooltip, children, className, controlId }: SettingRowProps) {
+export function SettingRow({
+    label,
+    description,
+    tooltip,
+    children,
+    className,
+    controlId,
+    stacked
+}: SettingRowProps) {
+    const text = label.replace(/[:：]\s*$/, '');
     return (
-        <div className={`setting-item${className ? ' ' + className : ''}`}>
-            <span className="setting-label">
-                {controlId ? <label htmlFor={controlId}>{label}</label> : label}
-                {tooltip ? <TipIcon tip={tooltip} /> : null}
-            </span>
+        <div
+            className={`setting-item${stacked ? ' setting-item--stacked' : ''}${
+                className ? ' ' + className : ''
+            }`}
+        >
+            <div className="setting-meta">
+                <span className="setting-label">
+                    {controlId ? <label htmlFor={controlId}>{text}</label> : text}
+                    {tooltip ? <TipIcon tip={tooltip} /> : null}
+                </span>
+                {description ? <span className="setting-desc">{description}</span> : null}
+            </div>
             <div className="form-content">{children}</div>
         </div>
     );

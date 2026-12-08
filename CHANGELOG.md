@@ -9,6 +9,89 @@
 
 ---
 
+## v2.9.4
+
+**JavDB 五栏筛选组件配色回归原站 Bulma 风格（去外框底板、纯中性灰与柔和原站语义色）**
+
+- 移除 `.jhs-filter-stack` / `.jhs-weekly-recommend-filters` 在 v2.9.3 引入的冷蓝灰底板与外框（改为 `background: transparent` 零外框直接透贴 JavDB 亮/暗原站画布），与上方 `.tabs` 和下方 `.movie-list` 左齐无割裂感
+- 全部中性色严格对齐 `docs/javdb-site-style.md` 的 Bulma 纯中性灰基线：亮色行线 `#ededed`、标签 `#7a7a7a` → 生效 `#363636`、芯片 `#fff` + `1px solid #dbdbdb` + `#4a4a4a`（悬停 `#f5f5f5` + `#b5b5b5`），扁平 `4px` 圆角去多余阴影；暗色采用原站纯中性暗灰 `#242424` / `#3a3a3a` / `#2a2a2a`，消除偏蓝冷灰违和感
+- 语义色统一对齐原站：拖拽落点、聚焦环与生效行抓手改用 JavDB 原站链接蓝 `#3273dc`（暗色 `#70aeff`）；`MissAV` 激活态与五栏右键排除态统一采用 Bulma `.is-danger.is-light`（`#feecf0` + `#f14668` + `#cc0f35`，暗色 `rgb(241 70 104 / 18%–20%)` + `#ffb3c1`），柔和克制不刺眼
+- 门禁：111 文件 / 1365 用例、build `@version 2.9.4`、lint / lint:css / structure / arch / alias / selectors / docs / version 及 Chrome 原站 `#f5f5f5` / `#0a0a0a` 双主题实测全部通过；变更记录 `docs/96`
+
+---
+
+## v2.9.3
+
+**JavDB 筛选组件五栏独立展开与视觉精修（完整保留全部筛选与拖放排序功能）**
+
+- 将 JavDB 筛选栈中的「预加载 / 网站标签 / MissAV 收藏」从同行紧凑行重新展开为独立多行：移除 `.jhs-filter-compact-row` 包裹容器及对应网格折行桥接，五栏（状态 / 筛选 / 预加载 / 标签 / MissAV）全部作为 `.jhs-filter-stack`（及每周推荐浮层 `.jhs-weekly-recommend-filters`）直属子行，共享 `subgrid` 列对齐、充裕宽度自然折行，彻底消除横向拥挤与截断
+- 筛选栏拖放排序升级为**五栏任意垂直重排**：`filter-bar-order.ts` 收敛为单一五栏顺序 `rows`（默认 `['status', 'vlt', 'preload', 'site-tag', 'missav-saved']`），五根栏均可互拖至任意行位并持久化至 GM 存储（含 `localStorage` 回退与跨标签页同步）；自动兼容迁移 v2.9.2 保存的 `{ rows, compactSlots }` 旧格式不丢用户顺序
+- 精修五栏筛选 UI（明暗双主题一致）：统一包裹于克制工具表面（亮 `#f8fafc` + `#e2e8f0` 边框 / 暗 `#1a1c20` + `#2a2d34` 边框，8px 圆角）；芯片由 1.5px 粗框胶囊升级为工具型 `6px` 圆角 + `1px` 细框与清晰字重层级（未选 500 / 激活 600）；「无状态/无标签」芯片采用透明虚线退居次级；`MissAV` 激活芯片对齐其余四栏升级为高对比实色玫瑰（`#e11d48` + 白字）；生效筛选行自动加深标签并点亮左侧 `⋮⋮` 抓手
+- 完整保留既有能力：左键包含、右键排除、左右键双击单选、空白区双击全清、零计数选中芯片保活、多栏交集显隐、跨栏计数刷新、推荐浮层独立作用域、键盘焦点与触控放大及窄屏堆叠
+- 门禁：111 文件 / 1365 用例、build `@version 2.9.3`、lint / lint:css / structure / arch / alias / selectors / docs / version 及 Chrome 亮暗双主题实测全部通过；变更记录 `docs/95`
+
+---
+
+## v2.9.2
+
+**MissAV 收藏并发同步提速、JavDB 心形角标与详情页精简、状态标签悬停白块根治与筛选栏拖放排序**
+
+- 大幅提升 MissAV 收藏同步与跨站传播速度：`syncAllMissavSavedPages()` 新增 `extractSavedMaxPage()` 解析首页分页链接与移动端 `/ N` 总页数，剩余页由 6 路并发池抓取（遇 HTTP 429/503 自动降速至 2 并发并退避重试，任一页不可恢复失败立即 `AbortController` 中止且不清空本地库，末页若有后续分页自动串行补齐，无总页数线索时串行间隔由 400ms 降至 60ms）；手动同步改为单条实时进度 Toast 并报告耗时；落库后直接发布内存快照省去 IDB 全表回读；单次点击收藏发布防抖由 300ms 降至 50ms，非条件发布跳过多余的 `readMissavSavedMeta()`；MissAV 启动并发消费归属清单与状态链、`consumeDeltaJournal` 消除 N+1 全页渲染；JavDB `JavdbMissavSavedPlugin` 并发读取 `missAvUrl` 与首轮 GM 快照
+- 移除 JavDB 视频详情页的 MissAV 收藏状态展示：`JavdbMissavSavedPlugin.pageTypes` 收窄为 `['list', 'home']`，清理详情页 `#otherSiteBox` 按钮内徽标、回退提示组件/样式及观察器
+- 重设计 JavDB 卡片封面左下角 MissAV 收藏角标：移除 `MissAV` 文字与 `×N` 计数，改为 24px 暗色半透明磨砂圆标（`rgb(24 24 28 / 38%)` + `backdrop-filter: blur(4px)`）+ 降亮度半透明玫瑰心形（`rgb(244 114 140 / 72%)`），悬停柔和提亮；保留完整变体 `title`/`aria-label` 与捕获阶段点击/中键/键盘直达 MissAV 视频页
+- 根治 JavDB 状态标签悬停出现空白块缺陷：`StatusTagHtml` 在提示文案为空时不再写入空 `data-tip=""`；`tooltip.ts` 的 `resolveTooltip()` 与 `positionTooltip()` 全局忽略空串/纯空白 `data-tip*` 属性，同步修复站内其余空 `data-tip=""` 元素
+- JavDB 筛选组件支持拖放排序并持久化记忆顺序：新增 `src/platform/site/filter-bar-order.ts` 维护顶层行（状态 / 筛选 / 紧凑行）垂直拖放与紧凑行三槽（预加载 / 标签 / MissAV）水平拖放（槽位拖出紧凑行可整体移动紧凑行），通过 `--jhs-compact-*` CSS 变量与 `data-jhs-compact-pos` 在全部 6 种排列下保持固定网格零抖动（宽屏轨道调优至 `432px / minmax(0, 1fr) / 264px` 消除溢出），芯片区域防误触不干扰三态筛选与滚轮横滚，自定义顺序持久化至 GM 存储（`jhs_filter_bar_order_v1`，含 `localStorage` 回退与跨标签页同步），主列表与每周推荐浮层共享生效
+- 门禁：111 文件 / 1369 用例、build `@version 2.9.2`、lint / lint:css / structure / arch / alias / selectors / docs / version 及 Chrome 沙盒实测全部通过；变更记录 `docs/94`
+
+---
+
+## v2.9.1
+
+**线上 UI 缺陷修复：MissAV 叠层防拉伸、JavDB 玫瑰红跳转角标、三栏固定槽位筛选与快捷键页校准**
+
+- 修复 MissAV 封面右下角评分徽标（`.jhs-missav-user-rating`）与左上角同番号折叠胶囊（`.jhs-missav-group-toggle` / `.jhs-missav-group-member-pill`）被 `@tailwindcss/aspect-ratio` 的 `.aspect-w-16 > *` 拉满顶部整宽的问题：提升 `.aspect-w-16 >` 选择器特异性并显式重置 `top/right/bottom/left/width/height`，评分稳叠在时长正上方（`bottom: 32px`）；同步将该 Tailwind 规则补齐到 5 份本地 MissAV 沙盒夹具，并将筛选栈内联折叠开关升级为紧凑 Nord 胶囊
+- JavDB 卡片封面左下角 MissAV 收藏角标升级为高辨识度玫瑰红渐变胶囊 + 白色心形，并支持左键/中键/键盘直达对应 MissAV 视频详情页（优先跳中文字幕 > 蓝标变体 > 原版，尊重设置 `missAvUrl`，在 `document` 捕获阶段同步拦截不误触 JavDB 详情弹窗，且不在 `<a class="box">` 内非法嵌套 `<a>`）
+- JavDB 筛选栈第三行（预加载 / 标签 / MissAV）改为确定性命名网格槽位（`data-jhs-compact-slot` + `grid-template-areas`）：宽屏 `416px / minmax(0, 1fr) / 236px` 固定三列（中间标签槽位支持横向滚轮），中屏固定两行、窄屏固定三行，彻底消除异步挂载与计数变化引起的水平偏移和上下折行抖动
+- 修复设置中心「快捷键」页 4 处缺陷：补齐 `#shortcut-panel > .jhs-set-panel-header` 的 `width: 100%` 消除标题居中漂移并与全部面板像素级左齐；`#shortcutEnabled` 迁移为 Shoelace `<sl-switch size="small">`；面板与键帽全量接入 `--jhs-set-*` 双主题语义变量；新增 `setSettingsHydrating()` 在 `loadForm()` 回填期间屏蔽异步 `sl-change`，杜绝打开弹窗即误亮「有未保存的更改」
+- 门禁：110 文件 / 1339 用例、build `@version 2.9.1`（2,014.77 kB / gzip 500.73 kB）、lint / lint:css / structure / arch / alias / selectors / docs / version 及 Chrome 沙盒实测全部通过；变更记录 `docs/93`
+
+---
+
+## v2.9.0
+
+**Shoelace 设置中心、筛选栈紧凑行、MissAV 评分/叠层徽标与本地沙盒**
+
+- 设置中心迁移 Shoelace：`platform/ui/shoelace/setup.ts` 顶层静态 import 按需注册 8 个组件（switch/input/select/option/textarea/button/badge/tooltip），保证 IIFE 产物不切 SystemJS；官方亮/暗主题 `:root`/`:host` 收窄到 `.jhs-settings-shell`，品牌主色与浮层层级变量覆写；弹层改为 220px 图标侧栏 + 独立滚动主区（内部限宽 720px）+ 脏态指示底栏，12 个面板与全部表单控件改用 Shoelace 并走语义变量
+- 新增 `setting-control-io.ts` 统一控件读写（含 `sl-select` 选中态同步），`panel-header` / `panel-icon` / `setting-shell` 收敛面板标题、图标与主题挂载
+- 筛选栈重排为单一顺序权威：状态（含星级）10 → 视频清单 20 → 预加载 30 → 网站标签 40 → MissAV 收藏 50；白名单三栏收进 `.jhs-filter-compact-row` 同行，窄容器转纵向堆叠
+- `mountScopedFilterBar` 改为委托 `placeFilterBar`，推荐浮层 `.jhs-weekly-recommend-filters` 与主列表同构；预加载栏计数监听从 `parentElement` 升级为 `closest('.jhs-filter-stack, .jhs-weekly-recommend-filters')`，紧凑行内也能收到行外栏变更
+- MissAV 状态徽标固定封面右上角只承载状态文案；已观看评分独立渲染封面右下角 `.jhs-missav-user-rating`（明确分值含 0 显 `★ N`，未知显 `已看`），与 JavDB `.jhs-user-rating` 同口径；状态筛选按 `data-score` 提供星级芯片
+- MissAV 同番号折叠控件改为封面左上角叠层胶囊（主卡 `+N`/`收起`、成员 `2/3` 静默角标）+ 筛选栈末尾无框内联开关 + 油猴菜单入口，删除网格上方切换条；清理 `jhs-missav-detail-javdb-badge` 残余豁免；MissAV 筛选栏移除「同步收藏」按钮，同步入口只在菜单
+- 新增 `bun run dev:sandbox` 离线本地验证站：双子域 `javdb.localhost` / `missav.ws.localhost`、7 个 `@require` 库取自 `node_modules`、GM 存储经 SSE 跨子域实时广播，加载 `dev-sandbox/fixtures/*.html` 与最新 `dist` 产物
+- JavDB 列表已读评分明确 0 星改显 `★ 0`，绿底 `已看` 仅对本地未知评分展示；详情页同步在脚本无具体评分时静默采纳网站分值（含 0 星），不再误弹冲突弹窗；封面 MissAV 收藏徽标迁至左下角磨砂胶囊，不再撑高卡片
+- 修复 `missav-paths.ts` `isVideoDetailPath` 误判 `chinese-subtitle` / `today-hot` 等分类页为详情页的问题，恢复筛选栏与自动翻页；移除 MissAV 详情页 h1 的 JavDB 状态徽标
+- JavDB 视频流批量全选支持二次触发刷新：`BatchSelection.selectAll` 在连续再次全选或当前可见项已全选时先清空再全选当前可见卡片（同时排除 `display: none` 与 `visibility: hidden`），按钮与 `batch-select-all` 快捷键共用同一路径
+- JavDB 分页栏省略号补全与横向滚动：`KeyPageTurningPlugin` 扩展覆盖全部非详情页，补全任意两个数字页之间的省略号（保留 query 参数、保留末尾未知总页数省略号、跳过 Top250），当前页水平居中、支持悬停鼠标滚轮横向滑动与 `AutoPagePlugin` 换页自动重增强
+- 列存导入透传 `schemaVersion`：v3 快照的 0 星是「明确未评分」，导入不再丢失；缺省仍按 v2 旧口径视为未知
+- 门禁：110 文件 / 1322 用例、build `@version 2.9.0`（2,000.13 kB / gzip 497.09 kB）、lint / lint:css / structure / arch / alias / selectors / docs / version 及 Chrome 沙盒实测全部通过；变更记录 `docs/92`
+
+---
+
+## v2.8.0
+
+**MissAV 原生收藏跨站可见、已读评分透传与同番号卡片折叠**
+
+- 新增 MissAV 原生收藏反向镜像协议 `missav-saved-protocol`：收藏写入后防抖发布「番号 → 变体 slug 数组」全量快照（gzip + base64）到独立 GM 键 `jhs_missav_saved_data` 与独立修订号分配器，与正向清单同步水位线互不干扰；空快照同样发布，清空收藏后 JavDB 旧徽标可被清除
+- 新增 `JavdbMissavSavedPlugin`（JavDB）：列表/首页卡片与详情页（含 iframe 详情弹窗）渲染 MissAV 收藏徽标，列表页新增第五栏「MissAV 收藏」筛选（左键包含/右键排除/双击单选、零计数保活、与其他栏交集），快照更新后广播 `jhs:missav-saved-index`
+- 新增 `MissavCardGroupPlugin`（MissAV）：同一网格内番号相同且标题兼容的版本按优先级（可见红标 > 蓝标 > 普通版）保留主卡，其余折叠为「同番号 +N · 展开」，展开后紧随主卡对比，收起精确还位；全局切换条一键折叠/展开；绝不永久折叠，收藏页不启用
+- 新增平台件 `platform/site/missav-grid-cell`：Alpine 骨架占位判定、卡片身份提取（FC2 保留完整编号）与多 owner 显隐合成（筛选/折叠/外来 `display:none` 互不擦除）
+- 已读评分跨站透传：协议 v2 列存 `hasWatch` 桶可携带 `scores`（旧快照兼容），MissAV 卡片与详情徽标显示 `★N`/`data-score`，筛选新增星级芯片；评分变化才重绘
+- 每周推荐浮层接入第五栏：`filter-surface` 只读门面转发 MissAV 收藏筛选栏（刷新/销毁/隐藏属性/更新事件），`WeeklyRecommendFilters` 监听 `jhs:missav-saved-index` 同步刷新；白名单新增 `filter-surface → car-status-sync` 只读边
+- 设置「MissAV 同步」面板补全双向同步口径；插件 45→47（JavDB 41 + MissAV 6）、platform 83→84
+- 门禁：106 文件 / 1228 用例、e2e 8 页面 / 89 项、build `@version 2.8.0`（1,664.04 kB / gzip 425.85 kB）、lint / lint:css / structure / arch / alias / selectors / docs / version 全部通过；变更记录 `docs/91`
+
+---
+
 ## v2.7.4
 
 **批量已读/收藏改为本地优先后台同步**

@@ -1,0 +1,94 @@
+/* ── JavDB 分页栏：省略号补全 + 横向滚动 + 滚轮横向滑动 ─────────────
+ * 页码永不换行挤压；溢出时用 mask-image 做两侧柔和淡出（明暗主题零色差）。
+ * 禁止 transition: all —— 只做离散状态类切换。 */
+
+/* 桌面端：上一页/下一页固定在两端，列表占满中间并横向滚动。 */
+@media (width >= 769px) {
+    .pagination.jhs-pagination-nav {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .pagination.jhs-pagination-nav .pagination-previous,
+    .pagination.jhs-pagination-nav .pagination-next {
+        flex-shrink: 0;
+    }
+}
+
+ul.pagination-list.jhs-pagination-scroll {
+    display: flex;
+    flex-wrap: nowrap;
+    flex: 1 1 0%;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 0;
+    max-width: 100%;
+
+    /* 让 li/a 的 offsetParent 变为 ul 自身：centerCurrentPage 的 offsetLeft 算术
+     * 才能相对滚动容器计算（否则会叠加 ul 在页面中的横向偏移）。 */
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 2px 2px 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 55%) transparent;
+}
+
+/* 页码永不挤压；跳页控件保持单行。 */
+ul.pagination-list.jhs-pagination-scroll > li {
+    flex: 0 0 auto;
+}
+
+ul.pagination-list.jhs-pagination-scroll > li#gemini-jump-page-control {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+/* WebKit 细滚动条：透明轨道 + 半透明滑块，明暗主题自然融合。 */
+ul.pagination-list.jhs-pagination-scroll::-webkit-scrollbar {
+    height: 5px;
+    background: transparent;
+}
+
+ul.pagination-list.jhs-pagination-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+ul.pagination-list.jhs-pagination-scroll::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background-color: rgb(148 163 184 / 55%);
+}
+
+/* 溢出提示：mask-image 淡出，不用背景渐变色。 */
+ul.pagination-list.jhs-pagination-scroll.is-overflow-right {
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+}
+
+ul.pagination-list.jhs-pagination-scroll.is-overflow-left {
+    mask-image: linear-gradient(to right, transparent 0, #000 22px);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px);
+}
+
+ul.pagination-list.jhs-pagination-scroll.is-overflow-left.is-overflow-right {
+    mask-image: linear-gradient(
+        to right,
+        transparent 0,
+        #000 22px,
+        #000 calc(100% - 22px),
+        transparent 100%
+    );
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0,
+        #000 22px,
+        #000 calc(100% - 22px),
+        transparent 100%
+    );
+}

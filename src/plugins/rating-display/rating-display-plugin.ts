@@ -30,8 +30,25 @@ import { bindRatingPersistence } from '@plugins/rating-display/rating-persist';
 
 import ratingDisplayCssRaw from '@styles/rating-display.css?raw';
 
+/** 判定是否为「明确评分」（0..5 的有限数值；0 = 网站确认已看但未评分）。 */
+function isKnownScore(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 5;
+}
+
+/**
+ * 从 car_list 已看记录读取明确评分（归一化到 0..5）。
+ * `undefined` / 非数值 / 越界一律视为未知评分，交由占位「已看」展示。
+ * @param record watchedMap 中的原始 CarRecord
+ */
+function readRecordScore(record: unknown): number | undefined {
+    const raw = (record as { score?: unknown } | null | undefined)?.score;
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+    const rounded = Math.round(raw);
+    return rounded >= 0 && rounded <= 5 ? rounded : undefined;
+}
+
 /** jhs 同步事件 payload 形状（detail-page-button-plugin 广播）。
- *  score 仅在 hasWatch+add 时携带（详情页标记已读/评分时已知星级）。 */
+ *  score 仅在 hasWatch+add 时携带（0 = 网站确认未评分，1-5 = 星级）。 */
 interface SyncPayload {
     carNum: string;
     status: string;
@@ -78,8 +95,10 @@ export class RatingDisplayPlugin extends BasePlugin {
 
     /**
      * 处理单个卡片——核心入口。对应原 L582-605。
-     * - 命中已看集合 → 有缓存直接显示分值，无缓存显示占位
+     * - 命中已看集合 → 按以下优先级展示：抓取缓存评分 → car_list 记录自带评分
+     *   → 都无具体评分才显示绿色「已看」占位
      * - 未命中 → 移除旧标签（如有）
+     * 0 星是明确评分（显示 ★ 0），只有未知评分才回落占位。
      * 通过 dataset.jhsrdProcessed 去重，避免重复处理。
      * @param item 列表页卡片元素
      */
@@ -90,22 +109,34 @@ export class RatingDisplayPlugin extends BasePlugin {
         const code = RatingUtils.getCode(item);
         if (!code) return;
 
-        if (!this.watchedMap.has(code)) {
+        const record = this.watchedMap.get(code);
+        if (!record) {
             // 不在已看列表 → 确保旧标签被移除
             RatingRenderer.removeFrom(item);
             return;
         }
 
-        // 缓存优先
+        // 1) 抓取缓存优先（0 星合法，显式显示 ★0）
         const cached = RatingCache.get(code);
-        if (cached) {
+        if (cached && isKnownScore(cached.rating)) {
             RatingRenderer.showRating(item, cached.rating);
             item.dataset.jhsrdLoaded = 'true';
             // 标记为「来自缓存」——init 后会清除 loaded 让首次悬停验证
             item.dataset.jhsrdFromCache = 'true';
-        } else {
-            RatingRenderer.showPlaceholder(item);
+            return;
         }
+
+        // 2) car_list 记录自带明确评分（含 0 星）→ 直接显示，无需悬停抓详情
+        const localScore = readRecordScore(record);
+        if (localScore !== undefined) {
+            RatingRenderer.showRating(item, localScore);
+            item.dataset.jhsrdLoaded = 'true';
+            item.dataset.jhsrdFromCache = 'true';
+            return;
+        }
+
+        // 3) 两边都没有具体评分 → 绿色「已看」占位（提示评分未知，悬停抓详情）
+        RatingRenderer.showPlaceholder(item);
     }
 
     /** 重新处理所有卡片（不清缓存）。对应原 L608-617。 */
@@ -192,26 +223,27 @@ export class RatingDisplayPlugin extends BasePlugin {
      * @param code   规范化番号
      * @param status 同步事件 status（hasWatch / favorite）
      * @param op     同步事件 op（add / remove）
-     * @param score  评分 1-5（仅 hasWatch+add 时可能携带；详情页标记已读/评分时已知星级，
-     *               直接写入评分缓存，免去列表页悬停远程抓取详情页解析评分）
+     * @param score  评分 0-5（仅 hasWatch+add 时可能携带；0 = 网站确认未评分，
+     *               1-5 = 星级；直接写入评分缓存，免去列表页悬停远程抓取详情页解析评分）
      */
     _invalidateCards(code: string, status: string, op: string, score?: number): void {
-        // 直接用广播信息更新 watchedMap 快照
+        // 直接用广播信息更新 watchedMap 快照（明确评分一并记入，供 processItem 回读）
         if (status === 'hasWatch' && op === 'add') {
             if (!this.watchedMap.has(code)) {
                 this.watchedMap.set(code, {
                     carNum: code,
-                    status: 'hasWatch'
+                    status: 'hasWatch',
+                    ...(isKnownScore(score) ? { score } : {})
                 });
             }
         } else {
             this.watchedMap.delete(code);
         }
-        // 评分同步优化：hasWatch+add 且 score 为数字（0-5）时，直接写入评分缓存
+        // 评分同步优化：hasWatch+add 且 score 为明确 0-5 时直接写入评分缓存
         // （RatingCache.set 内部判断 rating 变化才写），列表页 processItem 会命中缓存
         // 直接显示评分（0 星显示 ★0，1-5 星显示 ★N），不再悬停远程抓取详情页；
-        // 其他变更（取消观看/转想看/收藏等）清评分缓存
-        if (status === 'hasWatch' && op === 'add' && typeof score === 'number') {
+        // 其他变更（取消观看/转想看/收藏等、或未知评分）清评分缓存
+        if (status === 'hasWatch' && op === 'add' && isKnownScore(score)) {
             RatingCache.set(code, score);
         } else {
             delete RatingCache._data[code];

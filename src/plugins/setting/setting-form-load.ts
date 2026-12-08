@@ -15,6 +15,12 @@ import {
     type AutoBackupFrequency
 } from '@platform/storage/auto-backup';
 import { sanitizeShortcutBindings } from '@platform/ui/shortcut-keys';
+import {
+    getControlValue,
+    setControlValue,
+    getSwitchChecked,
+    setSwitchChecked
+} from '@plugins/setting/setting-control-io';
 
 import type { SettingPlugin } from '@plugins/setting-plugin';
 import { DEFAULT_LIST_MERGE_PATTERN } from '@kernel/list-merge';
@@ -61,21 +67,21 @@ function readKeywordLabels(containerSelector: string): string[] {
 /** 从 storageManager 加载设置并回填到设置表单各输入项。对应原 L9664-9747。 */
 export async function loadForm(plugin: SettingPlugin): Promise<void> {
     const settings = await storageManager.getSetting();
-    $('#videoQuality').val(settings.videoQuality);
-    $('#reviewCount').val(settings.reviewCount || 20);
-    $('#tagPosition').val(settings.tagPosition || 'rightTop');
-    $('#movieShowType').val(settings.movieShowType || 'hide');
-    $('#waitCheckCount').val(settings.waitCheckCount || 5);
+    setControlValue('videoQuality', settings.videoQuality);
+    setControlValue('reviewCount', settings.reviewCount || 20);
+    setControlValue('tagPosition', settings.tagPosition || 'rightTop');
+    setControlValue('movieShowType', settings.movieShowType || 'hide');
+    setControlValue('waitCheckCount', settings.waitCheckCount || 5);
     const tagNumber = settings.highlightedTagNumber || 1;
     const tagColor = settings.highlightedTagColor || '#ce2222';
-    $('#highlightedTagNumber').val(settings.highlightedTagNumber || 1);
-    $('#highlightedTagColor').val(settings.highlightedTagColor || '#ce2222');
+    setControlValue('highlightedTagNumber', settings.highlightedTagNumber || 1);
+    setControlValue('highlightedTagColor', settings.highlightedTagColor || '#ce2222');
     $('#highlightedTagLabel').css('border', `${tagNumber}px solid ${tagColor}`);
-    $('#enableClog').val(settings.enableClog || YES);
-    $('#clogMsgCount').val(settings.clogMsgCount || 2000);
-    $('#httpTimeout').val(settings.httpTimeout || 5000);
-    $('#httpRetryCount').val(settings.httpRetryCount || 3);
-    $('#batchOperationConcurrency').val(normalizeBatchOperationConcurrency(settings.batchOperationConcurrency));
+    setControlValue('enableClog', settings.enableClog || YES);
+    setControlValue('clogMsgCount', settings.clogMsgCount || 2000);
+    setControlValue('httpTimeout', settings.httpTimeout || 5000);
+    setControlValue('httpRetryCount', settings.httpRetryCount || 3);
+    setControlValue('batchOperationConcurrency', normalizeBatchOperationConcurrency(settings.batchOperationConcurrency));
     // WebDAV 凭据：优先 GM 新格式，回退 settings 旧格式并迁移
     const webDavUrl = GM_getValue(GM_KEY_WEBDAV_URL, '') || settings.webDavUrl || '';
     const webDavUsername = GM_getValue(GM_KEY_WEBDAV_USERNAME, '') || settings.webDavUsername || '';
@@ -88,84 +94,63 @@ export async function loadForm(plugin: SettingPlugin): Promise<void> {
         GM_setValue(GM_KEY_WEBDAV_PASSWORD, webDavPassword);
     if (backupPwd && !GM_getValue(GM_KEY_BACKUP_PASSWORD, ''))
         GM_setValue(GM_KEY_BACKUP_PASSWORD, backupPwd);
-    $('#webDavUrl').val(webDavUrl);
-    $('#webDavUsername').val(webDavUsername);
-    $('#webDavPassword').val(webDavPassword);
-    $('#backupPassword').val(backupPwd);
+    setControlValue('webDavUrl', webDavUrl);
+    setControlValue('webDavUsername', webDavUsername);
+    setControlValue('webDavPassword', webDavPassword);
+    setControlValue('backupPassword', backupPwd);
     // Git 备份凭据（GM 私有存储，不进备份；doc/217）
-    $('#gitApiUrl').val(GM_getValue(GM_KEY_GIT_API_URL, ''));
-    $('#gitRepo').val(GM_getValue(GM_KEY_GIT_REPO, ''));
-    $('#gitBranch').val(GM_getValue(GM_KEY_GIT_BRANCH, ''));
-    $('#gitToken').val(GM_getValue(GM_KEY_GIT_TOKEN, ''));
+    setControlValue('gitApiUrl', GM_getValue(GM_KEY_GIT_API_URL, ''));
+    setControlValue('gitRepo', GM_getValue(GM_KEY_GIT_REPO, ''));
+    setControlValue('gitBranch', GM_getValue(GM_KEY_GIT_BRANCH, ''));
+    setControlValue('gitToken', GM_getValue(GM_KEY_GIT_TOKEN, ''));
     // 自动备份配置
     const autoBackupConfig: AutoBackupConfig =
         settings.autoBackupConfig || DEFAULT_AUTO_BACKUP_CONFIG;
-    $('#enableAutoBackup').prop('checked', autoBackupConfig.enabled);
-    $('#autoBackupFrequency').val(autoBackupConfig.frequency);
+    setSwitchChecked('enableAutoBackup', autoBackupConfig.enabled);
+    setControlValue('autoBackupFrequency', autoBackupConfig.frequency);
     // 自动备份通道开关（缺省 WebDav 开、Git 关；doc/217）
     const backupChannels = (settings.backupChannels || { webdav: true, git: false }) as {
         webdav?: boolean;
         git?: boolean;
     };
-    $('#enableWebdavChannel').prop('checked', backupChannels.webdav !== false);
-    $('#enableGitChannel').prop('checked', backupChannels.git === true);
+    setSwitchChecked('enableWebdavChannel', backupChannels.webdav !== false);
+    setSwitchChecked('enableGitChannel', backupChannels.git === true);
     // 本机凭证 ID（只读显示，不进入备份系统）
-    $('#credentialIdDisplay').val(getCredentialId());
-    $('#enableFavoriteActresses').prop(
-        'checked',
-        !settings.enableFavoriteActresses || settings.enableFavoriteActresses === YES
-    );
-    $('#enableSaveActressCarInfo').prop(
-        'checked',
-        !!settings.enableSaveActressCarInfo && settings.enableSaveActressCarInfo === YES
-    );
+    setControlValue('credentialIdDisplay', getCredentialId());
+    setSwitchChecked('enableFavoriteActresses', !settings.enableFavoriteActresses || settings.enableFavoriteActresses === YES);
+    setSwitchChecked('enableSaveActressCarInfo', !!settings.enableSaveActressCarInfo && settings.enableSaveActressCarInfo === YES);
     const otherSitePlugin = plugin.getBean('OtherSitePlugin');
     const missAvUrl = await otherSitePlugin.getMissAvUrl();
     const supJavUrl = await otherSitePlugin.getSupJavUrl();
-    $('#missAvUrl').val(missAvUrl);
-    $('#supJavUrl').val(supJavUrl);
+    setControlValue('missAvUrl', missAvUrl);
+    setControlValue('supJavUrl', supJavUrl);
     // 预加载配置（enablePreload/enablePreloadStatus 默认开启）
-    $('#enablePreload').prop(
-        'checked',
-        !settings.enablePreload || settings.enablePreload === YES
-    );
-    $('#enablePreloadStatus').prop(
-        'checked',
-        !settings.enablePreloadStatus || settings.enablePreloadStatus === YES
-    );
-    $('#preloadDebounce').val(settings.preloadDebounce || 300);
-    $('#preloadConcurrency').val(settings.preloadConcurrency || 1);
-    $('#preloadCacheTTL').val(settings.preloadCacheTTL ?? 0);
+    setSwitchChecked('enablePreload', !settings.enablePreload || settings.enablePreload === YES);
+    setSwitchChecked('enablePreloadStatus', !settings.enablePreloadStatus || settings.enablePreloadStatus === YES);
+    setControlValue('preloadDebounce', settings.preloadDebounce || 300);
+    setControlValue('preloadConcurrency', settings.preloadConcurrency || 1);
+    setControlValue('preloadCacheTTL', settings.preloadCacheTTL ?? 0);
     const enabledSites = otherSitePlugin.getEnabledSites();
-    $('#preload-enable-missAvBtn').prop('checked', enabledSites.includes('missAvBtn'));
-    $('#preload-enable-supJavBtn').prop('checked', enabledSites.includes('supJavBtn'));
+    setSwitchChecked('preload-enable-missAvBtn', enabledSites.includes('missAvBtn'));
+    setSwitchChecked('preload-enable-supJavBtn', enabledSites.includes('supJavBtn'));
     refreshPreloadCacheStats(plugin);
     // 清单收藏合并配置（默认开启）
-    $('#listMergeEnabled').prop(
-        'checked',
-        !settings.listMergeEnabled || settings.listMergeEnabled === YES
-    );
-    $('#listReflowEnabled').prop(
-        'checked',
-        !settings.listReflowEnabled || settings.listReflowEnabled === YES
-    );
+    setSwitchChecked('listMergeEnabled', !settings.listMergeEnabled || settings.listMergeEnabled === YES);
+    setSwitchChecked('listReflowEnabled', !settings.listReflowEnabled || settings.listReflowEnabled === YES);
     // 清单管理器：排序显示 + 对账延迟（doc/207）
-    $('#listDefaultSort').val(settings.listDefaultSort || 'name-desc');
-    $('#autoReconcileDelay').val(settings.autoReconcileDelay ?? 800);
+    setControlValue('listDefaultSort', settings.listDefaultSort || 'name-desc');
+    setControlValue('autoReconcileDelay', settings.autoReconcileDelay ?? 800);
     // doc/234：打开页面时自动校验同步（默认开启）
-    $('#autoServerSync').prop('checked', !settings.autoServerSync || settings.autoServerSync === YES);
-    $('#favSyncInterval').val(settings.jhsSyncInterval ?? 500);
+    setSwitchChecked('autoServerSync', !settings.autoServerSync || settings.autoServerSync === YES);
+    setControlValue('favSyncInterval', settings.jhsSyncInterval ?? 500);
     // 压实执行（doc/204 期2）
-    $('#reflowInterval').val(settings.reflowInterval ?? 400);
-    $('#reflowTrialCount').val(settings.reflowTrialCount ?? 10);
-    $('#reflowBatchSize').val(settings.reflowBatchSize ?? 20);
-    $('#reflowMaxRetry').val(settings.reflowMaxRetry ?? 3);
+    setControlValue('reflowInterval', settings.reflowInterval ?? 400);
+    setControlValue('reflowTrialCount', settings.reflowTrialCount ?? 10);
+    setControlValue('reflowBatchSize', settings.reflowBatchSize ?? 20);
+    setControlValue('reflowMaxRetry', settings.reflowMaxRetry ?? 3);
     // 自动收藏联动（doc/205）
-    $('#autoFavCleanupEnabled').prop(
-        'checked',
-        !settings.autoFavCleanupEnabled || settings.autoFavCleanupEnabled === YES
-    );
-    $('#listMergePattern').val(settings.listMergePattern || DEFAULT_LIST_MERGE_PATTERN);
+    setSwitchChecked('autoFavCleanupEnabled', !settings.autoFavCleanupEnabled || settings.autoFavCleanupEnabled === YES);
+    setControlValue('listMergePattern', settings.listMergePattern || DEFAULT_LIST_MERGE_PATTERN);
     // 屏蔽关键词（原有标签容器）
     const titleFilterKeyword = await storageManager.getTitleFilterKeyword();
     if (titleFilterKeyword) {
@@ -191,7 +176,7 @@ export async function loadForm(plugin: SettingPlugin): Promise<void> {
     );
     bindKeywordContainer(plugin, '#protectedListKeywordsContainer', '关键词');
     // 快捷键管理页：总开关 + 键位回填（未保存过时显示默认键）
-    $('#shortcutEnabled').prop('checked', settings.shortcutEnabled !== NO);
+    setSwitchChecked('shortcutEnabled', settings.shortcutEnabled !== NO);
     fillShortcutInputs(sanitizeShortcutBindings(settings.shortcutBindings));
 }
 
@@ -200,33 +185,33 @@ export async function saveForm(plugin: SettingPlugin): Promise<void> {
     // 等待表单完成既有值填充，避免「打开弹层立即保存」用空值覆盖全部设置
     await plugin.formReady;
     const settings = await storageManager.getSetting();
-    settings.videoQuality = $('#videoQuality').val();
-    settings.reviewCount = $('#reviewCount').val();
-    settings.tagPosition = $('#tagPosition').val();
-    settings.movieShowType = $('#movieShowType').val();
-    settings.waitCheckCount = $('#waitCheckCount').val();
-    settings.highlightedTagNumber = $('#highlightedTagNumber').val();
-    settings.highlightedTagColor = $('#highlightedTagColor').val();
-    settings.httpTimeout = $('#httpTimeout').val();
-    settings.httpRetryCount = $('#httpRetryCount').val();
-    settings.batchOperationConcurrency = normalizeBatchOperationConcurrency($('#batchOperationConcurrency').val());
-    settings.enableClog = $('#enableClog').val();
+    settings.videoQuality = getControlValue('videoQuality');
+    settings.reviewCount = getControlValue('reviewCount');
+    settings.tagPosition = getControlValue('tagPosition');
+    settings.movieShowType = getControlValue('movieShowType');
+    settings.waitCheckCount = getControlValue('waitCheckCount');
+    settings.highlightedTagNumber = getControlValue('highlightedTagNumber');
+    settings.highlightedTagColor = getControlValue('highlightedTagColor');
+    settings.httpTimeout = getControlValue('httpTimeout');
+    settings.httpRetryCount = getControlValue('httpRetryCount');
+    settings.batchOperationConcurrency = normalizeBatchOperationConcurrency(getControlValue('batchOperationConcurrency'));
+    settings.enableClog = getControlValue('enableClog');
     if (settings.enableClog === YES) {
         clog.show();
     } else {
         clog.hide();
     }
-    settings.clogMsgCount = $('#clogMsgCount').val();
+    settings.clogMsgCount = getControlValue('clogMsgCount');
     // WebDAV 凭据写入 GM 私有存储（不再存入 settings）
-    GM_setValue(GM_KEY_WEBDAV_URL, $('#webDavUrl').val() || '');
-    GM_setValue(GM_KEY_WEBDAV_USERNAME, $('#webDavUsername').val() || '');
-    GM_setValue(GM_KEY_WEBDAV_PASSWORD, $('#webDavPassword').val() || '');
-    GM_setValue(GM_KEY_BACKUP_PASSWORD, $('#backupPassword').val() || '');
+    GM_setValue(GM_KEY_WEBDAV_URL, getControlValue('webDavUrl') || '');
+    GM_setValue(GM_KEY_WEBDAV_USERNAME, getControlValue('webDavUsername') || '');
+    GM_setValue(GM_KEY_WEBDAV_PASSWORD, getControlValue('webDavPassword') || '');
+    GM_setValue(GM_KEY_BACKUP_PASSWORD, getControlValue('backupPassword') || '');
     // Git 备份凭据写入 GM 私有存储（不进备份；doc/217）
-    GM_setValue(GM_KEY_GIT_API_URL, $('#gitApiUrl').val() || '');
-    GM_setValue(GM_KEY_GIT_REPO, $('#gitRepo').val() || '');
-    GM_setValue(GM_KEY_GIT_BRANCH, $('#gitBranch').val() || '');
-    GM_setValue(GM_KEY_GIT_TOKEN, $('#gitToken').val() || '');
+    GM_setValue(GM_KEY_GIT_API_URL, getControlValue('gitApiUrl') || '');
+    GM_setValue(GM_KEY_GIT_REPO, getControlValue('gitRepo') || '');
+    GM_setValue(GM_KEY_GIT_BRANCH, getControlValue('gitBranch') || '');
+    GM_setValue(GM_KEY_GIT_TOKEN, getControlValue('gitToken') || '');
     // 清除旧凭据字段（一次性迁移）
     delete settings.webDavUrl;
     delete settings.webDavUsername;
@@ -235,49 +220,49 @@ export async function saveForm(plugin: SettingPlugin): Promise<void> {
     delete settings.backupPassword;
     // 自动备份配置（随备份文件保存）
     settings.autoBackupConfig = {
-        enabled: $('#enableAutoBackup').is(':checked'),
-        frequency: $('#autoBackupFrequency').val() as AutoBackupFrequency
+        enabled: getSwitchChecked('enableAutoBackup'),
+        frequency: getControlValue('autoBackupFrequency') as AutoBackupFrequency
     };
     // 自动备份通道开关（doc/217）
     settings.backupChannels = {
-        webdav: $('#enableWebdavChannel').is(':checked'),
-        git: $('#enableGitChannel').is(':checked')
+        webdav: getSwitchChecked('enableWebdavChannel'),
+        git: getSwitchChecked('enableGitChannel')
     };
-    settings.missAvUrl = String($('#missAvUrl').val() ?? '').replace(/\/$/, '');
-    settings.supJavUrl = String($('#supJavUrl').val() ?? '').replace(/\/$/, '');
+    settings.missAvUrl = String(getControlValue('missAvUrl') ?? '').replace(/\/$/, '');
+    settings.supJavUrl = String(getControlValue('supJavUrl') ?? '').replace(/\/$/, '');
     // 预加载配置
-    settings.enablePreload = $('#enablePreload').is(':checked') ? YES : NO;
-    settings.enablePreloadStatus = $('#enablePreloadStatus').is(':checked') ? YES : NO;
-    settings.preloadDebounce = $('#preloadDebounce').val();
-    settings.preloadConcurrency = $('#preloadConcurrency').val();
-    settings.preloadCacheTTL = $('#preloadCacheTTL').val();
+    settings.enablePreload = getSwitchChecked('enablePreload') ? YES : NO;
+    settings.enablePreloadStatus = getSwitchChecked('enablePreloadStatus') ? YES : NO;
+    settings.preloadDebounce = getControlValue('preloadDebounce');
+    settings.preloadConcurrency = getControlValue('preloadConcurrency');
+    settings.preloadCacheTTL = getControlValue('preloadCacheTTL');
     // 站点启用写入 jhs_enabled_sites（localStorage，非 settings 对象）
     const otherSitePluginForSave = plugin.getBean('OtherSitePlugin');
     const enabledSiteIds: string[] = [];
-    if ($('#preload-enable-missAvBtn').is(':checked')) enabledSiteIds.push('missAvBtn');
-    if ($('#preload-enable-supJavBtn').is(':checked')) enabledSiteIds.push('supJavBtn');
+    if (getSwitchChecked('preload-enable-missAvBtn')) enabledSiteIds.push('missAvBtn');
+    if (getSwitchChecked('preload-enable-supJavBtn')) enabledSiteIds.push('supJavBtn');
     otherSitePluginForSave.saveEnabledSites(enabledSiteIds);
-    settings.enableFavoriteActresses = $('#enableFavoriteActresses').is(':checked') ? YES : NO;
-    settings.enableSaveActressCarInfo = $('#enableSaveActressCarInfo').is(':checked') ? YES : NO;
+    settings.enableFavoriteActresses = getSwitchChecked('enableFavoriteActresses') ? YES : NO;
+    settings.enableSaveActressCarInfo = getSwitchChecked('enableSaveActressCarInfo') ? YES : NO;
     // 清单收藏合并配置
-    settings.listMergeEnabled = $('#listMergeEnabled').is(':checked') ? YES : NO;
-    settings.listReflowEnabled = $('#listReflowEnabled').is(':checked') ? YES : NO;
+    settings.listMergeEnabled = getSwitchChecked('listMergeEnabled') ? YES : NO;
+    settings.listReflowEnabled = getSwitchChecked('listReflowEnabled') ? YES : NO;
     // 清单管理器：排序显示 + 对账延迟（doc/207）
-    settings.listDefaultSort = $('#listDefaultSort').val();
-    settings.autoReconcileDelay = Number($('#autoReconcileDelay').val()) || 800;
-    settings.jhsSyncInterval = Number($('#favSyncInterval').val()) || 500;
+    settings.listDefaultSort = getControlValue('listDefaultSort');
+    settings.autoReconcileDelay = Number(getControlValue('autoReconcileDelay')) || 800;
+    settings.jhsSyncInterval = Number(getControlValue('favSyncInterval')) || 500;
     // 压实执行（doc/204 期2）
-    settings.reflowInterval = Number($('#reflowInterval').val()) || 400;
-    settings.reflowTrialCount = Number($('#reflowTrialCount').val()) || 10;
-    settings.reflowBatchSize = Number($('#reflowBatchSize').val()) || 20;
-    settings.reflowMaxRetry = Number($('#reflowMaxRetry').val()) || 3;
+    settings.reflowInterval = Number(getControlValue('reflowInterval')) || 400;
+    settings.reflowTrialCount = Number(getControlValue('reflowTrialCount')) || 10;
+    settings.reflowBatchSize = Number(getControlValue('reflowBatchSize')) || 20;
+    settings.reflowMaxRetry = Number(getControlValue('reflowMaxRetry')) || 3;
     // 自动收藏联动（doc/205）
-    settings.autoFavCleanupEnabled = $('#autoFavCleanupEnabled').is(':checked') ? YES : NO;
+    settings.autoFavCleanupEnabled = getSwitchChecked('autoFavCleanupEnabled') ? YES : NO;
     // doc/234：打开页面时自动校验同步（默认开启）
-    settings.autoServerSync = $('#autoServerSync').is(':checked') ? YES : NO;
-    settings.listMergePattern = String($('#listMergePattern').val() ?? '').trim();
+    settings.autoServerSync = getSwitchChecked('autoServerSync') ? YES : NO;
+    settings.listMergePattern = String(getControlValue('listMergePattern') ?? '').trim();
     // 快捷键：总开关 + 每个动作的键位（空串表示禁用该动作）
-    settings.shortcutEnabled = $('#shortcutEnabled').is(':checked') ? YES : NO;
+    settings.shortcutEnabled = getSwitchChecked('shortcutEnabled') ? YES : NO;
     settings.shortcutBindings = readShortcutInputs();
     // doc/208：标签容器读取（不参与合并清单名 / 受保护关键词）
     settings.listMergeExcludeNames = readKeywordLabels('#listMergeExcludeNamesContainer');

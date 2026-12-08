@@ -46,7 +46,8 @@ export const OTHER_HIDDEN_ATTRS = [
     'data-lrs-hidden',
     'data-status-tag-hidden',
     'data-video-lists-tag-hidden',
-    'data-site-tag-hidden'
+    'data-site-tag-hidden',
+    'data-missav-saved-hidden'
 ];
 
 const CHIP_SELECTOR = '.preload-filter-chip';
@@ -152,7 +153,8 @@ export function buildFilterBar(plugin: OtherSitePlugin, scope?: FilterScope): HT
     // 主列表：其他筛选栏的包含/排除会改变「被其他栏隐藏」的卡片集合，本栏计数随之变化。
     // 这里只重算计数、不动自身选择；推荐浮层由 weekly-recommend-filters 统一调度。
     if (!scope) {
-        const container = bar.parentElement;
+        // 紧凑行内的父级不是栈容器，需就近取到栈级节点才能收到行外栏的变更事件。
+        const container = bar.closest<HTMLElement>('.jhs-filter-stack, .jhs-weekly-recommend-filters') ?? bar.parentElement;
         if (container) {
             plugin.supervisor.addEventListener(container, FILTER_CHANGE_EVENT, (event: Event) => {
                 const detail = (event as CustomEvent<{ bar?: Element }>).detail;

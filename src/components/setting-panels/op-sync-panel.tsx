@@ -10,6 +10,7 @@
  * 只做展示与入口，业务动作在 `setting-form-bind.ts` 的事件绑定里调用。
  */
 
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingSection } from '@components/setting/setting-section';
 
 /** OpSyncPanel 的属性。 */
@@ -33,6 +34,10 @@ export function OpSyncPanel({ panelName }: OpSyncPanelProps) {
                 overflowY: 'auto'
             }}
         >
+            <PanelHeader
+                title="操作同步"
+                description="查看视频操作在插件与网站之间的同步状态。"
+            />
             <SettingSection title="视频操作同步状态">
                 <p className="op-sync-hint">
                     插件侧的状态先写本地库（立即生效），网站推送在后台排队进行。
@@ -40,15 +45,15 @@ export function OpSyncPanel({ panelName }: OpSyncPanelProps) {
                 </p>
                 <div id="op-sync-summary" className="op-sync-summary" />
                 <div className="op-sync-toolbar">
-                    <button id="op-sync-refresh-btn" className="jhs-btn jhs-btn--primary" type="button">
+                    <sl-button id="op-sync-refresh-btn" variant="primary" size="small">
                         刷新
-                    </button>
-                    <button id="op-sync-retry-all-btn" className="jhs-btn jhs-btn--ghost" type="button">
-                        ↻ 重试全部失败
-                    </button>
-                    <button id="op-sync-clear-btn" className="jhs-btn jhs-btn--ghost" type="button">
+                    </sl-button>
+                    <sl-button id="op-sync-retry-all-btn" variant="default" size="small">
+                        重试全部失败
+                    </sl-button>
+                    <sl-button id="op-sync-clear-btn" variant="default" size="small">
                         清理已结束
-                    </button>
+                    </sl-button>
                 </div>
                 <div id="op-sync-content" className="op-sync-content" />
                 <div id="op-sync-status" className="op-sync-status" />

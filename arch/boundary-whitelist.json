@@ -10,7 +10,7 @@
         "  - 已登记但实际不存在 → FAIL（陈旧条目，必须清理）",
         "  - 登记的 target 不在允许集合内 → FAIL（防止整体放行）",
         "",
-        "当前状态（v2.0.1）：23 条边 / 14 对，全部 keep-contract。",
+        "当前状态（v2.0.1）：24 条边 / 15 对，全部 keep-contract。",
         "历史裁决过程见 docs/decisions/0002-contract-and-cycle.md。"
     ],
     "framework": {
@@ -119,6 +119,17 @@
             "expires": "无（只读门面）",
             "targets": [
                 "src/plugins/status-tag-filter/status-tag-filter.contract.ts"
+            ]
+        },
+        {
+            "from": "filter-surface",
+            "to": "car-status-sync",
+            "count": 1,
+            "resolution": "keep-contract",
+            "reason": "只读筛选上下文转接 JavDB 第五栏（MissAV 原生收藏）筛选栏的刷新/销毁与隐藏属性；写侧统一走 car-status-sync 契约。",
+            "expires": "无（只读门面）",
+            "targets": [
+                "src/plugins/car-status-sync/car-status-sync.contract.ts"
             ]
         },
         {

@@ -13,6 +13,7 @@
  */
 
 import { SettingButton } from '@components/setting/setting-button';
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingInput } from '@components/setting/setting-input';
 import { SettingRow } from '@components/setting/setting-row';
 import { SettingSection } from '@components/setting/setting-section';
@@ -36,6 +37,10 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
             className="content-panel" role="tabpanel" aria-labelledby="tab-vlt-panel" 
             style={{ display: panelName === 'vlt-panel' ? 'block' : 'none' }}
         >
+            <PanelHeader
+                title="清单管理器"
+                description="清单合并、排序、编号整理与对账校准。"
+            />
             <SettingSection title="序号合并">
                 <SettingToggle
                     id="listMergeEnabled"
@@ -48,21 +53,20 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                 >
                     <SettingInput id="listMergePattern" placeholder="^(.+?)(\d+)$" />
                 </SettingRow>
-                <div style={{ margin: '12px 0 4px', fontWeight: 600, fontSize: '13px', color: '#3d4652' }}>
+                <div className="jhs-set-subheading">
                     不参与合并的清单名:
                 </div>
                 <div id="listMergeExcludeNamesContainer" className="filter-keyword-container">
                     <div className="tag-box"></div>
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <div className="filter-keyword-input-row">
                         <input
                             type="text"
                             className="keyword-input"
                             placeholder="输入清单名或前缀后按回车添加"
-                            style={{ flex: 1 }}
                         />
-                        <a className="add-tag-btn jhs-btn jhs-btn--primary" style={{ flexShrink: 0 }}>
+                        <sl-button className="add-tag-btn" variant="primary" size="small">
                             添加
-                        </a>
+                        </sl-button>
                     </div>
                 </div>
             </SettingSection>
@@ -73,12 +77,12 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                     tooltip="详情页清单面板打开时的默认排序（字段+方向，仍可在面板内临时切换）"
                 >
                     <SettingSelect id="listDefaultSort">
-                        <option value="name-desc">名称降序</option>
-                        <option value="name-asc">名称升序</option>
-                        <option value="count-desc">数量降序</option>
-                        <option value="count-asc">数量升序</option>
-                        <option value="num-desc">序号降序</option>
-                        <option value="num-asc">序号升序</option>
+                        <sl-option value="name-desc">名称降序</sl-option>
+                        <sl-option value="name-asc">名称升序</sl-option>
+                        <sl-option value="count-desc">数量降序</sl-option>
+                        <sl-option value="count-asc">数量升序</sl-option>
+                        <sl-option value="num-desc">序号降序</sl-option>
+                        <sl-option value="num-asc">序号升序</sl-option>
                     </SettingSelect>
                 </SettingRow>
             </SettingSection>
@@ -124,21 +128,20 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                     label="启用自动收藏/移除联动"
                     tooltip="加入「除受保护清单外」的任意清单自动收藏（想看）；从收藏改为已读星级时，自动从「除受保护清单外」的所有清单移出"
                 />
-                <div style={{ margin: '12px 0 4px', fontWeight: 600, fontSize: '13px', color: '#3d4652' }}>
+                <div className="jhs-set-subheading">
                     受保护清单关键词:
                 </div>
                 <div id="protectedListKeywordsContainer" className="filter-keyword-container">
                     <div className="tag-box"></div>
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <div className="filter-keyword-input-row">
                         <input
                             type="text"
                             className="keyword-input"
                             placeholder="输入关键词后按回车添加（包含匹配）"
-                            style={{ flex: 1 }}
                         />
-                        <a className="add-tag-btn jhs-btn jhs-btn--primary" style={{ flexShrink: 0 }}>
+                        <sl-button className="add-tag-btn" variant="primary" size="small">
                             添加
-                        </a>
+                        </sl-button>
                     </div>
                 </div>
             </SettingSection>
@@ -158,21 +161,14 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
             </SettingSection>
 
             <SettingSection title="数据管理">
-                <p
-                    style={{
-                        margin: '0 0 16px 0',
-                        color: '#6c757d',
-                        fontSize: '13px',
-                        lineHeight: '1.6'
-                    }}
-                >
+                <p className="jhs-set-note">
                     管理影片与清单的关联数据（本地 IndexedDB，随 WebDav 备份）。
                     <br />
                     <strong>导入</strong>：从 JSON 文件导入数据（如 PostgreSQL 迁移数据）。
                     <br />
                     <strong>导出</strong>：将当前数据导出为 JSON 文件（备份/迁移）。
                 </p>
-                <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+                <div className="jhs-set-button-row">
                     <SettingButton id="vlt-import-btn" color="primary">
                         导入数据
                     </SettingButton>
@@ -180,10 +176,7 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                         导出数据
                     </SettingButton>
                 </div>
-                <div
-                    id="vlt-status"
-                    style={{ fontSize: '13px', color: '#6c757d', marginTop: '8px' }}
-                />
+                <div id="vlt-status" className="jhs-set-status" />
                 <input
                     type="file"
                     id="vlt-file-input"

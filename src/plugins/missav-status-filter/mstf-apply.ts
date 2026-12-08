@@ -1,11 +1,22 @@
 /**
- * MissAV 多栏筛选过滤逻辑 —— 状态 / MissAV 原生收藏 / JavDB 归属清单三栏交集显隐。
+ * MissAV 多栏筛选过滤逻辑 —— 状态（含已观看星级） / MissAV 原生收藏 / JavDB 归属清单三栏交集显隐。
  *
- * - `shouldShow` / `applyFilter` 保留既有签名与 `data-mstf-hidden` 属性契约；
- * - 新增 `shouldShowByMissavSaved`、`shouldShowByVltTags` 及对应 apply 函数，
- *   三栏各自维护独立隐藏属性，统一由 `syncCellDisplay` 合成 grid cell 的最终显隐，
- *   实现跨栏交集与网格无缝重排。
+ * 显隐裁决统一委托站点级共享模块 `@platform/site/missav-grid-cell`：
+ * 三栏各自维护独立隐藏属性（`data-msf-hidden` / `data-msf-saved-hidden` /
+ * `data-msf-vlt-hidden`），由 `syncMissavCellDisplay` 合成 grid cell 的最终 display，
+ * 与同番号折叠标记 `data-jhs-card-group-folded` 正交共存、互不覆盖；
+ * `isMissavPlaceholderCard` 排除 Alpine `x-show` 骨架占位节点，绝不擦除站点自身的
+ * `display: none`（首页首位空位错乱的根因，doc/223）。
  */
+import {
+    MSF_SAVED_HIDDEN_ATTR,
+    MSF_STATUS_HIDDEN_ATTR,
+    MSF_VLT_HIDDEN_ATTR,
+    getMissavGridCell,
+    isMissavPlaceholderCard,
+    setMissavCellHidden,
+    syncMissavCellDisplay
+} from '@platform/site/missav-grid-cell';
 import {
     hasActiveSelections,
     matchesIncludeExclude,
@@ -18,16 +29,14 @@ import {
     NO_TAG_VALUE,
     NO_VLT_TAG_VALUE,
     getItemMissavSaved,
-    getItemVltTags
+    getItemScore,
+    getItemStatus,
+    getItemVltTags,
+    parseScoreChipValue
 } from '@plugins/missav-status-filter/mstf-collect';
 
 /** 兼容旧调用方（直接传包含集合）与新版三态（包含 + 排除集合）。 */
 export type MissavFilterInput = ReadonlySet<string> | FilterSelections;
-
-/** 三栏独立隐藏标记属性（交集判定：任一为 yes 即隐藏 cell）。 */
-export const HIDE_ATTR_STATUS = 'data-mstf-hidden';
-export const HIDE_ATTR_SAVED = 'data-msf-saved-hidden';
-export const HIDE_ATTR_VLT = 'data-msf-vlt-hidden';
 
 function normalizeSelections(input: MissavFilterInput): FilterSelections {
     if (input instanceof Set) {
@@ -36,11 +45,33 @@ function normalizeSelections(input: MissavFilterInput): FilterSelections {
     return input as FilterSelections;
 }
 
-export function shouldShow(itemStatus: string | null, filter: MissavFilterInput): boolean {
+/**
+ * 判定单张卡片是否通过「状态」栏筛选条件（状态标签值 + 已观看星级同一状态机）。
+ *
+ * - 普通状态值命中 `itemStatus`（无标签卡片以 {@link NO_TAG_VALUE} 参与）；
+ * - `score:N` 命中已观看卡片的星级（`score:0` 表示已观看未评分）；
+ * - 同一栏内包含/排除语义完全共用 {@link matchesIncludeExclude}（排除优先、包含 OR）。
+ *
+ * @param itemStatus 卡片状态 key（null 表示无状态标签）
+ * @param filter 包含/排除集合
+ * @param itemScore 已观看星级（null 表示非已观看，不参与星级命中）
+ */
+export function shouldShow(
+    itemStatus: string | null,
+    filter: MissavFilterInput,
+    itemScore: number | null = null
+): boolean {
     const selections = normalizeSelections(filter);
     if (!hasActiveSelections(selections)) return true;
     const key = itemStatus ?? NO_TAG_VALUE;
-    return matchesIncludeExclude(selections, (values) => values.has(key));
+    return matchesIncludeExclude(selections, (values) => {
+        if (values.has(key)) return true;
+        if (itemScore === null) return false;
+        for (const value of values) {
+            if (parseScoreChipValue(value) === itemScore) return true;
+        }
+        return false;
+    });
 }
 
 /** 判定单张卡片是否通过「MissAV 原生收藏」筛选条件。 */
@@ -64,52 +95,21 @@ export function shouldShowByVltTags(
     return matchesIncludeExclude(selections, (values) => itemTags.some((tag) => values.has(tag)));
 }
 
-/**
- * 返回缩略图所属的 grid cell（网格直接子项）——显隐必须作用在 cell 上，
- * 隐藏后 grid 才自动重排、不留空洞。
- *
- * missav 初始页结构为 `grid > 包装DIV > .thumbnail.group`（包装 DIV 无样式，
- * 是 grid 的直接子项）；瀑布流追加项为 `grid > .thumbnail.group`（缩略图自身
- * 是 grid 直接子项）。Camoufox 实测根因（doc/223）。
- *
- * 判定用 className 而非 CSS 选择器：grid 容器 class 含 `grid-cols`（Tailwind），
- * 包装 DIV 无 class、缩略图自身 class 为 `thumbnail group`——避免 `md\:grid-cols`
- * 这类 CSS 转义在部分环境（jsdom nwsapi）匹配失败的问题。
- */
-export function getMissavGridCell(item: HTMLElement): HTMLElement {
-    const parent = item.parentElement;
-    if (parent && parent !== document.body && !String(parent.className).includes('grid-cols')) {
-        return parent;
-    }
-    return item;
+/** 置位/清除单栏隐藏标记，并立即按全部隐藏属性（含分组折叠）重算 cell 显隐。 */
+function setBarHidden(cell: HTMLElement, attr: string, hidden: boolean): void {
+    setMissavCellHidden(cell, attr, hidden);
+    syncMissavCellDisplay(cell);
 }
 
-/** 根据三栏独立隐藏属性合成 grid cell 最终 display 状态。 */
-function syncCellDisplay(cell: HTMLElement): void {
-    const hidden =
-        cell.getAttribute(HIDE_ATTR_STATUS) === 'yes' ||
-        cell.getAttribute(HIDE_ATTR_SAVED) === 'yes' ||
-        cell.getAttribute(HIDE_ATTR_VLT) === 'yes';
-    cell.style.display = hidden ? 'none' : '';
-}
-
-function setCellBarHidden(cell: HTMLElement, attr: string, hidden: boolean): void {
-    if (hidden) {
-        cell.setAttribute(attr, 'yes');
-    } else {
-        cell.removeAttribute(attr);
-    }
-    syncCellDisplay(cell);
-}
-
-/** 应用「状态」栏筛选（保留 `applyFilter` 导出与 `data-mstf-hidden` 契约）。 */
+/** 应用「状态」栏筛选（含已观看星级；保留 `applyFilter` 导出与 `data-msf-hidden` 契约）。 */
 export function applyFilter(filter: MissavFilterInput): void {
     const selections = normalizeSelections(filter);
     document.querySelectorAll<HTMLElement>('.thumbnail.group').forEach((item) => {
-        const tag = item.querySelector<HTMLElement>('.missav-status-tag');
-        const status = tag?.dataset.status ?? null;
+        if (isMissavPlaceholderCard(item)) return;
         const cell = getMissavGridCell(item);
-        setCellBarHidden(cell, HIDE_ATTR_STATUS, !shouldShow(status, selections));
+        const status = getItemStatus(item);
+        const score = getItemScore(item);
+        setBarHidden(cell, MSF_STATUS_HIDDEN_ATTR, !shouldShow(status, selections, score));
     });
 }
 
@@ -117,9 +117,10 @@ export function applyFilter(filter: MissavFilterInput): void {
 export function applyMissavSavedFilter(filter: MissavFilterInput): void {
     const selections = normalizeSelections(filter);
     document.querySelectorAll<HTMLElement>('.thumbnail.group').forEach((item) => {
+        if (isMissavPlaceholderCard(item)) return;
         const cell = getMissavGridCell(item);
         const isSaved = getItemMissavSaved(item);
-        setCellBarHidden(cell, HIDE_ATTR_SAVED, !shouldShowByMissavSaved(isSaved, selections));
+        setBarHidden(cell, MSF_SAVED_HIDDEN_ATTR, !shouldShowByMissavSaved(isSaved, selections));
     });
 }
 
@@ -127,8 +128,9 @@ export function applyMissavSavedFilter(filter: MissavFilterInput): void {
 export function applyMissavVltFilter(filter: MissavFilterInput): void {
     const selections = normalizeSelections(filter);
     document.querySelectorAll<HTMLElement>('.thumbnail.group').forEach((item) => {
+        if (isMissavPlaceholderCard(item)) return;
         const cell = getMissavGridCell(item);
         const tags = getItemVltTags(item);
-        setCellBarHidden(cell, HIDE_ATTR_VLT, !shouldShowByVltTags(tags, selections));
+        setBarHidden(cell, MSF_VLT_HIDDEN_ATTR, !shouldShowByVltTags(tags, selections));
     });
 }

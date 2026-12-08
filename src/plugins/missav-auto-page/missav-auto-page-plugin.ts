@@ -76,6 +76,8 @@ export class MissavAutoPagePlugin extends BasePlugin {
         // 视频播放页不启用瀑布流（底部推荐区有同款 grid，Camoufox 实测无分页链接，跳过避免注入无意义 loader）。
         // 视频页判定用 URL 特征（#sprite-plyr 延迟渲染致 isVideoPage() 时序不可靠，doc/227）。
         if (isVideoPage() || isVideoDetailPath(location.pathname)) return;
+        // 首页（MissAV `/` 推荐流）没有分页，注入 loader 只会显示无意义的「已经到底了」。
+        if (document.querySelector('.is-home')) return;
 
         let container = document.querySelector(MAP_SEL.grid);
         if (!container) {
@@ -83,17 +85,19 @@ export class MissavAutoPagePlugin extends BasePlugin {
             container = document.querySelector(MAP_SEL.thumb)?.parentElement?.parentElement ?? null;
         }
         if (!container) return;
+        if (container.closest('.is-home')) return;
         this.container = container;
+
+        // 先探测下一页；初始页就没有分页链接时直接不注入 loader / 按钮。
+        this.nextUrl = findNextUrl(document);
+        if (!this.nextUrl) return;
+        this.pagination.init(true);
 
         // 注入 loader（「点击加载下一页」按钮载体）到容器之后
         const loader = document.createElement('div');
         loader.className = 'jhs-map-loader';
         container.parentNode?.insertBefore(loader, container.nextSibling);
         this.loader = loader;
-
-        // 探测下一页 + 初始化状态机
-        this.nextUrl = findNextUrl(document);
-        this.pagination.init(!!this.nextUrl);
 
         // 预填当前页已加载番号
         collectCarNums(extractThumbs(container)).forEach((c) => c && this.loadedCarNums.add(c));
@@ -122,10 +126,6 @@ export class MissavAutoPagePlugin extends BasePlugin {
         this.supervisor.setTimeout(() => {
             this.checkLoad();
         }, 500);
-
-        if (!this.pagination.hasMore) {
-            this.setLoader('jhs-map-no-more', '已经到底了');
-        }
     }
 
     /**

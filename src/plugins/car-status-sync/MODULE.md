@@ -4,7 +4,7 @@
 > 规范依据：3.3（分层）、4.3（公开契约）、8.1（MODULE.md）、附录 A。
 
 - **合规级别**：L3（全域，见 [ADR-0001](../../../../docs/decisions/0001-full-l3-dev-frame.md)）
-- **物理规模**：15 个 TS/TSX 文件
+- **物理规模**：22 个 TS/TSX 文件
 - **公开契约**：`car-status-sync.contract.ts`
 
 ## 1. 职责
@@ -19,6 +19,7 @@
 - `car-list-reader-plugin.ts`
 - `car-status-columnar.ts`
 - `car-status-db.ts`
+- `car-status-db-io.ts`
 - `car-status-journal.ts`
 - `car-status-logger.ts`
 - `car-status-publish.ts`
@@ -26,8 +27,11 @@
 - `missav-card-meta.ts`
 - `missav-renderer.ts`
 - `missav-saved-db.ts`
+- `missav-saved-protocol.ts`
 - `missav-saved-sync.ts`
+- `missav-status-consume.ts`
 - `missav-status-tag-plugin.ts`
+- `missav-sync-menus.ts`
 - `missav-vlt-db.ts`
 - `vlt-sync-protocol.ts`
 
@@ -35,15 +39,25 @@
 
 - `domain/car-status-config.ts`
 
+### javdb-saved/
+
+JavDB 侧消费 MissAV 原生收藏镜像（只读）：列表/首页卡片心形角标渲染与第五栏筛选（详情页不展示）。
+
+- `javdb-saved/javdb-missav-saved-filter.ts`
+- `javdb-saved/javdb-missav-saved-plugin.ts`
+- `javdb-saved/javdb-missav-saved-render.ts`
+
 ## 3. 公开契约（跨域唯一入口）
 
 跨上下文只能通过这些导出通信（R4 门禁强制）：
 
 - `@plugins/car-status-sync/car-status-columnar`：`buildJavdbUrl`、`columnarToFlat`
-- `@plugins/car-status-sync/car-status-db`：`exportLocalDB`、`importLocalDB`
+- `@plugins/car-status-sync/car-status-db-io`：`exportLocalDB`、`importLocalDB`
 - `@plugins/car-status-sync/car-status-publish`：`publishFullSnapshot`
 - `@plugins/car-status-sync/car-status-publish`：`PublishFailureReason`
 - `@plugins/car-status-sync/domain/car-status-config`：`STATUS_CONFIG`
+- `@plugins/car-status-sync/javdb-saved/javdb-missav-saved-filter`：`MISSAV_SAVED_HIDDEN_ATTR`、`MISSAV_SAVED_INDEX_EVENT`、`destroyMissavSavedFilterScope`、`refreshMissavSavedFilterBar`
+- `@plugins/car-status-sync/javdb-saved/javdb-missav-saved-render`：`applyMissavSavedIndex`
 - `@plugins/car-status-sync/missav-renderer`：`isVideoPage`
 - `@plugins/car-status-sync/missav-saved-sync`：`syncAllMissavSavedPages`
 - `@plugins/car-status-sync/vlt-sync-protocol`：`publishVltSnapshot`
@@ -59,6 +73,7 @@
 - ← `missav-status-filter`（2 条，处置：`keep-contract`）
 - ← `missav-auto-page`（1 条，处置：`keep-contract`）
 - ← `setting`（1 条，处置：`keep-contract`）
+- ← `filter-surface`（1 条，处置：`keep-contract`；只读转接第五栏筛选）
 
 权威登记：[`arch/boundary-whitelist.json`](../../../../arch/boundary-whitelist.json)。
 
@@ -69,4 +84,5 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 
 ## 6. 相关测试
 
-无命名匹配的专项测试（覆盖率以 `bun run test` 全量结果为准）。
+- `tests/javdb-missav-saved.test.ts`
+- `tests/missav-saved-bridge.test.ts`

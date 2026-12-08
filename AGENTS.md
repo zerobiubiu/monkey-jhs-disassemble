@@ -25,8 +25,8 @@ monkey-jhs-disassemble/
 │   ├── main.tsx            # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
 │   ├── bootstrap/          # 启动装配（css / globals / viewer / logger / plugins / boot）
 │   ├── kernel/             # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-│   ├── platform/           # 平台（83 个）：storage / net / sync / runtime / ui / site / util
-│   ├── plugins/            # 45 个业务上下文；每个域有 <domain>.contract.ts 唯一公开契约
+│   ├── platform/           # 平台（86 个）：storage / net / sync / runtime / ui / site / util
+│   ├── plugins/            # 47 个业务上下文；每个域有 <domain>.contract.ts 唯一公开契约
 │   ├── components/         # React 函数组件（jsxToString 转 HTML 字符串，按插件域分子目录）
 │   ├── constants/          # 站点与领域常量；top250.ts 榜单路径、list-page.ts 布局约定
 │   ├── resources/          # 资源（icons SVG）
@@ -75,26 +75,30 @@ monkey-jhs-disassemble/
 - `getBean<K>(name)` 按名获取插件实例；`processCss()/processPlugins()` 并发执行（按 pageTypes 过滤）
 - `getDiagnostics()` 插件诊断（注册数 + CSS/handle 执行结果 + 耗时）；`destroyAll()` 销毁全部
 
-**`src/plugins/plugin-registry.ts`** — PluginMap 类型映射：41 个插件名 → 具体类 `import type` 映射，零运行时开销；新增插件时添加一行。
+**`src/plugins/plugin-registry.ts`** — PluginMap 类型映射：47 个插件名 → 具体类 `import type` 映射，零运行时开销；新增插件时添加一行。
 
 ### 3.3 插件清单
 
-共 **45 个功能插件**（JavDB 40 + MissAV 5）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 7。
+共 **47 个功能插件**（JavDB 41 + MissAV 6）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 9。
 **完整清单（含职责/来源脚本/flag）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删插件时同步更新该文件。
 
-### 3.4 共享基座 `src/kernel/` + `src/platform/`（92 个）
+### 3.4 共享基座 `src/kernel/` + `src/platform/`（95 个）
 
 - **`src/kernel/`（9 个）**：跨上下文共享的领域原语与纯规则（番号身份、分页状态、任务队列、键控队列、清单合并规则、排序/日期/重试/异步工具）。零 IO、零框架、零 DOM，**项目内出边为空**（R8 门禁强制）。
-- **`src/platform/`（83 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+- **`src/platform/`（86 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`、`shoelace/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
 
 > 二者原合居 `src/core/`（71 文件）；P1 按规范 3.3.5 拆分。`constants/` 与 `types/` 原地保留（已是纯数据/类型层）。
 
 **完整清单（含职责）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删模块时同步更新该文件；`bun run check:docs` 校验 catalog 与实际注册、共享基座文件数，以及文档链接与索引完整性。
 
-### 3.5 组件 `src/components/`（143 个）
+### 3.5 组件 `src/components/`（139 个）
 
 所有组件都是 **React 函数组件**，返回 JSX，经 `jsxToString()` 转 HTML 字符串后
 供插件 `.append()` / `.html()` / `layer.open content` 消费。不使用 react-dom/server。
+
+设置中心采用 Shoelace 组件体系：`platform/ui/shoelace/setup.ts` 以顶层静态 import 按需注册 8 个组件（switch / input / select / option / textarea / button / badge / tooltip），
+官方亮/暗主题的 `:root` / `:host` 选择器在构建期收窄到 `.jhs-settings-shell`，品牌主色与浮层层级经变量覆写；
+设置弹层为 220px 图标侧栏 + 独立滚动主区 + 脏态指示底栏，颜色全部走语义变量。
 
 首页「每周推荐」由 `ListPagePlugin` 在首个异步操作前初始化 `list-page/weekly-recommend.tsx`：
 原生标题到 `#recommend-container` 的连续兄弟节点移入默认收起的非模态浮层；入口仅在首页显示，
@@ -130,7 +134,11 @@ MissAV 跨站与原生状态扩展由 `car-status-sync/` 与 `missav-status-filt
 `CarListReaderPlugin` 挂接 `VltDb.setChangeCallback`（含 JavDB iframe）经 `jhs_vlt_lists_data` 发布紧凑清单快照；
 `MissAV-CarStatus` IndexedDB（v3）新增 `vlt_cars` 与按规范小写 `slug` 主键存储的 `missav_saved`；
 `MissavStatusTagPlugin` 在 `.thumbnail.group` 底部独立渲染 `.jhs-missav-card-meta`（左侧 MissAV 原生心形徽标 + 右侧 JavDB 归属清单滚轮横向条，不覆盖封面，`MissavVideoPreviewPlugin` 放行点击），并在详情页与 iframe 预览弹窗内监听 `@click.prevent="toggleSave"` 按钮状态经同源 `BroadcastChannel` 实时刷新父页，同时支持同源 `fetch` 分页同步 `/{lang}/saved` 与浏览收藏页自动校对；
-`MissavStatusFilterPlugin` 以 `.jhs-missav-filter-stack`（`状态:` / `MissAV:` / `清单:` 三栏无框 Nord `subgrid` 交集 + 同步按钮）统一接入 `filter-chips`。
+`MissavStatusFilterPlugin` 以 `.jhs-missav-filter-stack`（`状态:` / `MissAV:` / `清单:` 三栏无框 Nord `subgrid` 交集）统一接入 `filter-chips`；收藏同步入口只在油猴菜单，筛选栏内不摆按钮。
+
+列表页筛选栈默认顺序由 `FILTER_BAR_PRIORITY` 单点权威决定：状态（含星级）→ 视频清单 → 预加载 → 网站标签 → MissAV 收藏，五栏全部独立展开成行（不再收折紧凑行），主列表与推荐浮层共用 `placeFilterBar` 与 `subgrid` 对齐；`platform/site/filter-bar-order` 支持五栏任意垂直拖放排序（自动兼容迁移旧版紧凑行存储结构），并将自定义顺序持久化至 GM 存储（含 `localStorage` 回退与跨标签页同步）。
+
+JavDB 侧由 `JavdbMissavSavedPlugin` 只读消费同一原生收藏镜像：仅在列表/首页卡片封面左下角渲染低亮度半透明心形角标（点击直达 MissAV 视频页，详情页不展示），并挂载第五栏「MissAV 收藏」筛选（`car-status-sync/javdb-saved/`），快照更新后广播给每周推荐浮层的独立筛选范围；MissAV 侧 `MissavCardGroupPlugin` 在同一网格内按番号与标题兼容性折叠多版本卡片，控件全部嵌在封面左上角叠层胶囊（主卡 `+N`/`收起`、成员 `2/3` 静默角标）并在筛选栈末尾追加无框内联开关，另提供油猴菜单入口；与状态/收藏/清单筛选共享 `platform/site/missav-grid-cell` 的 cell 级显隐裁决，收藏页不启用。状态徽标固定在封面右上角、只承载状态文案；已观看评分独立渲染在封面右下角 `.jhs-missav-user-rating`（明确分值含 0 显 `★ N`，未知评分显 `已看`），与 JavDB 侧 `.jhs-user-rating` 同一展示口径。
 
 ### 3.6 样式 `src/styles/`
 
@@ -149,6 +157,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 ### 3.8 工具链
 
 - **构建**：`bun run build` = `tsc -b && vite build`
+- **本地验证站**：`bun run dev:sandbox` 起离线仿真站点（双子域 javdb.localhost / missav.ws.localhost、7 个 `@require` 库取自 `node_modules`、GM 存储经 SSE 跨子域实时广播），加载 `dev-sandbox/fixtures/*.html` 与最新 `dist` 产物
 - **ESLint**：`bun run lint`（TypeScript recommended + prefer-const/no-useless-escape error 门禁，no-explicit-any warn，基线 0 errors / 0 warnings）
 - **Stylelint**：`bun run lint:css`（`.stylelintrc.json`，CSS 一致性检查）
 - **结构门禁**：`bun run check:structure`（§10/§11 文件行数与目录扁平度棘轮）
@@ -230,7 +239,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 - seam：`StorageManager` 构造函数 `constructor(forageInstance?: unknown)` 可注入替身 + `static __resetForTesting()`；参数用 `unknown`（遵守「触及文件时消除新增 any」）
 - devDependencies：`vitest` + `jsdom`
 - **版本规则交互**：仅改测试（tests/、vitest.config.ts、package.json 的 scripts/deps/version）不递增 `userscript.version`；package.json version 与 userscript.version 同步属元数据修正（`bun run check:version` 校验漂移）
-- 当前套件（46 个测试文件 / 505 用例，截至 v1.48.8）：async-task-queue（10 用例）· backup-crypto（doc/137 AES-GCM 往返 + doc/56 格式解码，27 用例）· batch-selection-and-chip-visibility（勾选集合与评分芯片可见性，8 用例）· batch-ui-render（doc/33 批量 UI 渲染契约，8 用例）· cache-probe（doc/40 内置缓存诊断探针，7 用例，jsdom）· car-list-ops-match（doc/47 番号匹配口径，7 用例，jsdom + 手写 FakeForage）· car-status-consume（跨站同步消费侧，34 用例）· css-placeholder（doc/55 样式表占位符与替换串契约，3 用例）· dpb-list-merge（doc/200 清单合并，37 用例）· dpb-list-merge-ui（doc/41 合并行路由回归，9 用例，jsdom + 假时钟）· external-visit-count（doc/45 外站访问统计，8 用例，jsdom）· git-backup-client（doc/217/56 Git 备份与大文件读取，28 用例）· jhs-sync-review-id（doc/214 reviewId 提取，6 用例）· jquery4-layer-compat（doc/242 jquery4×layer 兼容回归，6 用例，jsdom）· jsx-to-string（doc/151 XSS 转义 + doc/19 aria 序列化，17 用例）· lp-batch-delegation（doc/33 委托白名单回归，10 用例）· lp-batch-state（doc/27 批量计划纯逻辑，9 用例）· lp-batch-sync（doc/31 后台推送队列，8 用例）· lr-execute（doc/216 压实执行，8 用例）· list-mount（doc/48/49/50 筛选栏挂载点与顺序，9 用例，jsdom）· lr-planner（doc/202 压实规划，8 用例）· missav-auto-page（doc/220 瀑布流，14 用例，jsdom）· missav-status-filter（doc/222 状态筛选，21 用例，jsdom）· missav-status-filter-ui（接线契约，1 用例，jsdom）· missav-video-preview（doc/228 预览弹窗，9 用例，jsdom）· op-sync-records（doc/38 操作同步账本，12 用例）· op-sync-table（doc/38 面板表格渲染，5 用例）· osp-preload-order（doc/25 预加载优先级，5 用例）· page-context-home（doc/47/51 首页页面类型与首页判定，7 用例，jsdom + 站点常量替身）· persistent-data-migration（doc/12 持久数据迁移校验，5 用例）· preload-task-registry（doc/26 请求列表注册表，9 用例）· car-status-publish（doc/47 发布侧载荷唯一构造点，8 用例）· rating-backup-roundtrip（doc/29 评分备份往返，3 用例）· rating-persist（doc/29 评分落库，7 用例）· setting/backup-restore（doc/56/58 三个备份入口接线，16 用例，jsdom）· setting/storage-import（doc/58 全量写入/回读/补偿，16 用例）· setting/backup-extra-restore（doc/58 附加存储与后端校验，19 用例）· setting-switch-hit-area（doc/55 开关命中区与标签联动，6 用例，jsdom）· site-selectors（doc/22 注册表查询 API，11 用例）· stf-score（doc/24 星级索引，13 用例）· stf-score-fallback（doc/28 评分回退源，8 用例）· storage-cache-invalidation（doc/39 分流失效，4 用例）· storage-migration（doc/135/162/163 迁移契约 + 附件路径，7 用例，jsdom + 手写 FakeForage）· util-site-selectors（doc/21 选择器工具，4 用例）· video-identity（doc/46 番号身份领域规则，18 用例）· visit-history-lookup（doc/14 回退匹配，10 用例）
+- 当前套件（109 个测试文件 / 1285 用例，截至 v2.9.0）：async-task-queue（10 用例）· backup-crypto（doc/137 AES-GCM 往返 + doc/56 格式解码，27 用例）· batch-selection-and-chip-visibility（勾选集合与评分芯片可见性，8 用例）· batch-ui-render（doc/33 批量 UI 渲染契约，8 用例）· cache-probe（doc/40 内置缓存诊断探针，7 用例，jsdom）· car-list-ops-match（doc/47 番号匹配口径，7 用例，jsdom + 手写 FakeForage）· car-status-consume（跨站同步消费侧，34 用例）· css-placeholder（doc/55 样式表占位符与替换串契约，3 用例）· dpb-list-merge（doc/200 清单合并，37 用例）· dpb-list-merge-ui（doc/41 合并行路由回归，9 用例，jsdom + 假时钟）· external-visit-count（doc/45 外站访问统计，8 用例，jsdom）· git-backup-client（doc/217/56 Git 备份与大文件读取，28 用例）· jhs-sync-review-id（doc/214 reviewId 提取，6 用例）· jquery4-layer-compat（doc/242 jquery4×layer 兼容回归，6 用例，jsdom）· jsx-to-string（doc/151 XSS 转义 + doc/19 aria 序列化，17 用例）· lp-batch-delegation（doc/33 委托白名单回归，10 用例）· lp-batch-state（doc/27 批量计划纯逻辑，9 用例）· lp-batch-sync（doc/31 后台推送队列，8 用例）· lr-execute（doc/216 压实执行，8 用例）· list-mount（doc/48/49/50 筛选栏挂载点与顺序，9 用例，jsdom）· lr-planner（doc/202 压实规划，8 用例）· missav-auto-page（doc/220 瀑布流，14 用例，jsdom）· missav-status-filter（doc/222 状态筛选，21 用例，jsdom）· missav-status-filter-ui（接线契约，1 用例，jsdom）· missav-video-preview（doc/228 预览弹窗，9 用例，jsdom）· op-sync-records（doc/38 操作同步账本，12 用例）· op-sync-table（doc/38 面板表格渲染，5 用例）· osp-preload-order（doc/25 预加载优先级，5 用例）· page-context-home（doc/47/51 首页页面类型与首页判定，7 用例，jsdom + 站点常量替身）· persistent-data-migration（doc/12 持久数据迁移校验，5 用例）· preload-task-registry（doc/26 请求列表注册表，9 用例）· car-status-publish（doc/47 发布侧载荷唯一构造点，8 用例）· rating-backup-roundtrip（doc/29 评分备份往返，3 用例）· rating-persist（doc/29 评分落库，7 用例）· setting/backup-restore（doc/56/58 三个备份入口接线，16 用例，jsdom）· setting/storage-import（doc/58 全量写入/回读/补偿，16 用例）· setting/backup-extra-restore（doc/58 附加存储与后端校验，19 用例）· setting-switch-hit-area（doc/55 开关命中区与标签联动，6 用例，jsdom）· site-selectors（doc/22 注册表查询 API，11 用例）· stf-score（doc/24 星级索引，13 用例）· stf-score-fallback（doc/28 评分回退源，8 用例）· storage-cache-invalidation（doc/39 分流失效，4 用例）· storage-migration（doc/135/162/163 迁移契约 + 附件路径，7 用例，jsdom + 手写 FakeForage）· util-site-selectors（doc/21 选择器工具，4 用例）· video-identity（doc/46 番号身份领域规则，18 用例）· visit-history-lookup（doc/14 回退匹配，10 用例）
 
 ### 6.4 Git 操作规则（已确认）
 

@@ -60,20 +60,23 @@ async function request(
 
 /**
  * 从详情页 DOM 解析个人评分。对应原 L340-349。
- * 判定条件：存在 `.review-title .tag.is-success.is-light`（已评分标记），
- * 且 `input[name="video_review[score]"][checked]` 或 `.rating-star input:checked`
- * 存在且值在 1-5 范围内。
+ *
+ * 判定语义（需求：精确区分「明确 0 星」与「未知评分」）：
+ * - 不存在 `.review-title .tag.is-success.is-light`（未确认评价 / 未登录）→ `null`（未知）；
+ * - 存在（网站已确认看过）：已勾选星级的 input 且值在 1..5 → 返回该整数；
+ *   没有勾选（或值为 0）→ 网站确认看过但未评分，返回 `0`（明确 0 星，不是未知）。
+ *
  * @param doc DOMParser 解析的详情页 Document
- * @returns 评分值（1-5）；未评分或解析失败返回 null
+ * @returns 评分值（0 = 明确未评分，1..5 = 星级）；无法确认评价返回 null
  */
 function parseRating(doc: Document): number | null {
     if (!doc.querySelector('.review-title .tag.is-success.is-light')) return null;
     const chk = doc.querySelector(
         'input[name="video_review[score]"][checked], .rating-star input:checked'
     ) as HTMLInputElement | null;
-    if (!chk) return null;
+    if (!chk) return 0;
     const ratingValue = parseInt(chk.value, 10);
-    return ratingValue >= 1 && ratingValue <= 5 ? ratingValue : null;
+    return ratingValue >= 1 && ratingValue <= 5 ? ratingValue : 0;
 }
 
 /**
@@ -81,8 +84,8 @@ function parseRating(doc: Document): number | null {
  *
  * 去重：dataset.jhsrdFetching / jhsrdLoaded 标记，避免并发或重复抓取。
  * 流程：取锚点 → 取番号 → 限流请求详情页 → DOMParser 解析 → parseRating
- * → 命中评分则 RatingCache.set + RatingRenderer.showRating；
- *   未命中（已看但不评分）保持占位，不标 loaded（下次悬停可重试）。
+ * → 命中评分（0..5，含明确 0 星）则 RatingCache.set + RatingRenderer.showRating；
+ *   未知（null）保持占位，不标 loaded（下次悬停可重试）。
  *
  * @param item 列表页卡片元素
  */
@@ -107,7 +110,7 @@ export async function fetchRating(item: HTMLElement): Promise<void> {
             RatingCache.set(code, rating);
             RatingRenderer.showRating(item, rating);
         } else {
-            // 已看但不评分：保持占位，不标 loaded（下次悬停可重试）
+            // 无法确认具体评分（未确认评价/未登录）：保持占位，不标 loaded（下次悬停可重试）
         }
         item.dataset.jhsrdLoaded = 'true';
     } catch (err) {

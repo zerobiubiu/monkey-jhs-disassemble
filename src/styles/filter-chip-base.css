@@ -1,36 +1,33 @@
 /**
- * 筛选栏栈 + 芯片共享基础样式 —— status-tag-filter / video-lists-tag / preload-status-badge /
- * site-tag-filter 四栏统一无底透贴布局、列对齐、暗色适配与三态排除样式。
+ * JavDB 五栏筛选栈 + 芯片共享基础样式 —— status / video-lists-tag / preload / site-tag / missav-saved。
  *
- * 设计约束简述（Workflow C · Refine，doc/72）：
- * - 融入原站（PRODUCT.md / DESIGN.md / §8.5）：`.jhs-filter-stack` 与 `.jhs-weekly-recommend-filters`
- *   不加额外背景色、外框或圆角容器，直接透贴宿主画布并与上方 `.tabs`、下方 `.movie-list` 左边缘齐平；
- *   仅以行间发丝线（`#ededed` 对齐 JavDB `.panel-block`，暗色 `#2a2a2a`）和下外边距（12px）自然分隔；
- *   空栈自动隐藏（§8.4）；生效行经 `:has()` 轻微加深行标签（§2.4）。
- * - 网格与列对齐（css-layout §3 / §4）：外层 `display: grid; grid-template-columns: max-content minmax(0, 1fr)`
- *   配合 `@supports (grid-template-columns: subgrid)` 使四行「筛选:/状态:/预加载:/标签:」左边缘贴齐页面主轴，
- *   同时共享列宽让四行芯片左边缘垂直成线；容器宽 `<= 520px` 时经 `@container` 自动切单列堆叠。
- * - 芯片规格与双通道状态（§3.5.1 / §4.4 / §5.6 / §5.7）：四栏芯片统一 `inline-flex`、12px、
- *   `min-height: 26px`（粗指针触控设备 `32px`）、`tabular-nums` 计数防抖；排除态采用洗底 `#fee2e2` +
- *   危险描边 `#dc2626` + 深红删除线 `#b91c1c`（对比度 5.16:1 ≥ AA）；明暗主题全四栏同构。
+ * 严格对齐宿主 JavDB / Bulma 原站视觉基线（docs/javdb-site-style.md · PRODUCT.md）：
+ * - 零外框透贴画布：`.jhs-filter-stack` 与 `.jhs-weekly-recommend-filters` 不加额外底色、外框或阴影，
+ *   直接融入原站亮/暗画布，与上方 `.tabs`、下方 `.movie-list` 左边缘齐平；行间仅用原站 `.panel-block`
+ *   同款 `#ededed`（暗色 `#2a2a2a`）细线分隔，空栈自动隐藏。
+ * - 五栏独立展开 + `subgrid` 列对齐：状态 / 筛选 / 预加载 / 标签 / MissAV 全部独立成行，
+ *   共享标签列宽与芯片左齐主轴，自然折行零跳动；容器 `<= 520px` 自动切单列堆叠。
+ * - 原站 Bulma 中性灰与扁平工具控件：未选芯片复用原站 `.button` 配色（`#fff` 底 + `1px solid #dbdbdb`
+ *   + `#4a4a4a` 字，暗色 `#242424` + `#3a3a3a` + `#e0e0e0`）、扁平 `4px` 圆角无多余阴影；
+ *   「无状态/无标签」采用透明虚线退居次级；生效行加深标签至 `#363636`（暗色 `#f5f5f5`）并点亮
+ *   左侧抓手为原站链接蓝 `#3273dc`（暗色 `#70aeff`）；排除态复用 Bulma `.is-danger.is-light`。
  *
- * 注意：missav-status-filter 不在此共享基础内——missav 是 Tailwind nord 暗色主题，
- * 浅色基础样式与其风格冲突（doc/223），由 missav-status-filter.css 独立定义暗色样式。
- *
+ * 注意：missav-status-filter 不在此共享基础内（MissAV 为 Tailwind Nord 暗色主题，独立维护）。
  * 注入方式：main.tsx 顶层 injectCss（始终注入，与 design-tokens.css 同级）。
  */
 
-/* ---------- 筛选区统一栈容器（无底无外框，直接融入原站画布） ---------- */
+/* ---------- 筛选区统一栈容器（无底无框直接透贴原站画布，五栏独立展开 + subgrid 列对齐） ---------- */
 .jhs-filter-stack,
 .jhs-weekly-recommend-filters {
     container: jhs-filter-stack / inline-size;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: var(--jhs-space-md);
+    column-gap: var(--jhs-space-md, 12px);
+    background: transparent;
 }
 
 .jhs-filter-stack {
-    margin-block: var(--jhs-space-xs) var(--jhs-space-md);
+    margin-block: var(--jhs-space-xs, 4px) var(--jhs-space-md, 12px);
 }
 
 .jhs-filter-stack:empty,
@@ -46,7 +43,7 @@
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: var(--jhs-space-md);
+    column-gap: var(--jhs-space-md, 12px);
     align-items: start;
     padding-block: 6px;
     border-bottom: 1px solid #ededed;
@@ -71,7 +68,7 @@
     border-bottom: none;
 }
 
-/* ---------- 筛选栏前缀标签（左齐页面主轴，与首行芯片同高垂直居中） ---------- */
+/* ---------- 筛选栏前缀标签（对齐 Bulma 次级灰 `#7a7a7a`，生效行加深至 `#363636`） ---------- */
 .status-tag-filter-label,
 .jhs-vlt-filter-label,
 .preload-filter-label,
@@ -80,20 +77,170 @@
     align-items: center;
     justify-self: start;
     min-height: 26px;
-    font-size: var(--jhs-font-size-sm);
-    font-weight: 600;
-    color: var(--jhs-color-text-secondary);
+    padding-right: 2px;
+    font-size: var(--jhs-font-size-sm, 12px);
+    font-weight: 500;
+    color: #7a7a7a;
     line-height: 1.4;
     white-space: nowrap;
-    transition: color var(--jhs-transition-fast);
+    transition: color var(--jhs-transition-fast, 150ms ease);
 }
 
-/* 正在生效筛选的行轻微加深标签，未激活行退居次级（§2.4） */
+/* 正在生效筛选的行加深标签，未激活行退居次级 */
 .status-tag-filter-bar:has(.active, .jhs-filter-excluded) > .status-tag-filter-label,
 .jhs-vlt-filter-bar:has(.jhs-vlt-active, .jhs-filter-excluded) > .jhs-vlt-filter-label,
 .preload-filter-bar:has(.active, .jhs-filter-excluded) > .preload-filter-label,
 .jhs-site-tag-filter-bar:has(.active, .jhs-filter-excluded) > .jhs-site-tag-filter-label {
-    color: var(--jhs-color-text);
+    font-weight: 600;
+    color: #363636;
+}
+
+/* ---------- 五栏垂直拖拽排序：抓手、拖拽中态与落点指示（原站链接蓝，零布局偏移） ---------- */
+.jhs-filter-stack
+    :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    ),
+.jhs-weekly-recommend-filters
+    :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    ) {
+    cursor: grab;
+}
+
+.jhs-filter-stack
+    :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    ):active,
+.jhs-weekly-recommend-filters
+    :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    ):active {
+    cursor: grabbing;
+}
+
+/* 克制的六点抓手：静默贴于标签前，悬停提亮，生效行染原站链接蓝 `#3273dc` */
+.jhs-filter-stack
+    :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before,
+.jhs-weekly-recommend-filters
+    :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before {
+    content: '⋮⋮';
+    display: inline-block;
+    margin-right: 4px;
+    font-size: 10px;
+    line-height: 1;
+    letter-spacing: -1px;
+    opacity: 0.28;
+    transition:
+        opacity var(--jhs-transition-fast, 150ms ease),
+        color var(--jhs-transition-fast, 150ms ease);
+}
+
+.jhs-filter-stack
+    :is(
+        .status-tag-filter-bar,
+        .jhs-vlt-filter-bar,
+        .preload-filter-bar,
+        .jhs-site-tag-filter-bar,
+        .jhs-missav-saved-filter-bar
+    ):hover
+    > :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before,
+.jhs-weekly-recommend-filters
+    :is(
+        .status-tag-filter-bar,
+        .jhs-vlt-filter-bar,
+        .preload-filter-bar,
+        .jhs-site-tag-filter-bar,
+        .jhs-missav-saved-filter-bar
+    ):hover
+    > :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before {
+    opacity: 0.78;
+}
+
+.jhs-filter-stack
+    :is(
+        .status-tag-filter-bar,
+        .jhs-vlt-filter-bar,
+        .preload-filter-bar,
+        .jhs-site-tag-filter-bar,
+        .jhs-missav-saved-filter-bar
+    ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
+    > :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before,
+.jhs-weekly-recommend-filters
+    :is(
+        .status-tag-filter-bar,
+        .jhs-vlt-filter-bar,
+        .preload-filter-bar,
+        .jhs-site-tag-filter-bar,
+        .jhs-missav-saved-filter-bar
+    ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
+    > :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before {
+    color: #3273dc;
+    opacity: 0.88;
+}
+
+.jhs-filter-dragging {
+    opacity: 0.42;
+}
+
+/* 落点只画 inset 阴影，绝不改 margin / border / padding */
+.jhs-filter-drop-before {
+    box-shadow: inset 0 2px 0 0 #3273dc;
+}
+
+.jhs-filter-drop-after {
+    box-shadow: inset 0 -2px 0 0 #3273dc;
 }
 
 /* ---------- 芯片容器 ---------- */
@@ -108,7 +255,7 @@
     min-inline-size: 0;
 }
 
-/* ---------- 芯片基础 ---------- */
+/* ---------- 芯片基础（扁平 4px 圆角 + 原站 Bulma `.button` 中性灰，无外加阴影） ---------- */
 .status-tag-filter-chip,
 .jhs-vlt-filter-chip,
 .preload-filter-chip,
@@ -117,32 +264,67 @@
     align-items: center;
     gap: 5px;
     min-height: 26px;
-    padding: 2px 10px;
-    font-size: var(--jhs-font-size-sm);
-    font-weight: 600;
+    padding: 2px 9px;
+    font-size: var(--jhs-font-size-sm, 12px);
+    font-weight: 500;
     line-height: 1.4;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    border-radius: 50rem;
+    border-radius: 4px;
     cursor: pointer;
     user-select: none;
-    border: 1.5px solid #dee2e6;
-    background: var(--jhs-color-bg);
-    color: #495057;
+    border: 1px solid #dbdbdb;
+    background: #fff;
+    color: #4a4a4a;
     transition:
-        color var(--jhs-transition-fast),
-        background-color var(--jhs-transition-fast),
-        border-color var(--jhs-transition-fast),
-        opacity var(--jhs-transition-fast);
+        color var(--jhs-transition-fast, 150ms ease),
+        background-color var(--jhs-transition-fast, 150ms ease),
+        border-color var(--jhs-transition-fast, 150ms ease),
+        opacity var(--jhs-transition-fast, 150ms ease);
 }
 
-/* ---------- 芯片悬停（未选中态与已包含态分治，避免已激活芯片悬停闪灰） ---------- */
+.status-tag-filter-chip:focus-visible,
+.jhs-vlt-filter-chip:focus-visible,
+.preload-filter-chip:focus-visible,
+.jhs-site-tag-filter-chip:focus-visible {
+    outline: 2px solid #3273dc;
+    outline-offset: 1px;
+}
+
+/* 未选中悬停对齐 Bulma `.button:hover` / `.is-light` */
 .status-tag-filter-chip:not(.active, .jhs-filter-excluded):hover,
 .jhs-vlt-filter-chip:not(.jhs-vlt-active, .jhs-filter-excluded):hover,
 .preload-filter-chip:not(.active, .jhs-filter-excluded):hover,
 .jhs-site-tag-filter-chip:not(.active, .jhs-filter-excluded):hover {
-    border-color: #adb5bd;
-    background: #f8f9fa;
+    border-color: #b5b5b5;
+    background: #f5f5f5;
+    color: #363636;
+}
+
+/* 无标签/无状态芯片：透明虚线退居次级，不与真实标签抢权重 */
+.status-tag-filter-chip.no-status:not(.active, .jhs-filter-excluded),
+.jhs-vlt-filter-chip.jhs-vlt-no-tag:not(.jhs-vlt-active, .jhs-filter-excluded),
+.jhs-site-tag-filter-chip.is-no-tag:not(.active, .jhs-filter-excluded) {
+    border-style: dashed;
+    border-color: #dbdbdb;
+    background: transparent;
+    color: #7a7a7a;
+}
+
+.status-tag-filter-chip.no-status:not(.active, .jhs-filter-excluded):hover,
+.jhs-vlt-filter-chip.jhs-vlt-no-tag:not(.jhs-vlt-active, .jhs-filter-excluded):hover,
+.jhs-site-tag-filter-chip.is-no-tag:not(.active, .jhs-filter-excluded):hover {
+    border-color: #b5b5b5;
+    background: #fafafa;
+    color: #4a4a4a;
+}
+
+/* 激活态加粗以拉足与未选态层级差 */
+.status-tag-filter-chip.active,
+.jhs-vlt-filter-chip.jhs-vlt-active,
+.preload-filter-chip.active,
+.jhs-site-tag-filter-chip.active {
+    font-weight: 600;
 }
 
 .status-tag-filter-chip.active:hover,
@@ -152,15 +334,16 @@
     opacity: 0.9;
 }
 
-/* ---------- 芯片排除态（右键排除，特异性高于后注入插件的 .no-tag/.no-status） ---------- */
+/* ---------- 芯片排除态（右键排除，复用 Bulma `.is-danger.is-light`，对比度 5.45:1 ≥ AA） ---------- */
 .status-tag-filter-chip.jhs-filter-excluded[data-filter-state='exclude'],
 .jhs-vlt-filter-chip.jhs-filter-excluded[data-filter-state='exclude'],
 .preload-filter-chip.jhs-filter-excluded[data-filter-state='exclude'],
 .jhs-site-tag-filter-chip.jhs-filter-excluded[data-filter-state='exclude'] {
     border-style: solid;
-    border-color: #dc2626;
-    background: #fee2e2;
-    color: #b91c1c;
+    border-color: #f14668;
+    background: #feecf0;
+    color: #cc0f35;
+    font-weight: 600;
     text-decoration: line-through;
 }
 
@@ -168,24 +351,24 @@
 .jhs-vlt-filter-chip.jhs-filter-excluded[data-filter-state='exclude']:hover,
 .preload-filter-chip.jhs-filter-excluded[data-filter-state='exclude']:hover,
 .jhs-site-tag-filter-chip.jhs-filter-excluded[data-filter-state='exclude']:hover {
-    border-color: #b91c1c;
-    background: #fef2f2;
-    color: #b91c1c;
+    border-color: #da1039;
+    background: #fde0e6;
+    color: #b00d2e;
 }
 
-/* ---------- 暗色主题全四栏统一适配（对齐 JavDB :root[data-theme='dark']） ---------- */
+/* ---------- 暗色主题统一适配（纯中性暗灰，严格对齐 JavDB `:root[data-theme='dark']`） ---------- */
 :root[data-theme='dark'] .status-tag-filter-bar,
 :root[data-theme='dark'] .jhs-vlt-filter-bar,
 :root[data-theme='dark'] .preload-filter-bar,
 :root[data-theme='dark'] .jhs-site-tag-filter-bar {
-    border-bottom-color: #262626;
+    border-bottom-color: #2a2a2a;
 }
 
 :root[data-theme='dark'] .status-tag-filter-label,
 :root[data-theme='dark'] .jhs-vlt-filter-label,
 :root[data-theme='dark'] .preload-filter-label,
 :root[data-theme='dark'] .jhs-site-tag-filter-label {
-    color: #b5b5b5;
+    color: #a3a3a3;
 }
 
 :root[data-theme='dark'] .status-tag-filter-bar:has(.active, .jhs-filter-excluded) > .status-tag-filter-label,
@@ -195,36 +378,97 @@
     color: #f5f5f5;
 }
 
-/* 暗色默认芯片排除已包含/已排除态，保证各插件的激活色不被覆盖 */
+:root[data-theme='dark']
+    .jhs-filter-stack
+    :is(
+        .status-tag-filter-bar,
+        .jhs-vlt-filter-bar,
+        .preload-filter-bar,
+        .jhs-site-tag-filter-bar,
+        .jhs-missav-saved-filter-bar
+    ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
+    > :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before,
+:root[data-theme='dark']
+    .jhs-weekly-recommend-filters
+    :is(
+        .status-tag-filter-bar,
+        .jhs-vlt-filter-bar,
+        .preload-filter-bar,
+        .jhs-site-tag-filter-bar,
+        .jhs-missav-saved-filter-bar
+    ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
+    > :is(
+        .status-tag-filter-label,
+        .jhs-vlt-filter-label,
+        .preload-filter-label,
+        .jhs-site-tag-filter-label,
+        .jhs-missav-saved-filter-label
+    )::before {
+    color: #70aeff;
+}
+
+:root[data-theme='dark'] .jhs-filter-drop-before {
+    box-shadow: inset 0 2px 0 0 #70aeff;
+}
+
+:root[data-theme='dark'] .jhs-filter-drop-after {
+    box-shadow: inset 0 -2px 0 0 #70aeff;
+}
+
+/* 暗色默认芯片采用原站 `#242424` 中性灰面 + `#3a3a3a` 描边 */
 :root[data-theme='dark'] .status-tag-filter-chip:not(.active, .jhs-filter-excluded),
 :root[data-theme='dark'] .jhs-vlt-filter-chip:not(.jhs-vlt-active, .jhs-filter-excluded),
 :root[data-theme='dark'] .preload-filter-chip:not(.active, .jhs-filter-excluded),
 :root[data-theme='dark'] .jhs-site-tag-filter-chip:not(.active, .jhs-filter-excluded) {
     background: #242424;
-    border-color: #4c566a;
-    color: #e2e8f0;
+    border-color: #3a3a3a;
+    color: #e0e0e0;
 }
 
 :root[data-theme='dark'] .status-tag-filter-chip:not(.active, .jhs-filter-excluded):hover,
 :root[data-theme='dark'] .jhs-vlt-filter-chip:not(.jhs-vlt-active, .jhs-filter-excluded):hover,
 :root[data-theme='dark'] .preload-filter-chip:not(.active, .jhs-filter-excluded):hover,
 :root[data-theme='dark'] .jhs-site-tag-filter-chip:not(.active, .jhs-filter-excluded):hover {
-    background: #333;
-    border-color: #64748b;
+    background: #2f2f2f;
+    border-color: #555;
+    color: #fff;
+}
+
+:root[data-theme='dark'] .status-tag-filter-chip:focus-visible,
+:root[data-theme='dark'] .jhs-vlt-filter-chip:focus-visible,
+:root[data-theme='dark'] .preload-filter-chip:focus-visible,
+:root[data-theme='dark'] .jhs-site-tag-filter-chip:focus-visible {
+    outline-color: #70aeff;
 }
 
 :root[data-theme='dark'] .status-tag-filter-chip.no-status:not(.active, .jhs-filter-excluded),
 :root[data-theme='dark'] .jhs-vlt-filter-chip.jhs-vlt-no-tag:not(.jhs-vlt-active, .jhs-filter-excluded),
 :root[data-theme='dark'] .jhs-site-tag-filter-chip.is-no-tag:not(.active, .jhs-filter-excluded) {
-    color: #cbd5e1;
+    background: transparent;
+    border-color: #3f3f3f;
+    color: #9a9a9a;
+}
+
+:root[data-theme='dark'] .status-tag-filter-chip.no-status:not(.active, .jhs-filter-excluded):hover,
+:root[data-theme='dark'] .jhs-vlt-filter-chip.jhs-vlt-no-tag:not(.jhs-vlt-active, .jhs-filter-excluded):hover,
+:root[data-theme='dark'] .jhs-site-tag-filter-chip.is-no-tag:not(.active, .jhs-filter-excluded):hover {
+    background: #242424;
+    border-color: #555;
+    color: #d4d4d4;
 }
 
 :root[data-theme='dark'] .status-tag-filter-chip.no-status.active,
 :root[data-theme='dark'] .jhs-vlt-filter-chip.jhs-vlt-no-tag.jhs-vlt-active,
 :root[data-theme='dark'] .jhs-site-tag-filter-chip.is-no-tag.active {
-    background: #475569;
-    border-color: #475569;
-    color: var(--jhs-color-bg);
+    background: #4a4a4a;
+    border-color: #4a4a4a;
+    color: #f5f5f5;
 }
 
 :root[data-theme='dark'] .status-tag-filter-chip.jhs-filter-excluded[data-filter-state='exclude'],
@@ -232,9 +476,9 @@
 :root[data-theme='dark'] .preload-filter-chip.jhs-filter-excluded[data-filter-state='exclude'],
 :root[data-theme='dark'] .jhs-site-tag-filter-chip.jhs-filter-excluded[data-filter-state='exclude'] {
     border-style: solid;
-    border-color: #dc2626;
-    background: rgb(220 38 38 / 22%);
-    color: #fecaca;
+    border-color: #f14668;
+    background: rgb(241 70 104 / 18%);
+    color: #ffb3c1;
     text-decoration: line-through;
 }
 
@@ -242,9 +486,9 @@
 :root[data-theme='dark'] .jhs-vlt-filter-chip.jhs-filter-excluded[data-filter-state='exclude']:hover,
 :root[data-theme='dark'] .preload-filter-chip.jhs-filter-excluded[data-filter-state='exclude']:hover,
 :root[data-theme='dark'] .jhs-site-tag-filter-chip.jhs-filter-excluded[data-filter-state='exclude']:hover {
-    border-color: #ef4444;
-    background: rgb(220 38 38 / 32%);
-    color: #fecaca;
+    border-color: #ff6b88;
+    background: rgb(241 70 104 / 28%);
+    color: #ffd6de;
 }
 
 /* ---------- 窄容器自适应（手机端或较窄浮层：标签置顶，芯片占满 100% 宽度） ---------- */
@@ -258,8 +502,8 @@
     .jhs-weekly-recommend-filters > .preload-filter-bar,
     .jhs-weekly-recommend-filters > .jhs-site-tag-filter-bar {
         grid-template-columns: minmax(0, 1fr);
-        row-gap: var(--jhs-space-xs);
-        padding-block: var(--jhs-space-sm);
+        row-gap: var(--jhs-space-xs, 4px);
+        padding-block: var(--jhs-space-sm, 8px);
     }
 
     .status-tag-filter-label,
@@ -268,17 +512,17 @@
     .jhs-site-tag-filter-label {
         justify-self: start;
         min-height: auto;
-        font-size: var(--jhs-font-size-xs);
+        font-size: var(--jhs-font-size-xs, 11px);
     }
 }
 
-/* 触控设备适度扩大芯片触控面积（accessibility §5 Target sizes） */
+/* 触控设备适度扩大芯片触控面积（WCAG 2.2 AA · 目标尺寸） */
 @media (pointer: coarse) {
     .status-tag-filter-chips,
     .jhs-vlt-filter-chips,
     .preload-filter-chips,
     .jhs-site-tag-filter-chips {
-        gap: var(--jhs-space-sm);
+        gap: var(--jhs-space-sm, 8px);
     }
 
     .status-tag-filter-chip,
@@ -286,6 +530,31 @@
     .preload-filter-chip,
     .jhs-site-tag-filter-chip {
         min-height: 32px;
-        padding: 4px var(--jhs-space-md);
+        padding: 4px var(--jhs-space-md, 12px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .status-tag-filter-chip,
+    .jhs-vlt-filter-chip,
+    .preload-filter-chip,
+    .jhs-site-tag-filter-chip,
+    .jhs-filter-stack
+        :is(
+            .status-tag-filter-label,
+            .jhs-vlt-filter-label,
+            .preload-filter-label,
+            .jhs-site-tag-filter-label,
+            .jhs-missav-saved-filter-label
+        )::before,
+    .jhs-weekly-recommend-filters
+        :is(
+            .status-tag-filter-label,
+            .jhs-vlt-filter-label,
+            .preload-filter-label,
+            .jhs-site-tag-filter-label,
+            .jhs-missav-saved-filter-label
+        )::before {
+        transition: none;
     }
 }

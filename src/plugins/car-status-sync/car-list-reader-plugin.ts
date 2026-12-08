@@ -17,6 +17,7 @@
  * 的 remote=true 表示变更来自其他标签页/域名实例。
  */
 
+import { HAS_WATCH_ACTION } from '@constants/status';
 import type { CarListChangeEvent } from '@platform/storage/storage-manager';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -27,9 +28,16 @@ import {
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
     LOG_PREFIX_JHS,
+    type CarStatusDeltaItem,
     type CarStatusDeltaPayload
 } from '@plugins/car-status-sync/domain/car-status-config';
-import { allocateRevision, appendDeltaJournal, publishFullSnapshot } from '@plugins/car-status-sync/car-status-publish';
+import {
+    allocateRevision,
+    appendDeltaJournal,
+    isSnapshotSchemaStale,
+    publishFullSnapshot,
+    resolvePublishScore
+} from '@plugins/car-status-sync/car-status-publish';
 import { normalizeUrl } from '@plugins/car-status-sync/car-status-columnar';
 import { createLogger } from '@plugins/car-status-sync/car-status-logger';
 import {
@@ -67,6 +75,9 @@ export class CarListReaderPlugin extends BasePlugin {
                 this.pushDelta(event);
             }
         );
+        // 评分补推：不额外监听 RatingCache —— rating-persist.ts 对新抓到且 car_list
+        // 记录为 hasWatch、缺 score 的评分会写回 car_list，该写入本身触发上面的回调
+        // （pushDeltaAsync 已携带 score）；再监听只会重复推送同一变更。
 
         // 清单变更回调同样在所有帧（含 JavDB 详情页 iframe）注册，
         // 勾选/取消清单、对账、删改名、导入后合批推送紧凑快照到 MissAV。
@@ -131,8 +142,16 @@ export class CarListReaderPlugin extends BasePlugin {
         const currentRev: number = GM_getValue(GM_KEY_CAR_LIST_REV, 0);
         const syncedRev: number = GM_getValue(GM_KEY_SYNCED_REV, -1);
         const lastSyncTime: number = GM_getValue(GM_KEY_LAST_SYNC_TIME, 0);
+        // 老用户升级：已有快照若为旧协议（缺失 schemaVersion 按 v1），强制重发一次全量，
+        // 使已读评分无需手动同步即可推到 MissAV。
+        const schemaUpgradeNeeded = isSnapshotSchemaStale(GM_getValue(GM_KEY_CAR_STATUS_DATA));
+        if (schemaUpgradeNeeded) {
+            logInfo('已读评分协议升级，自动重发全量快照');
+        }
         const needsSync =
-            currentRev !== syncedRev || Date.now() - lastSyncTime > DAILY_SYNC_INTERVAL;
+            schemaUpgradeNeeded ||
+            currentRev !== syncedRev ||
+            Date.now() - lastSyncTime > DAILY_SYNC_INTERVAL;
         if (needsSync) {
             logInfo('全量同步已调度', `rev=${currentRev}, synced=${syncedRev}`);
             setTimeout(() => {
@@ -248,10 +267,22 @@ export class CarListReaderPlugin extends BasePlugin {
      */
     private async pushDeltaAsync(event: CarListChangeEvent, markDurable: () => void): Promise<void> {
         if (event.action === 'upsert' && event.upserts) {
-            const items = event.upserts.map((car) => {
+            const items: CarStatusDeltaItem[] = [];
+            for (const car of event.upserts) {
                 const { code } = normalizeUrl(car.url || '');
-                return { carNum: car.carNum, status: car.status, url_path: code };
-            });
+                const item: CarStatusDeltaItem = {
+                    carNum: car.carNum,
+                    status: car.status,
+                    url_path: code
+                };
+                // 仅已读携带评分：显式 0..5 优先（0 = 明确 0 星），缺失时只读回退
+                // RatingCache；未知评分以 -1 下发给消费端清除具体分值。
+                if (car.status === HAS_WATCH_ACTION) {
+                    const score = await resolvePublishScore(car);
+                    if (score !== undefined) item.score = score;
+                }
+                items.push(item);
+            }
             if (items.length === 0) return;
             if (items.length > CAR_STATUS_DELTA_MAX_ITEMS) {
                 logWarn('批量变更超过增量上限，改发压缩全量快照', `${items.length} 条`);

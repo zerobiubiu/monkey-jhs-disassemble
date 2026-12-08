@@ -13,11 +13,29 @@
  * 3. **影片列表容器本身 → 之前**（与列表同层兄弟，绝不会落进网格）；
  * 4. 页面容器 → 作为首子元素（`afterbegin`）。
  *
+ * 五根筛选栏（状态 / 筛选 / 预加载 / 标签 / MissAV）均作为栈容器的独立直属子行展开，
+ * 默认按 `FILTER_BAR_PRIORITY` 排序，并支持通过 `filter-bar-order` 自由垂直拖放与持久化记忆。
  * 全部选择器取自注册表，本模块不持有站点字面量。
  */
 
+import {
+    FILTER_BAR_ORDER_STORAGE_KEY,
+    FILTER_ROW_KEY_ATTR,
+    applyFilterStackOrder,
+    bindFilterStackDragReorder,
+    loadFilterBarOrder,
+    saveFilterBarOrder,
+    type FilterBarRowKey
+} from '@platform/site/filter-bar-order';
 import { bindFilterContainerClear } from '@platform/site/filter-chips';
 import { siteSelector } from '@platform/site/selectors';
+
+export {
+    FILTER_BAR_ORDER_STORAGE_KEY,
+    FILTER_ROW_KEY_ATTR,
+    loadFilterBarOrder,
+    saveFilterBarOrder
+};
 
 /** 挂载点：目标元素 + 插入方位（`insertAdjacentElement` 的第二参）。 */
 export interface ListMountPoint {
@@ -64,21 +82,64 @@ export function applyListMountPoint(mount: ListMountPoint, bar: HTMLElement): vo
     mount.target.insertAdjacentElement(mount.position, bar);
 }
 
-/** 筛选栏统一容器（所有列表筛选栏都进这个栈，顺序由优先级决定）。 */
+/** 筛选栏统一容器（所有列表筛选栏都进这个栈，顺序由排序配置与优先级决定）。 */
 export const FILTER_STACK_CLASS = 'jhs-filter-stack';
 
 /**
- * 筛选栏显示优先级（**唯一的顺序权威**，与挂载先后无关）。
- *
- * 现场口径：筛选（清单标签）→ 状态（状态标签芯片）→ 预加载（外站预加载）→ 标签（卡片原生标签）。
+ * 筛选栏默认显示优先级（**唯一的默认顺序权威**，与异步挂载先后无关）：
+ * 状态（含星级）10 → 视频清单 20 → 预加载 30 → 网站标签 40 → MissAV 收藏 50。
  */
-export const FILTER_BAR_PRIORITY = { vlt: 10, status: 20, preload: 30, siteTag: 40 } as const;
+export const FILTER_BAR_PRIORITY = {
+    status: 10,
+    vlt: 20,
+    preload: 30,
+    siteTag: 40,
+    missavSaved: 50
+} as const;
+
+/** 默认优先级 → 稳定行键映射（用于五栏统一拖放排序与持久化）。 */
+const PRIORITY_TO_ROW_KEY: Readonly<Record<number, FilterBarRowKey>> = {
+    [FILTER_BAR_PRIORITY.status]: 'status',
+    [FILTER_BAR_PRIORITY.vlt]: 'vlt',
+    [FILTER_BAR_PRIORITY.preload]: 'preload',
+    [FILTER_BAR_PRIORITY.siteTag]: 'site-tag',
+    [FILTER_BAR_PRIORITY.missavSaved]: 'missav-saved'
+};
 
 /** 优先级在栈内子元素上的属性名。 */
 const STACK_PRIORITY_ATTR = 'data-jhs-filter-priority';
 
 /**
- * 取回（必要时创建）筛选栏栈容器。
+ * 把筛选栏作为独立直属行放进指定栈容器（主列表栈与推荐浮层命名空间范围共用）。
+ *
+ * 五根标准栏（状态 / 视频清单 / 预加载 / 网站标签 / MissAV 收藏）各自独立成行、
+ * 写入稳定行键并启用拖放排序；未知优先级栏按原始 `priority` 插入，互不干扰。
+ *
+ * @param container 栈容器（`.jhs-filter-stack` 或 `.jhs-weekly-recommend-filters`）
+ * @param bar 筛选栏元素
+ * @param priority 显示优先级（取值见 `FILTER_BAR_PRIORITY`）
+ */
+export function placeFilterBar(container: HTMLElement, bar: HTMLElement, priority: number): void {
+    bar.setAttribute(STACK_PRIORITY_ATTR, String(priority));
+
+    const rowKey = PRIORITY_TO_ROW_KEY[priority] ?? null;
+    if (rowKey) {
+        bar.setAttribute(FILTER_ROW_KEY_ATTR, rowKey);
+        bar.draggable = true;
+    } else {
+        bar.removeAttribute(FILTER_ROW_KEY_ATTR);
+        bar.draggable = false;
+    }
+
+    const next = Array.from(container.children).find(
+        (child) => Number(child.getAttribute(STACK_PRIORITY_ATTR) ?? 0) > priority
+    );
+    container.insertBefore(bar, next ?? null);
+    applyFilterStackOrder(container);
+}
+
+/**
+ * 取回（必要时创建）筛选栏栈容器，并幂等绑定空白双击清空与五栏垂直拖放排序。
  *
  * 容器挂在 `findListMountPoint()` 给出的位置；页面暂无可用锚点时返回 null
  * （调用方自决：等待锚点 / 超时兜底直挂）。
@@ -89,6 +150,7 @@ export function ensureFilterStack(): HTMLElement | null {
     const existing = document.querySelector<HTMLElement>(`.${FILTER_STACK_CLASS}`);
     if (existing) {
         bindFilterContainerClear(existing);
+        bindFilterStackDragReorder(existing);
         return existing;
     }
 
@@ -98,15 +160,13 @@ export function ensureFilterStack(): HTMLElement | null {
     const stack = document.createElement('div');
     stack.className = FILTER_STACK_CLASS;
     bindFilterContainerClear(stack);
+    bindFilterStackDragReorder(stack);
     applyListMountPoint(mount, stack);
     return stack;
 }
 
 /**
- * 把筛选栏按优先级放进栈容器。
- *
- * doc/50：三根栏此前各自找锚点直插，顺序取决于并发挂载先后（实测首页被挂成
- * 状态 → 预加载 → 筛选）。改为统一入栈后，顺序只由 `priority` 决定。
+ * 把筛选栏按排序配置/优先级放进栈容器。
  *
  * @param bar 筛选栏元素
  * @param priority 显示优先级（取值见 `FILTER_BAR_PRIORITY`）
@@ -116,14 +176,6 @@ export function mountFilterBar(bar: HTMLElement, priority: number): boolean {
     const stack = ensureFilterStack();
     if (!stack) return false;
 
-    bar.setAttribute(STACK_PRIORITY_ATTR, String(priority));
-    const next = Array.from(stack.children).find(
-        (child) => Number(child.getAttribute(STACK_PRIORITY_ATTR) ?? 0) > priority
-    );
-    if (next) {
-        stack.insertBefore(bar, next);
-    } else {
-        stack.appendChild(bar);
-    }
+    placeFilterBar(stack, bar, priority);
     return true;
 }

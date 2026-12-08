@@ -33,7 +33,7 @@ import {
     markApplied as markAppliedImpl
 } from '@plugins/car-status-sync/missav-status-consume';
 import { registerMissavSyncMenus } from '@plugins/car-status-sync/missav-sync-menus';
-import type { MissavConsumeHost } from '@plugins/car-status-sync/missav-status-consume';
+import type { ApplyDeltaOptions, MissavConsumeHost } from '@plugins/car-status-sync/missav-status-consume';
 import {
     GM_KEY_CAR_STATUS_DATA, GM_KEY_CAR_STATUS_DELTA, GM_KEY_CAR_STATUS_REVISION, LOG_PREFIX_MISSAV, type CarStatusDeltaPayload, type CarStatusSyncKind, type CarStatusPayload
 } from '@plugins/car-status-sync/domain/car-status-config';
@@ -48,6 +48,7 @@ import {
 } from '@plugins/car-status-sync/vlt-sync-protocol';
 import { queryMissavVltLists } from '@plugins/car-status-sync/missav-vlt-db';
 import { queryMissavSaved } from '@plugins/car-status-sync/missav-saved-db';
+import { publishMissavSavedFromLocalDB } from '@plugins/car-status-sync/missav-saved-protocol';
 import {
     observeDetailSaveButton,
     reconcileCurrentSavedPage,
@@ -186,9 +187,14 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
         this.observeAndProcess();
 
         // 5) 页面加载时读取当前 GM 存储全量数据与归属清单初始化
-        await this.consumeFull(undefined);
-        await this.consumeDeltaJournal(GM_getValue(GM_KEY_CAR_STATUS_DELTA));
-        await this.consumeVltLists(undefined);
+        //    状态消费（consume）与清单消费（vlt-consume）使用不同队列键，可安全并发
+        await Promise.all([
+            (async () => {
+                await this.consumeFull(undefined);
+                await this.consumeDeltaJournal(GM_getValue(GM_KEY_CAR_STATUS_DELTA));
+            })(),
+            this.consumeVltLists(undefined)
+        ]);
 
         // 5.5) 消费验证：对比 GM 存储最新修订号与 IDB 水位线
         try {
@@ -216,6 +222,11 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
             }
         }
         cleanStaleIntents();
+
+        // 5.7) 老用户升级补发：GM 快照缺失或落后于本地收藏库时补发一次，供 JavDB 消费。
+        void publishMissavSavedFromLocalDB({ onlyIfMissingOrStale: true }).catch((err: unknown) => {
+            logWarn('启动补发 MissAV 收藏快照失败', err instanceof Error ? err.message : String(err));
+        });
     }
 
     /**
@@ -254,7 +265,7 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
      * 按页面类型分发渲染（视频播放页分区 / 列表页全页）。
      */
     processPage(
-        carMap: Map<string, { status: string; url: string }>,
+        carMap: Map<string, { status: string; url: string; score?: number }>,
         vltMap: Map<string, MissavVltListMeta[]>,
         savedSet: Set<string>
     ): void {
@@ -269,7 +280,7 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
      * 处理视频播放页：底部推荐网格 + 侧边推荐列表。
      */
     processVideoPage(
-        carMap: Map<string, { status: string; url: string }>,
+        carMap: Map<string, { status: string; url: string; score?: number }>,
         vltMap: Map<string, MissavVltListMeta[]>,
         savedSet: Set<string>
     ): void {
@@ -366,15 +377,28 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
     return applyVltListsImpl(this, payload);
     }
 
-    /** 菜单手动触发同步 MissAV 原生收藏并提示结果。 */
+    /** 菜单手动触发同步 MissAV 原生收藏并提示结果（单条进度 Toast 实时刷新页数）。 */
     async triggerManualSavedSync(): Promise<void> {
-        show.ok('正在同步 MissAV 收藏列表...');
-        const res = await syncAllMissavSavedPages();
-        if (res.ok) {
-            await this.processAll();
-            show.ok(`MissAV 收藏同步完成：共 ${res.total} 部（${res.pages} 页）`);
-        } else {
-            show.error(res.message);
+        const startedAt = Date.now();
+        const progressToast = show.info('正在同步 MissAV 收藏列表...', {
+            duration: 120_000,
+            close: false
+        });
+        try {
+            const res = await syncAllMissavSavedPages((progress) => {
+                progressToast.toastElement.textContent = progress.totalPages
+                    ? `正在同步 MissAV 收藏... ${progress.page}/${progress.totalPages} 页（${progress.collected} 部）`
+                    : `正在同步 MissAV 收藏... 第 ${progress.page} 页（${progress.collected} 部）`;
+            });
+            if (res.ok) {
+                await this.processAll();
+                const sec = ((Date.now() - startedAt) / 1000).toFixed(1);
+                show.ok(`MissAV 收藏同步完成：共 ${res.total} 部（${res.pages} 页，耗时 ${sec}s）`);
+            } else {
+                show.error(res.message);
+            }
+        } finally {
+            progressToast?.closeShow?.();
         }
     }
 
@@ -419,11 +443,15 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
                 }
                 if (
                     mutation.type === 'attributes' &&
-                    mutation.attributeName === 'alt' &&
-                    (mutation.target as HTMLElement).matches?.('a[alt]') &&
-                    (mutation.target as HTMLElement).closest?.('.thumbnail.group')
+                    (mutation.attributeName === 'alt' || mutation.attributeName === 'href')
                 ) {
-                    hasNewThumbnails = true;
+                    const target = mutation.target as HTMLElement;
+                    if (
+                        (target.matches?.('a[alt]') || target.matches?.('a[href]')) &&
+                        target.closest?.('.thumbnail.group')
+                    ) {
+                        hasNewThumbnails = true;
+                    }
                 }
                 if (hasNewThumbnails) break;
             }
@@ -441,7 +469,7 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ['alt']
+            attributeFilter: ['alt', 'href']
         });
     }
     async consumeDeltaJournal(value: unknown): Promise<void> {
@@ -452,8 +480,8 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
     return consumeFullImpl(this, payload);
     }
 
-    async applyDelta(delta: CarStatusDeltaPayload): Promise<void> {
-    return applyDeltaImpl(this, delta);
+    async applyDelta(delta: CarStatusDeltaPayload, options?: ApplyDeltaOptions): Promise<void> {
+    return applyDeltaImpl(this, delta, options);
     }
 
     async applyFull(payload?: CarStatusPayload): Promise<void> {

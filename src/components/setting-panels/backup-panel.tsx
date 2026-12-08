@@ -9,6 +9,7 @@
 import { SettingButton } from '@components/setting/setting-button';
 import { SettingCheckbox } from '@components/setting/setting-checkbox';
 import { SettingInput } from '@components/setting/setting-input';
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingRow } from '@components/setting/setting-row';
 import { SettingSection } from '@components/setting/setting-section';
 import { SettingSelect } from '@components/setting/setting-select';
@@ -32,8 +33,12 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
                 display: panelName === 'backup-panel' ? 'block' : 'none'
             }}
         >
+            <PanelHeader
+                title="数据备份"
+                description="本地导入导出、WebDav 与 Git 云备份，以及按频率自动备份。"
+            />
             <SettingSection>
-                <div style={{ display: 'flex', gap: '10px' }}>
+                <div className="jhs-set-button-row">
                     <SettingButton id="importBtn" color="pink">
                         导入数据
                     </SettingButton>
@@ -45,7 +50,7 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
 
             <SettingSection title="WebDav 备份">
                 <SettingRow label="WebDav备份">
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div className="jhs-set-button-row jhs-set-button-row--tight">
                         <SettingButton id="webdavBackupListBtn" color="primary">
                             查看备份
                         </SettingButton>
@@ -54,16 +59,16 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
                         </SettingButton>
                     </div>
                 </SettingRow>
-                <SettingRow label="服务地址:">
+                <SettingRow label="服务地址" description="WebDav 服务器根地址。">
                     <SettingInput id="webDavUrl" />
                 </SettingRow>
-                <SettingRow label="用户名:">
+                <SettingRow label="用户名">
                     <SettingInput id="webDavUsername" />
                 </SettingRow>
-                <SettingRow label="密码:">
+                <SettingRow label="密码" description="仅存于本机 GM 私有存储，不随备份外发。">
                     <SettingInput id="webDavPassword" type="password" />
                 </SettingRow>
-                <SettingRow label="备份口令:">
+                <SettingRow label="备份口令" description="用于解密 V2 加密备份，请妥善保存。">
                     <SettingInput
                         id="backupPassword"
                         type="password"
@@ -74,7 +79,7 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
 
             <SettingSection title="Git 备份（GitHub 兼容）">
                 <SettingRow label="Git备份">
-                    <div style={{ display: 'flex', gap: '8px' }}>
+                    <div className="jhs-set-button-row jhs-set-button-row--tight">
                         <SettingButton id="gitBackupListBtn" color="primary">
                             查看备份
                         </SettingButton>
@@ -83,19 +88,19 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
                         </SettingButton>
                     </div>
                 </SettingRow>
-                <SettingRow label="API 地址:">
+                <SettingRow label="API 地址" description="默认 GitHub API，自建 Gitea 填 …/api/v1。">
                     <SettingInput
                         id="gitApiUrl"
                         placeholder="默认 https://api.github.com（自建 Gitea 填 …/api/v1）"
                     />
                 </SettingRow>
-                <SettingRow label="仓库:">
+                <SettingRow label="仓库" description="owner/repo，请先建好私有仓库。">
                     <SettingInput id="gitRepo" placeholder="owner/repo（请先建好私有仓库）" />
                 </SettingRow>
-                <SettingRow label="分支:">
+                <SettingRow label="分支">
                     <SettingInput id="gitBranch" placeholder="默认 main" />
                 </SettingRow>
-                <SettingRow label="Token:">
+                <SettingRow label="Token" description="PAT 仅需仓库内容读写权限。">
                     <SettingInput
                         id="gitToken"
                         type="password"
@@ -112,23 +117,23 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
                     />
                 </SettingRow>
                 <SettingRow label="备份通道:">
-                    <div style={{ display: 'flex', gap: '16px' }}>
+                    <div className="jhs-set-check-row">
                         <SettingCheckbox id="enableWebdavChannel" label="WebDav" />
                         <SettingCheckbox id="enableGitChannel" label="Git" />
                     </div>
                 </SettingRow>
-                <SettingRow label="备份频率:">
+                <SettingRow label="备份频率">
                     <SettingSelect id="autoBackupFrequency">
-                        <option value="daily">每天第一次打开（推荐）</option>
-                        <option value="everyOpen">每次打开</option>
-                        <option value="disabled">不自动备份</option>
+                        <sl-option value="daily">每天第一次打开（推荐）</sl-option>
+                        <sl-option value="everyOpen">每次打开</sl-option>
+                        <sl-option value="disabled">不自动备份</sl-option>
                     </SettingSelect>
                 </SettingRow>
-                <SettingRow label="本机凭证:">
+                <SettingRow label="本机凭证" description="标识本机备份来源，只读且不进入备份系统。">
                     <SettingInput
                         id="credentialIdDisplay"
                         readOnly
-                        style={{ fontSize: '11px', fontFamily: 'monospace' }}
+                        className="jhs-set-mono"
                     />
                 </SettingRow>
             </SettingSection>

@@ -264,16 +264,26 @@ function toggleItem(boxEl: HTMLElement): void {
  *
  * 可见性判定：卡片本体（`.jhs-lp-batch-item` 的宿主 `.item`）若 `offsetParent === null`
  * 则不参与布局；再配合 `getClientRects().length` 兜底（祖先 `display:none` 时也为 0）。
+ * `movieShowType === 'visibility'` 的隐藏态不参与布局判定（仍占位），且 `lp-filter` 是把
+ * hidden 设在 `.item` 的**子元素**上（`.item` 自身 computed visibility 仍为 visible），
+ * 因此按勾选框自身判定——`visibility` 可继承，祖先被隐藏时勾选框同样不可见。
  *
  * @returns 番号列表（DOM 顺序）
  */
 function collectVisibleCheckboxCarNums(): string[] {
     const carNums: string[] = [];
+    const styleOf = typeof getComputedStyle === 'function' ? getComputedStyle : null;
     for (const box of Array.from(document.querySelectorAll<HTMLElement>('.' + ITEM_CLASS))) {
         const carNum = box.dataset.carNum;
         if (!carNum) continue;
         const item = box.closest('.item') as HTMLElement | null;
         if (item && (item.offsetParent === null || item.getClientRects().length === 0)) continue;
+        if (
+            item?.style.visibility === 'hidden' ||
+            (styleOf !== null && styleOf(box).visibility === 'hidden')
+        ) {
+            continue;
+        }
         carNums.push(carNum);
     }
     return carNums;
@@ -303,7 +313,7 @@ function handleBarAction(btn: HTMLElement): void {
     }
     if (act === 'clear' || act === 'select-all' || act === 'invert') {
         if (act === 'clear') selection.clear();
-        else if (act === 'select-all') selection.addAll(collectVisibleCheckboxCarNums());
+        else if (act === 'select-all') selection.selectAll(collectVisibleCheckboxCarNums());
         else selection.invert(collectVisibleCheckboxCarNums());
         syncBatchCheckboxes(plugin);
         renderBatchToolbar();

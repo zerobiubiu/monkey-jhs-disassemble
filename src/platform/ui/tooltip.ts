@@ -23,7 +23,16 @@ interface TooltipableElement extends HTMLElement {
 }
 
 /** tooltip 支持的定位方向。 */
-type TooltipDirection = 'top' | 'bottom' | 'left' | 'right';
+export type TooltipDirection = 'top' | 'bottom' | 'left' | 'right';
+
+/** data-tip* 属性名解析优先级（含方向后缀的属性先于通用 data-tip）。 */
+const TOOLTIP_ATTRS: ReadonlyArray<readonly [string, TooltipDirection]> = [
+    ['data-tip-bottom', 'bottom'],
+    ['data-tip-left', 'left'],
+    ['data-tip-right', 'right'],
+    ['data-tip-top', 'top'],
+    ['data-tip', 'top']
+];
 
 /** 匹配所有支持 data-tip* 属性的元素的选择器。 */
 const TOOLTIP_SELECTOR =
@@ -63,6 +72,8 @@ function positionTooltip(
     content: string,
     direction: TooltipDirection
 ): void {
+    // 空文案防线：空白内容不创建 tooltip，避免页面上出现空的白色圆角块。
+    if (!content.trim()) return;
     const tooltip = createTooltipElement(content);
     tooltip.style.display = 'block';
     const elementRect = element.getBoundingClientRect();
@@ -135,24 +146,21 @@ function positionTooltip(
     element.tooltipElement = tooltip;
 }
 
-/** 解析触发元素的 tooltip 内容与方向；无内容返回 null。 */
-function resolveTooltip(
+/**
+ * 解析触发元素的 tooltip 内容与方向；无有效内容返回 null。
+ *
+ * 按 `data-tip-bottom/left/right/top/data-tip` 优先级取第一个非空白属性值：
+ * `data-tip=""` 或纯空白不再被视为有效提示（否则会生成空的白块）。
+ *
+ * @param target 触发元素
+ * @returns 内容（原样，含首尾空白）与方向；无有效内容时 `null`
+ */
+export function resolveTooltip(
     target: TooltipableElement
 ): { content: string; direction: TooltipDirection } | null {
-    if (target.hasAttribute('data-tip-bottom')) {
-        return { content: target.getAttribute('data-tip-bottom') ?? '', direction: 'bottom' };
-    }
-    if (target.hasAttribute('data-tip-left')) {
-        return { content: target.getAttribute('data-tip-left') ?? '', direction: 'left' };
-    }
-    if (target.hasAttribute('data-tip-right')) {
-        return { content: target.getAttribute('data-tip-right') ?? '', direction: 'right' };
-    }
-    if (target.hasAttribute('data-tip-top')) {
-        return { content: target.getAttribute('data-tip-top') ?? '', direction: 'top' };
-    }
-    if (target.hasAttribute('data-tip')) {
-        return { content: target.getAttribute('data-tip') ?? '', direction: 'top' };
+    for (const [attr, direction] of TOOLTIP_ATTRS) {
+        const raw = target.getAttribute(attr);
+        if (raw !== null && raw.trim().length > 0) return { content: raw, direction };
     }
     return null;
 }

@@ -10,7 +10,7 @@
  * - 无 car_list 记录 → **不新建**（不替用户扩写记录）；
  * - 状态不是「已读」→ 不写（评分只对已读有意义）；
  * - 记录**已有 score**（含主动打的 0 星）→ 不覆盖（尊重用户在本脚本的记录）；
- * - 其余情况才写入抓到的 1–5 分。
+ * - 其余情况才写入抓到的 0–5 分（0 = 网站确认已看但未评分）。
  *
  * 幂等：写入后 car_list 就有 score 了，后续监听回调会走 `has-score` 分支。
  */
@@ -30,14 +30,14 @@ export type RatingPersistDecision = 'write' | 'no-record' | 'not-watched' | 'has
  * 判定是否应把评分写进 car_list（**纯函数**，便于单测）。
  *
  * @param car car_list 中的记录（可缺省）
- * @param rating 抓到的评分（应为 1–5）
+ * @param rating 抓到的评分（应为 0–5，0 = 网站确认未评分）
  * @returns 判定结果
  */
 export function decideRatingPersist(
     car: { status?: unknown; score?: unknown } | undefined | null,
     rating: number
 ): RatingPersistDecision {
-    if (!Number.isFinite(rating) || rating < 1 || rating > 5) return 'invalid-rating';
+    if (!Number.isFinite(rating) || rating < 0 || rating > 5) return 'invalid-rating';
     if (!car) return 'no-record';
     if (car.status !== HAS_WATCH_ACTION) return 'not-watched';
     if (typeof car.score === 'number' && Number.isFinite(car.score)) return 'has-score';
@@ -48,7 +48,7 @@ export function decideRatingPersist(
  * 把某番号的评分持久化进 `car_list`（仅补空缺，见文件头判定原则）。
  *
  * @param code 规范化番号（`RatingCache` 的键，大小写不敏感匹配 car_list）
- * @param rating 评分（1–5）
+ * @param rating 评分（0–5；0 = 网站确认已看但未评分）
  * @returns 是否实际写入
  */
 export async function persistRating(code: string, rating: number): Promise<boolean> {

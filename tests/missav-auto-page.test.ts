@@ -25,8 +25,105 @@ import {
     liftDataSrcToSrc,
     MAP_SEL
 } from '@plugins/missav-auto-page/map-selectors';
+import { MissavAutoPagePlugin } from '@plugins/missav-auto-page/missav-auto-page-plugin';
 
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
+
+/** 列表页最小 DOM：真实 grid class（含 Tailwind 冒号类）。 */
+const LIST_PAGE_HTML = `
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5">
+        <div class="thumbnail group"><a alt="hmn-095" href="/cn/hmn-095"></a></div>
+    </div>`;
+const NEXT_LINK_HTML = '<a href="https://missav.ws/?page=2" rel="next">下一页</a>';
+
+describe('MissavAutoPagePlugin.handle（loader 注入条件）', () => {
+    it('首页 .is-home 即使有下一页链接也不注入 loader / 加载全部按钮', async () => {
+        document.body.innerHTML = `<div class="is-home">${LIST_PAGE_HTML}</div>${NEXT_LINK_HTML}`;
+        const plugin = new MissavAutoPagePlugin();
+        try {
+            await plugin.handle();
+            expect(document.querySelector('.jhs-map-loader')).toBeNull();
+            expect(document.querySelector('.jhs-map-load-all-btn')).toBeNull();
+            expect(plugin.loader).toBeNull();
+        } finally {
+            plugin.destroy();
+            document.body.innerHTML = '';
+        }
+    });
+
+    it('列表页无分页/下一页链接 → 不注入 loader，也不显示「已经到底了」', async () => {
+        document.body.innerHTML = LIST_PAGE_HTML;
+        const plugin = new MissavAutoPagePlugin();
+        try {
+            await plugin.handle();
+            expect(document.querySelector('.jhs-map-loader')).toBeNull();
+            expect(document.querySelector('.jhs-map-load-all-btn')).toBeNull();
+            expect(plugin.nextUrl).toBeNull();
+            expect(plugin.pagination.hasMore).toBe(false);
+        } finally {
+            plugin.destroy();
+            document.body.innerHTML = '';
+        }
+    });
+
+    it('列表页存在下一页链接 → 照常注入 loader 与加载全部按钮', async () => {
+        document.body.innerHTML = `${LIST_PAGE_HTML}${NEXT_LINK_HTML}`;
+        const plugin = new MissavAutoPagePlugin();
+        try {
+            await plugin.handle();
+            const loader = document.querySelector('.jhs-map-loader');
+            expect(loader).not.toBeNull();
+            expect(plugin.loader).toBe(loader);
+            expect(plugin.nextUrl).toBe('https://missav.ws/?page=2');
+            expect(plugin.pagination.hasMore).toBe(true);
+            expect(document.querySelector('.jhs-map-load-all-btn')).not.toBeNull();
+            expect(loader!.classList.contains('jhs-map-no-more')).toBe(false);
+        } finally {
+            plugin.destroy();
+            document.body.innerHTML = '';
+        }
+    });
+});
+
+describe('MissAV 分类页路径回归（详情页误判修复）', () => {
+    /** 分类页正文：真实网格 + 下一页链接（站点分页结构）。 */
+    const mountCategoryPage = (path: string): void => {
+        window.history.replaceState({}, '', path);
+        document.body.innerHTML = `${LIST_PAGE_HTML}${NEXT_LINK_HTML}`;
+    };
+
+    it.each(['/dm278/cn/chinese-subtitle', '/dm301/cn/today-hot'])(
+        '分类页 %s 照常注入 loader 与「加载全部」按钮',
+        async (path) => {
+            mountCategoryPage(path);
+            const plugin = new MissavAutoPagePlugin();
+            try {
+                await plugin.handle();
+                expect(document.querySelector('.jhs-map-loader')).not.toBeNull();
+                expect(plugin.nextUrl).toBe('https://missav.ws/?page=2');
+                expect(document.querySelector('.jhs-map-load-all-btn')).not.toBeNull();
+            } finally {
+                plugin.destroy();
+                document.body.innerHTML = '';
+                window.history.replaceState({}, '', '/');
+            }
+        }
+    );
+
+    it.each(['/cn/ipzz-931', '/dm26/cn/fcp-097'])('视频详情页 %s 仍不注入 loader', async (path) => {
+        mountCategoryPage(path);
+        const plugin = new MissavAutoPagePlugin();
+        try {
+            await plugin.handle();
+            expect(document.querySelector('.jhs-map-loader')).toBeNull();
+            expect(plugin.nextUrl).toBeNull();
+        } finally {
+            plugin.destroy();
+            document.body.innerHTML = '';
+            window.history.replaceState({}, '', '/');
+        }
+    });
+});
 
 describe('findNextUrl', () => {
     it('中文站：分页链接文本为"下一页"时返回其 href', () => {

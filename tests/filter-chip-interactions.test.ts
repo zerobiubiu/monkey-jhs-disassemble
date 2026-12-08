@@ -291,6 +291,26 @@ describe('四栏独立双击单选（左键单选包含 / 右键单选排除）'
     });
 });
 
+describe('五栏独立展开成多行（状态 / 筛选 / 预加载 / 标签）', () => {
+    const ALL = ['V-1', 'V-2', 'V-3', 'V-4'];
+
+    it('四栏全部直接独立成行挂在 .jhs-filter-stack 下；任意行空白双击同样清空全部', () => {
+        const { stack, vltBar, statusBar, preloadBar, siteTagBar } = buildMainFourBars();
+
+        expect([...stack.children]).toEqual([statusBar, vltBar, preloadBar, siteTagBar]);
+        expect(stack.querySelector('.jhs-filter-compact-row')).toBeNull();
+
+        findChip(vltBar, '.jhs-vlt-filter-chip', '必看').click();
+        findChip(siteTagBar, '.jhs-site-tag-filter-chip', '含磁鏈').click();
+        expect(visibleIds(ALL)).toEqual(['V-1', 'V-2']);
+
+        // 双击任意筛选栏空白处（非芯片）→ 冒泡到栈容器清空全部条件
+        leftDblClick(preloadBar);
+        expect(visibleIds(ALL)).toEqual(ALL);
+        expect(stack.querySelectorAll('[aria-pressed="true"], [aria-pressed="mixed"]')).toHaveLength(0);
+    });
+});
+
 describe('.jhs-filter-stack 空白区域双击清空全部过滤条件', () => {
     const ALL = ['V-1', 'V-2', 'V-3', 'V-4'];
 

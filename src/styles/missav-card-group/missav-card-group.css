@@ -1,0 +1,182 @@
+/**
+ * MissAV 同番号卡片折叠 —— Nord 暗色子系统样式（DESIGN.md Subsystem-Fidelity Rule）。
+ *
+ * 色板取自 DESIGN.md Nord 暗色族：`#1e232e`/`#2e3440`（深底）/ `#3b4252`（抬升面）/
+ * `#4c566a`（次级线）/ `#d8dee9`/`#eceff4`（正文）/ `#81a1c1`（frost 文字）/
+ * `#88c0d0`（主卡描边）/ `#8fbcbb`（成员描边）。
+ *
+ * 三块内容：
+ * 1. `.jhs-missav-group-toggle`：主卡封面左上角的磨砂微胶囊（不撑高卡片）；
+ * 2. `.jhs-missav-group-member-pill`：展开成员封面左上角的静默角标；
+ * 3. `.jhs-missav-group-inline-toggle`：筛选栈末尾的无框静默文字开关；
+ * 4. `[data-jhs-group-expanded]`：展开态仅给封面容器加微光描边（不画整卡外框）。
+ */
+
+/* ---------- 主卡封面左上角：磨砂微胶囊（展开/收起） ----------
+ * 作为 `.aspect-w-16` 直接子元素插入，必须逐项抵消 `@tailwindcss/aspect-ratio`
+ * 的 `.aspect-w-16 > * { position: absolute; height/width: 100%; top/right/bottom/left: 0 }`
+ * 全幅拉伸；否则会被拉成贴着封面顶部的整宽横条。 */
+.aspect-w-16 > .jhs-missav-group-toggle,
+.jhs-missav-group-toggle {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    height: 22px;
+    max-width: max-content;
+    z-index: 11;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    border: 1px solid rgb(136 192 208 / 48%);
+    border-radius: 6px;
+    background: rgb(24 29 40 / 86%);
+    color: #eceff4;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 32%);
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+/* Nord Frost 点缀：明暗封面下都清晰克制 */
+.jhs-missav-group-toggle svg {
+    color: #88c0d0;
+    flex-shrink: 0;
+}
+
+.jhs-missav-group-toggle-text {
+    font-variant-numeric: tabular-nums;
+}
+
+.aspect-w-16 > .jhs-missav-group-toggle:hover,
+.jhs-missav-group-toggle:hover {
+    background: rgb(59 66 82 / 92%);
+    border-color: rgb(136 192 208 / 65%);
+}
+
+.aspect-w-16 > .jhs-missav-group-toggle[aria-expanded='true'],
+.jhs-missav-group-toggle[aria-expanded='true'] {
+    border-color: #88c0d0;
+    background: rgb(46 58 76 / 94%);
+    color: #eceff4;
+}
+
+.aspect-w-16 > .jhs-missav-group-toggle:focus-visible,
+.jhs-missav-group-toggle:focus-visible {
+    outline: 2px solid #88c0d0;
+    outline-offset: 2px;
+}
+
+/* ---------- 展开成员封面左上角：静默角标（纯装饰，不接收点击） ---------- */
+.aspect-w-16 > .jhs-missav-group-member-pill,
+.jhs-missav-group-member-pill {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    height: 22px;
+    max-width: max-content;
+    z-index: 11;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 7px;
+    border: 1px solid rgb(216 222 233 / 20%);
+    border-radius: 6px;
+    background: rgb(30 35 46 / 82%);
+    color: #eceff4;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+    user-select: none;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 32%);
+}
+
+/* ---------- 筛选栈末尾：紧凑 Nord 胶囊开关（与 MissAV 筛选芯片同一视觉语言） ---------- */
+.jhs-missav-group-inline-toggle {
+    grid-column: 1 / -1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 26px;
+    padding: 2px 10px;
+    border: 1px solid rgb(129 161 193 / 38%);
+    border-radius: 999px;
+    background: rgb(46 52 64 / 75%);
+    color: #d8dee9;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        color var(--jhs-transition-fast),
+        border-color var(--jhs-transition-fast),
+        background-color var(--jhs-transition-fast);
+}
+
+.jhs-missav-group-inline-toggle:hover {
+    color: #88c0d0;
+}
+
+.jhs-missav-group-inline-toggle[aria-pressed='false'] {
+    border-color: #4c566a;
+    background: #2e3440;
+    color: #9aa5b4; /* 已全部展开时退为柔和态 */
+}
+
+.jhs-missav-group-inline-toggle:focus-visible {
+    outline: 2px solid #88c0d0;
+    outline-offset: 2px;
+    border-radius: 999px;
+}
+
+/* ---------- 展开态：仅封面容器微光描边（绝不整卡画框、绝不在卡底加药丸） ---------- */
+.thumbnail.group[data-jhs-group-expanded='lead'] > .relative {
+    box-shadow: 0 0 0 1.5px rgb(136 192 208 / 75%);
+}
+
+.thumbnail.group[data-jhs-group-expanded='member'] > .relative {
+    box-shadow: 0 0 0 1.5px rgb(143 188 187 / 55%);
+}
+
+/* ---------- 触控设备放大命中区（WCAG 2.2 目标尺寸；胶囊视觉高度保持不变） ---------- */
+@media (pointer: coarse) {
+    .aspect-w-16 > .jhs-missav-group-toggle,
+    .jhs-missav-group-toggle {
+        height: 26px;
+        padding-inline: 9px;
+    }
+
+    .jhs-missav-group-inline-toggle {
+        padding-block: 8px;
+    }
+}
+
+/* ---------- 动效偏好：减少动态效果时直接切态 ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .aspect-w-16 > .jhs-missav-group-toggle,
+    .jhs-missav-group-toggle,
+    .jhs-missav-group-inline-toggle {
+        transition: none;
+    }
+}

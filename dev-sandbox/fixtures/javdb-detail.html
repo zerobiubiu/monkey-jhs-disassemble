@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>JavDB Sandbox - 视频详情 DEMO-001</title><style>
+  * { box-sizing: border-box; }
+  :root { --sb-bg: #fff; --sb-fg: #363636; --sb-card: #fff; --sb-border: #e5e7eb; --sb-muted: #6c757d; }
+  :root[data-theme="dark"] { --sb-bg: #141414; --sb-fg: #e5e7eb; --sb-card: #1f1f1f; --sb-border: #303030; --sb-muted: #9ca3af; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif; background: var(--sb-bg); color: var(--sb-fg); }
+  .navbar { background: #0a0a0a; color: #fff; padding: 10px 20px; display: flex; gap: 16px; align-items: center; font-size: 14px; }
+  .navbar a { color: #e5e7eb; text-decoration: none; }
+  .navbar-end { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+  section.section { padding: 16px 20px 48px; }
+  .container { max-width: 1320px; margin: 0 auto; }
+  .tabs.is-boxed ul { list-style: none; display: flex; gap: 6px; padding: 0; margin: 12px 0; border-bottom: 1px solid var(--sb-border); }
+  .tabs.is-boxed li a { display: block; padding: 6px 14px; color: var(--sb-fg); text-decoration: none; border: 1px solid transparent; border-radius: 4px 4px 0 0; font-size: 13px; }
+  .tabs.is-boxed li.is-active a { border-color: var(--sb-border); border-bottom-color: var(--sb-bg); background: var(--sb-bg); font-weight: 600; }
+  .movie-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
+  .movie-list .item { position: relative; background: var(--sb-card); border: 1px solid var(--sb-border); border-radius: 6px; overflow: hidden; }
+  .movie-list .item a.box { display: block; padding: 8px; color: inherit; text-decoration: none; }
+  .movie-list .item .cover { position: relative; aspect-ratio: 16/10; overflow: hidden; border-radius: 4px; background: #1e293b; }
+  .movie-list .item .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .movie-list .item .video-title { margin-top: 8px; font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .movie-list .item .score, .movie-list .item .meta { font-size: 12px; color: var(--sb-muted); margin-top: 4px; }
+  .tags.has-addons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .tag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 4px; font-size: 11px; background: #eef2ff; color: #3730a3; }
+  .tag.is-info.is-light { background: #e0f2fe; color: #0369a1; }
+  .tag.is-warning.is-light { background: #fef3c7; color: #92400e; }
+  .tag.is-success { background: #48c774; color: #fff; }
+  .video-meta-panel { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; margin-top: 16px; }
+  .video-meta-panel img.video-cover { width: 100%; border-radius: 6px; display: block; }
+  .panel-block { padding: 8px 12px; border-bottom: 1px solid var(--sb-border); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+  .button { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border: 1px solid var(--sb-border); border-radius: 4px; background: var(--sb-card); color: var(--sb-fg); cursor: pointer; font-size: 13px; }
+  .pagination { display: flex; gap: 8px; justify-content: center; margin-top: 24px; }
+  .pagination a { padding: 6px 12px; border: 1px solid var(--sb-border); border-radius: 4px; color: inherit; text-decoration: none; font-size: 13px; }
+  .actor-tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+</style></head><body>
+    <nav class="navbar is-black" role="navigation">
+    <a class="navbar-item" href="/"><strong>JAVDB SANDBOX</strong></a>
+    <a class="navbar-item" href="/">首页</a>
+    <a class="navbar-item" href="/tags">类别列表</a>
+    <a class="navbar-item" href="/v/DEMO01">视频详情</a>
+    <a class="navbar-item" href="/actors/DEMO">演员页</a>
+    <a class="navbar-item" href="/lists/DEMO">自建清单</a>
+    <div class="navbar-end"><div class="navbar-item"><span>演示用户</span></div></div>
+  </nav>
+    <section class="section"><div class="container">
+      <div class="video-detail">
+        <h2 class="title is-4"><strong>DEMO-001</strong> <span class="current-title">示例详情页演示影片（供评分同步、外站按钮与清单面板验证）</span></h2>
+        <div class="tabs"><ul><li class="is-active"><a href="#info">詳情</a></li></ul></div>
+        <div class="video-meta-panel">
+          <div class="column-video-cover">
+            <img class="video-cover" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22200%22%20viewBox%3D%220%200%20320%20200%22%3E%3Crect%20width%3D%22320%22%20height%3D%22200%22%20fill%3D%22%231e293b%22%2F%3E%3Ctext%20x%3D%22160%22%20y%3D%22106%22%20text-anchor%3D%22middle%22%20fill%3D%22%23e2e8f0%22%20font-family%3D%22system-ui%2Csans-serif%22%20font-size%3D%2222%22%20font-weight%3D%22600%22%3EDEMO-001%20COVER%3C%2Ftext%3E%3C%2Fsvg%3E" alt="DEMO-001 封面" />
+          </div>
+          <nav class="panel movie-panel-info">
+            <div class="panel-block first-block">
+              <strong>番號:</strong>
+              <span class="value"><span>DEMO-001</span></span>
+              <a class="button is-white copy-to-clipboard" data-clipboard-text="DEMO-001" title="複製番號">複製番號</a>
+            </div>
+            <div class="panel-block"><strong>日期:</strong><span class="value">2026-10-01</span></div>
+            <div class="panel-block"><strong>時長:</strong><span class="value">120 分鍾</span></div>
+            <div class="panel-block"><strong>片商:</strong><span class="value"><a href="/makers/DEMO">示例厂牌</a></span></div>
+            <div class="panel-block"><strong>類別:</strong><span class="value"><a href="/tags">演示标签A</a>, <a href="/tags">演示标签B</a></span></div>
+            <div class="panel-block"><strong>演員:</strong><span class="value"><a href="/actors/DEMO">示例演员A</a><strong class="symbol female">♀</strong></span></div>
+            <div class="panel-block review-buttons">
+              <div class="review-title"><span class="tag is-success is-light">我看過這部影片</span></div>
+              <div class="rating-star">
+                <input type="radio" name="video_review[score]" value="1" />
+                <input type="radio" name="video_review[score]" value="2" />
+                <input type="radio" name="video_review[score]" value="3" />
+                <input type="radio" name="video_review[score]" value="4" checked />
+                <input type="radio" name="video_review[score]" value="5" />
+              </div>
+              <button type="button" class="button is-info is-outlined">想看</button>
+              <button type="button" class="button is-success">看過</button>
+            </div>
+          </nav>
+        </div>
+        <div id="magnets-content" style="margin-top:20px;">
+          <div class="item columns is-desktop">
+            <div class="magnet-name column is-four-fifths"><a href="magnet:?xt=urn:btih:0000000000000000000000000000000000000001"><span class="name">DEMO-001-UC.mp4</span><span class="meta">4.21GB, 1個文件</span></a></div>
+          </div>
+          <div class="item columns is-desktop">
+            <div class="magnet-name column is-four-fifths"><a href="magnet:?xt=urn:btih:0000000000000000000000000000000000000002"><span class="name">DEMO-001-HD.mp4</span><span class="meta">2.10GB, 1個文件</span></a></div>
+          </div>
+        </div>
+      </div>
+    </div></section>
+  </body></html>

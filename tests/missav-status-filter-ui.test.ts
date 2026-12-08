@@ -3,11 +3,13 @@
  * MissavStatusFilterPlugin UI 接线与三态交互回归测试。
  *
  * 覆盖：
- * 1. chip.dataset.value 为原始 status key（'favorite'/'hasWatch'），cell 级显隐与取消恢复；
+ * 1. chip.dataset.value 为原始 key（'favorite'/'hasWatch'/'score:N'），cell 级显隐与取消恢复；
  * 2. 右键单击排除（阻止默认菜单、同步 `aria-pressed="mixed"` 与 `jhs-filter-excluded`）；
  * 3. 左键双击单选包含、右键双击（350ms 内两次右键）单选排除；
  * 4. 筛选栏空白处双击一键清空所有包含/排除条件；
- * 5. 动态刷新保活排除态与零计数芯片、Enter/Space 键盘无障碍交互。
+ * 5. 动态刷新保活排除态与零计数芯片、Enter/Space 键盘无障碍交互；
+ * 6. 已观看星级芯片（0星–5星）：渲染、包含/排除筛选、零计数保活、`data-score` 变更自动刷新；
+ * 7. 三栏交集筛选与 `jhs-missav-filter-changed` 事件派发。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,18 +18,46 @@ import {
     FILTER_STATE_ATTR,
     RIGHT_DOUBLE_CLICK_MS
 } from '@platform/site/filter-chips';
+
 import { MissavStatusFilterPlugin } from '@plugins/missav-status-filter/missav-status-filter-plugin';
+
+/** 真实视频链接（占位判定依据：有有效 slug 的卡片才算真实卡片）。 */
+const ANCHOR = '<a href="/cn/mkmp-745"><img alt="cover"></a>';
 
 /** 构造列表页 body：挂载点 + grid（2 favorite + 1 hasWatch + 1 filter + 1 无标签，各带包装 DIV）。 */
 function buildPage(): void {
     document.body.innerHTML =
         '<div class="flex justify-between mb-6"></div>' +
         '<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5">' +
-        '<div id="c-fav-1"><div class="thumbnail group"><span class="missav-status-tag" data-status="favorite"></span></div></div>' +
-        '<div id="c-fav-2"><div class="thumbnail group"><span class="missav-status-tag" data-status="favorite"></span></div></div>' +
-        '<div id="c-watch"><div class="thumbnail group"><span class="missav-status-tag" data-status="hasWatch"></span></div></div>' +
-        '<div id="c-filter"><div class="thumbnail group"><span class="missav-status-tag" data-status="filter"></span></div></div>' +
-        '<div id="c-none"><div class="thumbnail group"></div></div>' +
+        `<div id="c-fav-1"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="favorite"></span></div></div>` +
+        `<div id="c-fav-2"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="favorite"></span></div></div>` +
+        `<div id="c-watch"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="hasWatch"></span></div></div>` +
+        `<div id="c-filter"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="filter"></span></div></div>` +
+        `<div id="c-none"><div class="thumbnail group">${ANCHOR}</div></div>` +
+        '</div>';
+}
+
+/** 封面右下角评分徽标（`score` 明确时带 `data-score`，未知为绿色占位）。 */
+const rating = (score?: number): string =>
+    score === undefined
+        ? '<div class="jhs-missav-user-rating is-placeholder">已看</div>'
+        : `<div class="jhs-missav-user-rating is-rated" data-score="${score}"></div>`;
+
+/** 已观看卡片内部（右上角纯状态标签 + 右下角评分徽标）。 */
+const watch = (score?: number): string =>
+    `<span class="missav-status-tag" data-status="hasWatch"></span>${rating(score)}`;
+
+/** 构造星级测试页：4/4/3 星各一张 + 明确 0 星一张 + 评分未知一张 + 已收藏一张。 */
+function buildScorePage(): void {
+    document.body.innerHTML =
+        '<div class="flex justify-between mb-6"></div>' +
+        '<div class="grid grid-cols-2">' +
+        `<div id="s-4a"><div class="thumbnail group">${ANCHOR}${watch(4)}</div></div>` +
+        `<div id="s-4b"><div class="thumbnail group">${ANCHOR}${watch(4)}</div></div>` +
+        `<div id="s-3"><div class="thumbnail group">${ANCHOR}${watch(3)}</div></div>` +
+        `<div id="s-0"><div class="thumbnail group">${ANCHOR}${watch(0)}</div></div>` +
+        `<div id="s-unknown"><div class="thumbnail group">${ANCHOR}${watch()}</div></div>` +
+        `<div id="s-fav"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="favorite"></span></div></div>` +
         '</div>';
 }
 
@@ -90,9 +120,9 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
             favChip.click();
             expect(favChip.getAttribute('aria-pressed')).toBe('true');
             expect(visibleCells()).toEqual(['c-fav-1', 'c-fav-2']);
-            expect(document.getElementById('c-watch')!.getAttribute('data-mstf-hidden')).toBe('yes');
+            expect(document.getElementById('c-watch')!.getAttribute('data-msf-hidden')).toBe('1');
             for (const item of Array.from(document.querySelectorAll<HTMLElement>('.thumbnail.group'))) {
-                expect(item.getAttribute('data-mstf-hidden')).toBeNull();
+                expect(item.getAttribute('data-msf-hidden')).toBeNull();
                 expect(item.style.display).toBe('');
             }
 
@@ -199,20 +229,163 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
         }
     });
 
+    it('已观看星级芯片：0星–5星分档渲染与包含/排除筛选（未知评分不归 0 星）', async () => {
+        buildScorePage();
+        const plugin = new MissavStatusFilterPlugin();
+        try {
+            await plugin.handle();
+
+            expect(chipByValue('score:4').textContent).toBe('4星 2');
+            expect(chipByValue('score:3').textContent).toBe('3星 1');
+            expect(chipByValue('score:0').textContent).toBe('0星 1');
+            // 仅渲染页面上实际出现或已激活的档位
+            expect(document.querySelector('.missav-status-filter-chip[data-value="score:5"]')).toBeNull();
+            // 评分未知（绿色「已看」）只计入「已观看」，不生成 0 星档
+            expect(chipByValue('hasWatch').textContent).toBe('🔍 已观看 5');
+
+            chipByValue('score:4').click();
+            expect(visibleCells()).toEqual(['s-4a', 's-4b']);
+
+            const fourChip = chipByValue('score:4');
+            rightClick(fourChip);
+            expect(fourChip.getAttribute('aria-pressed')).toBe('mixed');
+            expect(visibleCells()).toEqual(['s-3', 's-0', 's-unknown', 's-fav']);
+
+            // 明确 0 星只命中带 data-score="0" 的那张，未知评分卡片不命中任何星级芯片
+            leftDblClick(chipByValue('score:0'));
+            expect(visibleCells()).toEqual(['s-0']);
+        } finally {
+            plugin.destroy();
+        }
+    });
+
+    it('筛选栏不含「同步收藏」按钮（同步入口只在油猴菜单）', async () => {
+        buildPage();
+        const plugin = new MissavStatusFilterPlugin();
+        try {
+            await plugin.handle();
+            expect(document.querySelector('.missav-saved-sync-btn')).toBeNull();
+            expect(document.querySelector('.missav-saved-filter-chips button')).toBeNull();
+        } finally {
+            plugin.destroy();
+        }
+    });
+
+    it('页面无已观看卡片时保持清爽：不渲染任何星级芯片', async () => {
+        document.body.innerHTML =
+            '<div class="flex justify-between mb-6"></div>' +
+            '<div class="grid grid-cols-2">' +
+            `<div id="f-1"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="favorite"></span></div></div>` +
+            '</div>';
+        const plugin = new MissavStatusFilterPlugin();
+        try {
+            await plugin.handle();
+            expect(chipByValue('favorite')).toBeDefined();
+            expect(document.querySelectorAll('.missav-status-filter-chip.score-chip')).toHaveLength(0);
+        } finally {
+            plugin.destroy();
+        }
+    });
+
+    it('星级芯片零计数选中保活，评分徽标 data-score 变化（JavDB 改评分）后自动刷新计数与筛选', async () => {
+        buildScorePage();
+        const plugin = new MissavStatusFilterPlugin();
+        try {
+            await plugin.handle();
+
+            chipByValue('score:4').click();
+            expect(visibleCells()).toEqual(['s-4a', 's-4b']);
+
+            // JavDB 改评分：两张 4 星评分徽标重写为 3 星
+            for (const id of ['#s-4a', '#s-4b']) {
+                document.querySelector<HTMLElement>(`${id} .jhs-missav-user-rating`)!.dataset.score = '3';
+            }
+            await vi.advanceTimersByTimeAsync(200);
+
+            // 计数归零但处于包含态 → 保活显示「4星 0」，筛选结果随之收敛为空
+            const kept = chipByValue('score:4');
+            expect(kept.textContent).toBe('4星 0');
+            expect(kept.getAttribute('aria-pressed')).toBe('true');
+            expect(chipByValue('score:3').textContent).toBe('3星 3');
+            expect(visibleCells()).toEqual([]);
+
+            // 取消 4 星包含 → 全部恢复，零计数的 4 星档随之清理
+            kept.click();
+            expect(visibleCells()).toEqual(['s-4a', 's-4b', 's-3', 's-0', 's-unknown', 's-fav']);
+            expect(document.querySelector('.missav-status-filter-chip[data-value="score:4"]')).toBeNull();
+        } finally {
+            plugin.destroy();
+        }
+    });
+
+    it('评分徽标节点新增/移除同样触发刷新（0星档随节点出现与消失）', async () => {
+        buildScorePage();
+        const plugin = new MissavStatusFilterPlugin();
+        try {
+            await plugin.handle();
+            expect(chipByValue('score:0')).toBeDefined();
+
+            // 移除唯一的 0 星徽标 → 该档计数归零且未选中，自动清理
+            document.querySelector('#s-0 .jhs-missav-user-rating')!.remove();
+            await vi.advanceTimersByTimeAsync(200);
+            expect(document.querySelector('.missav-status-filter-chip[data-value="score:0"]')).toBeNull();
+
+            // 给未知评分卡片补上明确分值节点 → 5 星档出现
+            document.querySelector('#s-unknown .jhs-missav-user-rating')!.replaceWith(
+                new DOMParser().parseFromString(
+                    '<div class="jhs-missav-user-rating is-rated" data-score="5"></div>',
+                    'text/html'
+                ).body.firstElementChild!
+            );
+            await vi.advanceTimersByTimeAsync(200);
+            expect(chipByValue('score:5').textContent).toBe('5星 1');
+        } finally {
+            plugin.destroy();
+        }
+    });
+
+    it('筛选变化派发 jhs-missav-filter-changed 事件（点击与观察器刷新两条路径）', async () => {
+        buildPage();
+        const events: CustomEvent[] = [];
+        const listener = (event: Event): void => {
+            events.push(event as CustomEvent);
+        };
+        document.addEventListener('jhs-missav-filter-changed', listener);
+
+        const plugin = new MissavStatusFilterPlugin();
+        try {
+            await plugin.handle();
+            expect(events).toHaveLength(0);
+
+            chipByValue('favorite').click();
+            expect(events.length).toBeGreaterThanOrEqual(1);
+            expect(events[0].type).toBe('jhs-missav-filter-changed');
+
+            const before = events.length;
+            // 观察器刷新路径（applyAllBars）同样派发
+            document.getElementById('c-none')!.remove();
+            await vi.advanceTimersByTimeAsync(200);
+            expect(events.length).toBeGreaterThan(before);
+        } finally {
+            document.removeEventListener('jhs-missav-filter-changed', listener);
+            plugin.destroy();
+        }
+    });
+
     it('支持 状态 ∩ MissAV原生收藏 ∩ JavDB归属清单 三栏交集筛选、各栏独立双击单选与栈空白区一键全清', async () => {
         document.body.innerHTML =
             '<div class="flex justify-between mb-6"></div>' +
             '<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-5">' +
-            '<div id="m-1"><div class="thumbnail group"><span class="missav-status-tag" data-status="favorite"></span>' +
+            `<div id="m-1"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="favorite"></span>` +
             '<div class="jhs-missav-card-meta" data-missav-saved="yes"><span class="jhs-missav-saved-badge">MissAV</span>' +
             '<div class="jhs-missav-vlt-tags"><a class="jhs-missav-vlt-tag" data-vlt-name="精选">精选</a></div></div></div></div>' +
-            '<div id="m-2"><div class="thumbnail group"><span class="missav-status-tag" data-status="favorite"></span>' +
+            `<div id="m-2"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="favorite"></span>` +
             '<div class="jhs-missav-card-meta" data-missav-saved="no">' +
             '<div class="jhs-missav-vlt-tags"><a class="jhs-missav-vlt-tag" data-vlt-name="复盘">复盘</a></div></div></div></div>' +
-            '<div id="m-3"><div class="thumbnail group"><span class="missav-status-tag" data-status="hasWatch"></span>' +
+            `<div id="m-3"><div class="thumbnail group">${ANCHOR}<span class="missav-status-tag" data-status="hasWatch"></span>` +
             '<div class="jhs-missav-card-meta" data-missav-saved="yes"><span class="jhs-missav-saved-badge">MissAV</span>' +
             '<div class="jhs-missav-vlt-tags"><a class="jhs-missav-vlt-tag" data-vlt-name="精选">精选</a></div></div></div></div>' +
-            '<div id="m-4"><div class="thumbnail group">' +
+            `<div id="m-4"><div class="thumbnail group">${ANCHOR}` +
             '<div class="jhs-missav-card-meta" data-missav-saved="no"><div class="jhs-missav-vlt-tags"><span class="jhs-missav-vlt-empty">—</span></div></div></div></div>' +
             '</div>';
 

@@ -12,6 +12,7 @@ import { normalizeCarNum } from '@kernel/car-num';
 import { withExclusiveLock } from '@platform/sync/index';
 
 import {
+    extractWatchedScore,
     MISSAV_DB_META_STORE,
     MISSAV_DB_NAME,
     MISSAV_DB_SAVED_STORE,
@@ -64,39 +65,52 @@ export function openLocalDB(): Promise<IDBDatabase> {
  */
 export async function queryLocalCars(
     carNums: string[]
-): Promise<Map<string, { status: string; url: string }>> {
+): Promise<Map<string, { status: string; url: string; score?: number }>> {
     if (!carNums || carNums.length === 0) return new Map();
     const db = await openLocalDB();
     try {
-        return await new Promise<Map<string, { status: string; url: string }>>((resolve) => {
-            const tx = db.transaction(MISSAV_DB_STORE, 'readonly');
-            const store = tx.objectStore(MISSAV_DB_STORE);
-            const result = new Map<string, { status: string; url: string }>();
-            let pending = carNums.length;
+        return await new Promise<Map<string, { status: string; url: string; score?: number }>>(
+            (resolve) => {
+                const tx = db.transaction(MISSAV_DB_STORE, 'readonly');
+                const store = tx.objectStore(MISSAV_DB_STORE);
+                const result = new Map<string, { status: string; url: string; score?: number }>();
+                let pending = carNums.length;
 
-            if (pending === 0) {
-                resolve(result);
-                return;
-            }
+                if (pending === 0) {
+                    resolve(result);
+                    return;
+                }
 
-            for (const cn of carNums) {
-                const req = store.get(cn);
-                req.onsuccess = () => {
-                    if (req.result) {
-                        result.set(cn, {
-                            status: req.result.status,
-                            url: req.result.url
-                        });
-                    }
-                    pending--;
-                    if (pending === 0) resolve(result);
-                };
-                req.onerror = () => {
-                    pending--;
-                    if (pending === 0) resolve(result);
-                };
+                for (const cn of carNums) {
+                    const req = store.get(cn);
+                    req.onsuccess = () => {
+                        if (req.result) {
+                            const entry: { status: string; url: string; score?: number } = {
+                                status: req.result.status,
+                                url: req.result.url
+                            };
+                            const score = req.result.score;
+                            // v3：0..5 均为明确评分（0 = 未评分）；切勿用 truthy 判断丢掉 0。
+                            if (
+                                typeof score === 'number' &&
+                                Number.isInteger(score) &&
+                                score >= 0 &&
+                                score <= 5
+                            ) {
+                                entry.score = score;
+                            }
+                            result.set(cn, entry);
+                        }
+                        pending--;
+                        if (pending === 0) resolve(result);
+                    };
+                    req.onerror = () => {
+                        pending--;
+                        if (pending === 0) resolve(result);
+                    };
+                }
             }
-        });
+        );
     } finally {
         db.close();
     }
@@ -139,6 +153,8 @@ export interface LocalCarStatusRecord {
     carNum: string;
     status: string;
     url_path: string;
+    /** 仅 hasWatch 且明确 0..5 时保留（0 = 未评分）；未知/非已读一律省略。 */
+    score?: number;
 }
 
 /** 已存储的车辆状态记录（含完整 url）。 */
@@ -147,6 +163,8 @@ export interface StoredCarStatusRecord {
     status: string;
     url: string;
     updateDate?: string;
+    /** 已读评分（0..5，0 = 明确未评分）；缺失表示未知评分。 */
+    score?: number;
 }
 
 /**
@@ -198,11 +216,30 @@ export function normalizeLocalRecord(record: LocalCarStatusRecord): LocalCarStat
     ) {
         throw new Error(`车辆记录状态无效：${String(record.status)}`);
     }
-    return {
+    // 可选评分：存在时必须是非负有限整数（0..5），否则视为损坏数据拒收。
+    let rawScore: number | undefined;
+    if (record.score !== undefined) {
+        if (
+            typeof record.score !== 'number' ||
+            !Number.isFinite(record.score) ||
+            !Number.isInteger(record.score) ||
+            record.score < 0 ||
+            record.score > 5
+        ) {
+            throw new Error(`车辆记录评分无效：${String(record.score)}`);
+        }
+        rawScore = record.score;
+    }
+    const status = record.status.trim();
+    const normalized: LocalCarStatusRecord = {
         carNum: normalizeCarNum(record.carNum, 'upper'),
-        status: record.status.trim(),
+        status,
         url_path: normalizeJavdbUrlPath(record.url_path)
     };
+    // 仅 hasWatch 的明确 0..5 分值保留（0 是合法评分）；未知与非已读状态省略。
+    const score = extractWatchedScore(status as (typeof STATUS_LIST)[number], rawScore);
+    if (score !== undefined) normalized.score = score;
+    return normalized;
 }
 
 /** 修订号门控：旧/重复载荷不可应用；同修订号下增量优先于全量。 */
@@ -349,12 +386,15 @@ export async function upsertLocalCars(records: LocalCarStatusRecord[]): Promise<
                 const store = tx.objectStore(MISSAV_DB_STORE);
                 let count = 0;
                 for (const rec of batch) {
-                    const req = store.put({
+                    const stored: StoredCarStatusRecord = {
                         carNum: rec.carNum,
                         status: rec.status,
                         url: buildJavdbUrl(rec.url_path),
                         updateDate: ''
-                    });
+                    };
+                    // 仅明确 0..5 时写入（0 = 明确未评分）；省略 score 即清除旧值（put 整条覆盖）。
+                    if (rec.score !== undefined) stored.score = rec.score;
+                    const req = store.put(stored);
                     req.onsuccess = () => count++;
                     req.onerror = () => console.warn('[MissAV] 写入失败', rec.carNum, req.error);
                 }

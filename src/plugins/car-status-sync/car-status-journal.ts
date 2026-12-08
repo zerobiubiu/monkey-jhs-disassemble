@@ -12,6 +12,7 @@
 import { normalizeCarNum } from '@kernel/car-num';
 import {
     CAR_STATUS_DELTA_COMPACT_THRESHOLD,
+    CAR_STATUS_SCORE_UNKNOWN,
     STATUS_LIST,
     type CarStatusDeltaJournal,
     type CarStatusDeltaPayload
@@ -43,6 +44,18 @@ export function isDeltaPayload(value: unknown): value is CarStatusDeltaPayload {
         const record = item as Record<string, unknown>;
         if (typeof record.carNum !== 'string' || record.carNum.trim() === '') return false;
         if (payload.action === 'delete') return true;
+        // 可选评分：缺失合法（旧载荷兼容）；存在时必须是 -1..5 的有限整数
+        // （0..5 = 明确星级，-1 = 未知评分/清除具体分值）。
+        if (record.score !== undefined) {
+            if (
+                typeof record.score !== 'number' ||
+                !Number.isInteger(record.score) ||
+                record.score < CAR_STATUS_SCORE_UNKNOWN ||
+                record.score > 5
+            ) {
+                return false;
+            }
+        }
         return (
             typeof record.status === 'string' &&
             record.status.trim() !== '' &&

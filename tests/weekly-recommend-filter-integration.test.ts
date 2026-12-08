@@ -10,6 +10,10 @@ import type { FilterScope } from '@types-app/filter-scope';
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { WeeklyRecommendFilters } from '@plugins/list-page/weekly-recommend-filters';
 import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
+import {
+    MISSAV_SAVED_INDEX_EVENT,
+    setMissavSavedFilterData
+} from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-filter';
 import { pageContext } from '@platform/runtime/page-context';
 import { setCarRecords } from '@plugins/status-tag-filter/stf-score';
 
@@ -49,15 +53,21 @@ afterEach(() => {
     vi.useRealTimers();
     document.body.replaceChildren();
     setCarRecords([]);
+    setMissavSavedFilterData(null);
     document.head.querySelectorAll('[data-test-style]').forEach((style) => style.remove());
 });
 
 describe('推荐三栏协调', () => {
-    it('复用三套栏并按清单、状态、预加载排序，计数不含主流', () => {
+    it('复用三套栏并按状态、清单、预加载的同一优先级权威排序，计数不含主流', () => {
         const { scope } = setup();
-        expect(Array.from(scope.mount.children, (bar) => bar.className)).toEqual([
-            'jhs-vlt-filter-bar', 'status-tag-filter-bar', 'preload-filter-bar'
-        ]);
+        // 推荐浮层与主列表共用 FILTER_BAR_PRIORITY（状态 10 → 清单 20 → 预加载 30），各自独立成行。
+        const barOrder = Array.from(scope.mount.children).map((el) =>
+            el.getAttribute('data-jhs-filter-priority')
+        );
+        expect(barOrder).toEqual(['10', '20', '30']);
+        expect(scope.mount.querySelector('.status-tag-filter-bar')).not.toBeNull();
+        expect(scope.mount.querySelector('.jhs-vlt-filter-bar')).not.toBeNull();
+        expect(scope.mount.querySelector('.preload-filter-bar')).not.toBeNull();
         expect(scope.mount.textContent).not.toContain('主状态');
         expect(scope.mount.textContent).not.toContain('主清单');
     });
@@ -106,6 +116,30 @@ describe('推荐三栏协调', () => {
         setCarRecords([{ carNum: 'REC-1', status: HAS_WATCH_ACTION, score: 4 }]);
         document.dispatchEvent(new Event(STATUS_FILTER_DATA_EVENT));
         expect(root.querySelector('[data-value="score:4"]')?.textContent).toContain('1');
+    });
+
+    it('收藏镜像就绪后挂载第五栏，并在索引事件后重建（不触碰主列表）', () => {
+        const { root, scope } = setup();
+        expect(root.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
+
+        setMissavSavedFilterData({
+            byCarNum: new Map([['ROYD-380', ['royd-380']]]),
+            revision: 1,
+            count: 1,
+            carCount: 1,
+            ts: 1,
+            ready: true
+        });
+        document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT));
+        const bar = scope.mount.querySelector('.jhs-missav-saved-filter-bar');
+        expect(bar).not.toBeNull();
+        expect(bar!.textContent).toContain('已收藏');
+        expect(document.querySelectorAll('.jhs-missav-saved-filter-bar')).toHaveLength(1);
+
+        // 跨站镜像再次更新：范围内重建，仍只有一栏
+        bar!.remove();
+        document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT));
+        expect(scope.mount.querySelectorAll('.jhs-missav-saved-filter-bar')).toHaveLength(1);
     });
 
     it('内容更新合批刷新并保留选中，不观察自身筛选DOM造成循环', async () => {

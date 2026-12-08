@@ -43,6 +43,12 @@ export interface BatchPlan {
 export class BatchSelection {
     private readonly selected = new Set<string>();
 
+    /**
+     * 上一次操作是否为「全选」。
+     * 连续两次全选视为「先取消再全选刷新」；任何手动改动都会复位。
+     */
+    private lastWasSelectAll = false;
+
     /** 番号归一化键。 */
     private static key(carNum: string): string {
         return carNum.trim().toLowerCase();
@@ -50,6 +56,7 @@ export class BatchSelection {
 
     /** 切换勾选。@returns 切换后的选中状态 */
     toggle(carNum: string): boolean {
+        this.lastWasSelectAll = false;
         const key = BatchSelection.key(carNum);
         if (this.selected.has(key)) {
             this.selected.delete(key);
@@ -67,6 +74,7 @@ export class BatchSelection {
     /** 清空选择。 */
     clear(): void {
         this.selected.clear();
+        this.lastWasSelectAll = false;
     }
 
     /** 勾选数量。 */
@@ -87,10 +95,34 @@ export class BatchSelection {
     }
 
     /**
+     * 「全选」：连续触发时先取消再全选。
+     *
+     * 触发刷新（先清空再全选）的条件：
+     * - 上一次操作即全选（连点「全选」= 取消再全选）；
+     * - 当前可见番号已全部选中（仍有隐藏的选中项未清）。
+     *
+     * 刷新保证隐藏卡片的残留选择（切筛选、卡片被过滤掉）不会带进下一次批量写入。
+     *
+     * @param visibleCarNums 当前可见卡片番号
+     * @returns 本次是否触发了「先清空再全选」的刷新
+     */
+    selectAll(visibleCarNums: string[]): boolean {
+        const visibleKeys = visibleCarNums.map((carNum) => BatchSelection.key(carNum));
+        const allVisibleSelected =
+            this.selected.size > 0 && visibleKeys.every((key) => this.selected.has(key));
+        const shouldRefresh = this.lastWasSelectAll || allVisibleSelected;
+        if (shouldRefresh) this.selected.clear();
+        this.addAll(visibleCarNums);
+        this.lastWasSelectAll = this.selected.size > 0;
+        return shouldRefresh;
+    }
+
+    /**
      * 反选给定番号：集合内已选→取消、未选→选中；集合外的选择保持不动。
      * @param carNums 番号列表
      */
     invert(carNums: string[]): void {
+        this.lastWasSelectAll = false;
         for (const carNum of carNums) {
             const key = BatchSelection.key(carNum);
             if (this.selected.has(key)) this.selected.delete(key);

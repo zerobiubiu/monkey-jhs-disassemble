@@ -6,6 +6,7 @@
  */
 
 import { SettingCheckbox } from '@components/setting/setting-checkbox';
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingInput } from '@components/setting/setting-input';
 import { SettingRow } from '@components/setting/setting-row';
 import { SettingSection } from '@components/setting/setting-section';
@@ -30,6 +31,10 @@ export function PreloadPanel({ panelName }: PreloadPanelProps) {
                 display: panelName === 'preload-panel' ? 'block' : 'none'
             }}
         >
+            <PanelHeader
+                title="预加载配置"
+                description="后台预加载外站搜索结果，打开详情页时按钮零延迟就绪。"
+            />
             <SettingSection title="预加载行为">
                 <SettingToggle
                     id="enablePreload"
@@ -63,42 +68,23 @@ export function PreloadPanel({ panelName }: PreloadPanelProps) {
 
             <SettingSection title="预加载站点">
                 <SettingRow label="预加载站点:">
-                    <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div className="jhs-set-check-row">
                         <SettingCheckbox id="preload-enable-missAvBtn" label="MissAv" />
                         <SettingCheckbox id="preload-enable-supJavBtn" label="SupJav" />
                     </div>
                 </SettingRow>
-                <p
-                    style={{
-                        fontSize: '12px',
-                        color: '#6c757d',
-                        margin: '8px 0 0'
-                    }}
-                >
+                <p className="jhs-set-fineprint">
                     SupJav 全站 Cloudflare 拦截严重，列表页预加载已跳过（仅详情页显示黄色搜索页链接），MissAv 为主要预加载源。
                 </p>
             </SettingSection>
 
             <SettingSection title="缓存状态">
                 <SettingRow label="预加载缓存状态:">
-                    <div
-                        id="preload-cache-stats"
-                        style={{
-                            fontSize: '13px',
-                            color: '#495057',
-                            lineHeight: '1.8'
-                        }}
-                    >
+                    <div id="preload-cache-stats" className="jhs-set-status jhs-set-status--block">
                         加载中...
                     </div>
                 </SettingRow>
-                <p
-                    style={{
-                        fontSize: '12px',
-                        color: '#6c757d',
-                        margin: '8px 0 0'
-                    }}
-                >
+                <p className="jhs-set-fineprint">
                     此缓存即「缓存管理」面板的「第三方站点缓存」（jhs_other_site），清理请前往该面板。总开关「外部网站功能」位于快捷设置面板。
                 </p>
             </SettingSection>

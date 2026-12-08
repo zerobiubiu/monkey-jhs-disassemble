@@ -12,8 +12,10 @@
  * - 既无 MissAV 收藏又无 JavDB 清单时放置暗色低对比度 `—` 占位符，保持同行卡片底部齐平。
  */
 
-import { normalizeCarNum } from '@kernel/car-num';
-import { extractMissavSlug } from '@platform/site/missav-paths';
+import {
+    extractMissavCardIdentity,
+    isMissavPlaceholderCard
+} from '@platform/site/missav-grid-cell';
 
 import { normalizeJavdbListUrl, type MissavVltListMeta } from '@plugins/car-status-sync/vlt-sync-protocol';
 
@@ -116,23 +118,26 @@ function bindHorizontalWheel(scroller: HTMLElement): void {
     );
 }
 
-/** 计算单卡底部信息区的内容签名，用于差量跳过无变化的重绘。 */
-export function buildCardMetaSignature(lists: MissavVltListMeta[], isSaved: boolean): string {
+/**
+ * 计算单卡底部信息区的内容签名，用于差量跳过无变化的重绘。
+ *
+ * slug 必须纳入签名：Alpine 水合前卡片可能只有 `href="javascript:;"`，
+ * 水合后真实 slug 到达时必须触发重绘，否则首次渲染的临时值会被固化。
+ */
+export function buildCardMetaSignature(
+    lists: MissavVltListMeta[],
+    isSaved: boolean,
+    slug: string
+): string {
     const listPart = lists
         .map((t) => `${t.id}:${t.name}:${t.url ?? ''}:${t.style?.bg ?? ''}:${t.style?.text ?? ''}`)
         .join('|');
-    return `${isSaved ? '1' : '0'}#${listPart}`;
+    return `${slug}#${isSaved ? '1' : '0'}#${listPart}`;
 }
 
-/** 从单个 `.thumbnail.group` 卡片提取 MissAV slug 与 JavDB 标准番号。 */
+/** 从单个 `.thumbnail.group` 卡片提取 MissAV slug 与 JavDB 标准番号（委托站点级共享实现）。 */
 export function extractCardIdentity(item: Element): { slug: string; carNum: string } | null {
-    const altLink = item.querySelector<HTMLAnchorElement>('a[alt]');
-    const hrefLink = altLink ?? item.querySelector<HTMLAnchorElement>('a[href]');
-    const raw = altLink?.getAttribute('alt') || hrefLink?.getAttribute('href') || '';
-    const slug = extractMissavSlug(raw);
-    if (!slug) return null;
-    const carNum = normalizeCarNum(slug, 'path');
-    return { slug, carNum };
+    return extractMissavCardIdentity(item);
 }
 
 /**
@@ -156,6 +161,12 @@ export function renderCardMeta(
     let vltMatched = 0;
 
     for (const item of items) {
+        // Alpine 骨架占位卡片（`x-show` 且无有效视频路径）不插入底部信息区；
+        // 同时清除旧版本在水合前误插的残留节点。
+        if (isMissavPlaceholderCard(item)) {
+            item.querySelector<HTMLElement>(':scope > .jhs-missav-card-meta')?.remove();
+            continue;
+        }
         const identity = extractCardIdentity(item);
         if (!identity) continue;
 
@@ -164,7 +175,7 @@ export function renderCardMeta(
         if (isSaved) savedMatched++;
         if (lists.length > 0) vltMatched++;
 
-        const nextSig = buildCardMetaSignature(lists, isSaved);
+        const nextSig = buildCardMetaSignature(lists, isSaved, identity.slug);
         let metaRow = item.querySelector<HTMLDivElement>(':scope > .jhs-missav-card-meta');
         if (metaRow && metaRow.dataset.metaSig === nextSig) {
             continue;

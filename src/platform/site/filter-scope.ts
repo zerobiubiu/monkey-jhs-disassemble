@@ -1,7 +1,8 @@
 import type { FilterScope } from '@types-app/filter-scope';
 
+import { bindFilterStackDragReorder } from '@platform/site/filter-bar-order';
 import { bindFilterContainerClear } from '@platform/site/filter-chips';
-import { mountFilterBar } from '@platform/site/list-mount';
+import { mountFilterBar, placeFilterBar } from '@platform/site/list-mount';
 import { siteSelector } from '@platform/site/selectors';
 
 /** 默认只查主页面控件，避免浮层的 active 芯片或筛选栏串入主流。 */
@@ -17,7 +18,8 @@ const HIDDEN_ATTRIBUTES = [
     'data-status-tag-hidden',
     'data-video-lists-tag-hidden',
     'data-preload-hidden',
-    'data-site-tag-hidden'
+    'data-site-tag-hidden',
+    'data-missav-saved-hidden'
 ];
 
 /** 已知隐藏标记的合并结果，供同一区域的多栏筛选组成交集。 */
@@ -40,15 +42,16 @@ export function queryFilterItems<T extends Element = HTMLElement>(scope?: Filter
     return (scope?.root ?? document).querySelectorAll<T>(`${scope?.itemSelector ?? siteSelector('filterItem')}${suffix}`);
 }
 
-/** 保留主页面顺序权威，浮层中的各栏也按相同优先级排列并支持空白区双击清空。 */
+/**
+ * 保留主页面顺序权威，浮层中的各栏也按相同顺序独立成行并支持拖放排序与空白区双击清空。
+ *
+ * 与主列表共用 `placeFilterBar`：命名空间挂载点同样获得五栏独立展开与自定义顺序同步。
+ */
 export function mountScopedFilterBar(bar: HTMLElement, priority: number, scope?: FilterScope): boolean {
     if (!scope) return mountFilterBar(bar, priority);
     bindFilterContainerClear(scope.mount);
+    bindFilterStackDragReorder(scope.mount);
     bar.dataset.jhsFilterScope ||= 'local';
-    bar.dataset.jhsFilterPriority = String(priority);
-    const next = Array.from(scope.mount.children).find(
-        (child) => Number((child as HTMLElement).dataset.jhsFilterPriority ?? 0) > priority
-    );
-    scope.mount.insertBefore(bar, next ?? null);
+    placeFilterBar(scope.mount, bar, priority);
     return true;
 }

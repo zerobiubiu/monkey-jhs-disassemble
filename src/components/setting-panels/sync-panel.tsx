@@ -7,6 +7,7 @@
 
 import type { ReactNode } from 'react';
 
+import { PanelHeader } from '@components/setting/panel-header';
 import { SettingButton } from '@components/setting/setting-button';
 import { SettingSection } from '@components/setting/setting-section';
 
@@ -61,28 +62,19 @@ export function SyncPanel({
                 display: panelName === panelId ? 'block' : 'none'
             }}
         >
+            <PanelHeader title={title} description="数据通过 GM 存储跨站同步，无需后端服务器。" />
             <SettingSection title={title}>
-                <p
-                    style={{
-                        margin: '0 0 16px 0',
-                        color: '#6c757d',
-                        fontSize: '13px',
-                        lineHeight: '1.6'
-                    }}
-                >
+                <p className="jhs-set-note">
                     {description}
                 </p>
-                <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+                <div className="jhs-set-button-row">
                     {buttons.map((btn) => (
                         <SettingButton key={btn.id} id={btn.id} color={btn.color}>
                             {btn.text}
                         </SettingButton>
                     ))}
                 </div>
-                <div
-                    id={statusId}
-                    style={{ fontSize: '13px', color: '#6c757d', marginTop: '8px' }}
-                />
+                <div id={statusId} className="jhs-set-status" />
                 <input
                     type="file"
                     id={fileInputId}

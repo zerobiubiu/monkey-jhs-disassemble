@@ -30,14 +30,17 @@ import {
     setSlotRecording,
     setShortcutFilter
 } from '@plugins/setting/shortcut-panel-dom';
+import { markSettingsDirty } from '@components/setting/setting-shell';
 
 /** 结束录制并写回最终值。 */
 function endShortcutRecording(input: HTMLInputElement, value: string): void {
+    const previous = input.dataset.shortcutPrev ?? input.value;
     delete input.dataset.shortcutRecording;
     input.classList.remove('is-recording');
     setSlotRecording(input, false);
     input.value = value;
     input.placeholder = '未设置（不响应）';
+    if (value !== previous) markSettingsDirty();
     refreshShortcutPanelState();
 }
 
@@ -132,10 +135,12 @@ export function bindShortcutRecorder(): void {
         const id = String($(this).data('shortcut-clear') ?? '');
         const input = document.getElementById(`shortcut-${id}`) as HTMLInputElement | null;
         if (!input) return;
+        const changed = input.value !== '';
         delete input.dataset.shortcutRecording;
         input.classList.remove('is-recording');
         setSlotRecording(input, false);
         input.value = '';
+        if (changed) markSettingsDirty();
         refreshShortcutPanelState();
     });
 
@@ -145,43 +150,68 @@ export function bindShortcutRecorder(): void {
         const definition = SHORTCUT_DEFINITIONS.find((item) => item.id === id);
         const input = document.getElementById(`shortcut-${id}`) as HTMLInputElement | null;
         if (!definition || !input) return;
+        const changed = input.value !== definition.defaultKeys;
         delete input.dataset.shortcutRecording;
         input.classList.remove('is-recording');
         setSlotRecording(input, false);
         input.value = definition.defaultKeys;
+        if (changed) markSettingsDirty();
         refreshShortcutPanelState();
     });
 
     // 全部恢复默认
     $panel.on('click.shortcut-recorder', '#shortcut-reset-all', () => {
+        let changed = false;
         $('#shortcut-panel .shortcut-input').each(function (this: HTMLInputElement) {
             const id = String($(this).data('shortcut-id') ?? '');
             const definition = SHORTCUT_DEFINITIONS.find((item) => item.id === id);
             if (!definition) return;
+            if (this.value !== definition.defaultKeys) changed = true;
             delete this.dataset.shortcutRecording;
             this.classList.remove('is-recording');
             setSlotRecording(this, false);
             this.value = definition.defaultKeys;
         });
+        if (changed) markSettingsDirty();
         refreshShortcutPanelState();
     });
 
     // 自动修复冲突：每组保留目录顺序第一个动作，其余分配未占用推荐键
     $panel.on('click.shortcut-recorder', '#shortcut-auto-fix', () => {
         const suggestions = suggestConflictFixes(SHORTCUT_DEFINITIONS, readPanelBindings());
+        let changed = false;
         for (const suggestion of suggestions) {
             const input = document.getElementById(
                 `shortcut-${suggestion.id}`
             ) as HTMLInputElement | null;
-            if (input) input.value = suggestion.keys;
+            if (!input) continue;
+            if (input.value !== suggestion.keys) changed = true;
+            input.value = suggestion.keys;
         }
+        if (changed) markSettingsDirty();
         refreshShortcutPanelState();
     });
 
-    // 总开关：关闭时列表降权（保留可浏览性）
-    $panel.on('change.shortcut-recorder', '#shortcutEnabled', () => {
+    // 总开关：关闭时列表降权（保留可浏览性）；兼容 sl-switch 与原生 change
+    $panel.on('change.shortcut-recorder sl-change.shortcut-recorder', '#shortcutEnabled', () => {
         refreshShortcutPanelState();
     });
+
+    // 兼容旧 checkbox 的 `el.click()` 语义：真实点击落在 sl-switch 影子内部的
+    // input 上（composedPath 首项不是宿主），由组件自身处理；只有直接点在宿主
+    // 上的程序化点击才在这里补一次切换。
+    $panel.on(
+        'click.shortcut-recorder',
+        '#shortcutEnabled',
+        function (this: HTMLElement, event: Event) {
+            const first = event.composedPath?.()[0];
+            if (first !== this) return;
+            const control = this as HTMLElement & { checked: boolean };
+            control.checked = !control.checked;
+            markSettingsDirty();
+            refreshShortcutPanelState();
+        }
+    );
 
     // 范围筛选
     $panel.on(

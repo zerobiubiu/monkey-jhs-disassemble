@@ -30,7 +30,7 @@
 | `10-list-management.md` | 阶段 | 清单功能深化（doc/200–217） | 清单序号合并、编号整理压实（期0–期2）、清单管理器、收藏双向同步、Git 备份通道 |
 | `11-missav-and-finale.md` | 阶段 | MissAV 专区与收尾（doc/218–242） | MissAV 专区功能（瀑布流/筛选/预览弹窗）、评价状态自动校验、CDN @require 反转、依赖升级 |
 
-### 1.2 变更文档（12–90，按版本分段）
+### 1.2 变更文档（12–96，按版本分段）
 
 #### 1.2.1 v1.46.3–v1.46.17（12–25）
 
@@ -155,6 +155,22 @@
 | [`89-performance-runtime-hotspots.md`](89-performance-runtime-hotspots.md) | 变更 | v2.7.3 | 真实站点全量性能取证后的四处治理：AutoPage 滚动改 rAF 合并 + IntersectionObserver（120 帧 119 次强制 rect → 0）、预加载失败不重试（20s → 2s）、缓存单条增量写与徽标 characterData 更新（追加记录 1075 → 795）、`getCarList` 深拷贝改数组浅拷贝（2 万条冷读 10.7 → 5.6ms、heap 59.1 → 25.5MB）；含已证伪假设与限制（清单详情页 O(n²) 未验证） |
 | [`90-batch-rating-nonblocking.md`](90-batch-rating-nonblocking.md) | 变更 | v2.7.4 | 批量已读/收藏改为本地优先：本地 car_list 写入后立即 toast，账本登记后台化，不再 await 跨标签页评价锁；op-sync 新增 `withOpSyncBatch` 批内合并落盘（账本写 40+ → 2 次），修复批内回读覆盖；实测 40 项收藏 toast 26ms；含持久化窗口与未改入口说明 |
 
+#### 1.2.8 v2.8.0（91）
+
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
+| [`91-cross-site-missav-saved-score-and-group.md`](91-cross-site-missav-saved-score-and-group.md) | 变更 | v2.8.0 | MissAV 原生收藏反向镜像（独立 GM 键/修订号/发布锁，空快照也发布）→ JavDB 卡片/详情徽标与第五栏筛选；已读评分跨站透传（MissAV 徽标 `★N` + 星级筛选，协议 v2）；MissAV 同番号卡片折叠（版本优先级、展开还位、筛选联动、收藏页禁用）与 `platform/site/missav-grid-cell` 共享件；每周推荐浮层经 `filter-surface` 接入第五栏；插件 45→47、platform 83→84；106 文件 / 1228 用例、e2e 8 页面 / 89 项 |
+
+#### 1.2.9 v2.9.0–2.9.4（92–96）
+
+| 文件 | 类型 | 阶段 / 编号 | 内容概览 |
+|------|------|-------------|----------|
+| [`92-ui-redesign-shoelace-rating-filters-and-sandbox.md`](92-ui-redesign-shoelace-rating-filters-and-sandbox.md) | 变更 | v2.9.0 | 设置中心迁移 Shoelace（8 组件按需静态注册 + 主题作用域收窄 + 220px 图标侧栏/独立滚动主区/脏态底栏）；筛选栈改为状态 → 视频清单 → 紧凑行（预加载/网站标签/MissAV 收藏三栏同行），主列表与推荐浮层共用 `placeFilterBar`；MissAV 状态徽标右上角、评分独立右下角，同番号折叠改封面左上角叠层胶囊 + 栈内联静默开关 + GM 菜单；新增 `bun run dev:sandbox` 离线仿真站点；列存导入透传 `schemaVersion` 保留 v3 0 星；对 doc/72、doc/73 布局结论作补充更新 |
+| [`93-missav-overlay-javdb-badge-fixed-filters-and-shortcut-ui.md`](93-missav-overlay-javdb-badge-fixed-filters-and-shortcut-ui.md) | 变更 | v2.9.1 | 修复 MissAV `.aspect-w-16 > *` 将评分与同番号折叠胶囊拉满整宽的缺陷并补齐沙盒夹具；JavDB MissAV 收藏角标升级高辨识度玫瑰红胶囊并支持捕获阶段点击直达 MissAV 详情页；筛选栈第三行改为确定性命名网格槽位（宽屏固定三列/中屏两行/窄屏三行）杜绝动态跳动；修复设置快捷键页标题居中漂移、旧绿开关残留、暗色适配与打开即误亮脏态 |
+| [`94-missav-sync-speed-badge-tooltip-and-filter-dnd.md`](94-missav-sync-speed-badge-tooltip-and-filter-dnd.md) | 变更 | v2.9.2 | MissAV 收藏同步改为首页识总页后 6 路并发抓取（429/503 自动降速重试 + 单条进度提示 + 落库直发免回查 IDB + 防抖降至 50ms）；移除 JavDB 视频详情页 MissAV 收藏展示；JavDB 卡片左下角角标改为低亮度半透明纯心形圆标（保留点击直达）；根治状态标签悬停空白块（空 `data-tip=""` 防护）；JavDB 筛选栈支持顶层行垂直与紧凑行三槽水平拖放排序并持久化记忆 |
+| [`95-filter-stack-five-rows-and-ui-refinement.md`](95-filter-stack-five-rows-and-ui-refinement.md) | 变更 | v2.9.3 | 将 JavDB 筛选栈「预加载 / 标签 / MissAV」重新展开为独立多行（五栏全部直属 `.jhs-filter-stack`、移除紧凑行包裹）；拖放排序收敛为五栏任意垂直重排并自动迁移旧版紧凑行配置；按 Refactoring UI 精修五栏 UI（克制工具表面、subgrid 列对齐、6px/1px 工具芯片、虚线次级无标签、五栏统一高对比实色激活态与生效行抓手点亮），完整保留全部既有筛选与推荐浮层能力 |
+| [`96-filter-stack-javdb-native-palette.md`](96-filter-stack-javdb-native-palette.md) | 变更 | v2.9.4 | 校准 JavDB 五栏筛选组件视觉以严格融入宿主 Bulma 风格：移除 v2.9.3 新增的外框与冷灰底板改为无底透贴原站画布；全部中性色、暗色灰、行分割线、扁平 4px 芯片、抓手/落点链接蓝与 MissAV/排除态统一迁回 JavDB 原站 Bulma 色板（`docs/javdb-site-style.md`） |
+
 ### 1.3 架构与决策文档（固定名称 / 目录内编号，持续维护）
 
 架构现状与不可变决策单独成目录：
@@ -167,8 +183,8 @@
 | [`decisions/0001-full-l3-dev-frame.md`](decisions/0001-full-l3-dev-frame.md) | ADR | 全域 L3 决策、与规范裁量条款的偏离、一致性缺口登记与重审条件 |
 | [`decisions/0002-contract-and-cycle.md`](decisions/0002-contract-and-cycle.md) | ADR | 跨域契约化、共享件下沉、vlt 运行时环端口反转的决策与度量变化 |
 
-> 模块级声明：`src/plugins/<domain>/MODULE.md`（22 个有内部结构的域）记录文件清单、契约导出、
-> 实际协作边与相关测试；35 个单文件插件的声明见 [`plugin-catalog.md`](plugin-catalog.md)。
+> 模块级声明：`src/plugins/<domain>/MODULE.md`（23 个有内部结构的域）记录文件清单、契约导出、
+> 实际协作边与相关测试；24 个单文件插件的声明见 [`plugin-catalog.md`](plugin-catalog.md)。
 
 ### 1.4 站点参考文档（固定名称，持续维护）
 
@@ -188,6 +204,8 @@
 | `28-missing-score-fallback-ratingcache.md` | ⚠️ 部分过期 | 对 doc/24 需求③的修正已被 24 的实现吸收 |
 | `54-design-audit-src.md` | ⚠️ 已过期 | 审计快照，后续动作见 `55-impeccable-batch-closure.md` |
 | `57-cloud-import-effect-verification.md` | ⚠️ 已过期 | 排查记录，修复与验收见 `58-backup-full-restore-and-verification.md` |
+| `72-filter-stack-layout-refinement.md` | ⚠️ 部分更新 | 布局原则（无框透贴 / subgrid / 暗色 / 窄屏）仍有效；「四栏各占一行」的行结构由 `92-ui-redesign-shoelace-rating-filters-and-sandbox.md` 更新为三栏同行紧凑行 |
+| `73-filter-stack-frameless-canvas.md` | ⚠️ 部分更新 | 无框画布与列对齐结论仍有效；行结构变更同 `92`（紧凑行取代表达） |
 | `85-architecture-backlog-closure.md` | 🚫 已删除 | 已并入 `84-architecture-refactor-unified-spec.md` §7（原文件仅在 git 历史） |
 
 ### 1.6 归并与保留说明

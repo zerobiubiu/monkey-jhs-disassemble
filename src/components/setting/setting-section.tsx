@@ -1,10 +1,11 @@
 /**
- * SettingSection —— 面板分区原子组件。
+ * SettingSection —— 面板分组（卡片）。
  *
- * 视觉标准与快捷键管理页一致：白底卡片（1px 边框 + 6px 圆角），标题行
- * 独立分隔，内容行由 `SettingRow` 提供左文右控布局。
+ * 视觉层级：眉标标题放在卡片外部上方（次级灰、字距略宽），卡片本体
+ * 10px 圆角 + 1px 语义边框，内部设置行之间用柔和细线分隔。
  *
- * 分组标题与层级由文字承担，符合 PRODUCT.md「图标优先内联 SVG 或纯文字」的约束。
+ * 保留 `.jhs-setting-section` / `.jhs-setting-section-body` 两个历史类名，
+ * 既有单测与 e2e 选择器契约不变。
  */
 
 import type { ReactNode } from 'react';
@@ -18,7 +19,7 @@ export interface SettingSectionProps {
 }
 
 /**
- * 渲染面板分区卡片。
+ * 渲染面板分组卡片。
  * @returns `.jhs-setting-section` JSX。
  */
 export function SettingSection({ title, children }: SettingSectionProps) {

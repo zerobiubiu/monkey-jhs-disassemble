@@ -13,6 +13,13 @@ export { exportLocalDB, importLocalDB } from '@plugins/car-status-sync/car-statu
 export { publishFullSnapshot } from '@plugins/car-status-sync/car-status-publish';
 export type { PublishFailureReason } from '@plugins/car-status-sync/car-status-publish';
 export { STATUS_CONFIG } from '@plugins/car-status-sync/domain/car-status-config';
+export {
+    MISSAV_SAVED_HIDDEN_ATTR,
+    MISSAV_SAVED_INDEX_EVENT,
+    destroyMissavSavedFilterScope,
+    refreshMissavSavedFilterBar
+} from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-filter';
+export { applyMissavSavedIndex } from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-render';
 export { isVideoPage } from '@plugins/car-status-sync/missav-renderer';
 export { syncAllMissavSavedPages } from '@plugins/car-status-sync/missav-saved-sync';
 export { publishVltSnapshot } from '@plugins/car-status-sync/vlt-sync-protocol';

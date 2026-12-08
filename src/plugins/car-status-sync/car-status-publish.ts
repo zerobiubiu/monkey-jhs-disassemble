@@ -12,13 +12,19 @@
  * 数据源由调用方以取数函数注入（不在本模块直接读 storageManager）。
  */
 
+import { HAS_WATCH_ACTION } from '@constants/status';
+import { normalizeCarNum } from '@kernel/car-num';
+import { RatingCache } from '@platform/storage/rating-cache/rating-cache';
 import type { CarRecord } from '@platform/storage/storage-manager';
 import { withExclusiveLock } from '@platform/sync/index';
 import {
     CAR_STATUS_DELTA_COMPACT_THRESHOLD,
+    CAR_STATUS_SNAPSHOT_VERSION,
+    extractWatchedScore,
     GM_KEY_CAR_STATUS_DATA,
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
+    normalizeCarStatusScore,
     type CarStatusDeltaPayload,
     type CarStatusPayload
 } from '@plugins/car-status-sync/domain/car-status-config';
@@ -43,6 +49,71 @@ const GM_KEY_LAST_SYNC_TIME = 'jhs_car_status_last_sync';
 
 /** 当前 javdb 标签页内的单调修订号逻辑时钟。 */
 let lastIssuedRevision = 0;
+
+/** 本项目实例内是否已尝试加载 RatingCache（避免每条增量都触发一次 IDB 读取）。 */
+let ratingCacheLoaded = false;
+
+/** 确保 RatingCache 已加载（只读回退评分时使用；失败允许下次重试）。 */
+async function ensureRatingCacheLoaded(): Promise<void> {
+    if (ratingCacheLoaded) return;
+    ratingCacheLoaded = true;
+    try {
+        await RatingCache.load();
+    } catch {
+        ratingCacheLoaded = false;
+    }
+}
+
+/**
+ * 解析一条记录在跨站通道中的评分（仅对 `hasWatch` 有意义）。
+ *
+ * 显式有限数值优先（0..5 含明确 0 星，绝不回退覆盖）；缺失时只读回退
+ * `RatingCache`（0..5），**绝不写回 car_list**。
+ *
+ * @param record car_list 记录（含可选 score）
+ * @returns 0..5 归一化分值（-1 = 未知）；无有效评分时 undefined
+ */
+export async function resolvePublishScore(record: CarRecord): Promise<number | undefined> {
+    if (typeof record.score === 'number' && Number.isFinite(record.score)) {
+        return normalizeCarStatusScore(record.score);
+    }
+    await ensureRatingCacheLoaded();
+    const rating = RatingCache.get(normalizeCarNum(record.carNum, 'rating'))?.rating;
+    return extractWatchedScore(HAS_WATCH_ACTION, rating);
+}
+
+/**
+ * 补全快照记录的已读评分（只读回退 RatingCache，不写回 car_list）。
+ * 无 hasWatch 记录缺评分时直接复用原数组，避免无谓复制。
+ */
+async function attachWatchScores(carList: CarRecord[]): Promise<CarRecord[]> {
+    const needsFallback = carList.some(
+        (record) =>
+            record &&
+            record.status === HAS_WATCH_ACTION &&
+            !(typeof record.score === 'number' && Number.isFinite(record.score))
+    );
+    if (!needsFallback) return carList;
+    const enriched: CarRecord[] = [];
+    for (const record of carList) {
+        if (!record || record.status !== HAS_WATCH_ACTION) {
+            enriched.push(record);
+            continue;
+        }
+        const score = await resolvePublishScore(record);
+        enriched.push(score !== undefined ? { ...record, score } : record);
+    }
+    return enriched;
+}
+
+/** 已有全量快照是否来自旧协议（缺失 schemaVersion 按 v1），需要升级后重发一次。 */
+export function isSnapshotSchemaStale(existing: unknown): boolean {
+    if (existing === null || typeof existing !== 'object' || Array.isArray(existing)) return false;
+    const schemaVersion = 'schemaVersion' in existing ? existing.schemaVersion : undefined;
+    const version =
+        typeof schemaVersion === 'number' && Number.isFinite(schemaVersion) ? schemaVersion : 1;
+    return version < CAR_STATUS_SNAPSHOT_VERSION;
+}
 
 /** 全量发布未成功的原因（供调用方给出准确提示）。 */
 export type PublishFailureReason = 'empty' | 'no-valid' | 'compress-failed' | 'superseded';
@@ -123,7 +194,8 @@ export async function publishFullSnapshot(getCarList: () => Promise<CarRecord[]>
     if (carList.length === 0) {
         return { ok: false, reason: 'empty', count: 0, revision: null };
     }
-    const columnar = toColumnar(carList);
+    const enriched = await attachWatchScores(carList);
+    const columnar = toColumnar(enriched);
     const count = countColumnar(columnar.byStatus);
     if (count === 0) {
         return { ok: false, reason: 'no-valid', count: 0, revision: null };
@@ -140,7 +212,8 @@ export async function publishFullSnapshot(getCarList: () => Promise<CarRecord[]>
         ts: revision,
         revision,
         mode: 'snapshot',
-        ready: true
+        ready: true,
+        schemaVersion: CAR_STATUS_SNAPSHOT_VERSION
     };
     const published = await publishSnapshot(payload);
     if (!published) {
@@ -154,4 +227,5 @@ export async function publishFullSnapshot(getCarList: () => Promise<CarRecord[]>
 /** 重置发布侧模块态（仅限测试）。 */
 export function __resetPublisherForTest(): void {
     lastIssuedRevision = 0;
+    ratingCacheLoaded = false;
 }

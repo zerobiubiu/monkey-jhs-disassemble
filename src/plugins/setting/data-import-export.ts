@@ -281,19 +281,22 @@ export async function handleMissavFileChange(event: Event): Promise<void> {
         const text = await file.text();
         const data = JSON.parse(text);
         // 兼容后端服务器导出格式（列存 groups）和 missav 本地导出格式（行式 records）
-        let records: Array<{ carNum: string; status: string; url: string }>;
+        let records: Array<{ carNum: string; status: string; url: string; score?: number }>;
         if (Array.isArray(data)) {
             // 行式格式 [{carNum, status, url}]
             records = data;
         } else if (data.records && Array.isArray(data.records)) {
             records = data.records;
         } else {
-            // 列存格式（后端导出）：转为行式，并将 url_path 转换为完整 url
-            const flat = columnarToFlat(data);
+            // 列存格式（后端导出）：转为行式，并将 url_path 转换为完整 url。
+            // 透传 schemaVersion：v3 起 0 星是「明确未评分」，缺省按 v2 旧口径处理。
+            const flat = columnarToFlat(data, data.schemaVersion);
             records = flat.map((r) => ({
                 carNum: r.carNum,
                 status: r.status,
-                url: buildJavdbUrl(r.url_path)
+                url: buildJavdbUrl(r.url_path),
+                // v2 列存 hasWatch 桶的 scores 列 → 行式评分；旧快照无该字段时保持缺省。
+                ...(r.score !== undefined ? { score: r.score } : {})
             }));
         }
         const written = await importLocalDB(records);

@@ -32,6 +32,14 @@ import { YES } from '@constants/status';
 import { VIDEO_QUALITY_LIST } from '@constants/video-quality';
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
+import { ensureShoelaceComponents, SHOELACE_THEMES_CSS } from '@platform/ui/shoelace/setup';
+import {
+    initSettingShell,
+    clearSettingsDirty,
+    setSettingsHydrating,
+    toLayerElement,
+    type LayerElementLike
+} from '@components/setting/setting-shell';
 import { renderDiagnosticsHtml } from '@platform/ui/diagnostics/plugin-diagnostics';
 import type { WebDavClient, WebDavFileItem } from '@platform/net/webdav';
 
@@ -160,7 +168,7 @@ export class SettingPlugin extends BasePlugin {
                 : ((settings == null ? undefined : settings.containerColumns) ?? 4);
         this.applyImageMode().then();
         const cssText = `\n            section .container{\n                max-width: 1000px !important;\n                min-width: ${containerWidth}%;\n            }\n            .movie-list, .movie-list.v{\n                grid-template-columns: repeat(${containerColumns}, minmax(0, 1fr));\n            }\n        `;
-        return settingCssRaw.replace('__CSS_TEXT__', cssText);
+        return `${SHOELACE_THEMES_CSS}\n${settingCssRaw.replace('__CSS_TEXT__', cssText)}`;
     }
 
     /** 取消快捷设置延迟关闭。 */
@@ -267,6 +275,8 @@ export class SettingPlugin extends BasePlugin {
         panelName: string = 'backup-panel',
         callback?: () => void
     ): Promise<void> {
+        // Shoelace 组件注册必须在 layer 注入 HTML 之前完成（自定义元素升级）。
+        await ensureShoelaceComponents();
         const cacheItemsHtml = this.cacheItems
             .map((item) => {
                 const stats = getCacheStats(item.key);
@@ -297,18 +307,42 @@ export class SettingPlugin extends BasePlugin {
                 isJavdbSite={isJavdbSite}
             />
         );
+        // 宿主主题：JavDB 跟随 dataset.theme；MissAV 原生 Nord 恒为暗色。
+        const isDark = document.documentElement.dataset.theme === 'dark' || !isJavdbSite;
+        // 目标尺寸 min(960px, 92vw) × min(700px, 86vh)，按像素算好再交给 layer。
+        const dialogWidth = Math.min(960, Math.round(window.innerWidth * 0.92));
+        const dialogHeight = Math.min(700, Math.round(window.innerHeight * 0.86));
         layer.open({
             type: 1,
             title: '设置',
+            skin: 'jhs-settings-layer',
             content: dialogHtml,
-            area: utils.getResponsiveArea(['55%', '90%']),
+            area: [`${dialogWidth}px`, `${dialogHeight}px`],
             scrollbar: false,
-            success: (layerEl: HTMLElement, layerIndex: number) => {
-                $(layerEl).find('.layui-layer-content').css('position', 'relative');
+            // layer 的 success(layero) 首参是 jQuery 包装对象（真实节点在 [0]），须先解包。
+            success: (layero: LayerElementLike, layerIndex: number) => {
+                const layerEl = toLayerElement(layero);
+                if (layerEl) {
+                    $(layerEl).find('.layui-layer-content').css('position', 'relative');
+                    if (isDark) $(layerEl).addClass('jhs-settings-layer--dark');
+                }
+                initSettingShell(layero, isDark);
+                // 回填期间 Shoelace 初始化会异步发 sl-change：标记 hydrating，
+                // 避免一打开弹层就误亮「有未保存的更改」。
+                setSettingsHydrating(layero, true);
                 // 加载失败必须吞掉：否则 formReady 成为 rejected Promise，之后每次保存都会静默失败（复检 r3 P2）
-                this.formReady = this.loadForm().catch((error: unknown) => {
-                    clog.error('设置表单加载失败', error);
-                });
+                this.formReady = this.loadForm()
+                    .catch((error: unknown) => {
+                        clog.error('设置表单加载失败', error);
+                    })
+                    .finally(() => {
+                        // 等一帧，让初始化回填产生的异步 sl-change 先落地再解除屏蔽。
+                        if (typeof requestAnimationFrame === 'function') {
+                            requestAnimationFrame(() => setSettingsHydrating(layero, false));
+                        } else {
+                            setTimeout(() => setSettingsHydrating(layero, false), 0);
+                        }
+                    });
                 this.bindClick();
                 utils.setupEscClose(layerIndex);
                 if (callback) {
@@ -374,7 +408,9 @@ export class SettingPlugin extends BasePlugin {
 
     /** 保存设置表单到 storageManager 并刷新页面/相关插件。 */
     async saveForm(): Promise<void> {
-        return saveForm(this);
+        await saveForm(this);
+        // 保存成功才熄灭「有未保存的更改」指示器。
+        clearSettingsDirty();
     }
 
     /** 绑定设置弹层内各按钮/输入的点击/输入事件。 */

@@ -375,13 +375,14 @@ describe('主页面多栏交集协同与推荐浮层隔离', () => {
         controller.init();
         refreshSiteTagFilterBar();
 
-        // 浮层按 筛选 → 状态 → 预加载 → 标签 排序且不含主流标签
+        // 浮层与主列表同序：状态 → 视频清单 → 预加载 → 网站标签 全部独立成行，且不含主流标签
         expect(Array.from(scope.mount.children, (el) => el.className)).toEqual([
-            'jhs-vlt-filter-bar',
             'status-tag-filter-bar',
+            'jhs-vlt-filter-bar',
             'preload-filter-bar',
             'jhs-site-tag-filter-bar'
         ]);
+        expect(scope.mount.querySelector('.jhs-filter-compact-row')).toBeNull();
         expect(scope.mount.textContent).not.toContain('主流标签');
 
         // 点推荐原生标签不影响主流

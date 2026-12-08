@@ -26,6 +26,49 @@ import {
  */
 export const STATUS_LIST = [FILTER_ACTION, FAVORITE_ACTION, HAS_DOWN_ACTION, HAS_WATCH_ACTION] as const;
 export type CarStatus = (typeof STATUS_LIST)[number];
+/** 状态键（列存/增量载荷使用的状态字符串）。 */
+export type CarStatusKey = CarStatus;
+
+/**
+ * 跨站快照协议版本。
+ * - v2 起列存 `hasWatch` 桶可携带 `scores`（已读评分），0 表示未知评分；
+ * - v3 起精确区分「明确 0 星」（scores 记 0）与「未知评分」（scores 记
+ *   `CAR_STATUS_SCORE_UNKNOWN` = -1）；旧快照缺失该字段仍兼容。
+ */
+export const CAR_STATUS_SCHEMA_VERSION = 3;
+
+/** 全量快照写入的协议版本（与 CAR_STATUS_SCHEMA_VERSION 同源，避免两套版本号漂移）。 */
+export const CAR_STATUS_SNAPSHOT_VERSION = CAR_STATUS_SCHEMA_VERSION;
+
+/**
+ * 协议中「未知评分」哨兵值（列存 scores 列 / 增量 score 字段）。
+ * 与「明确 0 星」区分：0 是网站确认未评分，-1 表示本地没有具体分值。
+ */
+export const CAR_STATUS_SCORE_UNKNOWN = -1;
+
+/**
+ * 归一化评分分值（对齐 `status-tag-filter/stf-score.ts` 口径）。
+ * - 有限数值四舍五入后落在 0..5 → 返回该整数（0 = 明确未评分，1..5 = 星级）
+ * - 四舍五入为 -1 → 返回 -1（协议内「未知评分」哨兵，供解码识别）
+ * - 其余（非数值、非有限、越界）→ undefined（无评分语义）
+ */
+export function normalizeCarStatusScore(score: unknown): number | undefined {
+    if (typeof score !== 'number' || !Number.isFinite(score)) return undefined;
+    const rounded = Math.round(score);
+    if (rounded === CAR_STATUS_SCORE_UNKNOWN) return CAR_STATUS_SCORE_UNKNOWN;
+    if (rounded >= 0 && rounded <= 5) return rounded;
+    return undefined;
+}
+
+/**
+ * 提取「已读评分」：仅 `hasWatch` 且归一化结果为 0..5（含明确 0 星）时返回分值。
+ * 未知评分（-1）与其他状态一律返回 undefined（存储/展示层据此省略 score）。
+ */
+export function extractWatchedScore(status: CarStatusKey, score: unknown): number | undefined {
+    if (status !== HAS_WATCH_ACTION) return undefined;
+    const normalized = normalizeCarStatusScore(score);
+    return normalized !== undefined && normalized >= 0 ? normalized : undefined;
+}
 
 /**
  * 状态 → 标签映射（missav 端渲染用）。
@@ -75,6 +118,20 @@ export interface CarStatusPayload {
     mode?: 'snapshot';
     /** 来源清单已完成初始化标记；旧载荷缺失时仍兼容。 */
     ready?: boolean;
+    /** 快照协议版本；缺失按 v1（无评分列）兼容。 */
+    schemaVersion?: number;
+}
+
+/** 增量变更项。 */
+export interface CarStatusDeltaItem {
+    carNum: string;
+    status?: string;
+    url_path?: string;
+    /**
+     * 仅 `hasWatch` upsert 可携带：0 表示明确 0 星（网站确认未评分），
+     * 1..5 表示星级，-1 表示本地无具体分值（清除旧评分）。
+     */
+    score?: number;
 }
 
 /**
@@ -85,11 +142,7 @@ export interface CarStatusDeltaPayload {
     /** 变更类型：upsert（新增/更新）或 delete（删除） */
     action: 'upsert' | 'delete';
     /** 变更项列表 */
-    items: Array<{
-        carNum: string;
-        status?: string;
-        url_path?: string;
-    }>;
+    items: CarStatusDeltaItem[];
     /** 变更时间戳（毫秒） */
     ts: number;
     /** 单调修订号；旧载荷缺失时消费端回退到 ts。 */
@@ -107,6 +160,12 @@ export interface StatusColumn {
     carNums: string[];
     urls: string[];
     update_date: string[];
+    /**
+     * 已读评分列（仅 `hasWatch` 桶使用，长度与 carNums 对齐）。
+     * v3 口径：0..5 表示明确星级（0 = 未评分），-1（`CAR_STATUS_SCORE_UNKNOWN`）
+     * 表示未知评分；缺失即整列无评分（旧快照兼容）。
+     */
+    scores?: number[];
 }
 
 /**

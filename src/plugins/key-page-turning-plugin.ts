@@ -2,7 +2,8 @@
  * 键盘翻页插件 KeyPageTurningPlugin —— 集成自 archetype/keyPageTurning.user.js
  * （原脚本整体 L1-60，独立油猴脚本 `Javdb 键盘翻页` v1.0）。
  *
- * 功能：为 Javdb 列表页提供上一页/下一页翻页动作。
+ * 功能：为 Javdb 列表页提供上一页/下一页翻页动作，并增强分页栏
+ * （省略号补全、横向滚动、滚轮横向滑动）。
  *
  * 集成方式：作为 BasePlugin 子类注册到 PluginManager，仅在 javdb 站点注册
  * （main.tsx 的 `if (isJavdbSite)` 块）。
@@ -20,6 +21,9 @@
 import type { PageType } from '@platform/runtime/page-context';
 import { siteSelector } from '@platform/site/selectors';
 import { BasePlugin } from '@plugins/base-plugin';
+import { observeJavdbPagination } from '@plugins/key-page-turning/pagination-expand';
+
+import paginationScrollCssRaw from '@styles/key-page-turning/pagination-scroll.css?raw';
 
 /** 上一页链接选择器（原脚本顶层 SELECTOR_LEFT）。 */
 const SELECTOR_LEFT = siteSelector('paginationPrevPath');
@@ -35,6 +39,9 @@ export type PageTurnDirection = 'prev' | 'next';
  * 原脚本对应行号：L1-60（整体）。
  */
 export class KeyPageTurningPlugin extends BasePlugin {
+    /** 分页栏增强的清理函数（destroy 时解绑滚轮/滚动/缩放监听）。 */
+    private cleanupPagination: (() => void) | null = null;
+
     /**
      * 返回插件名，供 PluginManager 注册去重。
      *
@@ -44,30 +51,37 @@ export class KeyPageTurningPlugin extends BasePlugin {
         return 'KeyPageTurningPlugin';
     }
 
-    /** 非详情页激活（等价原 @exclude /v/*，doc/140）。 */
+    /** 非详情页激活（覆盖首页、全部列表页、FC2 与兜底页的分页栏）。 */
     get pageTypes(): PageType[] {
-        return ['list', 'fc2', 'unknown'];
+        return ['list', 'home', 'fc2', 'unknown'];
     }
 
     /**
-     * 注入插件 CSS。原脚本无 CSS（无 GM_addStyle），返回空串。
+     * 注入插件 CSS：分页栏横向滚动与溢出提示。
      *
-     * @returns 空字符串（无样式）
+     * @returns 分页栏样式表原文
      */
     async initCss(): Promise<string> {
-        return '';
+        return paginationScrollCssRaw;
     }
 
     /**
-     * 主处理：不再自行监听按键。
+     * 主处理：持续增强分页栏（省略号补全、横向滚动、滚轮横向滑动）。
      *
-     * 翻页按键由 `ShortcutPlugin`（动作 `page-prev` / `page-next`）分发，
+     * 瀑布流自动加载会整块替换分页栏 DOM，故用观察器重入增强，直到 destroy。
+     * 翻页按键仍由 `ShortcutPlugin`（动作 `page-prev` / `page-next`）分发，
      * 本插件只提供 `turnPage()` 实现。
      *
      * @returns Promise<void>
      */
     async handle(): Promise<void> {
-        // 按键监听已收敛到全局快捷键分发器；此处无需绑定
+        this.cleanupPagination = observeJavdbPagination();
+    }
+
+    /** 销毁插件：解绑分页栏监听。 */
+    destroy(): void {
+        this.cleanupPagination?.();
+        this.cleanupPagination = null;
     }
 
     /**

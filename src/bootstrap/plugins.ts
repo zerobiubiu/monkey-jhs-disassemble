@@ -5,9 +5,9 @@
  * 并装配用例与路由」。插件的实例化与注册正是这一步。
  *
  * 站点拆分（doc/139 Runtime V2）：
- *   - JavDB：35 个常驻插件 + 5 个 feature-flag 可插拔插件（共 40）；
- *   - MissAV：5 个专属插件；
- *   - 合计 45 个，与 docs/plugin-catalog.md、check:docs 校验口径一致。
+ *   - JavDB：36 个常驻插件 + 5 个 feature-flag 可插拔插件（共 41）；
+ *   - MissAV：6 个专属插件；
+ *   - 合计 47 个，与 docs/plugin-catalog.md、check:docs 校验口径一致。
  *
  * 增删插件必须同步：本文件 + `plugins/plugin-registry.ts` + `docs/plugin-catalog.md`，
  * 由 `bun run check:docs` 校验漂移。
@@ -21,6 +21,7 @@ import { ActressInfoPlugin } from '@plugins/actress-info-plugin';
 import { AutoPagePlugin } from '@plugins/auto-page-plugin';
 import { BlacklistPlugin } from '@plugins/blacklist-plugin';
 import { CarListReaderPlugin } from '@plugins/car-status-sync/car-list-reader-plugin';
+import { JavdbMissavSavedPlugin } from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-plugin';
 import { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
 import { DetailPagePlugin } from '@plugins/detail-page-plugin';
 import { FavoriteActressesPlugin } from '@plugins/favorite-actresses-plugin';
@@ -62,6 +63,7 @@ import { TranslatePlugin } from '@plugins/translate-plugin';
 
 // MissAV 专属插件
 import { MissavAutoPagePlugin } from '@plugins/missav-auto-page/missav-auto-page-plugin';
+import { MissavCardGroupPlugin } from '@plugins/missav-card-group/missav-card-group-plugin';
 import { MissavQuickCopyPlugin } from '@plugins/missav-quick-copy-plugin';
 import { MissavStatusFilterPlugin } from '@plugins/missav-status-filter/missav-status-filter-plugin';
 import { MissavStatusTagPlugin } from '@plugins/car-status-sync/missav-status-tag-plugin';
@@ -110,6 +112,7 @@ export function createPluginManager(): PluginManager {
         manager.register(ModalListDisablerPlugin);
         manager.register(VideoListsTagPlugin);
         manager.register(CarListReaderPlugin);
+        manager.register(JavdbMissavSavedPlugin);
         manager.register(VisitHistoryPlugin);
         manager.register(ListReflowPlugin);
         // 升级新插件（feature flag 可插拔）
@@ -130,6 +133,7 @@ export function createPluginManager(): PluginManager {
         manager.register(MissavQuickCopyPlugin);
         manager.register(MissavAutoPagePlugin);
         manager.register(MissavStatusFilterPlugin);
+        manager.register(MissavCardGroupPlugin);
         manager.register(MissavVideoPreviewPlugin);
     }
 

@@ -32,7 +32,7 @@ import { backupDataByGit, backupListBtnByGit } from '@plugins/setting/git-operat
 import { getOpSyncControl } from '@platform/sync/op-sync-control';
 import { clearOpSyncTerminal, getOpSyncRecord, type OpSyncKind } from '@platform/sync/op-sync-records';
 import { withRatingStateLock } from '@platform/sync/rating-locks';
-import { saveForm } from '@plugins/setting/setting-form-load';
+import { getControlValue } from '@plugins/setting/setting-control-io';
 import { bindShortcutRecorder } from '@plugins/setting/shortcut-recorder';
 
 /** 绑定设置弹层内各按钮/输入的点击/输入事件。对应原 L10066-10131。 */
@@ -99,7 +99,7 @@ export function bindClick(plugin: SettingPlugin): void {
     $('#webdavBackupListBtn').on('click', () => backupListBtnByWebDav(plugin));
     $('#gitBackupBtn').on('click', () => backupDataByGit(plugin));
     $('#gitBackupListBtn').on('click', () => backupListBtnByGit(plugin));
-    $('#saveBtn').on('click', () => saveForm(plugin));
+    $('#saveBtn').on('click', () => plugin.saveForm());
     // ===== 插件诊断面板事件绑定 =====
     $('#copy-diagnostics-btn').on('click', () => {
         const text = renderDiagnosticsText(plugin.pluginManager);
@@ -152,12 +152,13 @@ export function bindClick(plugin: SettingPlugin): void {
     const $tagColor = $('#highlightedTagColor');
     const $tagLabel = $('#highlightedTagLabel');
     function updateBorder(): void {
-        const number = $tagNumber.val();
-        const color = $tagColor.val();
+        const number = getControlValue('highlightedTagNumber');
+        const color = getControlValue('highlightedTagColor');
         $tagLabel.css('border', `${number}px solid ${color}`);
     }
-    $tagNumber.on('input', updateBorder);
-    $tagColor.on('input', updateBorder);
+    // Shoelace 自定义事件 + 原生事件都驱动预览（兼容 sl-input 与原生 color）。
+    $tagNumber.on('input sl-input', updateBorder);
+    $tagColor.on('input change', updateBorder);
 
     // 收藏清单关系面板：导入/导出按钮
     $('#vlt-import-btn').on('click', () => handleVltImportClick());

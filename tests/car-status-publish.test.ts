@@ -9,21 +9,30 @@
  *
  * environment: node（注入 GM 替身；Web Locks 缺失时 withExclusiveLock 直接执行）。
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { RatingCache } from '@platform/storage/rating-cache/rating-cache';
+import type { CarRecord } from '@platform/storage/storage-manager';
 import {
+    CAR_STATUS_SNAPSHOT_VERSION,
     GM_KEY_CAR_STATUS_DATA,
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
     type CarStatusPayload
 } from '@plugins/car-status-sync/domain/car-status-config';
 import {
+    columnarToFlat,
+    gunzipFromBase64,
+    toColumnar,
+    validateColumnarSnapshot
+} from '@plugins/car-status-sync/car-status-columnar';
+import {
     __resetPublisherForTest,
     allocateRevision,
     appendDeltaJournal,
+    isSnapshotSchemaStale,
     publishFullSnapshot
 } from '@plugins/car-status-sync/car-status-publish';
-import type { CarRecord } from '@platform/storage/storage-manager';
 
 /** GM 存储替身（GM_getValue / GM_setValue）。 */
 const gm = new Map<string, unknown>();
@@ -44,6 +53,26 @@ const record = (carNum: string): CarRecord => ({
     status: 'favorite'
 });
 
+/** 一条已读记录（可带显式评分）。 */
+const watch = (carNum: string, score?: number): CarRecord => ({
+    carNum,
+    url: `https://javdb.com/v/${carNum.toLowerCase()}`,
+    status: 'hasWatch',
+    ...(score === undefined ? {} : { score })
+});
+
+/** 解出当前发布的全量列存，便于断言 scores 列。 */
+async function decodePublished(): Promise<
+    Record<string, { carNums: string[]; urls: string[]; update_date: string[]; scores?: number[] }>
+> {
+    const payload = gm.get(GM_KEY_CAR_STATUS_DATA) as CarStatusPayload;
+    const decoded = await gunzipFromBase64<Record<string, never>>(payload.data);
+    return decoded as Record<
+        string,
+        { carNums: string[]; urls: string[]; update_date: string[]; scores?: number[] }
+    >;
+}
+
 const getList =
     (records: CarRecord[]) =>
     async (): Promise<CarRecord[]> =>
@@ -52,6 +81,10 @@ const getList =
 beforeEach(() => {
     installGmStubs();
     __resetPublisherForTest();
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
 });
 
 describe('publishFullSnapshot：协议完整载荷（面板与自动同步同一条路径）', () => {
@@ -67,6 +100,9 @@ describe('publishFullSnapshot：协议完整载荷（面板与自动同步同一
         expect(payload.ready).toBe(true);
         expect(payload.count).toBe(2);
         expect(payload.hwm).toBe(new Date(payload.revision as number).toISOString());
+        expect(payload.schemaVersion).toBe(CAR_STATUS_SNAPSHOT_VERSION);
+        // 协议 v3：明确 0 星与未知评分（-1）区分，消费端据此解码。
+        expect(payload.schemaVersion).toBe(3);
         expect(typeof payload.data).toBe('string');
         expect((payload.data as string).length).toBeGreaterThan(0);
     });
@@ -156,5 +192,175 @@ describe('修订号与增量日志（发布侧基础能力）', () => {
         const journal = gm.get(GM_KEY_CAR_STATUS_DELTA) as Array<Record<string, unknown>>;
         expect(journal).toHaveLength(1);
         expect(journal[0].revision).toBe(10);
+    });
+});
+describe('列存 scores 编解码（已读评分）', () => {
+    it('hasWatch 桶收集 0..5，未知评分记 -1；非已读桶不输出 scores', () => {
+        const { byStatus } = toColumnar([watch('A-1', 4), watch('B-2')]);
+
+        expect(byStatus.hasWatch.carNums).toEqual(['A-1', 'B-2']);
+        expect(byStatus.hasWatch.scores).toEqual([4, -1]);
+
+        const flat = columnarToFlat(byStatus, 3);
+        expect(flat.find((row) => row.carNum === 'A-1')?.score).toBe(4);
+        expect(flat.find((row) => row.carNum === 'B-2')?.score).toBeUndefined();
+    });
+
+    it('明确 0 星写入 0（与未知 -1 区分）', () => {
+        const { byStatus } = toColumnar([watch('A-1', 0)]);
+        expect(byStatus.hasWatch.scores).toEqual([0]);
+    });
+
+    it('hasWatch 全未评分时省略 scores 列（节省体积，等同旧快照）', () => {
+        const { byStatus } = toColumnar([watch('A-1')]);
+        expect(byStatus.hasWatch.scores).toBeUndefined();
+    });
+
+    it('状态切换为非已读后不再携带评分', () => {
+        const { byStatus } = toColumnar([
+            { carNum: 'A-1', url: 'https://javdb.com/v/a1', status: 'favorite', score: 5 }
+        ]);
+        expect(byStatus.favorite.scores).toBeUndefined();
+        expect(columnarToFlat(byStatus, 3).every((row) => row.score === undefined)).toBe(true);
+    });
+
+    it('旧口径（无 schemaVersion）：0 与越界值均视为未知，仅回填 1..5', () => {
+        const flat = columnarToFlat({
+            hasWatch: {
+                carNums: ['A-1', 'B-2', 'C-3'],
+                urls: ['a1', 'b2', 'c3'],
+                update_date: ['', '', ''],
+                scores: [0, 6, 3]
+            }
+        });
+        expect(flat.map((row) => row.score)).toEqual([undefined, undefined, 3]);
+    });
+
+    it('v3：0 保留为明确 0 星，-1 视为未知', () => {
+        const flat = columnarToFlat(
+            {
+                hasWatch: {
+                    carNums: ['A-1', 'B-2', 'C-3'],
+                    urls: ['a1', 'b2', 'c3'],
+                    update_date: ['', '', ''],
+                    scores: [0, -1, 3]
+                }
+            },
+            3
+        );
+        expect(flat.map((row) => row.score)).toEqual([0, undefined, 3]);
+    });
+});
+
+describe('validateColumnarSnapshot：scores 校验', () => {
+    it('旧快照（无 scores）正常通过', () => {
+        const res = validateColumnarSnapshot(
+            { hasWatch: { carNums: ['A-1'], urls: ['a1'], update_date: [''] } },
+            1
+        );
+        expect(res.ok).toBe(true);
+        if (res.ok) expect(res.records[0].score).toBeUndefined();
+    });
+
+    it('合法 scores 通过：默认旧口径仅 1..5 回填 score，0 省略', () => {
+        const res = validateColumnarSnapshot(
+            {
+                hasWatch: {
+                    carNums: ['A-1', 'B-2'],
+                    urls: ['a1', 'b2'],
+                    update_date: ['', ''],
+                    scores: [5, 0]
+                }
+            },
+            2
+        );
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+            expect(res.records[0].score).toBe(5);
+            expect(res.records[1].score).toBeUndefined();
+        }
+    });
+
+    it('v3 快照：0 回填为明确 0 星，-1 视为未知', () => {
+        const res = validateColumnarSnapshot(
+            {
+                hasWatch: {
+                    carNums: ['A-1', 'B-2', 'C-3'],
+                    urls: ['a1', 'b2', 'c3'],
+                    update_date: ['', '', ''],
+                    scores: [0, -1, 4]
+                }
+            },
+            3,
+            3
+        );
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+            expect(res.records.map((record) => record.score)).toEqual([0, undefined, 4]);
+        }
+    });
+
+    it('长度不齐 / 越界 / NaN 一律拒绝', () => {
+        const base = { carNums: ['A-1', 'B-2'], urls: ['a1', 'b2'], update_date: ['', ''] };
+        expect(validateColumnarSnapshot({ hasWatch: { ...base, scores: [3] } }, 2).ok).toBe(false);
+        expect(validateColumnarSnapshot({ hasWatch: { ...base, scores: [3, 6] } }, 2).ok).toBe(
+            false
+        );
+        expect(validateColumnarSnapshot({ hasWatch: { ...base, scores: [3, -2] } }, 2).ok).toBe(
+            false
+        );
+        expect(validateColumnarSnapshot({ hasWatch: { ...base, scores: [3, NaN] } }, 2).ok).toBe(
+            false
+        );
+    });
+});
+
+describe('发布侧评分：显式值优先与 RatingCache 只读回退', () => {
+    it('hasWatch 缺 score 时回退 RatingCache，且不写回 car_list', async () => {
+        vi.spyOn(RatingCache, 'load').mockResolvedValue(undefined);
+        vi.spyOn(RatingCache, 'get').mockImplementation((code: string) =>
+            code === 'ABC-1' ? { rating: 4, updatedAt: 0 } : null
+        );
+        const source = [watch('ABC-1')];
+
+        const result = await publishFullSnapshot(getList(source));
+
+        expect(result.ok).toBe(true);
+        const store = await decodePublished();
+        expect(store.hasWatch.scores).toEqual([4]);
+        expect(source[0].score).toBeUndefined();
+    });
+
+    it('显式 score:0 尊重不回退（不查 RatingCache），并作为明确 0 星入 scores 列', async () => {
+        const get = vi.spyOn(RatingCache, 'get');
+        const result = await publishFullSnapshot(getList([watch('ABC-1', 0)]));
+
+        expect(result.ok).toBe(true);
+        expect(get).not.toHaveBeenCalled();
+        const store = await decodePublished();
+        expect(store.hasWatch.scores).toEqual([0]);
+    });
+
+    it('显式 0 与 1..5 混排时保留列对齐', async () => {
+        const result = await publishFullSnapshot(getList([watch('A-1', 0), watch('B-2', 3)]));
+
+        expect(result.ok).toBe(true);
+        const store = await decodePublished();
+        expect(store.hasWatch.scores).toEqual([0, 3]);
+    });
+});
+
+describe('isSnapshotSchemaStale：老用户升级重发判定', () => {
+    it('缺失 schemaVersion 或 v1/v2 → true', () => {
+        expect(isSnapshotSchemaStale({ data: 'x', count: 1 })).toBe(true);
+        expect(isSnapshotSchemaStale({ schemaVersion: 1 })).toBe(true);
+        expect(isSnapshotSchemaStale({ schemaVersion: 2 })).toBe(true);
+    });
+
+    it('当前版本 → false；无快照 / 非对象 → false', () => {
+        expect(isSnapshotSchemaStale({ schemaVersion: CAR_STATUS_SNAPSHOT_VERSION })).toBe(false);
+        expect(isSnapshotSchemaStale(undefined)).toBe(false);
+        expect(isSnapshotSchemaStale(null)).toBe(false);
+        expect(isSnapshotSchemaStale('str')).toBe(false);
     });
 });

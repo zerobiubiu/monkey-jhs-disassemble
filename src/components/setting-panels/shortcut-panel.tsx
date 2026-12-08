@@ -16,6 +16,7 @@
  * `plugins/setting/shortcut-panel-dom.ts` / `shortcut-recorder.ts`。
  */
 
+import { PanelHeader } from '@components/setting/panel-header';
 import { SHORTCUT_DEFINITIONS } from '@constants/shortcuts';
 import type { ShortcutDefinition, ShortcutScope } from '@constants/shortcuts';
 
@@ -174,12 +175,19 @@ export function ShortcutPanel({ panelName }: ShortcutPanelProps) {
             aria-labelledby="tab-shortcut-panel"
             style={{ display: panelName === 'shortcut-panel' ? 'flex' : 'none' }}
         >
+            <PanelHeader
+                title="快捷键"
+                description="查看、录制与修复各页面的键盘快捷键。"
+            />
             <div className="shortcut-toolbar">
                 <div className="shortcut-toolbar-main">
-                    <label className="shortcut-switch">
-                        <input id="shortcutEnabled" type="checkbox" className="jhs-toggle" />
-                        <span>启用快捷键</span>
-                    </label>
+                    <sl-switch
+                        id="shortcutEnabled"
+                        className="shortcut-switch"
+                        size="small"
+                    >
+                        启用快捷键
+                    </sl-switch>
                     <span
                         id="shortcut-status-summary"
                         className="shortcut-summary"
@@ -198,25 +206,27 @@ export function ShortcutPanel({ panelName }: ShortcutPanelProps) {
                             </button>
                         ))}
                     </div>
-                    <button
-                        id="shortcut-auto-fix"
-                        type="button"
-                        className="shortcut-filter shortcut-auto-fix"
-                        title="自动修复冲突（保留每组第一个动作，其余分配未占用键位）"
-                        disabled
-                    >
-                        修复冲突
-                    </button>
-                    <button
-                        id="shortcut-reset-all"
-                        type="button"
-                        className="shortcut-icon-btn shortcut-reset-all"
-                        title="全部恢复默认"
-                        aria-label="全部恢复默认"
-                        disabled
-                    >
-                        ↺
-                    </button>
+                    <div className="shortcut-toolbar-actions">
+                        <button
+                            id="shortcut-auto-fix"
+                            type="button"
+                            className="shortcut-filter shortcut-auto-fix"
+                            title="自动修复冲突（保留每组第一个动作，其余分配未占用键位）"
+                            disabled
+                        >
+                            修复冲突
+                        </button>
+                        <button
+                            id="shortcut-reset-all"
+                            type="button"
+                            className="shortcut-icon-btn shortcut-reset-all"
+                            title="全部恢复默认"
+                            aria-label="全部恢复默认"
+                            disabled
+                        >
+                            ↺
+                        </button>
+                    </div>
                 </div>
                 <div
                     id="shortcut-conflict-hint"

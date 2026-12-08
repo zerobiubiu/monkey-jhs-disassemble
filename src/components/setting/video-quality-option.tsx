@@ -2,10 +2,10 @@
  * VideoQualityOption —— 预览视频画质下拉选项（React 函数组件，JSX）。
  *
  * 提取自 src/plugins/setting-plugin.ts 的 openSettingDialog（L296-298）循环：
- * VIDEO_QUALITY_LIST 中 canSelect 的项产出 `<option value="...">text</option>`，
+ * VIDEO_QUALITY_LIST 中 canSelect 的项产出 `<sl-option value="...">text</sl-option>`，
  * 由调用方循环拼接为 qualityOptionsHtml 后注入 SettingDialog 的 videoQuality 下拉。
  *
- * 保留原 HTML 结构（`<option value="quality">text</option>`）、属性值原样不动；
+ * 保留原 HTML 结构（`<sl-option value="quality">text</sl-option>`）、属性值原样不动；
  * quality / text 通过 props 注入。
  *
  * 渲染方式：本组件返回 JSX（React 元素）。供 openSettingDialog 循环消费时，
@@ -32,5 +32,5 @@ export interface VideoQualityOptionProps {
  * @returns option JSX，经 jsxToString 转 HTML 字符串后供循环拼接注入 SettingDialog。
  */
 export function VideoQualityOption({ quality, text }: VideoQualityOptionProps) {
-    return <option value={quality}>{text}</option>;
+    return <sl-option value={quality}>{text}</sl-option>;
 }

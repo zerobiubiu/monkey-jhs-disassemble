@@ -1,12 +1,13 @@
 {
     "name": "monkey-jhs-disassemble",
     "private": true,
-    "version": "2.7.4",
+    "version": "2.9.4",
     "license": "MIT",
     "type": "module",
     "description": "JavDB Power Tools — JavDB/MissAV 双站增强工具箱：收藏管理、状态标签、屏蔽过滤、跨站同步、热播/Top250榜单、新作品检测、预告片、字幕搜索、WebDav云备份、演员信息、清单管理、截图墙、磁链聚合、以图识图等功能插件",
     "scripts": {
         "dev": "vite",
+        "dev:sandbox": "bun run scripts/dev-sandbox.ts",
         "build": "tsc -b && vite build",
         "preview": "vite preview",
         "lint": "eslint src/",
@@ -22,6 +23,7 @@
         "verify:userscript:e2e": "bun run tests/e2e/run-userscript-smoke.ts"
     },
     "dependencies": {
+        "@shoelace-style/shoelace": "^2.20.1",
         "blueimp-md5": "2.19.0",
         "jquery": "4.0.0",
         "layui-layer": "1.0.9",

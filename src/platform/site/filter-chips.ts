@@ -174,7 +174,8 @@ export function bindFilterBarInteraction(
 ): void {
     // 三态交互是隐藏手势：在栏上提供 title 提示，避免无从发现（doc/81 P3）
     if (!bar.title) {
-        bar.title = '左键包含 · 右键排除 · 双击单选（右键双击为单独排除）· 空白处双击清空';
+        bar.title =
+            '左键包含 · 右键排除 · 双击单选（右键双击为单独排除）· 空白处双击清空 · 拖动标签排序';
     }
     const existing = barControllers.get(bar);
     if (existing) {

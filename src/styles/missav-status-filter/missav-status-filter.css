@@ -3,7 +3,7 @@
  *
  * === Workflow B 设计约束简报 ===
  * - 内容层级：Primary = 宿主缩略图网格；Secondary = 三行并列无框筛选栈（状态 / MissAV / 清单），
- *   靠 subgrid 统一左标签列宽、仅对生效行提亮标签、空栏自动隐藏；Tertiary = MissAV 栏右侧轻量同步按钮。
+ *   靠 subgrid 统一左标签列宽、仅对生效行提亮标签、空栏自动隐藏；Tertiary = 尾部无框静默文字动作（同番号折叠开关）。
  * - 色彩与令牌：全量取自 DESIGN.md Nord 暗色族（`#2e3440/#3b4252/#4c566a/#d8dee9/#81a1c1/#8fbcbb`）
  *   与既有语义色（`var(--jhs-color-primary)` / `#f14668` / `#dc2626` / `#fecaca`），无背板无外框透贴画布。
  * - 响应式与无障碍：沿用项目 600px 窄屏断点（单列堆叠）、`@media (pointer: coarse)` 触控放大、`:focus-visible` 焦点环。
@@ -21,7 +21,12 @@
 }
 
 .jhs-missav-filter-stack:not(
-        :has(.missav-status-filter-chips:not(:empty), .missav-saved-filter-chips:not(:empty), .missav-vlt-filter-chips:not(:empty))
+        :has(
+            .missav-status-filter-chips:not(:empty),
+            .missav-saved-filter-chips:not(:empty),
+            .missav-vlt-filter-chips:not(:empty),
+            .jhs-missav-group-inline-toggle
+        )
     ) {
     display: none;
 }
@@ -113,8 +118,7 @@
 
 .missav-status-filter-chip:focus-visible,
 .missav-saved-filter-chip:focus-visible,
-.missav-vlt-filter-chip:focus-visible,
-.missav-saved-sync-btn:focus-visible {
+.missav-vlt-filter-chip:focus-visible {
     outline: 2px solid #81a1c1; /* frost */
     outline-offset: 2px;
 }
@@ -131,6 +135,12 @@
 .missav-saved-filter-chip.active:hover,
 .missav-vlt-filter-chip.active:hover {
     opacity: 0.9;
+}
+
+/* ---------- 已观看星级芯片：Nord aurora frost 文字，与状态/收藏/清单芯片同形可辨 ---------- */
+.missav-status-filter-chip.score-chip {
+    color: #8fbcbb;
+    font-variant-numeric: tabular-nums;
 }
 
 /* ---------- 芯片包含态（左键选中） ---------- */
@@ -192,39 +202,6 @@
     color: #fecaca;
 }
 
-/* ---------- 轻量次级动作：同步 MissAV 收藏按钮 ---------- */
-.missav-saved-sync-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 26px;
-    padding: 2px 10px;
-    font-size: var(--jhs-font-size-xs);
-    font-weight: 600;
-    line-height: 1.4;
-    white-space: nowrap;
-    border-radius: 50rem;
-    border: 1px solid #4c566a; /* nord3 */
-    background: transparent;
-    color: #81a1c1; /* frost */
-    cursor: pointer;
-    transition:
-        color var(--jhs-transition-fast),
-        background-color var(--jhs-transition-fast),
-        border-color var(--jhs-transition-fast),
-        opacity var(--jhs-transition-fast);
-}
-
-.missav-saved-sync-btn:hover:not(:disabled) {
-    background: #3b4252; /* nord1 */
-    border-color: #81a1c1;
-    color: #d8dee9;
-}
-
-.missav-saved-sync-btn:disabled {
-    opacity: 0.6;
-    cursor: wait;
-}
-
 /* ---------- 窄屏自适应（手机端：标签置顶，芯片占满全宽，沿用项目 600px 断点） ---------- */
 @media (width <= 600px) {
     .jhs-missav-filter-stack {
@@ -247,7 +224,7 @@
     }
 }
 
-/* 触控设备适度扩大芯片与同步按钮触控面积 */
+/* 触控设备适度扩大芯片触控面积 */
 @media (pointer: coarse) {
     .missav-status-filter-chips,
     .missav-saved-filter-chips,
@@ -257,8 +234,7 @@
 
     .missav-status-filter-chip,
     .missav-saved-filter-chip,
-    .missav-vlt-filter-chip,
-    .missav-saved-sync-btn {
+    .missav-vlt-filter-chip {
         min-height: 32px;
         padding: 4px var(--jhs-space-md);
     }

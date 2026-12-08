@@ -8,6 +8,11 @@
  * 拉取补齐；双方均有但状态不一致（冲突）时弹窗让用户选择以哪一侧为准（doc/235）。
  *
  * 开关：设置面板「对账校准」新增 autoServerSync（默认开启），关闭后不再自动校验。
+ *
+ * 评分为空的例外（评分语义精确化）：脚本记录为已读但**没有具体评分**
+ * （`score === undefined`）时，网站确认的分值（含 0 星）**静默采纳并落库**，
+ * 不弹冲突确认；只有脚本已有明确 0..5 分值且与网站不同、或两侧状态类别不同
+ * （已读 vs 收藏等）时才弹差异确认弹窗。
  */
 import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
@@ -95,18 +100,59 @@ export async function autoSyncReviewState(plugin: DetailPageButtonPlugin): Promi
     const server = readServerReviewState();
     const carRecord = await storageManager.getCar(carNum);
     const localStatus = carRecord?.status;
-    const localScore = typeof carRecord?.score === 'number' ? carRecord.score : 0;
+    // 明确评分与「未知」必须分开：undefined 不可塌陷成 0 参与相等比较。
+    const rawLocalScore = carRecord?.score;
+    const localScore =
+        typeof rawLocalScore === 'number' && Number.isFinite(rawLocalScore)
+            ? rawLocalScore
+            : undefined;
+    const hasLocalScore = localScore !== undefined;
 
     // 已完全一致 → 无需处理
     if (server.want && localStatus === FAVORITE_ACTION) return;
-    if (server.watched && localStatus === HAS_WATCH_ACTION && server.score === localScore) return;
+    if (server.watched && localStatus === HAS_WATCH_ACTION && hasLocalScore && server.score === localScore) {
+        return;
+    }
+
+    // 评分静默采纳：脚本已读但无具体评分 → 采用网站确认的分值（含 0 星）落库，
+    // 不弹冲突确认（此前会因「未知 vs 0 星」被误判为差异）。
+    // 注：不限制网站是否同时带「想看」标签 —— 想看是独立维度，已看类别已由
+    // server.watched 匹配；否则「想看 + 已看」并存时会反复落入冲突弹窗。
+    if (
+        localStatus === HAS_WATCH_ACTION &&
+        !hasLocalScore &&
+        server.watched &&
+        Number.isFinite(server.score) &&
+        server.score >= 0 &&
+        server.score <= 5
+    ) {
+        await storageManager.saveCar({
+            carNum,
+            url: pageInfo.url ?? undefined,
+            names: pageInfo.actress ?? undefined,
+            actionType: HAS_WATCH_ACTION,
+            publishTime: pageInfo.publishTime ?? undefined,
+            score: server.score
+        });
+        plugin.broadcastWantWatchedSync({
+            carNum,
+            status: HAS_WATCH_ACTION,
+            op: 'add',
+            score: server.score
+        });
+        clog.log(
+            `[JHS] 评价状态自动校验：脚本无具体评分，已采用网站分值 ${carNum}（${server.score} 星）`
+        );
+        plugin.showStatus(carNum).then();
+        return;
+    }
 
     // 方向 1：脚本有记录、服务器完全没有评价 → 推送脚本 → 服务器
     if (!server.want && !server.watched) {
         if (localStatus === FAVORITE_ACTION) {
             await enqueuePush(plugin, carNum, 'want');
         } else if (localStatus === HAS_WATCH_ACTION) {
-            await enqueuePush(plugin, carNum, 'review', localScore);
+            await enqueuePush(plugin, carNum, 'review', localScore ?? 0);
         }
         return;
     }
@@ -120,13 +166,13 @@ export async function autoSyncReviewState(plugin: DetailPageButtonPlugin): Promi
                 names: pageInfo.actress ?? undefined,
                 actionType: HAS_WATCH_ACTION,
                 publishTime: pageInfo.publishTime ?? undefined,
-                score: server.score || 0
+                score: server.score
             });
             plugin.broadcastWantWatchedSync({
                 carNum,
                 status: HAS_WATCH_ACTION,
                 op: 'add',
-                score: server.score || 0
+                score: server.score
             });
             clog.log(`[JHS] 评价状态自动校验：已从服务器补齐本地已看记录 ${carNum}（${server.score} 星）`);
             plugin.showStatus(carNum).then();
@@ -154,7 +200,7 @@ export async function autoSyncReviewState(plugin: DetailPageButtonPlugin): Promi
         localStatus === FAVORITE_ACTION
             ? { desc: '⭐ 已收藏（想看）', tone: 'favorite' }
             : localStatus === HAS_WATCH_ACTION
-              ? { desc: `🔍 已看${localScore > 0 ? ` ${localScore} 星` : ''}`, tone: 'watched' }
+              ? { desc: `🔍 已看${hasLocalScore ? ` ${localScore} 星` : ''}`, tone: 'watched' }
               : localStatus === FILTER_ACTION
                 ? { desc: '🚫 已拉黑', tone: 'blocked' }
                 : { desc: localStatus || '无记录', tone: 'none' };
@@ -169,7 +215,7 @@ export async function autoSyncReviewState(plugin: DetailPageButtonPlugin): Promi
         if (localStatus === FAVORITE_ACTION) {
             await enqueuePush(plugin, carNum, 'want');
         } else if (localStatus === HAS_WATCH_ACTION) {
-            await enqueuePush(plugin, carNum, 'review', localScore);
+            await enqueuePush(plugin, carNum, 'review', localScore ?? 0);
         } else if (localStatus === FILTER_ACTION) {
             await enqueuePush(plugin, carNum, 'review', 0);
         }
@@ -182,13 +228,13 @@ export async function autoSyncReviewState(plugin: DetailPageButtonPlugin): Promi
                 names: pageInfo.actress ?? undefined,
                 actionType: HAS_WATCH_ACTION,
                 publishTime: pageInfo.publishTime ?? undefined,
-                score: server.score || 0
+                score: server.score
             });
             plugin.broadcastWantWatchedSync({
                 carNum,
                 status: HAS_WATCH_ACTION,
                 op: 'add',
-                score: server.score || 0
+                score: server.score
             });
             clog.log(`[JHS] 评价状态冲突：已按网站数据更新本地已看记录 ${carNum}（${server.score} 星）`);
             plugin.showStatus(carNum).then();

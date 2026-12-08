@@ -966,8 +966,8 @@ input[type='checkbox']:disabled {
 .shortcut-toolbar {
     flex: 0 0 auto;
     padding: 10px 12px 8px;
-    border-bottom: 1px solid #e2e8f0;
-    background: #fbfcfd;
+    border-bottom: 1px solid var(--jhs-set-border);
+    background: var(--jhs-set-surface);
 }
 
 .shortcut-toolbar-main {
@@ -980,19 +980,31 @@ input[type='checkbox']:disabled {
 .shortcut-switch {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    color: #475569;
+    color: var(--jhs-set-text);
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
+
+    --sl-input-font-size-small: 13px;
+    --sl-input-label-color: var(--jhs-set-text);
 }
 
 .shortcut-summary {
-    color: #64748b;
+    color: var(--jhs-set-muted);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+/* 修复冲突 / 全部恢复默认：与筛选药丸用轻分隔线区分 */
+.shortcut-toolbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 4px;
+    padding-left: 10px;
+    border-left: 1px solid var(--jhs-set-border);
 }
 
 .shortcut-filters {
@@ -1008,7 +1020,7 @@ input[type='checkbox']:disabled {
     border: 1px solid transparent;
     border-radius: 6px;
     background: transparent;
-    color: #64748b;
+    color: var(--jhs-set-muted);
     font-family: inherit;
     font-size: 11px;
     font-weight: 600;
@@ -1021,8 +1033,8 @@ input[type='checkbox']:disabled {
 }
 
 .shortcut-filter:hover:not(:disabled) {
-    background: #eef2f7;
-    color: #475569;
+    background: var(--jhs-set-hover);
+    color: var(--jhs-set-text);
 }
 
 .shortcut-filter:disabled {
@@ -1031,14 +1043,14 @@ input[type='checkbox']:disabled {
 }
 
 .shortcut-filter.is-active {
-    border-color: #c9d8ea;
-    background: #e8eef6;
-    color: #3f6399;
+    border-color: var(--jhs-set-brand);
+    background: var(--jhs-set-brand-soft);
+    color: var(--jhs-set-brand);
 }
 
 .shortcut-filter:focus-visible,
 .shortcut-icon-btn:focus-visible {
-    outline: 2px solid #5d87c2;
+    outline: 2px solid var(--jhs-set-brand);
     outline-offset: 1px;
 }
 
@@ -1053,7 +1065,7 @@ input[type='checkbox']:disabled {
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: #64748b;
+    color: var(--jhs-set-muted);
     font-family: inherit;
     font-size: 16px;
     line-height: 1;
@@ -1064,8 +1076,8 @@ input[type='checkbox']:disabled {
 }
 
 .shortcut-icon-btn:hover:not(:disabled) {
-    background: #eef2f7;
-    color: #475569;
+    background: var(--jhs-set-hover);
+    color: var(--jhs-set-text);
 }
 
 .shortcut-icon-btn:disabled {
@@ -1084,9 +1096,9 @@ input[type='checkbox']:disabled {
     gap: 6px;
     margin-top: 8px;
     padding: 6px 10px;
-    border: 1px solid #fecaca;
+    border: 1px solid rgb(220, 38, 38, 0.25);
     border-radius: 6px;
-    background: #fef2f2;
+    background: rgb(220, 38, 38, 0.06);
     color: #b91c1c;
     font-size: 12px;
     line-height: 1.5;
@@ -1155,22 +1167,22 @@ input[type='checkbox']:disabled {
     align-items: baseline;
     gap: 8px;
     margin: 0 0 6px;
-    color: #475569;
+    color: var(--jhs-set-text);
     font-size: 13px;
     font-weight: 600;
 }
 
 .shortcut-group-sub {
-    color: #64748b;
+    color: var(--jhs-set-muted);
     font-size: 12px;
     font-weight: 400;
 }
 
 .shortcut-rows {
     overflow: hidden;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--jhs-set-border);
     border-radius: 6px;
-    background: #fff;
+    background: var(--jhs-set-surface);
 }
 
 .shortcut-row {
@@ -1183,7 +1195,7 @@ input[type='checkbox']:disabled {
 
 .shortcut-row + .shortcut-row,
 .shortcut-rating-block {
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--jhs-set-border);
 }
 
 .shortcut-row-main {
@@ -1197,7 +1209,7 @@ input[type='checkbox']:disabled {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: #1e293b;
+    color: var(--jhs-set-text);
     font-size: 13px;
     font-weight: 600;
 }
@@ -1207,7 +1219,7 @@ input[type='checkbox']:disabled {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #4a73b0;
+    background: var(--jhs-set-brand);
 }
 
 .shortcut-row-dot[hidden] {
@@ -1215,7 +1227,7 @@ input[type='checkbox']:disabled {
 }
 
 .shortcut-row-hint {
-    color: #64748b;
+    color: var(--jhs-set-muted);
     font-size: 12px;
     line-height: 1.5;
     overflow-wrap: anywhere;
@@ -1253,9 +1265,9 @@ input[type='checkbox']:disabled {
     box-sizing: border-box;
     min-height: 34px;
     padding: 4px 8px;
-    border: 1px solid #d1d5db;
+    border: 1px solid var(--jhs-set-border);
     border-radius: 6px;
-    background: #fff;
+    background: var(--jhs-set-bg);
     transition:
         border-color 0.15s,
         background-color 0.15s,
@@ -1263,30 +1275,30 @@ input[type='checkbox']:disabled {
 }
 
 .shortcut-slot:hover {
-    border-color: #5d87c2;
+    border-color: var(--jhs-set-brand);
 }
 
 .shortcut-slot:focus-within {
-    border-color: #5d87c2;
-    box-shadow: 0 0 0 3px rgb(93, 135, 194, 0.15);
+    border-color: var(--jhs-set-brand);
+    box-shadow: 0 0 0 3px var(--jhs-set-brand-soft);
 }
 
 .shortcut-slot.is-empty {
     border-style: dashed;
-    background: #f8fafc;
-    color: #64748b;
+    background: var(--jhs-set-bg);
+    color: var(--jhs-set-muted);
 }
 
 .shortcut-slot.is-conflict {
     border-color: #dc2626;
-    background: #fef2f2;
+    background: rgb(220, 38, 38, 0.06);
     box-shadow: 0 0 0 3px rgb(220, 38, 38, 0.12);
 }
 
 .shortcut-slot.is-recording {
-    border-color: #5d87c2;
-    background: #fff;
-    box-shadow: 0 0 0 3px rgb(93, 135, 194, 0.15);
+    border-color: var(--jhs-set-brand);
+    background: var(--jhs-set-surface);
+    box-shadow: 0 0 0 3px var(--jhs-set-brand-soft);
 }
 
 .shortcut-keys {
@@ -1311,7 +1323,7 @@ input[type='checkbox']:disabled {
 }
 
 .shortcut-plus {
-    color: #94a3b8;
+    color: var(--jhs-set-muted);
     font-size: 11px;
     line-height: 1;
 }
@@ -1337,7 +1349,7 @@ input[type='checkbox']:disabled {
 
 .shortcut-slot-recording {
     display: none;
-    color: #3f6399;
+    color: var(--jhs-set-brand);
 }
 
 .shortcut-slot.is-recording .shortcut-keys,
@@ -1359,7 +1371,7 @@ input[type='checkbox']:disabled {
     padding: 0;
     border: 0;
     border-radius: 6px;
-    background: #fff;
+    background: transparent;
     color: transparent;
     font-size: 16px;
     opacity: 0;
@@ -1375,13 +1387,13 @@ input[type='checkbox']:disabled {
     align-items: baseline;
     gap: 8px;
     margin-bottom: 8px;
-    color: #475569;
+    color: var(--jhs-set-text);
     font-size: 12px;
     font-weight: 600;
 }
 
 .shortcut-rating-title span {
-    color: #64748b;
+    color: var(--jhs-set-muted);
     font-size: 11px;
     font-weight: 400;
 }
@@ -1403,7 +1415,7 @@ input[type='checkbox']:disabled {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: #475569;
+    color: var(--jhs-set-text);
     font-size: 11px;
     font-weight: 600;
 }
@@ -1436,6 +1448,47 @@ input[type='checkbox']:disabled {
         flex-wrap: wrap;
         margin-left: 0;
     }
+
+    .shortcut-toolbar-actions {
+        margin-left: 0;
+        padding-left: 0;
+        border-left: 0;
+    }
+}
+
+/* ---------- 快捷键面板：暗色下的键帽与冲突态 ---------- */
+.jhs-settings-shell--dark .shortcut-keys kbd {
+    border-color: #3f4b61;
+    background: #2b3344;
+    color: #e2e8f0;
+}
+
+.jhs-settings-shell--dark .shortcut-conflict-bar {
+    border-color: rgb(248, 113, 113, 0.35);
+    background: rgb(220, 38, 38, 0.14);
+    color: #fecaca;
+}
+
+.jhs-settings-shell--dark .shortcut-conflict-item {
+    color: #fecaca;
+}
+
+.jhs-settings-shell--dark .shortcut-conflict-item:hover {
+    color: #fff;
+}
+
+.jhs-settings-shell--dark .shortcut-row-conflict {
+    color: #fecaca;
+}
+
+.jhs-settings-shell--dark .shortcut-slot.is-conflict {
+    border-color: #f87171;
+    background: rgb(220, 38, 38, 0.16);
+    box-shadow: 0 0 0 3px rgb(220, 38, 38, 0.22);
+}
+
+.jhs-settings-shell--dark .shortcut-rating-star {
+    color: #fbbf24;
 }
 
 @media (pointer: coarse) {
@@ -1451,4 +1504,742 @@ input[type='checkbox']:disabled {
     .shortcut-slot {
         transition: none;
     }
+}
+
+/* ==========================================================================
+ * 设置中心（Shoelace + 双主题）—— 语义令牌与布局覆写
+ *
+ * 层级：`.jhs-settings-shell`（主题变量容器）> 侧栏 + 主区（内容 / 底栏）。
+ * 全部颜色、边框、卡片面、悬停态走 `--jhs-set-*`，不在 JSX 内联写死色值。
+ * Shoelace 主题变量由 `platform/ui/shoelace/setup.ts` 注入，作用域同为壳层。
+ * ========================================================================== */
+
+.jhs-settings-shell {
+    --jhs-set-bg: #f8fafc;
+    --jhs-set-sidebar: #f1f5f9;
+    --jhs-set-surface: #fff;
+    --jhs-set-border: #e2e8f0;
+    --jhs-set-text: #0f172a;
+    --jhs-set-muted: #64748b;
+    --jhs-set-brand: #5d87c2;
+    --jhs-set-brand-soft: rgb(93, 135, 194, 0.1);
+    --jhs-set-brand-bar: #5d87c2;
+    --jhs-set-hover: rgb(93, 135, 194, 0.06);
+    --jhs-set-hit: rgb(245, 158, 11, 0.12);
+
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    color: var(--jhs-set-text);
+    background: var(--jhs-set-bg);
+    font-size: 13px;
+}
+
+.jhs-settings-shell--dark {
+    --jhs-set-bg: #161922;
+    --jhs-set-sidebar: #1b202c;
+    --jhs-set-surface: #222836;
+    --jhs-set-border: #2e3648;
+    --jhs-set-text: #eceff4;
+    --jhs-set-muted: #94a3b8;
+    --jhs-set-brand-soft: rgb(108, 150, 207, 0.18);
+    --jhs-set-hover: rgb(108, 150, 207, 0.1);
+    --jhs-set-hit: rgb(245, 158, 11, 0.18);
+}
+
+/* ---------- 左侧导航 ---------- */
+.jhs-settings-sidebar {
+    display: flex;
+    flex: 0 0 220px;
+    flex-direction: column;
+    gap: 10px;
+    width: 220px;
+    padding: 12px 10px;
+    overflow-y: auto;
+    background: var(--jhs-set-sidebar);
+    border-right: 1px solid var(--jhs-set-border);
+    box-sizing: border-box;
+}
+
+.jhs-set-search {
+    padding: 0 3px 2px;
+}
+
+.jhs-set-search sl-input {
+    width: 100%;
+
+    --sl-input-font-size: 12.5px;
+    --sl-input-height-small: 30px;
+}
+
+.jhs-set-search-icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--jhs-set-muted);
+}
+
+.jhs-set-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.jhs-settings-shell .side-menu-group {
+    padding: 0;
+}
+
+.jhs-settings-shell .side-menu-group + .side-menu-group {
+    margin-top: 2px;
+}
+
+.jhs-settings-shell .side-menu-group-title {
+    padding: 4px 10px 4px;
+    color: var(--jhs-set-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.jhs-settings-shell .side-menu-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    box-sizing: border-box;
+    color: var(--jhs-set-text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.jhs-settings-shell .side-menu-item:hover {
+    background: var(--jhs-set-hover);
+    color: var(--jhs-set-brand);
+}
+
+.jhs-settings-shell .side-menu-item.active {
+    background: var(--jhs-set-brand-soft);
+    color: var(--jhs-set-brand);
+    font-weight: 600;
+}
+
+.jhs-settings-shell .side-menu-item.active::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 0;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--jhs-set-brand-bar);
+}
+
+.jhs-settings-shell .side-menu-item:focus-visible {
+    outline: 2px solid var(--jhs-set-brand);
+    outline-offset: -2px;
+}
+
+.jhs-set-nav-icon {
+    flex-shrink: 0;
+    color: currentcolor;
+}
+
+.side-menu-item-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- 右侧主区 ---------- */
+.jhs-settings-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.jhs-settings-content {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.jhs-settings-shell .content-panel {
+    container: setting-content / inline-size;
+    height: 100%;
+    padding: 20px 24px 28px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.jhs-settings-shell .content-panel > .jhs-set-panel-header,
+.jhs-settings-shell .content-panel > .jhs-setting-section {
+    max-width: 720px;
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.jhs-set-panel-header {
+    margin-bottom: 20px;
+}
+
+.jhs-set-panel-title {
+    margin: 0 0 4px;
+    color: var(--jhs-set-text);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.jhs-set-panel-desc {
+    margin: 0;
+    color: var(--jhs-set-muted);
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+
+/* ---------- 分组卡片 ---------- */
+.jhs-settings-shell .jhs-setting-section {
+    margin: 0 0 20px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+}
+
+.jhs-settings-shell .jhs-setting-section-title {
+    margin: 0 0 8px 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--jhs-set-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.jhs-settings-shell .jhs-setting-section-body {
+    padding: 0;
+    overflow: visible;
+    background: var(--jhs-set-surface);
+    border: 1px solid var(--jhs-set-border);
+    border-radius: 10px;
+}
+
+.jhs-settings-shell .jhs-setting-section-body > :not(.setting-item) {
+    padding: 12px 16px;
+}
+
+.jhs-settings-shell .jhs-setting-section-body > .jhs-set-button-row,
+.jhs-settings-shell .jhs-setting-section-body > .jhs-set-check-row {
+    margin: 0;
+}
+
+/* ---------- 设置行 ---------- */
+.jhs-settings-shell .setting-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 12px 16px;
+    border-radius: 0;
+    transition: background 0.12s ease;
+}
+
+.jhs-settings-shell .setting-item + .setting-item {
+    border-top: 1px solid var(--jhs-set-border);
+}
+
+.jhs-settings-shell .setting-item:hover {
+    background: var(--jhs-set-hover);
+}
+
+.jhs-settings-shell .setting-item.jhs-set-row-hit {
+    background: var(--jhs-set-hit);
+}
+
+.setting-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.jhs-settings-shell .setting-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--jhs-set-text);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+}
+
+.setting-desc {
+    display: block;
+    margin-top: 3px;
+    color: var(--jhs-set-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.jhs-settings-shell .form-content {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+}
+
+.jhs-settings-shell .setting-item--stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.jhs-settings-shell .setting-item--stacked .form-content {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    width: 100%;
+}
+
+/* ---------- 控件宽度与 Shoelace 细节 ---------- */
+.jhs-settings-shell .jhs-set-control {
+    --sl-input-font-size: 13px;
+    --sl-input-height-small: 32px;
+    --sl-input-border-radius-small: 6px;
+}
+
+.jhs-settings-shell .jhs-set-control--number {
+    width: 112px;
+}
+
+.jhs-settings-shell .jhs-set-control--select {
+    width: 196px;
+}
+
+.jhs-settings-shell .jhs-set-control--text,
+.jhs-settings-shell .jhs-set-control--secret {
+    width: 280px;
+    max-width: 100%;
+}
+
+.jhs-settings-shell .jhs-set-control.input--flex,
+.jhs-settings-shell .setting-item--stacked .jhs-set-control {
+    width: 100%;
+}
+
+.jhs-settings-shell sl-switch {
+    flex: 0 0 auto;
+
+    --sl-toggle-size-small: 14px;
+}
+
+/* Shoelace 内部 label：保留在无障碍树中提供可访问名称，仅视觉隐藏。 */
+.jhs-settings-shell .jhs-set-switch::part(label),
+.jhs-settings-shell sl-input::part(form-control-label),
+.jhs-settings-shell sl-select::part(form-control-label),
+.jhs-settings-shell sl-textarea::part(form-control-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.jhs-settings-shell .jhs-set-mono {
+    width: 280px;
+
+    --sl-input-font-family: ui-monospace, sfmono-regular, menlo, monospace;
+    --sl-input-font-size: 11px;
+}
+
+.jhs-settings-shell .jhs-set-color-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.jhs-settings-shell .jhs-set-color-row .jhs-set-control--number {
+    width: 80px;
+}
+
+.jhs-settings-shell .jhs-set-color-picker {
+    flex-shrink: 0;
+    width: 34px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--jhs-set-border);
+    border-radius: 6px;
+    background: var(--jhs-set-surface);
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+.jhs-settings-shell .jhs-set-color-preview {
+    display: inline-block;
+    flex-shrink: 0;
+    padding: 4px 12px;
+    border-radius: 4px;
+    font-size: 12.5px;
+}
+
+/* ---------- 通用文案 / 行布局 ---------- */
+.jhs-set-note {
+    margin: 0;
+    color: var(--jhs-set-muted);
+    font-size: 12.5px;
+    line-height: 1.7;
+}
+
+.jhs-set-note-danger {
+    color: #dc2626;
+}
+
+.jhs-settings-shell--dark .jhs-set-note-danger {
+    color: #f87171;
+}
+
+.jhs-set-fineprint {
+    margin: 0;
+    color: var(--jhs-set-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.jhs-set-subheading {
+    margin: 12px 0 4px;
+    color: var(--jhs-set-text);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.jhs-set-status {
+    margin-top: 8px;
+    color: var(--jhs-set-muted);
+    font-size: 12.5px;
+}
+
+.jhs-set-status--block {
+    margin-top: 0;
+    line-height: 1.8;
+}
+
+.jhs-set-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 0;
+}
+
+.jhs-set-button-row--tight {
+    gap: 8px;
+}
+
+.jhs-set-check-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+}
+
+.filter-keyword-input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.filter-keyword-input-row .keyword-input {
+    flex: 1;
+    min-width: 0;
+}
+
+.jhs-set-cache-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.jhs-set-cache-total {
+    color: var(--jhs-set-muted);
+    font-size: 12.5px;
+}
+
+.jhs-set-cache-display {
+    display: none;
+    margin-top: 4px;
+}
+
+.jhs-settings-shell #cache-data-display pre {
+    padding: 10px;
+    border-radius: 6px;
+    background: var(--jhs-set-sidebar);
+    color: var(--jhs-set-text);
+    max-height: 400px;
+    overflow: auto;
+}
+
+/* 缓存卡片 / 操作同步表格跟随双主题 */
+.jhs-settings-shell .cache-item {
+    background: var(--jhs-set-surface);
+    border-color: var(--jhs-set-border);
+}
+
+.jhs-settings-shell .cache-item:hover {
+    border-color: var(--jhs-set-brand);
+}
+
+.jhs-settings-shell .cache-item-title {
+    color: var(--jhs-set-text);
+}
+
+.jhs-settings-shell .op-sync-summary {
+    background: var(--jhs-set-brand-soft);
+    color: var(--jhs-set-text);
+}
+
+.jhs-settings-shell .op-sync-table th {
+    background: var(--jhs-set-sidebar);
+    color: var(--jhs-set-muted);
+    border-color: var(--jhs-set-border);
+}
+
+.jhs-settings-shell .op-sync-table td {
+    border-color: var(--jhs-set-border);
+    color: var(--jhs-set-text);
+}
+
+.jhs-settings-shell .op-sync-status,
+.jhs-settings-shell .op-sync-empty,
+.jhs-settings-shell .op-sync-hint {
+    color: var(--jhs-set-muted);
+}
+
+/* ---------- 收藏同步进度 ---------- */
+.jhs-set-progress {
+    margin-bottom: 12px;
+}
+
+.jhs-set-progress-track {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--jhs-set-border);
+}
+
+.jhs-set-progress-bar {
+    width: 0%;
+    height: 100%;
+    border-radius: 4px;
+    background: #48c774;
+    transition: width 0.3s ease;
+}
+
+.jhs-set-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 12.5px;
+}
+
+.jhs-set-stat {
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--jhs-set-sidebar);
+    text-align: center;
+}
+
+.jhs-set-stat--ok {
+    background: rgb(22, 163, 74, 0.12);
+}
+
+.jhs-set-stat--fail {
+    background: rgb(220, 38, 38, 0.1);
+}
+
+.jhs-set-stat--warn {
+    background: rgb(217, 119, 6, 0.12);
+}
+
+.jhs-set-stat-value {
+    color: var(--jhs-set-text);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.jhs-set-stat-label {
+    color: var(--jhs-set-muted);
+}
+
+.jhs-set-report {
+    display: none;
+    padding: 10px;
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid var(--jhs-set-border);
+    border-radius: 6px;
+    background: var(--jhs-set-sidebar);
+    color: var(--jhs-set-text);
+    font-size: 12px;
+    white-space: pre-wrap;
+}
+
+/* ---------- 底部操作栏 ---------- */
+.jhs-set-footer {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    background: var(--jhs-set-surface);
+    border-top: 1px solid var(--jhs-set-border);
+}
+
+.jhs-set-dirty {
+    display: inline-flex;
+    visibility: hidden;
+    align-items: center;
+    gap: 7px;
+    color: #b45309;
+    font-size: 12.5px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.jhs-settings-shell--dark .jhs-set-dirty {
+    color: #fbbf24;
+}
+
+.jhs-set-dirty.is-visible {
+    visibility: visible;
+    opacity: 1;
+}
+
+.jhs-set-dirty-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentcolor;
+}
+
+/* ---------- 快捷键面板：保留全高工具栏 + 独立滚动主体 ---------- */
+.jhs-settings-shell #shortcut-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0 0;
+}
+
+/* 标题栏铺满整行，再靠 768px 外框 + 24px 内边距对齐其余面板的 720px 内容宽。
+   缺 `width: 100%` 时 flex 列会把标题栏缩成 fit-content 浮在正中央。 */
+.jhs-settings-shell #shortcut-panel > .jhs-set-panel-header {
+    width: 100%;
+    max-width: 768px;
+    margin: 0 auto 14px;
+    padding: 0 24px;
+    box-sizing: border-box;
+}
+
+.jhs-settings-shell #shortcut-panel > .shortcut-toolbar,
+.jhs-settings-shell #shortcut-panel > .shortcut-body {
+    padding-right: 24px;
+    padding-left: 24px;
+}
+
+/* 工具栏与主体内部统一 720px 内容宽，左边缘与其余 11 个面板一致 */
+.jhs-settings-shell #shortcut-panel > .shortcut-toolbar .shortcut-toolbar-main,
+.jhs-settings-shell #shortcut-panel > .shortcut-toolbar .shortcut-conflict-bar {
+    width: 100%;
+    max-width: 720px;
+    margin-right: auto;
+    margin-left: auto;
+}
+
+.jhs-settings-shell #shortcut-panel > .shortcut-body .shortcut-group {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto 16px;
+}
+
+/* ---------- 容器查询：窄宽度退化为上下堆叠 ---------- */
+@container setting-content (width <= 560px) {
+    .jhs-settings-shell .setting-item {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .jhs-settings-shell .form-content {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .jhs-settings-shell .jhs-set-control--text,
+    .jhs-settings-shell .jhs-set-control--secret,
+    .jhs-settings-shell .jhs-set-control--select,
+    .jhs-settings-shell .jhs-set-control--number,
+    .jhs-settings-shell .jhs-set-mono {
+        width: 100%;
+    }
+
+    .jhs-set-stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* ---------- layer 外壳：圆角与暗色标题栏（只作用于设置弹层） ---------- */
+.layui-layer.jhs-settings-layer {
+    overflow: hidden;
+    border-radius: 12px;
+    box-shadow: 0 18px 50px rgb(15, 23, 42, 0.28);
+}
+
+.jhs-settings-layer .layui-layer-title {
+    height: 40px;
+    padding: 0 16px;
+    border-bottom: 1px solid #e2e8f0;
+    border-radius: 12px 12px 0 0;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 40px;
+}
+
+.jhs-settings-layer .layui-layer-content {
+    padding: 0;
+}
+
+.jhs-settings-layer.jhs-settings-layer--dark {
+    background: #161922;
+}
+
+.jhs-settings-layer.jhs-settings-layer--dark .layui-layer-title {
+    border-bottom-color: #2e3648;
+    background: #1b202c;
+    color: #eceff4;
+}
+
+.jhs-settings-layer.jhs-settings-layer--dark .layui-layer-setwin a {
+    filter: invert(0.85);
 }
