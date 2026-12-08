@@ -104,6 +104,6 @@ Windows / PowerShell，分支 `master`，起始提交 `1ed968a`，开工工作�
 - 默认 Chrome 连接真实首页先超时，再返回 `Debugger unattached`；随后 Computer Use 因无法
   可靠确定 Windows 浏览器当前网址而停止。本次未继续尝试浏览器操作，也未用其他技术绕过该限制。
 - 因此没有真实页面、截图或移动端渲染验收，JSDOM 合成结构通过不代表站点全部原生交互已验证。
-- 本会话未暴露 认知索引 MCP 工具。只读 CLI `capabilities --json` 确认本机 认知索引 为 `0.1.0-rc22`；
-  未执行 `认知索引_rules`、`认知索引_overview` 或 `认知索引_maintain`，未改写正式认知索引，需有工具的会话完成维护。
+- 本会话未暴露认知索引 MCP 工具。只读 CLI `capabilities --json` 确认本机索引工具版本为 `0.1.0-rc22`；
+  未执行索引读取或维护命令，未改写正式认知索引，需有工具的会话完成维护。
 - impeccable 提示 `.impeccable/design.json` 比 `DESIGN.md` 旧；本任务按现有设计文档实现，未扩大范围刷新其侧车数据。

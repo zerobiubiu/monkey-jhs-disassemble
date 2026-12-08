@@ -183,7 +183,7 @@
 |------|------|-------------|----------|
 | [`architecture/README.md`](architecture/README.md) | 架构（现状） | 分级与裁量、物理结构映射、上下文清单、R1–R8 门禁状态、事件与一致性模型、存储事务缺口、验证方式 |
 | [`architecture/change-simulations.md`](architecture/change-simulations.md) | 架构（验证） | 规范 7.1 六类变更场景模拟（规则/用例/技术/数据结构/UI/新功能）与必要变更占比 |
-| [`architecture/tech-debt.md`](architecture/tech-debt.md) | 架构（债务） | 技术债登记：11 项（存储一致性 / 类型安全 / 全局单例 / 领域覆盖 / UI 归属 / 认知索引 / 测试覆盖 / 依赖升级），含移除条件 |
+| [`architecture/tech-debt.md`](architecture/tech-debt.md) | 架构（债务） | 技术债登记：10 项（存储一致性 / 类型安全 / 全局单例 / 领域覆盖 / UI 归属 / 测试覆盖 / 依赖升级），含移除条件 |
 | [`decisions/0001-full-l3-dev-frame.md`](decisions/0001-full-l3-dev-frame.md) | ADR | 全域 L3 决策、与规范裁量条款的偏离、一致性缺口登记与重审条件 |
 | [`decisions/0002-contract-and-cycle.md`](decisions/0002-contract-and-cycle.md) | ADR | 跨域契约化、共享件下沉、vlt 运行时环端口反转的决策与度量变化 |
 

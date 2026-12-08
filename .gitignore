@@ -51,7 +51,7 @@ docs/troubleshooting/gitnexus-fts.md
 # impeccable 评审快照（可重建的工具产物；config.json / design.json 仍入库）
 .impeccable/critique/
 
-# ZCode / Claude Code 项目级 MCP 配置（认知索引；机器绑定绝对路径，不入库）
+# ZCode / Claude Code 项目级 MCP 配置（机器绑定绝对路径，不入库）
 .mcp.json
 
 .markindex/

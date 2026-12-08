@@ -16,9 +16,8 @@
 | TD-06 | 全局单例 | B | 39 处 `window.*` 读写（`utils`/`gmHttp`/`storageManager`/`clog` 等） | 调用方改为模块 import；全局仅保留兼容别名 |
 | TD-07 | 领域覆盖 | B | `domain/` 只在 9 个域建立；13 个有目录的域尚无领域层 | 该域出现可提取的纯规则时 |
 | TD-08 | UI 归属 | B | 改列表页 UI 需同时看 `components/` 与 `plugins/<domain>/ui/` | 组件随域迁移或反向收编 |
-| TD-09 | 认知索引 | B | `认知索引.txt` 未随 v2.0.0 目录重构更新 | 在具备 `认知索引_*` 工具的会话重跑 |
-| TD-10 | 测试覆盖 | B | 端到端冒烟仅 3 页 / 12 断言，`GM_xmlhttpRequest` 为空实现 | 扩展夹具与网络替身 |
-| TD-11 | 依赖升级 | C | 7 个 CDN 库与若干 devDeps 落后最新 minor | 与 `archetype` 对齐并实机验证后升级 |
+| TD-09 | 测试覆盖 | B | 端到端冒烟仅 3 页 / 12 断言，`GM_xmlhttpRequest` 为空实现 | 扩展夹具与网络替身 |
+| TD-10 | 依赖升级 | C | 7 个 CDN 库与若干 devDeps 落后最新 minor | 与 `archetype` 对齐并实机验证后升级 |
 
 ## 2. 明细
 
@@ -73,19 +72,13 @@
 - **风险**：改版需要多处跳转，易漏改。
 - **移除条件**：确定「组件随域」或「组件统一」其中一种，并一次性迁移（不可零散搬）。
 
-### TD-09 认知索引 认知索引
-
-- **现象**：v2.0.0 重构移动约 450 个文件（`src/core` → `kernel`/`platform`），`认知索引.txt` 未更新。
-- **风险**：后续会话若依赖 认知索引 索引会得到失效路径。
-- **移除条件**：在提供 `认知索引_rules` / `认知索引_overview` / `认知索引_maintain` 的会话中重跑；在此之前以 `docs/architecture/README.md` 为准。
-
-### TD-10 端到端覆盖
+### TD-09 端到端覆盖
 
 - **现状**：`tests/e2e/` 仿真 3 个页面（JavDB 列表/详情、MissAV 列表），12 项启动级断言。
 - **缺口**：同步、备份、批量操作等网络路径未覆盖；`GM_xmlhttpRequest` 为空实现。
 - **移除条件**：为夹具补站点 API 替身与多页流程。
 
-### TD-11 依赖升级
+### TD-10 依赖升级
 
 - **可升级（minor）**：jquery 4.1.0、react 19.3.1、tabulator-tables 6.7.1、viewerjs 1.15.2、@types/*、chrome-devtools-mcp。
 - **约束**：7 个库通过 CDN `@require` 加载，升级必须同步 `vite.config.ts` 的 URL 并与 `archetype/` 对照，
