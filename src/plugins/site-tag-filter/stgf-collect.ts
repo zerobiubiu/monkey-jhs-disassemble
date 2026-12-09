@@ -6,7 +6,7 @@
  */
 import type { FilterScope } from '@types-app/filter-scope';
 
-import { queryFilterItems } from '@platform/site/filter-scope';
+import { isHiddenByOtherFilters, queryFilterItems } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 
 /** 本筛选器隐藏卡片使用的语义属性（参与 filter-scope 交集协同）。 */
@@ -14,9 +14,6 @@ export const SITE_TAG_HIDDEN_ATTR = 'data-site-tag-hidden';
 
 /** 无原生标签芯片的值。 */
 export const SITE_TAG_NO_TAG_VALUE = 'no-tag';
-
-/** JHS 基础屏蔽标记（被屏蔽卡片不纳入计数）。 */
-const JHS_HIDE_ATTR = 'data-hide';
 
 /**
  * 提取单张卡片内的站点原生标签文本集合（去空白、单卡去重）。
@@ -42,16 +39,18 @@ export function getItemNativeTags(item: Element): Set<string> {
 export function collectSiteTagCounts(scope?: FilterScope): Record<string, number> {
     const counts: Record<string, number> = {};
     queryFilterItems(scope).forEach((item: Element) => {
-        if (item.hasAttribute(JHS_HIDE_ATTR)) return;
+        if (item.hasAttribute('data-hide')) return;
+        const visible = !isHiddenByOtherFilters(item, SITE_TAG_HIDDEN_ATTR);
         getItemNativeTags(item).forEach((tag) => {
-            counts[tag] = (counts[tag] ?? 0) + 1;
+            if (!(tag in counts)) counts[tag] = 0;
+            if (visible) counts[tag]++;
         });
     });
     return counts;
 }
 
 /**
- * 统计当前范围内没有任何原生标签的可见卡片数（排除 JHS 基础屏蔽卡片）。
+ * 统计当前范围内没有任何原生标签的可见卡片数（排除其他筛选栏与基础屏蔽隐藏的卡片）。
  *
  * @param scope 可选：独立筛选作用域；省略时面向主列表
  * @returns 无原生标签的卡片数
@@ -59,7 +58,7 @@ export function collectSiteTagCounts(scope?: FilterScope): Record<string, number
 export function countNoSiteTagItems(scope?: FilterScope): number {
     let count = 0;
     queryFilterItems(scope).forEach((item: Element) => {
-        if (item.hasAttribute(JHS_HIDE_ATTR)) return;
+        if (isHiddenByOtherFilters(item, SITE_TAG_HIDDEN_ATTR)) return;
         if (getItemNativeTags(item).size === 0) count++;
     });
     return count;

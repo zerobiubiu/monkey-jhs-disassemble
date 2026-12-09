@@ -2,6 +2,7 @@ import type { FilterScope } from '@types-app/filter-scope';
 
 import { bindFilterStackDragReorder } from '@platform/site/filter-bar-order';
 import { bindFilterContainerClear } from '@platform/site/filter-chips';
+import { attachFilterShell } from '@platform/site/filter-shell';
 import { mountFilterBar, placeFilterBar } from '@platform/site/list-mount';
 import { siteSelector } from '@platform/site/selectors';
 
@@ -32,6 +33,19 @@ export function isHiddenByUnknownScript(item: HTMLElement): boolean {
     return item.style.display === 'none' && !hasFilterHiddenMarker(item);
 }
 
+/**
+ * 判断卡片是否被除 `ownHiddenAttr` 之外的其他已知筛选/屏蔽标记（或未知外部脚本）隐藏。
+ *
+ * 供多维交叉筛选计数（Faceted Counts）使用：本栏计数忽略本栏自身隐藏标记以保留多选切换能力，
+ * 同时实时反映其他所有筛选栏的过滤结果。
+ */
+export function isHiddenByOtherFilters(item: Element, ownHiddenAttr: string): boolean {
+    if (HIDDEN_ATTRIBUTES.some((attr) => attr !== ownHiddenAttr && item.hasAttribute(attr))) {
+        return true;
+    }
+    return isHiddenByUnknownScript(item as HTMLElement);
+}
+
 /** 每栏只维护自己的标记，最终显隐不能清除另一栏或基础屏蔽的决定。 */
 export function reconcileFilterVisibility(item: Element): void {
     (item as HTMLElement).style.display = hasFilterHiddenMarker(item) ? 'none' : '';
@@ -51,6 +65,19 @@ export function mountScopedFilterBar(bar: HTMLElement, priority: number, scope?:
     if (!scope) return mountFilterBar(bar, priority);
     bindFilterContainerClear(scope.mount);
     bindFilterStackDragReorder(scope.mount);
+    attachFilterShell(scope.mount, {
+        theme: 'javdb',
+        persistExpanded: false,
+        scoped: true,
+        countItems: () => {
+            const items = queryFilterItems<HTMLElement>(scope);
+            let visible = 0;
+            for (const item of Array.from(items)) {
+                if (item.style.display !== 'none') visible++;
+            }
+            return { visible, total: items.length };
+        }
+    });
     bar.dataset.jhsFilterScope ||= 'local';
     placeFilterBar(scope.mount, bar, priority);
     return true;

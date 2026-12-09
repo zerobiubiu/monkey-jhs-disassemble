@@ -172,6 +172,41 @@
 | [`96-filter-stack-javdb-native-palette.md`](96-filter-stack-javdb-native-palette.md) | 变更 | v2.9.4 | 校准 JavDB 五栏筛选组件视觉以严格融入宿主 Bulma 风格：移除 v2.9.3 新增的外框与冷灰底板改为无底透贴原站画布；全部中性色、暗色灰、行分割线、扁平 4px 芯片、抓手/落点链接蓝与 MissAV/排除态统一迁回 JavDB 原站 Bulma 色板（`docs/javdb-site-style.md`） |
 | [`97-filter-stack-panel-background.md`](97-filter-stack-panel-background.md) | 变更 | v2.9.5 | 筛选栈放回带底板的工具表面：亮 `#f8fafc` / 暗 `#1a1c20` 圆角框；芯片保持 Bulma 白底细框与 subgrid 列对齐；行标签改为 `#475569` 以在底板上达到 AA |
 | [`98-filter-chip-source-colors.md`](98-filter-chip-source-colors.md) | 变更 | v2.9.6 | 筛选芯片改成按内容宽度、行内左对齐的凸起格，并按来源标签上色：站内标签抄卡片 `.tag`，状态用状态色，清单用标签 style，MissAV 已收藏用玫瑰，预加载用四态色 |
+| [`99-filter-shell-redesign.md`](99-filter-shell-redesign.md) | 变更 | v2.10.0 | 双站视频流筛选组件重新设计（方案 A）：JavDB 主列表/每周推荐浮层与 MissAV 三栏统一接入非侵入式筛选壳层（默认单行工具条 + 维度 Popover + 按需展开全览面板 + 已选摘要条 + 芯片搜索 + 显式排除模式 + 灰度优先芯片降噪） |
+| [`100-filter-shell-palette-and-default-expand.md`](100-filter-shell-palette-and-default-expand.md) | 变更 | v2.10.1 | 校准筛选壳层配色回原站 Bulma / Nord 色板并恢复芯片来源色、去掉计数灰底胶囊与芯片内 `−` 符号，默认改为展开状态 |
+| [`101-filter-shell-slim-toolbar.md`](101-filter-shell-slim-toolbar.md) | 变更 | v2.10.2 | 移除筛选壳层的排除模式按钮与芯片搜索框，并将展开态顶部横条与「收起」按钮缩窄弱化为无框轻文字样式 |
+| [`102-filter-shell-transparent-and-chevron.md`](102-filter-shell-transparent-and-chevron.md) | 变更 | v2.10.3 | 筛选区改为透明无框复用宿主画布色；展开/收起统一为右上角旋转 SVG 三角标（零额外行高 + 过渡动画）；全部未选芯片去掉特殊背景色仅留外框/文字/图标 |
+| [`103-filter-chip-uniform-neutral-bg.md`](103-filter-chip-uniform-neutral-bg.md) | 变更 | v2.10.4 | 全部未选中筛选标签统一为中性底色（JavDB 亮 `#fff` / 暗 `#242424` / MissAV Nord `#2e3440`），保留外层透明融入与芯片外框/文字/字符图标 |
+| [`104-list-mount-below-toolbar.md`](104-list-mount-below-toolbar.md) | 变更 | v2.10.5 | 修复导演/片商/番号等列表页筛选框挂载高于 `div.toolbar` 的问题：`findListMountPoint` 保证候选锚点始终不高于 `listToolbar` |
+| [`105-filter-chip-faithful-source-tone.md`](105-filter-chip-faithful-source-tone.md) | 变更 | v2.10.6 | 修复 `applyChipTone()` 对亮底黑字标签（黄底/青底等）误取黑色作边框和实色的问题，外框/未选字保留原色相、选中态忠实还原标签原底色与原字色 |
+| [`106-filter-chip-pill-shape.md`](106-filter-chip-pill-shape.md) | 变更 | v2.10.7 | 筛选组件芯片、收起态维度按钮与已选摘要项统一改为全圆角胶囊样式（`border-radius: 9999px`） |
+| [`107-filter-labels-and-score-badge-style.md`](107-filter-labels-and-score-badge-style.md) | 变更 | v2.10.8 | 清单筛选行标签 `筛选:` 改 `清单:`，状态栏 `无状态标签` 改 `无状态`，双站评星芯片改为 `★ N` 并对齐封面右下角橙金渐变徽标样式 |
+| [`108-filter-count-display-and-cross-counting.md`](108-filter-count-display-and-cross-counting.md) | 变更 | v2.10.9 | 优化芯片数量细竖线分隔显示，并实现 JavDB 五栏与 MissAV 三栏多维交叉实时重算计数与原地更新 |
+| [`109-filter-chip-flat-active.md`](109-filter-chip-flat-active.md) | 变更 | v2.10.10 | 移除筛选芯片选中/排除态的内阴影、渐变与文字投影，统一纯平扁平化设计 |
+| [`110-filter-polish-alignment-and-strip-removal.md`](110-filter-polish-alignment-and-strip-removal.md) | 变更 | v2.10.11 | 移除底部「已生效」摘要条、预加载/MissAV 栏统一细竖线数量样式、首列固定最小宽防激活右移，并对齐芯片文字与数字水平中线 |
+| [`111-filter-no-tag-jump-and-missav-badge-compare.md`](111-filter-no-tag-jump-and-missav-badge-compare.md) | 变更 | v2.10.12 | 标签行常驻「无标签 0」、MissAV 行未收藏置前且去心形、修复筛选激活导致 `.movie-list` 上移，并在卡片并存展示封面左下角胶囊与原生标签栏 MissAV 标签供对比 |
+| [`112-missav-filter-sync-parity.md`](112-missav-filter-sync-parity.md) | 变更 | v2.10.13 | 将 JavDB 侧全部筛选优化同构同步至 MissAV：无状态/无清单置首常驻、MissAV 行未收藏置前去心形、三栏芯片接入来源色外框与纯平实色选中态 |
+| [`113-missav-filter-drag-reorder.md`](113-missav-filter-drag-reorder.md) | 变更 | v2.10.14 | MissAV 三栏筛选同步接入 `filter-bar-order` 垂直拖拽排序、抓手 `⋮⋮` 与 Nord frost 落点指示，附属内联开关自动保持末尾 |
+| [`114-javdb-card-redesign-and-open-behavior.md`](114-javdb-card-redesign-and-open-behavior.md) | 变更 | v2.11.0 | JavDB 视频流卡片重设计（等高对齐 + 顶部 32px 统一状态栏 + 隐藏原站封面右下角角标）、左键 iframe / 中键与 Ctrl+左键后台新标签打开，及修复站点原生 `[missing "en.more" translation]` |
+| [`115-javdb-card-cover-position-fix.md`](115-javdb-card-cover-position-fix.md) | 变更 | v2.11.1 | 修复 v2.11.0 解除 `.cover` 相对定位导致封面图下移遮挡标题的问题：恢复 `.cover` 相对定位并用 `top: -27px` 将评分与 MissAV 胶囊精准定位至顶部 32px 状态栏 |
+| [`116-javdb-card-topbar-polish-and-inline-missav-jump.md`](116-javdb-card-topbar-polish-and-inline-missav-jump.md) | 变更 | v2.11.2 | 精修 JavDB 卡片顶部 34px 状态栏底色与间距，将已读分值移至已观看左侧并恢复原版橙金渐变胶囊，保留底部原生标签栏 MissAV 内联标签并支持点击直达 MissAV 视频页 |
+| [`117-javdb-card-fullbleed-visual-redesign.md`](117-javdb-card-fullbleed-visual-redesign.md) | 变更 | v2.11.3 | 重构 JavDB 卡片视觉：封面满幅出血去左右白边、32px 石板灰工具头 + 精致双层阴影，2 行深墨灰标题与紧凑元数据压缩 ~40% 白底文字区，消除满屏白花花感 |
+| [`118-javdb-card-plan-b-clean-cover-redesign.md`](118-javdb-card-plan-b-clean-cover-redesign.md) | 变更 | v2.12.0 | 落地 JavDB 视频流卡片方案 B 大规模重构：移除顶部白条、封面满幅纯净、状态与原版橙金分值下置封面下第 1 行与番号同行、评分与日期合行、底部统一栏保留清单与 MissAV 双跳转 |
+| [`119-status-filter-cover-selector-and-watched-badge-gap.md`](119-status-filter-cover-selector-and-watched-badge-gap.md) | 变更 | v2.12.1 | 修复 `STATUS_TAG_SELECTOR` 漏检 `.cover` 内状态标签导致状态筛选栏无筛选项的问题，并对齐已读评分与状态胶囊同高 22px、拉开呼吸间隙消除重叠 |
+| [`120-javdb-card-polish-copy-status-and-missav-tag-merge.md`](120-javdb-card-polish-copy-status-and-missav-tag-merge.md) | 变更 | v2.12.2 | JavDB 卡片七项精修：上部 1/4 状态色带与微点、清透暖琥珀已读分值、番号旁纯图标复制按钮、MissAV 并入标签筛选行、MissAV 最右悬停动效、多清单与多标签全宽排版 |
+| [`121-unified-watched-7-states-floating-cover-and-fixed-layout.md`](121-unified-watched-7-states-floating-cover-and-fixed-layout.md) | 变更 | v2.13.0 | 双站（JavDB + MissAV）底层已读 7 种子状态融合重构（未知评分 + 0–5 星均归属已观看）与筛选同步；JavDB 固定标题行高、蓝色番号、同高分割线、顶翼状态标记与悬停突破边框悬浮放大封面 |
+| [`122-javdb-card-hover-inplace-bottom-tags-and-status-dot.md`](122-javdb-card-hover-inplace-bottom-tags-and-status-dot.md) | 变更 | v2.13.1 | 修复悬停封面弹出偏移改为原地突破边框放大、恢复底部原生标签栏贴底齐平，并拉满顶部状态底座色带与恢复右上角发光状态圆点 |
+| [`123-shared-status-badge-component-and-cover-hover-polish.md`](123-shared-status-badge-component-and-cover-hover-polish.md) | 变更 | v2.13.2 | JavDB 与 MissAV 全面共用平台层视频状态融合组件并根治 JavDB 已观看漏融评星；封面仅悬停图片原地无圆角放大且 drop-shadow 消除非满幅矩形虚影、修齐顶部色带边角 |
+| [`124-split-watched-pill-dot-transition-and-topbar-seam.md`](124-split-watched-pill-dot-transition-and-topbar-seam.md) | 变更 | v2.13.3 | 双站重设计已观看为一体双段 Split Pill、封面悬停时右上角圆点 200ms 同步缩小淡出，并修平顶部状态色带左右 1px 阶梯瑕疵 |
+| [`125-javdb-batch-selection-rightclick-toolbar-and-missav-badge-ux.md`](125-javdb-batch-selection-rightclick-toolbar-and-missav-badge-ux.md) | 变更 | v2.13.4 | 去掉双色拼接改为纯色竖线融合已观看胶囊、卡片上方直角下方圆角与四边统一边框、批量选中强辨识+38px热区+右键切换+单行毛玻璃操作条、MissAV状态标签跳转动效 |
+| [`126-javdb-cover-hover-zone-vlt-bottom-and-missav-arrow.md`](126-javdb-cover-hover-zone-vlt-bottom-and-missav-arrow.md) | 变更 | v2.13.5 | 收窄封面放大热区至图片本体并隔离状态胶囊与 checkbox 热区（加 90ms 防误触）、无原生标签时清单贴底齐平、移除 MissAV 状态标签右侧箭头图标 |
+| [`127-javdb-cover-shrinkwrap-shadow-and-empty-tags-align.md`](127-javdb-cover-shrinkwrap-shadow-and-empty-tags-align.md) | 变更 | v2.13.6 | 预置同构透明 drop-shadow 实现封面阴影同步平滑渐显、收缩非满幅封面 img 盒模型精准限缩热区、修复原站空 `.tags.has-addons` 导致无标签卡片清单未贴底的问题 |
+| [`128-suppress-native-cover-hover-double-scale.md`](128-suppress-native-cover-hover-double-scale.md) | 变更 | v2.13.7 | 压制 JavDB 原站自带的 `a:hover`/`.cover:hover` 封面缩放，根治正方形/窄幅封面移入两侧底色时先缩放一次、移入图片再缩放二次的问题 |
+| [`129-javdb-cover-inset-hover-zone-and-fast-return.md`](129-javdb-cover-inset-hover-zone-and-fast-return.md) | 变更 | v2.13.8 | 封面注入独立于缩放的内缩热区 `.jhs-cover-hover-zone`（按真实图片比例收缩至 74%×74%），移出内缩区无需离开放大边界即 110ms 快速缩回 |
+| [`130-javdb-card-unified-footer-well-vertical-center.md`](130-javdb-card-unified-footer-well-vertical-center.md) | 变更 | v2.13.9 | 卡片分割线下方重设计为贴底统一柔和底栏（Footer Well），单行清单/标签跨占底栏垂直居中，彻底消除单双行混排白洞断层 |
+| [`131-javdb-card-dual-track-fixed-slots.md`](131-javdb-card-dual-track-fixed-slots.md) | 变更 | v2.13.10 | 落地卡片底部模式 2 · 双轨固定语义槽：固定上轨清单 + 下轨标签，空槽呈现纯 CSS 轻虚线「无清单 / 无标签」占位，双轨整排严格齐平 |
+| [`132-detail-page-title-translation-hierarchy.md`](132-detail-page-title-translation-hierarchy.md) | 变更 | v2.13.11 | 优化详情页标题与译文显示：去除译文重复拼接番号，重构为「蓝色番号 → 中文主标题 → 日文原文副标题」三层清晰排版 |
+| [`133-detail-page-title-inline-black-code.md`](133-detail-page-title-inline-black-code.md) | 变更 | v2.13.12 | 详情页番号恢复深黑并与中文主标题同行基线对齐，日文原文作为柔和副标题居于第二行 |
 
 
 

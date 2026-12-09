@@ -88,8 +88,8 @@ describe('主流与推荐的状态/星级范围', () => {
         expect(doBuild()).toBe(mainBar);
         expect(doBuild(undefined, scope)).toBe(recommendBar);
         expect(document.querySelectorAll('.status-tag-filter-bar')).toHaveLength(2);
-        expect(chip(mainBar, 'score:3').textContent).toBe('3星 1');
-        expect(chip(recommendBar, 'score:5').textContent).toBe('5星 1');
+        expect(chip(mainBar, 'score:3').textContent).toBe('★ 3 1');
+        expect(chip(recommendBar, 'score:5').textContent).toBe('★ 5 1');
     });
 
     it('点击推荐状态只筛推荐，点击主流状态也不读取推荐激活芯片', () => {
@@ -131,7 +131,7 @@ describe('主流与推荐的状态/星级范围', () => {
         expect(chip(recommendBar, '已收藏').classList.contains('active')).toBe(true);
         expect(chip(recommendBar, '已收藏').textContent).toBe('已收藏 0');
         expect(chip(recommendBar, 'score:5').classList.contains('active')).toBe(true);
-        expect(chip(recommendBar, 'score:5').textContent).toBe('5星 0');
+        expect(chip(recommendBar, 'score:5').textContent).toBe('★ 5 0');
         expect(chip(mainBar, '主流状态').classList.contains('active')).toBe(true);
         expect(item('R2').style.display).toBe('none');
         expect(item('M3').style.display).toBe('');

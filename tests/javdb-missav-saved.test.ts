@@ -33,6 +33,7 @@ import { JavdbMissavSavedPlugin } from '@plugins/car-status-sync/javdb-saved/jav
 import {
     CARD_BADGE_ATTR,
     CARD_BADGE_SELECTOR,
+    CARD_INLINE_TAG_SELECTOR,
     LEGACY_CARD_ROW_SELECTOR,
     applyMissavSavedIndex,
     renderAllMissavSavedCards
@@ -166,9 +167,9 @@ describe('列表卡片徽标', () => {
         // 直接 append 进封面（最后一个子元素），卡片主信息区完全不变
         expect(cover.lastElementChild).toBe(badge);
         expect(badge.getAttribute(CARD_BADGE_ATTR)).toBe('1');
-        // 纯心形图标：无 MissAV 文字、无 ×N 计数
-        expect(badge.textContent?.trim()).toBe('');
-        expect(badge.querySelector('.jhs-javdb-missav-cover-badge-text')).toBeNull();
+        // 封面左下角胶囊徽标：心形图标 + MissAV 文案
+        expect(badge.textContent?.trim()).toBe('MissAV');
+        expect(badge.querySelector('.jhs-javdb-missav-cover-badge-text')).not.toBeNull();
         expect(badge.querySelector('.jhs-javdb-missav-cover-badge-count')).toBeNull();
         expect(badge.querySelector('svg')).not.toBeNull();
         const title = badge.getAttribute('title') ?? '';
@@ -198,9 +199,11 @@ describe('列表卡片徽标', () => {
         expect(other.querySelector(CARD_BADGE_SELECTOR)).toBeNull();
         expect(other.getAttribute('data-jhs-missav-saved')).toBe('no');
 
-        // 取消收藏：旧徽标完整移除
+        // 取消收藏：旧徽标与内联标签完整移除
         renderAllMissavSavedCards(makeIndex({}, 2));
         expect(item.querySelector(CARD_BADGE_SELECTOR)).toBeNull();
+        expect(item.querySelector(CARD_INLINE_TAG_SELECTOR)).toBeNull();
+        expect(item.querySelector('.jhs-status-tags')).toBeNull();
         expect(item.getAttribute('data-jhs-missav-saved')).toBe('no');
     });
 
@@ -300,8 +303,8 @@ describe('第五栏筛选', () => {
         expect(bar.parentElement).toBe(stack);
         expect(document.querySelector('.jhs-filter-compact-row')).toBeNull();
         expect(collectMissavSavedCounts()).toEqual({ saved: 2, unsaved: 1 });
-        expect(chip('saved').textContent).toContain('♥ 已收藏 (2)');
-        expect(chip('unsaved').textContent).toContain('未收藏 (1)');
+        expect(chip('saved').textContent).toContain('已收藏 2');
+        expect(chip('unsaved').textContent).toContain('未收藏 1');
 
         // 包含「已收藏」
         chip('saved').click();
@@ -333,7 +336,7 @@ describe('第五栏筛选', () => {
         renderAllMissavSavedCards(index);
         refreshMissavSavedFilterBar();
 
-        expect(chip('unsaved').textContent).toContain('未收藏 (0)');
+        expect(chip('unsaved').textContent).toContain('未收藏 0');
         chip('saved').click();
         expect(visibleItemIds()).toEqual(['s1', 's2']);
     });
@@ -378,11 +381,11 @@ describe('第五栏筛选', () => {
 });
 
 describe('实时刷新（GM 变更同路径）', () => {
-    it('应用新索引后卡片与芯片计数即时更新，并广播事件', () => {
+    it('应用新索引后卡片内联 MissAV 标签即时更新并广播事件（不再挂载独立第五栏）', () => {
         buildListPage(card('c1', 'ROYD-380') + card('c2', 'SSIS-001'));
         applyMissavSavedIndex(makeIndex({ 'ROYD-380': ['royd-380'] }));
-        expect(document.getElementById('c1')!.querySelector(CARD_BADGE_SELECTOR)).not.toBeNull();
-        expect(chip('saved').textContent).toContain('♥ 已收藏 (1)');
+        expect(document.getElementById('c1')!.querySelector(CARD_INLINE_TAG_SELECTOR)).not.toBeNull();
+        expect(document.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
 
         let eventCount = 0;
         document.addEventListener(MISSAV_SAVED_INDEX_EVENT, () => {
@@ -391,11 +394,9 @@ describe('实时刷新（GM 变更同路径）', () => {
 
         applyMissavSavedIndex(makeIndex({ 'SSIS-001': ['ssis-001'] }, 2));
 
-        expect(document.getElementById('c1')!.querySelector(CARD_BADGE_SELECTOR)).toBeNull();
-        expect(document.getElementById('c2')!.querySelector(CARD_BADGE_SELECTOR)).not.toBeNull();
-        expect(chip('saved').textContent).toContain('♥ 已收藏 (1)');
-        expect(chip('unsaved').textContent).toContain('未收藏 (1)');
-        expect(document.querySelectorAll('.jhs-missav-saved-filter-bar')).toHaveLength(1);
+        expect(document.getElementById('c1')!.querySelector(CARD_INLINE_TAG_SELECTOR)).toBeNull();
+        expect(document.getElementById('c2')!.querySelector(CARD_INLINE_TAG_SELECTOR)).not.toBeNull();
+        expect(document.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
         expect(eventCount).toBe(1);
     });
 });
@@ -411,9 +412,8 @@ describe('插件声明面', () => {
         const cssFile = readFileSync('src/styles/car-status-sync/javdb-missav-saved.css', 'utf8');
         expect(cssFile).toContain('.jhs-missav-saved-filter-bar');
         expect(cssFile).toContain('.jhs-javdb-missav-cover-badge');
-        // 暗色半透明磨砂圆标 + 降亮度半透明心形
-        expect(cssFile).toContain('rgb(24 24 28 / 38%)');
-        expect(cssFile).toContain('backdrop-filter: blur(4px)');
+        expect(cssFile).toContain('rgb(204 15 53 / 88%)');
+        expect(cssFile).toContain('.jhs-javdb-missav-inline-tag');
         expect(cssFile).not.toContain('.jhs-detail-missav-saved-pill');
         expect(cssFile).not.toContain('.jhs-site-missav-saved');
         expect(cssFile).not.toContain('transition: all');
@@ -577,5 +577,37 @@ describe('徽标直达 MissAV 视频页', () => {
         badge.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
         badge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         expect(openMock).not.toHaveBeenCalled();
+    });
+
+    it('底部原生标签栏内联 MissAV 标签同样支持点击直达对应 MissAV 视频页', async () => {
+        const openMock = await mountSavedPlugin();
+        buildListPage(
+            `<div class="item" id="c-inline"><a class="box" href="/v/c-inline">
+                <div class="cover"><img src="/covers/c-inline.jpg" alt=""></div>
+                <div class="video-title"><strong>ROYD-380</strong></div>
+                <div class="tags has-addons"><span class="tag is-success">含磁鏈</span></div>
+            </a></div>`
+        );
+        renderAllMissavSavedCards(makeIndex({ 'ROYD-380': ['royd-380-chinese-subtitle'] }));
+
+        const item = document.getElementById('c-inline')!;
+        const inlineTag = item.querySelector<HTMLElement>(CARD_INLINE_TAG_SELECTOR)!;
+        expect(inlineTag).not.toBeNull();
+        expect(inlineTag.parentElement?.classList.contains('tags')).toBe(true);
+        expect(inlineTag.getAttribute('data-missav-slug')).toBe('royd-380-chinese-subtitle');
+
+        const boxClick = vi.fn();
+        item.querySelector('a.box')!.addEventListener('click', boxClick);
+
+        const notCanceled = inlineTag.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true })
+        );
+        expect(notCanceled).toBe(false);
+        expect(openMock).toHaveBeenCalledWith(
+            'https://missav.ws/cn/royd-380-chinese-subtitle',
+            '_blank',
+            'noopener,noreferrer'
+        );
+        expect(boxClick).not.toHaveBeenCalled();
     });
 });

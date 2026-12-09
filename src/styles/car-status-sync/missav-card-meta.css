@@ -234,8 +234,27 @@ a.jhs-missav-vlt-tag:focus-visible {
     user-select: none;
 }
 
+/* ---------- MissAV 右上角 JavDB 状态标签可点击直达交互动效（纯动效，不加额外图标） ---------- */
+a.missav-status-tag[href] {
+    transition:
+        transform 150ms ease,
+        filter 150ms ease,
+        box-shadow 150ms ease;
+}
+
+a.missav-status-tag[href]:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px) scale(1.04);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 42%);
+}
+
+a.missav-status-tag[href]:active {
+    transform: scale(0.96);
+}
+
 @media (prefers-reduced-motion: reduce) {
-    a.jhs-missav-vlt-tag:hover {
+    a.jhs-missav-vlt-tag:hover,
+    a.missav-status-tag[href]:hover {
         transform: none;
     }
 }

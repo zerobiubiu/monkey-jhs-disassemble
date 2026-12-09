@@ -33,7 +33,8 @@ export class TranslatePlugin extends BasePlugin {
     async handle(): Promise<void> {
         if (!featureFlags.translatePlugin) return;
         if (window.isDetailPage) {
-            this.translate().then();
+            // 详情页 h2 首节点已有独立番号 <strong>，译文不再重复拼接番号
+            this.translate(undefined, false).then();
         }
     }
 

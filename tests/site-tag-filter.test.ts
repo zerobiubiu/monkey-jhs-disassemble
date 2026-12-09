@@ -218,8 +218,8 @@ describe('动态渲染、多选 OR 筛选与实时同步', () => {
 
         const bar = buildSiteTagFilterBar()!;
         const values = Array.from(bar.querySelectorAll<HTMLElement>('.jhs-site-tag-filter-chip'), (el) => el.dataset.value);
-        expect(values).not.toContain(SITE_TAG_NO_TAG_VALUE);
-        expect(values).toEqual(['含磁鏈', '可播放']);
+        expect(values).toEqual([SITE_TAG_NO_TAG_VALUE, '含磁鏈', '可播放']);
+        expect(bar.querySelector<HTMLElement>(`[data-value="${SITE_TAG_NO_TAG_VALUE}"]`)?.dataset.count).toBe('0');
     });
 
     it('瀑布流晚到卡片出现任意新标签时实时挂载/刷新、保留激活态，并在零计数芯片取消后清理空栏', async () => {
@@ -398,5 +398,42 @@ describe('主页面多栏交集协同与推荐浮层隔离', () => {
         expect(itemEl('REC-HIDE').style.display).toBe('none');
         applySiteTagFilter();
         expect(itemEl('MAIN-1').style.display).toBe('');
+    });
+
+    it('卡片底部内联 MissAV 标签自动并入标签筛选栏，支持包含与排除', () => {
+        document.body.innerHTML = `<section><div><div class="movie-list">
+            <div class="item" id="M-1"><a class="box" href="/v/M-1">
+                <div class="video-title"><strong>M-1</strong></div>
+                <div class="tags has-addons">
+                    <span class="tag is-success">含磁鏈</span>
+                    <span class="tag jhs-javdb-missav-inline-tag" data-missav-slug="m-1">MissAV</span>
+                </div>
+            </a></div>
+            <div class="item" id="M-2"><a class="box" href="/v/M-2">
+                <div class="video-title"><strong>M-2</strong></div>
+                <div class="tags has-addons jhs-status-tags">
+                    <span class="tag jhs-javdb-missav-inline-tag" data-missav-slug="m-2">MissAV</span>
+                </div>
+            </a></div>
+            <div class="item" id="M-3"><a class="box" href="/v/M-3">
+                <div class="video-title"><strong>M-3</strong></div>
+                <div class="tags has-addons"><span class="tag is-success">含磁鏈</span></div>
+            </a></div>
+        </div></div></section>`;
+
+        const bar = buildSiteTagFilterBar()!;
+        expect(chipEl(bar, 'MissAV').textContent).toBe('MissAV 2');
+
+        // 左键包含 MissAV → 仅显示 M-1、M-2
+        chipEl(bar, 'MissAV').click();
+        expect(itemEl('M-1').style.display).toBe('');
+        expect(itemEl('M-2').style.display).toBe('');
+        expect(itemEl('M-3').style.display).toBe('none');
+
+        // 右键排除 MissAV → 仅显示 M-3
+        chipEl(bar, 'MissAV').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        expect(itemEl('M-1').style.display).toBe('none');
+        expect(itemEl('M-2').style.display).toBe('none');
+        expect(itemEl('M-3').style.display).toBe('');
     });
 });

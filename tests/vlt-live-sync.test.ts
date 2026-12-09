@@ -142,10 +142,12 @@ describe('VltTags 合批实时刷新与插件生命周期', () => {
 
         const tags = new VltTags();
         await tags.initExistingItems();
-        // 挂载筛选栏会读取共享排序键；VLT 自身不得再读写任何自动刷新开关 GM 键
+        // 挂载筛选栏会读取共享排序键与筛选壳层展开态键；VLT 自身不得再读写任何自动刷新开关 GM 键
         const vltGmReads = vi
             .mocked(GM_getValue)
-            .mock.calls.filter(([key]) => key !== FILTER_BAR_ORDER_STORAGE_KEY);
+            .mock.calls.filter(
+                ([key]) => key !== FILTER_BAR_ORDER_STORAGE_KEY && key !== 'jhs_filter_shell_expanded_v1'
+            );
         expect(vltGmReads).toEqual([]);
         expect(GM_setValue).not.toHaveBeenCalled();
 
@@ -188,7 +190,12 @@ describe('VltTags 合批实时刷新与插件生命周期', () => {
         expect(bar).not.toBeNull();
         expect(bar.querySelector('details')).toBeNull();
         expect(bar.querySelector('label')).toBeNull();
-        expect(GM_getValue).not.toHaveBeenCalled();
+        const vltPluginGmReads = vi
+            .mocked(GM_getValue)
+            .mock.calls.filter(
+                ([key]) => key !== FILTER_BAR_ORDER_STORAGE_KEY && key !== 'jhs_filter_shell_expanded_v1'
+            );
+        expect(vltPluginGmReads).toEqual([]);
 
         // 广播同步完成事件 → 自动合批刷新卡片与筛选栏
         document.dispatchEvent(

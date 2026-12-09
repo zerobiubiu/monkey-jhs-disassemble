@@ -28,6 +28,7 @@ import {
     type FilterBarRowKey
 } from '@platform/site/filter-bar-order';
 import { bindFilterContainerClear } from '@platform/site/filter-chips';
+import { attachFilterShell } from '@platform/site/filter-shell';
 import { siteSelector } from '@platform/site/selectors';
 
 export {
@@ -43,27 +44,54 @@ export interface ListMountPoint {
     position: 'beforebegin' | 'afterend' | 'afterbegin';
 }
 
+/** 判断元素 a 在文档顺序上是否位于 b 之前（或包含 b，此时插在 a 开头同样高于 b）。 */
+function isAboveOrContains(a: Element, b: Element, position: ListMountPoint['position']): boolean {
+    if (a === b) return false;
+    const rel = a.compareDocumentPosition(b);
+    if (position === 'afterbegin') {
+        return Boolean(rel & (Node.DOCUMENT_POSITION_FOLLOWING | Node.DOCUMENT_POSITION_CONTAINED_BY));
+    }
+    return Boolean(rel & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
 /**
  * 寻找过滤/筛选栏的挂载点。
+ *
+ * 保证挂载结果永远位于 `listToolbar`（`body > section > div > div.toolbar`）下方：
+ * 导演/片商/番号等页面上 `tabsBoxed` 可能高于 `toolbar`，命中此类前置锚点时
+ * 自动改挂到位于 `toolbar` 下方的 `.movie-list` 之前（无列表时兜底挂在 `toolbar` 之后）。
  *
  * @param pathname 当前路径（默认读 location，便于测试注入）
  * @returns 挂载点；页面无可用锚点时返回 null（调用方自决，如超时强挂）
  */
 export function findListMountPoint(pathname: string = window.location.pathname): ListMountPoint | null {
+    const toolbar = document.querySelector(siteSelector('listToolbar'));
+    const list = document.querySelector(siteSelector('list'));
+
+    const ensureBelowToolbar = (candidate: ListMountPoint): ListMountPoint => {
+        if (!toolbar || !isAboveOrContains(candidate.target, toolbar, candidate.position)) {
+            return candidate;
+        }
+        if (list && !isAboveOrContains(list, toolbar, 'beforebegin')) {
+            return { target: list, position: 'beforebegin' };
+        }
+        return { target: toolbar, position: 'afterend' };
+    };
+
     if (/^\/actors\//.test(pathname)) {
         const actorTags = document.querySelector(siteSelector('actorTags'));
-        if (actorTags) return { target: actorTags, position: 'afterend' };
+        if (actorTags) return ensureBelowToolbar({ target: actorTags, position: 'afterend' });
     }
 
-    // 1) 结构式筛选标签栏：既有页面（清单/搜索/系列）保持既有位置
+    // 1) 结构式筛选标签栏：既有页面（清单/搜索/系列）保持既有位置，但不得高于 toolbar
     const tabsBoxed = document.querySelector(siteSelector('tabsBoxed'));
-    if (tabsBoxed) return { target: tabsBoxed, position: 'afterend' };
+    if (tabsBoxed) return ensureBelowToolbar({ target: tabsBoxed, position: 'afterend' });
 
     // 2) 影片列表正上方：插在列表之前 —— 与列表同层，不会成为网格项（首页走这条）
-    const list = document.querySelector(siteSelector('list'));
-    if (list) return { target: list, position: 'beforebegin' };
+    if (list) return ensureBelowToolbar({ target: list, position: 'beforebegin' });
 
-    // 3) 无列表容器：挂到页面容器顶部
+    // 3) 无列表容器：优先在 toolbar 之后，否则挂到页面容器顶部
+    if (toolbar) return { target: toolbar, position: 'afterend' };
     for (const key of ['sectionListInner', 'sectionList'] as const) {
         const container = document.querySelector(siteSelector(key));
         if (container) return { target: container, position: 'afterbegin' };
@@ -138,8 +166,20 @@ export function placeFilterBar(container: HTMLElement, bar: HTMLElement, priorit
     applyFilterStackOrder(container);
 }
 
+/** 统计主列表卡片总数与当前可见数（排除推荐浮层等局部作用域卡片）。 */
+function countMainListItems(): { visible: number; total: number } {
+    const items = document.querySelectorAll<HTMLElement>(
+        `${siteSelector('filterItem')}:not([data-jhs-filter-scope], [data-jhs-filter-scope] *)`
+    );
+    let visible = 0;
+    for (const item of Array.from(items)) {
+        if (item.style.display !== 'none') visible++;
+    }
+    return { visible, total: items.length };
+}
+
 /**
- * 取回（必要时创建）筛选栏栈容器，并幂等绑定空白双击清空与五栏垂直拖放排序。
+ * 取回（必要时创建）筛选栏栈容器，并幂等绑定空白双击清空、五栏垂直拖放排序与方案 A 筛选壳层。
  *
  * 容器挂在 `findListMountPoint()` 给出的位置；页面暂无可用锚点时返回 null
  * （调用方自决：等待锚点 / 超时兜底直挂）。
@@ -151,6 +191,11 @@ export function ensureFilterStack(): HTMLElement | null {
     if (existing) {
         bindFilterContainerClear(existing);
         bindFilterStackDragReorder(existing);
+        attachFilterShell(existing, {
+            theme: 'javdb',
+            persistExpanded: true,
+            countItems: countMainListItems
+        });
         return existing;
     }
 
@@ -162,6 +207,11 @@ export function ensureFilterStack(): HTMLElement | null {
     bindFilterContainerClear(stack);
     bindFilterStackDragReorder(stack);
     applyListMountPoint(mount, stack);
+    attachFilterShell(stack, {
+        theme: 'javdb',
+        persistExpanded: true,
+        countItems: countMainListItems
+    });
     return stack;
 }
 

@@ -9,6 +9,384 @@
 
 ---
 
+## v2.13.12
+
+**调整详情页标题布局：黑色番号与中文主标题同行、日文原文居下**
+
+- 取消详情页番号蓝色，恢复沉稳深黑（暗色 `#f1f5f9`），并通过 CSS Grid 将「番号 + 中文译文主标题」排在同一行基线对齐，日文原文作为柔和副标题居于第二行
+- 变更记录 `docs/133-detail-page-title-inline-black-code.md`
+
+---
+
+## v2.13.11
+
+**优化 JavDB 视频详情页标题与译文排版层级，消除番号重复融合**
+
+- 详情页 `TranslatePlugin` 调用改为 `showCarNum = false`，译文不再重复拼接番号
+- 重构 `.video-detail > h2.title` 视觉层级（亮/暗双色适配）：蓝色加粗番号（20px）→ 深墨色中文主标题（18px，移除生硬灰框）→ 低对比日文原文副标题（13px，保留对照与复制）
+- 变更记录 `docs/132-detail-page-title-translation-hierarchy.md`
+
+---
+
+## v2.13.10
+
+**JavDB 卡片底部升级为模式 2 · 双轨固定语义槽（轻空态占位）**
+
+- 固定「上轨清单（Row 5）+ 下轨标签（Row 6）」两条语义轨道，整排所有卡片上下轨像素级严格对齐
+- 无清单时上轨展示轻虚线 `无清单` 占位胶囊；无实际原生/MissAV 标签时下轨通过纯 CSS 伪元素展示同构轻虚线 `无标签` 占位胶囊（不污染 DOM 标签采集），缺失项一眼可辨且彻底消除不规则空白
+- 变更记录 `docs/131-javdb-card-dual-track-fixed-slots.md`
+
+---
+
+## v2.13.9
+
+**重设计卡片底部为统一柔和底栏（Footer Well），彻底消除单双行混排时的白洞断层感**
+
+- 分割线下方 Row 5–6 升级为贴齐卡片底角的统一柔和底栏（亮 `#f8fafc` / 暗 `rgb(255 255 255 / 3%)` / 选中态淡蓝微染）
+- 双行卡片（同时有清单与标签）在底栏内紧凑上下衔接；单行卡片（只有清单或只有标签）自动跨占 `grid-row: 5 / 7` 铺满底栏并**垂直居中**，彻底消灭单双行混排时上方一大截空洞白底的违和感
+- 变更记录 `docs/130-javdb-card-unified-footer-well-vertical-center.md`
+
+---
+
+## v2.13.8
+
+**解耦封面悬停热区与图片放大：热区严格小于图片本体且移出即快速缩回**
+
+- `lp-dom.ts` 新增 `injectCoverHoverZones()`（由 `list-page-plugin.tsx` 首屏、瀑布流与推荐浮层统一调用），在 `.cover` 内注入独立的居中内缩热区 `.jhs-cover-hover-zone`，按图片真实自然纵横比精确收缩至图片本体 `74% × 74%` 内侧（大幅降低边角敏感度，避开四边与勾选框）
+- `.cover > img` 置 `pointer-events: none`，由位于 `z-index: 62` 且尺寸永不放大的 `.jhs-cover-hover-zone:hover` 驱动图片放大；鼠标一离开内缩热区（无需移出放大后的图片边界）即以 `0ms` 延迟 / `110ms ease-out` 快速利落缩回，右上角圆点同步恢复
+- 变更记录 `docs/129-javdb-cover-inset-hover-zone-and-fast-return.md`
+
+---
+
+## v2.13.7
+
+**压制原站自带封面悬停缩放，根治正方形/窄幅封面二次放大问题**
+
+- 在 `lp-card.css` 中对 `a.box:hover .cover > img` 与 `.cover:hover > img` 显式置位 `transform: none !important`，彻底屏蔽 JavDB 原站自带悬停缩放，仅在鼠标真正停留在图片本体（`.cover > img:hover` 且不在 checkbox 热区）时触发唯一一次 `scale(1.08)` 放大与阴影渐显
+- 变更记录 `docs/128-suppress-native-cover-hover-double-scale.md`
+
+---
+
+## v2.13.6
+
+**修复封面阴影平滑渐显、非满幅图片精准收缩热区与无原生标签卡片清单贴底齐平**
+
+- 为默认态 `.cover > img` 预置同构全透明 `drop-shadow(0 0 0 ...)`，使悬停浮起时阴影与缩放完全同步平滑渐显，消除生硬跳变
+- `.cover > img` 改为 `inset: 0; width: auto; height: auto; max-width: 100%; max-height: 100%; margin: auto`，使正方形/窄幅封面 `<img>` DOM 盒模型收缩贴合图片真实尺寸，鼠标放在两侧底色区域不再触发封面放大
+- 修复原站保留空 `<div class="tags has-addons"></div>` 导致 `:not(:has(> .tags.has-addons))` 失效的问题：改用 `:has(> .tags.has-addons > .tag)` 精准判定并隐藏空容器，无实际标签时清单稳稳贴底与同排标签卡片齐平
+- 变更记录 `docs/127-javdb-cover-shrinkwrap-shadow-and-empty-tags-align.md`
+
+---
+
+## v2.13.5
+
+**精修封面放大热区隔离、无标签卡片清单贴底与移除 MissAV 状态标签外链箭头**
+
+- 封面放大触发器收窄至 `.item:not(:has(.jhs-lp-batch-item:hover)) .cover > img:hover` 并增加 `90ms` 防划过误触延迟（右上角圆点同步延迟淡出），彻底排除视频状态胶囊与左上角 checkbox 热区
+- 无 javdb 原生标签（仅有清单）的卡片将 `.jhs-vlt-tags-display` 自动沉底到 Row 6（`align-self: end`），与「只有标签没有清单」的卡片底部完全齐平
+- MissAV 右上角 JavDB 状态标签去掉右侧 `↗` 图标，仅保留清爽悬停动效
+- 变更记录 `docs/126-javdb-cover-hover-zone-vlt-bottom-and-missav-arrow.md`
+
+---
+
+## v2.13.4
+
+**精修已观看纯净胶囊、卡片上方直角/下方圆角、批量选中与右键切换、悬浮操作条及 MissAV 状态跳转动效**
+
+- 已观看融合胶囊去掉生硬双色拼接，双站（JavDB + MissAV）改为同一底色内由极淡 `1px` 竖线自然分隔「已观看」与「`★ N`」
+- 移除卡片顶部特殊加粗横条，改为四周统一边框与**上方直角、下方 `10px` 圆角**（`border-radius: 0 0 10px 10px`），保留右上角同步淡出状态圆点
+- 重做 JavDB 批量选中态与勾选框：选中态直接作用在 `a.box`（`2px` 蓝色实框 + 蓝色外光晕 + 极浅蓝底色微染）；勾选框视觉 `22px`、透明外扩热区 `38×38px`，仅鼠标移到勾选框自身或已选中时高亮并给放大/对勾预览
+- 新增列表卡片鼠标右键快速切换选中/取消选中（按住 `Shift + 右键` 放行浏览器原生菜单）
+- 重构选中后底部弹出操作条为紧凑单行毛玻璃悬浮命令条（蓝色 `已选 N` 计数胶囊 + 紧凑五星 + 精巧操作按钮与主色「评价与清单」）
+- MissAV 卡片右上角可点击跳转的 JavDB 状态标签新增 `↗` 外链微标与悬停提亮、上浮缩放及按下微缩动效
+- 变更记录 `docs/125-javdb-batch-selection-rightclick-toolbar-and-missav-badge-ux.md`
+
+---
+
+## v2.13.3
+
+**精修已观看双段一体胶囊、封面悬停圆点同步缩小淡出与顶部色带严丝合缝对齐**
+
+- 双站（JavDB + MissAV）重设计「已观看 + 评星」融合胶囊为一体双段 Split Pill：去掉生硬的「胶囊套胶囊」，右半段满高无缝拼接暖橙渐变分值区（`linear-gradient(135deg, #f59e0b, #ea580c)`）+ `1px` 细白光分隔线，未知评分保持单段纯「已观看」
+- 封面悬停放大时，右上角发光状态圆点在 `200ms ease` 内与图片放大完全同频同步缩小淡出（`scale(0); opacity: 0`），移开鼠标同步弹回
+- 顶部 `4px` 状态色带收齐至 `left: 0; right: 0` 并消除卡片顶边重复描边，彻底去除左右顶角 1px 阶梯瑕疵
+- 变更记录 `docs/124-split-watched-pill-dot-transition-and-topbar-seam.md`
+
+---
+
+## v2.13.2
+
+**JavDB 与 MissAV 共用视频状态融合组件，修复 JavDB 已观看漏融评分与封面悬停细节**
+
+- 平台层 `status-tag-html.tsx` 与 `util-status-tag.tsx` 抽出双站共用的 `StatusTagHtml(score)`、`normalizeWatchedScore()` 与 `applyWatchedScoreToBadge()`；JavDB（`lp-filter.tsx` / `stf-render.ts` / `rating-renderer.tsx`）与 MissAV（`missav-renderer.ts`）全面共用同一状态组件
+- 修复 `filterMovieList` / `syncStatusTagsWithCarList` 渲染或重扫时未传 `score` 导致 JavDB 卡片「已观看」丢失融合评星的根因，首屏与异步更新均稳定融合显示 `🔍 已观看 ★ N`
+- 封面放大改由 `.cover:hover > img` 精准触发（移到卡片下方文字区不放大），图片去圆角且四周无空隙；用 `filter: drop-shadow` 替代 `box-shadow` 彻底消除 FC2 等非满幅封面两侧的矩形虚影
+- 顶部状态色带高度收齐为 `4px` 与平直封面顶边严丝合缝，消除左右顶角圆角空隙瑕疵
+- 变更记录 `docs/123-shared-status-badge-component-and-cover-hover-polish.md`
+
+---
+
+## v2.13.1
+
+**修复封面悬停弹出偏移、底部标签贴底齐平与恢复右上角状态圆点**
+
+- 修复 `.cover > img` 悬停时误改 `position: relative` 导致封面下移弹出的 bug，恢复原地 `scale(1.08)` 平滑放大并突破卡片边框浮在顶层
+- 卡片底部原生标签栏（Row 6）恢复 `align-self: end` 贴底齐平，同时保持 Row 4 底部同高分割线不变
+- 顶部外伸状态色带拉满卡片全宽并与卡片圆角无缝贴合（封面仍悬在其上不遮挡），并恢复封面右上角 `11px` 发光状态圆点
+- 变更记录 `docs/122-javdb-card-hover-inplace-bottom-tags-and-status-dot.md`
+
+---
+
+## v2.13.0
+
+**双站已读 7 种子状态融合重构 + JavDB 悬浮顶层封面、固定标题行高与绝对同高分割线**
+
+- 底层统一「已观看 7 种子状态」模型（`未知评分` + `★ 0..5`，均归属总状态「已观看」）：
+  - JavDB 卡片（`RatingRenderer`）与 MissAV 卡片（`missav-renderer`）均将明确评分 `0..5` 直接融合内嵌进「已观看」状态胶囊（单枚融合胶囊），未知评分保持纯「已观看」不显示分值；
+  - 双站状态筛选栏（JavDB `stf-*` 与 MissAV `mstf-*`）统一提供总状态「已观看」+ 细分「未知评分（`score:unknown`）」+ `★ 0..5`，未知评分不再误归入 `0星`
+- JavDB 卡片固定标题高度（`72px`），1 行与 2 行标题绝不影响下方布局；番号改为清晰品牌蓝（`#2563eb` / 暗 `#60a5fa`），标题字体样式与番号同步
+- 分割线固定在 Row 4（预加载条）底部，整排卡片分割线永远严格处在同一水平高度
+- 状态颜色标记改为卡片正上方外伸 `5px` 顶翼（不盖封面），封面明确悬在顶层；悬停时封面图片突破卡片边框大幅浮起放大（`scale(1.1)` + 强双层浮影，可覆盖相邻卡片）
+- 变更记录 `docs/121-unified-watched-7-states-floating-cover-and-fixed-layout.md`
+
+---
+
+## v2.12.2
+
+**JavDB 卡片七项精修：上部 1/4 状态色带、清透已读分值、复制番号图标、MissAV 合并入标签筛选与多清单/多标签全宽优化**
+
+- 上部 1/4 即辨状态：`StatusTagHtml` 增加语义 `data-jhs-status`，为已收藏（蓝）/ 已观看（金）/ 已屏蔽（红）卡片顶部增加 `4px` 全宽状态色带、封面右上角发光状态微点与细边框微染，只看卡片上部 1/4 即可一眼辨识状态
+- 优化已读分值胶囊：`.jhs-user-rating` 改为清透暖琥珀细边轻胶囊（亮 `#fffbeb` / 暗半透明金），与右侧实心状态胶囊形成清晰主次反差
+- 番号旁新增纯 SVG 图标「复制番号」按钮（`.jhs-copy-carnum-btn`，零文字不污染标题提取），点击复制番号并切换绿色对勾反馈
+- 删除 JavDB 侧筛选组件中独立的「MissAV:」行，将卡片底部 `MissAV` 内联标签直接并入「标签:」行（左键包含/右键排除即可完整筛选已收藏/未收藏）
+- 卡片底部 `MissAV` 标签固定最右侧（`order: 99; margin-left: auto`），附带 `↗` 外链微标与悬停玫瑰红实底反转上浮/点击微缩动效
+- 多清单（Row 5）与多标签（Row 6）各自独占全宽：多清单横向平滑滚动并带右缘柔渐隐、无清单有标签时自动隐去空行；多标签流式换行彻底告别截断腰斩
+- 变更记录 `docs/120-javdb-card-polish-copy-status-and-missav-tag-merge.md`
+
+---
+
+## v2.12.1
+
+**修复状态筛选栏漏检状态项与已读卡片评分/状态胶囊重叠问题**
+
+- 修复 `STATUS_TAG_SELECTOR` 写死 `.tags.has-addons .tag.is-success.status-tag` 导致挂入 `.cover` 的状态标签在状态筛选栏中消失的问题，统一改为 `.tag.is-success.status-tag`
+- 修复已读卡片（`.jhs-user-rating` + `.status-tag`）重叠与不等高问题：两者统一 `22px` 高度与 `box-sizing: border-box`、`right: 98px` 拉开 ~8px 呼吸间隙，番号预留宽度同步增至 `148px` 并统一胶囊微投影质感
+- 变更记录 `docs/119-status-filter-cover-selector-and-watched-badge-gap.md`
+
+---
+
+## v2.12.0
+
+**JavDB 视频流卡片大规模重构（方案 B：纯净封面 + 身份栏下置 + CSS Grid 紧凑编排）**
+
+- 彻底移除顶部白条：封面 100% 满幅顶头出血，隐藏原站 `.tag-can-play` 与封面 MissAV 叠标，批量勾选框改为封面左上角半透明磨砂悬浮（悬停/勾选显现），实现纯净封面
+- 身份栏下置：`injectStatusTag` 将 `.status-tag` 优先挂入 `.cover` 与 `.jhs-user-rating` 共用定位锚点（`top: calc(100% + 9px)`），与封面正下方第 1 行番号左右同行齐平，保留原版橙金渐变评分胶囊
+- CSS Grid 紧凑重排：站内评分（左）与发行日期（右）合并单行；底部统一标签栏左置可点击跳转对应清单的 `.jhs-vlt-tags-display`（弱化无清单 `—` 占位）、右置原站标签与可点击跳转 MissAV 的 `.jhs-javdb-missav-inline-tag`，整排自然等高齐平
+- 亮色列表页画布柔化为 `#ebedf0` 搭配 `10px` 圆角阴影卡片，彻底消除「屏幕白花花一片」
+- 变更记录 `docs/118-javdb-card-plan-b-clean-cover-redesign.md`
+
+---
+
+## v2.11.3
+
+**重构 JavDB 视频流卡片视觉设计：满幅出血封面、精致工具头与紧凑信息排版**
+
+- 取消卡片左右冗余白边（`padding: 32px 0 8px`），封面 100% 满幅贴边，大幅提高封面占比、消除「白花花一片」的视觉分散感
+- 顶部工具头收紧为 32px 石板灰带（亮 `#eef2f6` / 暗 `#14171b`）+ 1px 发丝分隔线，搭配 8px 圆角、克制边框与悬停抬升双层阴影
+- 标题从 80px 3 行刺眼链接蓝精修为 2 行沉稳深墨灰 + 高对比番号（悬停高亮品牌蓝）；收紧预加载、星级评分、发行日期与清单标签行间距，移除无原生标签卡片的底部空洞留白
+- 变更记录 `docs/117-javdb-card-fullbleed-visual-redesign.md`
+
+---
+
+## v2.11.2
+
+**精修 JavDB 卡片顶部状态栏设计、恢复原版评分胶囊并保留底部 MissAV 内联跳转标签**
+
+- 顶部状态栏加高至 34px 并增加轻柔标题带底色与 1px 底部分隔发丝线（亮色 `#f8fafc` / 暗色 `rgb(255 255 255 / 3%)`），统一 8px 边距网格
+- 将已读分值（`.jhs-user-rating`）移至「已观看」状态标签（`.status-tag`）左侧，并移除扁平覆写，完整保留 `rating-display.css` 原版橙金渐变立体胶囊样式
+- 恢复底部原生 `.tags.has-addons` 内的内联 `MissAV` 标签（无原生标签时自动创建兜底容器，取消收藏时一并清理空容器），并接入点击/键盘回车直达对应 MissAV 视频页，阻断外层卡片 iframe 弹窗
+- 变更记录 `docs/116-javdb-card-topbar-polish-and-inline-missav-jump.md`
+
+---
+
+## v2.11.1
+
+**修复 JavDB 卡片封面图错位盖住标题的问题**
+
+- 恢复 `.cover` 的 `position: relative`（并设 `overflow: visible`），保持原站封面图 aspect-ratio 绝对定位零错位
+- `.jhs-javdb-missav-cover-badge` 与 `.jhs-user-rating` 改用 `top: -27px` 上移至 `a.box` 顶部 32px 状态栏，与勾选框、状态标签严丝合缝对齐，并显式隐藏 `.cover > .tag-can-play` 原生角标
+- 变更记录 `docs/115-javdb-card-cover-position-fix.md`
+
+---
+
+## v2.11.0
+
+**JavDB 视频流卡片（item）重设计、交互升级与原生翻译缺词修复**
+
+- **卡片等高对齐**：`.movie-list .item` / `#recommend-container .item` 改为纵向 flex 拉伸，底部 `.tags.has-addons` 自动沉底并保持最小高度，无原生标签的卡片不再短一截
+- **顶部 32px 统一状态条 + 纯净封面**：卡片顶部向上扩展 32px 状态条，集中承接批量勾选框、MissAV 收藏胶囊（左）与视频状态、已读分值（右，存在分值时状态自动让位不重叠）；隐藏封面中站点原生附带的右下角角标（如「可播放」等），保留纯正干净封面；同步移除上一轮临时对比的 `.tags` 内联 MissAV 标签
+- **卡片打开交互升级**：鼠标左键单击卡片任意非控件区域（封面、标题、评分等）均弹出 iframe 详情弹窗；鼠标中键单击与 `Ctrl/Meta + 左键` 单击均通过 `GM_openInTab(..., { active: false })` 在后台新标签页打开且不切过去
+- **修复站点原生缺失翻译**：自动将 JavDB 演员页等处的 `[missing "en.more" translation]` 替换为 `更多`（保留箭头符号）
+- 变更记录 `docs/114-javdb-card-redesign-and-open-behavior.md`
+
+---
+
+## v2.10.14
+
+**MissAV 三栏筛选同步支持拖拽调整行顺序**
+
+- MissAV `状态:` / `MissAV:` / `清单:` 三栏接入共享 `filter-bar-order` 垂直拖拽排序引擎与跨站 GM 顺序持久化，并保留尾部同番号折叠开关在末尾不受影响
+- 补齐 MissAV 筛选栏左侧 `⋮⋮` 抓手、悬停/生效行 Nord frost 点亮与拖拽落点指示线
+- 变更记录 `docs/113-missav-filter-drag-reorder.md`
+
+---
+
+## v2.10.13
+
+**将 JavDB 筛选组件全部优化同构同步至 MissAV**
+
+- MissAV `状态:` 栏将「无状态」置首常驻（含 `0`）、接入状态来源色与原地计数更新；`清单:` 栏将「无清单」置首常驻（含 `0`）并自动抄取卡片上 `.jhs-missav-vlt-tag` 的来源配色
+- MissAV `MissAV:` 栏调整为「未收藏」在前、「已收藏」去掉心形字符，与 JavDB 侧完全一致
+- MissAV 筛选芯片样式统一为 `1px` 来源色外框 + Nord 中性暗底 `#2e3440` + 纯平实色选中态（含玫瑰已收藏与橙金评星），保持双站视觉与交互完全对齐
+- 变更记录 `docs/112-missav-filter-sync-parity.md`
+
+---
+
+## v2.10.12
+
+**标签行常驻无标签 0、修复筛选列表上移，并并存展示 MissAV 收藏两种卡片样式供对比**
+
+- 站点原生标签行始终保留「无标签」芯片（计数为 0 时正常显示并淡化，不再消失）
+- MissAV 筛选行调整为「未收藏」在前、「已收藏」去掉心形字符
+- 清理 `filter-shell.css` 中已废弃摘要条残留的 `margin-bottom: 2px` 规则，彻底修复开启筛选时 `.movie-list` 向上跳动 6px 的问题
+- JavDB 卡片 MissAV 收藏同时展示两种样式供对比取舍：① 封面左下角高对比玫瑰胶囊（心形 + `MissAV`）；② 原生 `.tags.has-addons` 末尾并排玫瑰 `MissAV` 标签（已排除站内标签采集），两者均支持点击直达 MissAV 视频页
+- 变更记录 `docs/111-filter-no-tag-jump-and-missav-badge-compare.md`
+
+---
+
+## v2.10.11
+
+**移除已生效摘要条、统一五栏数量样式并消除布局位移与基线偏移**
+
+- 移除筛选区底部的「已生效」摘要条
+- 预加载栏与 MissAV 收藏栏统一接入 `.jhs-chip-label` / `.jhs-chip-count` 细竖线数量显示（去掉 MissAV 数量括号）
+- 筛选栈首列固定最小宽 `minmax(76px, max-content)`，消除 `MissAV:` 激活加粗时右侧芯片整体右移的抖动
+- 统一芯片文字与数量为同字号同行高（`12px` / `line-height: 1`），分隔竖线改为独立居中 `1px × 10px` 伪元素，彻底对齐水平中线
+- 变更记录 `docs/110-filter-polish-alignment-and-strip-removal.md`
+
+---
+
+## v2.10.10
+
+**筛选标签选中态彻底扁平化**
+
+- 移除所有筛选芯片选中态与排除态的内阴影、渐变与文字投影（含评星芯片由渐变改纯平 `#f57c00`），保持纯粹扁平的视觉风格
+- 变更记录 `docs/109-filter-chip-flat-active.md`
+
+---
+
+## v2.10.9
+
+**优化筛选芯片数量辨识度并实现全维度交叉实时重算计数**
+
+- 芯片名称与数量之间新增细竖线分隔 + 清晰等宽数字（如 `等待更新1 | 2`、`★ 1 | 1`、`含中字磁链 | 13`），彻底避免与末尾带数字的标签名混淆
+- JavDB 五栏（状态/星级、清单、预加载、站内标签、MissAV 收藏）与 MissAV 三栏全面接入多维交叉计数（Faceted Counts）：每栏计数自动排除其他筛选栏隐藏的卡片、忽略本栏自身筛选以保留同栏多选能力；任意一栏筛选变更时实时原地更新同栈其他所有栏的数量（零 DOM 销毁跳动，当前条件下归零的未选芯片保留原位并淡化提示）
+- 变更记录 `docs/108-filter-count-display-and-cross-counting.md`
+
+---
+
+## v2.10.8
+
+**优化筛选行文案与评星芯片样式**
+
+- JavDB 视频清单筛选栏前缀从 `筛选:` 改为 `清单:`（与 MissAV 侧统一）
+- JavDB / MissAV 状态栏的 `无状态标签` 精简为 `无状态`
+- 双站评星筛选文案改为 `★ 0`–`★ 5`，视觉对齐封面右下角 `.jhs-user-rating` 橙金渐变徽标（未选态统一中性底 + 橙金框/字，选中态 `linear-gradient(145deg, #ffc107, #f57c00)` 白字）
+- 变更记录 `docs/107-filter-labels-and-score-badge-style.md`
+
+---
+
+## v2.10.7
+
+**筛选组件统一改为全圆角胶囊样式**
+
+- 全部筛选芯片、收起态维度触发按钮及已选条件摘要项统一调整为全圆角胶囊形态（`border-radius: 9999px`、`padding: 2px 11px`），与卡片上的胶囊清单标签风格一致
+- 变更记录 `docs/106-filter-chip-pill-shape.md`
+
+---
+
+## v2.10.6
+
+**修复亮底黑字筛选标签配色被误改为黑色的问题**
+
+- 修复 `applyChipTone()`：黄底黑字（如 `等待更新1` / `含中字磁链`）、青底黑字（如 `等待更新3`）等亮底黑字标签不再误将文字色（黑色）当作边框与实色，外框与未选文字忠实保留标签自身色相
+- 选中态严格还原标签自己的原底色与原字色（`--jhs-chip-solid` + `--jhs-chip-solid-fg`），黄底黑字选中即黄底黑字、蓝底白字选中即蓝底白字
+- 变更记录 `docs/105-filter-chip-faithful-source-tone.md`
+
+---
+
+## v2.10.5
+
+**修复导演/片商/番号等页面筛选框高于站点工具栏（`div.toolbar`）的问题**
+
+- `findListMountPoint()` 增加 `body > section > div > div.toolbar` 相对位置校验：当 `div.tabs.is-boxed` 等候选锚点在文档顺序上高于 `toolbar` 时，自动改挂到位于 `toolbar` 下方的 `.movie-list` 之前（无列表时兜底挂在 `toolbar` 之后），演员页与首页不受影响
+- 变更记录 `docs/104-list-mount-below-toolbar.md`
+
+---
+
+## v2.10.4
+
+**未选中筛选标签统一中性背景色**
+
+- 全部未选中筛选芯片（含收起态维度触发按钮）改为统一的中性底色（JavDB 亮色 `#fff`、暗色 `#242424`、MissAV Nord `#2e3440`），外层筛选区仍保持透明融入页面背景，芯片各自的外框色、文字色与字符图标继续保留
+- 变更记录 `docs/103-filter-chip-uniform-neutral-bg.md`
+
+---
+
+## v2.10.3
+
+**筛选区透明融入网站底色、右上角统一旋转三角标与未选芯片去底色**
+
+- 去掉筛选区外层白底板与外框，工具条、筛选栈与已选摘要条均透明复用站点自身画布色，与宿主页面自然融为一体
+- 展开态不再单占顶部一行，右上角浮动统一的极简 SVG 三角标按钮（收起/展开造型完全一致，带 220ms 旋转 180° 过渡与展开/Popover 淡入微动画）
+- 全部未选中芯片统一去掉特殊背景色（改为透明底，保留各自来源外框色、文字色与字符图标），选中态保持实心色底 + 白字，三态区分清晰且不杂乱
+- 变更记录 `docs/102-filter-shell-transparent-and-chevron.md`
+
+---
+
+## v2.10.2
+
+**精简筛选壳层工具条：移除排除模式与搜索框，弱化展开态顶部横条与收起按钮**
+
+- 移除工具栏「点击排除」模式按钮与展开态/Popover 内的芯片搜索框（右键排除与双击单选保留）
+- 展开态顶部横条压缩为极窄无底边轻横条，无缝融入筛选面板；「收起 ▴」与「重置」改为 11px 无框弱化文字按钮，不再抢占视觉焦点
+- 变更记录 `docs/101-filter-shell-slim-toolbar.md`
+
+---
+
+## v2.10.1
+
+**筛选壳层配色回调原站色板、移除芯片内多余减号并默认展开**
+
+- 撤回对芯片背景与边框的覆盖，恢复 v2.9.6 既有的来源标签柔和配色；去掉计数数字的灰底椭圆胶囊，改为透明底弱化数字；工具条与摘要条配色回归 JavDB Bulma 中性灰 / 暗灰与 MissAV Nord 原色板
+- 移除芯片右侧多余的 `−` 按钮，排除操作继续由右键排除与工具条「点击排除」模式提供
+- 筛选壳层默认状态改为展开（用户点击「收起面板」后再记忆收起）
+- 变更记录 `docs/100-filter-shell-palette-and-default-expand.md`
+
+---
+
+## v2.10.0
+
+**双站视频流筛选组件重新设计（方案 A：双层工具条 + 维度 Popover + 按需展开面板）**
+
+- JavDB 主列表、每周推荐浮层与 MissAV 列表页统一接入 `platform/site/filter-shell` 方案 A 壳层，保持各自亮/暗/Nord 宿主视觉同构
+- 默认收起为单行紧凑工具条（维度触发胶囊带包含/排除角标 + 命中计数 `显示 X / Y` + 一键重置 + 「展开全部」切换并持久化偏好），大幅减少首屏垂向占用；点击维度胶囊直接托起对应原筛选栏作为 Popover 浮层（超 6 项自动带搜索与单栏清空，Escape 或点击外部关闭）
+- 新增已选条件摘要条（自动汇总全部包含/排除条件并支持单项 `×` 移除与一键清空）、展开态全局芯片搜索框与「点击排除」模式开关
+- 芯片视觉灰度优先降噪：未选态统一中性底 + 6px 来源色圆点 + 独立弱化计数胶囊 + 显式 `−` 排除按钮（CSS 伪元素渲染，零 `textContent` 污染），完整保留左键包含、右键排除、双击单选、空白区双击清空与五栏拖拽排序
+- 变更记录 `docs/99-filter-shell-redesign.md`
+
+---
+
 ## v2.9.6
 
 **筛选选项按来源标签上色，并按内容宽度排布**

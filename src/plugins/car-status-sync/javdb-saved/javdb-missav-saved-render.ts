@@ -13,7 +13,10 @@ import { normalizeCarNum } from '@kernel/car-num';
 
 import { siteSelector } from '@platform/site/selectors';
 
-import { javdbCardMissavSavedBadgeHtml } from '@components/car-status-sync/javdb-missav-saved';
+import {
+    javdbCardMissavInlineTagHtml,
+    javdbCardMissavSavedBadgeHtml
+} from '@components/car-status-sync/javdb-missav-saved';
 
 import {
     formatMissavVariantLabel,
@@ -24,14 +27,17 @@ import {
 import {
     CARD_SAVED_ATTR,
     MISSAV_SAVED_INDEX_EVENT,
-    refreshMissavSavedFilterBar,
     setMissavSavedFilterData
 } from './javdb-missav-saved-filter';
 
-/** 卡片封面徽标 class（心形圆标）。 */
+/** 卡片封面徽标 class（胶囊徽标）。 */
 export const CARD_BADGE_CLASS = 'jhs-javdb-missav-cover-badge';
 /** 卡片封面徽标选择器。 */
 export const CARD_BADGE_SELECTOR = `.${CARD_BADGE_CLASS}`;
+/** 卡片原生标签栏内联 MissAV 标签 class。 */
+export const CARD_INLINE_TAG_CLASS = 'jhs-javdb-missav-inline-tag';
+/** 卡片原生标签栏内联标签选择器。 */
+export const CARD_INLINE_TAG_SELECTOR = `.${CARD_INLINE_TAG_CLASS}`;
 /** 卡片封面徽标身份属性。 */
 export const CARD_BADGE_ATTR = 'data-jhs-missav-saved-badge';
 /** 旧版独立行 class（仅用于清理历史残留节点）。 */
@@ -58,11 +64,17 @@ export function getCardCarNum(item: Element): string {
     return item.querySelector(siteSelector('listTitleStrong'))?.textContent?.trim() ?? '';
 }
 
-/** 移除卡片内全部旧徽标（含旧版独立行）残留。 */
+/** 移除卡片内全部旧徽标（含原生标签栏内联标签与旧版独立行）残留。 */
 function removeCardNodes(item: Element): void {
-    item.querySelectorAll(`${CARD_BADGE_SELECTOR}, ${LEGACY_CARD_ROW_SELECTOR}`).forEach((node) =>
-        node.remove()
-    );
+    item.querySelectorAll(
+        `${CARD_BADGE_SELECTOR}, ${CARD_INLINE_TAG_SELECTOR}, ${LEGACY_CARD_ROW_SELECTOR}`
+    ).forEach((node) => {
+        const parent = node.parentElement;
+        node.remove();
+        if (parent?.classList.contains('jhs-status-tags') && parent.children.length === 0) {
+            parent.remove();
+        }
+    });
 }
 
 /**
@@ -98,6 +110,19 @@ export function renderCardMissavSaved(item: Element, index: MissavSavedIndex | n
 
     removeCardNodes(item);
     cover.appendChild(node);
+    const inlineTag = parseElement(javdbCardMissavInlineTagHtml(labels, slugs));
+    if (inlineTag) {
+        const nativeTags = item.querySelector(siteSelector('listTags'));
+        if (nativeTags) {
+            nativeTags.appendChild(inlineTag);
+        } else {
+            const box = item.querySelector('a.box') ?? item;
+            const fallback = document.createElement('div');
+            fallback.className = 'tags has-addons jhs-status-tags';
+            fallback.appendChild(inlineTag);
+            box.appendChild(fallback);
+        }
+    }
     item.setAttribute(CARD_SAVED_ATTR, 'yes');
     item.setAttribute(CARD_SIG_ATTR, signature);
 }
@@ -117,13 +142,14 @@ export function renderAllMissavSavedCards(index: MissavSavedIndex | null): void 
 }
 
 /**
- * 应用最新收藏索引：写筛选数据 → 刷新卡片 → 刷新主筛选栏 → 广播给独立范围。
+ * 应用最新收藏索引：写筛选数据 → 刷新卡片底部 MissAV 标签 → 广播事件供「标签:」筛选栏同步。
  *
- * @param index 最新收藏索引（`null` = 无镜像，清理全部展示与筛选）
+ * MissAV 筛选已并入 JavDB「标签:」行（单标签包含/排除），不再挂载独立第五栏。
+ *
+ * @param index 最新收藏索引（`null` = 无镜像，清理全部展示）
  */
 export function applyMissavSavedIndex(index: MissavSavedIndex | null): void {
     setMissavSavedFilterData(index);
     renderAllMissavSavedCards(index);
-    refreshMissavSavedFilterBar();
     document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT, { detail: { index } }));
 }

@@ -1,0 +1,525 @@
+/**
+ * 视频流筛选统一壳层样式 —— 透明融入宿主画布、右上角一致三角标（平滑旋转过渡）、
+ * 未选芯片透明无特殊底色（仅保留外框/文字/字符图标）、选中实色强区分。
+ */
+
+/* ---------- 语义局部变量：JavDB 亮色 ---------- */
+.jhs-fs-toolbar[data-jhs-fs-theme='javdb'],
+.jhs-fs-active-strip[data-jhs-fs-theme='javdb'],
+.jhs-filter-stack[data-jhs-fs-theme='javdb'],
+.jhs-weekly-recommend-filters[data-jhs-fs-theme='javdb'] {
+    --jhs-fs-elevated: #fff;
+    --jhs-fs-chip-bg: #fff;
+    --jhs-fs-chip-hover: #fafafa;
+    --jhs-fs-hover: rgb(0 0 0 / 5%);
+    --jhs-fs-border: rgb(0 0 0 / 10%);
+    --jhs-fs-border-strong: #c5c5c5;
+    --jhs-fs-ink: #363636;
+    --jhs-fs-ink-sec: #4a4a4a;
+    --jhs-fs-ink-muted: #6c757d;
+    --jhs-fs-accent: #3273dc;
+    --jhs-fs-accent-soft: rgb(50 115 220 / 10%);
+    --jhs-fs-accent-border: rgb(50 115 220 / 45%);
+    --jhs-fs-accent-fg: #3273dc;
+    --jhs-fs-danger: #cc0f35;
+    --jhs-fs-danger-bg: #feecf0;
+    --jhs-fs-danger-border: #f14668;
+    --jhs-fs-shadow: 0 8px 24px rgb(0 0 0 / 12%), 0 1px 4px rgb(0 0 0 / 6%);
+}
+
+/* ---------- JavDB 暗色主题 ---------- */
+:root[data-theme='dark'] .jhs-fs-toolbar[data-jhs-fs-theme='javdb'],
+:root[data-theme='dark'] .jhs-fs-active-strip[data-jhs-fs-theme='javdb'],
+:root[data-theme='dark'] .jhs-filter-stack[data-jhs-fs-theme='javdb'],
+:root[data-theme='dark'] .jhs-weekly-recommend-filters[data-jhs-fs-theme='javdb'] {
+    --jhs-fs-elevated: #222428;
+    --jhs-fs-chip-bg: #242424;
+    --jhs-fs-chip-hover: #2c2f36;
+    --jhs-fs-hover: rgb(255 255 255 / 7%);
+    --jhs-fs-border: rgb(255 255 255 / 12%);
+    --jhs-fs-border-strong: #4a4a4a;
+    --jhs-fs-ink: #f5f5f5;
+    --jhs-fs-ink-sec: #e0e0e0;
+    --jhs-fs-ink-muted: #a3a3a3;
+    --jhs-fs-accent: #70aeff;
+    --jhs-fs-accent-soft: rgb(112 174 255 / 14%);
+    --jhs-fs-accent-border: rgb(112 174 255 / 45%);
+    --jhs-fs-accent-fg: #70aeff;
+    --jhs-fs-danger: #ffb3c1;
+    --jhs-fs-danger-bg: rgb(241 70 104 / 18%);
+    --jhs-fs-danger-border: #f14668;
+    --jhs-fs-shadow: 0 10px 28px rgb(0 0 0 / 48%), 0 2px 6px rgb(0 0 0 / 30%);
+}
+
+/* ---------- MissAV Nord 暗色主题 ---------- */
+.jhs-fs-toolbar[data-jhs-fs-theme='missav'],
+.jhs-fs-active-strip[data-jhs-fs-theme='missav'],
+.jhs-missav-filter-stack[data-jhs-fs-theme='missav'] {
+    --jhs-fs-elevated: #2e3440;
+    --jhs-fs-chip-bg: #2e3440;
+    --jhs-fs-chip-hover: #3b4252;
+    --jhs-fs-hover: rgb(255 255 255 / 7%);
+    --jhs-fs-border: rgb(216 222 233 / 14%);
+    --jhs-fs-border-strong: #4c566a;
+    --jhs-fs-ink: #eceff4;
+    --jhs-fs-ink-sec: #d8dee9;
+    --jhs-fs-ink-muted: #9aa5b5;
+    --jhs-fs-accent: #81a1c1;
+    --jhs-fs-accent-soft: rgb(129 161 193 / 18%);
+    --jhs-fs-accent-border: #81a1c1;
+    --jhs-fs-accent-fg: #d8dee9;
+    --jhs-fs-danger: #fecaca;
+    --jhs-fs-danger-bg: rgb(241 70 104 / 20%);
+    --jhs-fs-danger-border: #f14668;
+    --jhs-fs-shadow: 0 10px 28px rgb(0 0 0 / 48%), 0 2px 6px rgb(0 0 0 / 30%);
+}
+
+/* ---------- 顶部工具条（透明无框，复用网站底色） ---------- */
+.jhs-fs-toolbar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 0;
+    margin-top: var(--jhs-space-xs, 4px);
+    background: transparent;
+    border: 0;
+    color: var(--jhs-fs-ink);
+    font-size: var(--jhs-font-size-sm, 12px);
+    user-select: none;
+}
+
+.jhs-fs-toolbar[hidden],
+.jhs-fs-active-strip[hidden],
+.jhs-fs-facets[hidden],
+.jhs-fs-meter[hidden],
+.jhs-fs-reset-btn[hidden],
+.jhs-fs-pop-clear[hidden] {
+    display: none;
+}
+
+/* 展开态：工具条零高度不单占一行，右上角仅悬浮一个三角标 */
+.jhs-fs-toolbar[data-jhs-fs-expanded='true'] {
+    height: 0;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+}
+
+.jhs-fs-toolbar[data-jhs-fs-expanded='true'] .jhs-fs-actions {
+    position: absolute;
+    top: 8px;
+    right: 2px;
+    z-index: 2;
+}
+
+.jhs-fs-toolbar[data-jhs-fs-expanded='false'] {
+    margin-bottom: var(--jhs-space-sm, 8px);
+}
+
+.jhs-fs-facets,
+.jhs-fs-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.jhs-fs-actions {
+    margin-left: auto;
+}
+
+/* ---------- 统一的收起 / 展开三角标按钮（平滑旋转过渡） ---------- */
+.jhs-fs-expand-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--jhs-radius-sm, 4px);
+    background: transparent;
+    color: var(--jhs-fs-ink-muted);
+    cursor: pointer;
+    transition:
+        background-color var(--jhs-transition-fast, 150ms ease),
+        color var(--jhs-transition-fast, 150ms ease);
+}
+
+.jhs-fs-expand-btn:hover {
+    background: var(--jhs-fs-hover);
+    color: var(--jhs-fs-ink);
+}
+
+.jhs-fs-expand-btn:focus-visible {
+    outline: 2px solid var(--jhs-fs-accent);
+    outline-offset: 1px;
+}
+
+.jhs-fs-chevron {
+    display: block;
+    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.jhs-fs-expand-btn[aria-expanded='true'] .jhs-fs-chevron {
+    transform: rotate(180deg);
+}
+
+/* ---------- 收起态维度胶囊与通用按钮 ---------- */
+.jhs-fs-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    padding: 2px 11px;
+    border-radius: var(--jhs-radius-full, 9999px);
+    border: 1px solid var(--jhs-fs-border-strong);
+    background: var(--jhs-fs-chip-bg);
+    color: var(--jhs-fs-ink-sec);
+    font-size: var(--jhs-font-size-sm, 12px);
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+        background-color var(--jhs-transition-fast, 150ms ease),
+        border-color var(--jhs-transition-fast, 150ms ease),
+        color var(--jhs-transition-fast, 150ms ease);
+}
+
+.jhs-fs-btn:hover {
+    border-color: var(--jhs-fs-ink-muted);
+    background: var(--jhs-fs-chip-hover);
+    color: var(--jhs-fs-ink);
+}
+
+.jhs-fs-btn:focus-visible {
+    outline: 2px solid var(--jhs-fs-accent);
+    outline-offset: 1px;
+}
+
+.jhs-fs-btn.is-active {
+    background: var(--jhs-fs-accent-soft);
+    border-color: var(--jhs-fs-accent-border);
+    color: var(--jhs-fs-accent-fg);
+    font-weight: 600;
+}
+
+.jhs-fs-btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--jhs-fs-ink-muted);
+}
+
+.jhs-fs-btn-ghost:hover {
+    border-color: transparent;
+    background: var(--jhs-fs-hover);
+    color: var(--jhs-fs-ink);
+}
+
+.jhs-fs-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: var(--jhs-radius-full, 9999px);
+    font-size: var(--jhs-font-size-xs, 11px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: var(--jhs-fs-accent);
+    color: #fff;
+}
+
+.jhs-fs-badge.is-danger {
+    background: var(--jhs-fs-danger-border);
+}
+
+.jhs-fs-caret {
+    font-size: 10px;
+    opacity: 0.65;
+}
+
+.jhs-fs-meter {
+    font-size: var(--jhs-font-size-xs, 11px);
+    color: var(--jhs-fs-ink-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.jhs-fs-meter strong {
+    color: var(--jhs-fs-ink-sec);
+    font-weight: 600;
+}
+
+/* ---------- 栈容器：完全透明融入网站底色 + 固定首列最小宽防止激活加粗右移 ---------- */
+.jhs-filter-stack[data-jhs-fs-theme],
+.jhs-weekly-recommend-filters[data-jhs-fs-theme],
+.jhs-missav-filter-stack[data-jhs-fs-theme] {
+    position: relative;
+    grid-template-columns: minmax(76px, max-content) minmax(0, 1fr);
+    column-gap: var(--jhs-space-md, 12px);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+.jhs-filter-stack[data-jhs-fs-expanded='true'],
+.jhs-weekly-recommend-filters[data-jhs-fs-expanded='true'],
+.jhs-missav-filter-stack[data-jhs-fs-expanded='true'] {
+    padding: 2px 30px 4px 0;
+    margin-block: var(--jhs-space-xs, 4px) var(--jhs-space-sm, 8px);
+    animation: jhs-fs-fade-in 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 收起态：零占位隐藏全部筛选栏行，仅保留 Popover 定位原点与 MissAV 同番号内联开关 */
+.jhs-filter-stack[data-jhs-fs-expanded='false'],
+.jhs-weekly-recommend-filters[data-jhs-fs-expanded='false'],
+.jhs-missav-filter-stack[data-jhs-fs-expanded='false'] {
+    padding: 0;
+    margin: 0;
+    row-gap: 0;
+}
+
+.jhs-filter-stack[data-jhs-fs-expanded='false'] > *:not([data-jhs-fs-popover='open']),
+.jhs-weekly-recommend-filters[data-jhs-fs-expanded='false'] > *:not([data-jhs-fs-popover='open']),
+.jhs-missav-filter-stack[data-jhs-fs-expanded='false']
+    > *:not([data-jhs-fs-popover='open'], .jhs-missav-group-inline-toggle) {
+    display: none;
+}
+
+.jhs-missav-filter-stack[data-jhs-fs-expanded='false'] > .jhs-missav-group-inline-toggle {
+    padding-block: 4px 8px;
+}
+
+/* ---------- 维度 Popover 浮层（带轻柔淡入动画） ---------- */
+.jhs-filter-stack[data-jhs-fs-expanded='false'] > [data-jhs-fs-popover='open'],
+.jhs-weekly-recommend-filters[data-jhs-fs-expanded='false'] > [data-jhs-fs-popover='open'],
+.jhs-missav-filter-stack[data-jhs-fs-expanded='false'] > [data-jhs-fs-popover='open'] {
+    position: absolute;
+    top: 4px;
+    left: var(--jhs-pop-left, 0);
+    z-index: var(--jhs-z-dropdown, 100);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 280px;
+    max-width: min(440px, 100%);
+    padding: 10px 12px;
+    background: var(--jhs-fs-elevated);
+    border: 1px solid var(--jhs-fs-border-strong);
+    border-radius: var(--jhs-radius-lg, 8px);
+    box-shadow: var(--jhs-fs-shadow);
+    animation: jhs-fs-fade-in 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-jhs-fs-popover='open'] > .status-tag-filter-label,
+[data-jhs-fs-popover='open'] > .jhs-vlt-filter-label,
+[data-jhs-fs-popover='open'] > .preload-filter-label,
+[data-jhs-fs-popover='open'] > .jhs-site-tag-filter-label,
+[data-jhs-fs-popover='open'] > .jhs-missav-saved-filter-label,
+[data-jhs-fs-popover='open'] > .missav-status-filter-label,
+[data-jhs-fs-popover='open'] > .missav-saved-filter-label,
+[data-jhs-fs-popover='open'] > .missav-vlt-filter-label {
+    display: none;
+}
+
+[data-jhs-fs-popover='open'] > .status-tag-filter-chips,
+[data-jhs-fs-popover='open'] > .jhs-vlt-filter-chips,
+[data-jhs-fs-popover='open'] > .preload-filter-chips,
+[data-jhs-fs-popover='open'] > .jhs-site-tag-filter-chips,
+[data-jhs-fs-popover='open'] > .jhs-missav-saved-filter-chips,
+[data-jhs-fs-popover='open'] > .missav-status-filter-chips,
+[data-jhs-fs-popover='open'] > .missav-saved-filter-chips,
+[data-jhs-fs-popover='open'] > .missav-vlt-filter-chips {
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.jhs-fs-pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--jhs-fs-border);
+}
+
+.jhs-fs-pop-title {
+    font-size: var(--jhs-font-size-sm, 12px);
+    font-weight: 600;
+    color: var(--jhs-fs-ink);
+}
+
+.jhs-fs-pop-clear {
+    min-height: 20px;
+    padding: 0 6px;
+    font-size: var(--jhs-font-size-xs, 11px);
+}
+
+/* ---------- 芯片统一胶囊形态（全圆角 + 舒展左右留白 + 水平中线对齐） ---------- */
+[data-jhs-fs-theme] [data-jhs-filter-chip] {
+    align-items: center;
+    border-radius: var(--jhs-radius-full, 9999px);
+    padding: 3px 11px;
+    line-height: 1;
+}
+
+.jhs-chip-label {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+}
+
+/* ---------- 芯片配色一致性：未选中统一中性底（保留外框/文字/字符图标），选中实色强对比 ---------- */
+[data-jhs-fs-theme] [data-jhs-filter-chip]:not(.active, .jhs-vlt-active, .jhs-filter-excluded),
+:root[data-theme='dark']
+    [data-jhs-fs-theme]
+    [data-jhs-filter-chip]:not(.active, .jhs-vlt-active, .jhs-filter-excluded),
+[data-jhs-fs-theme]
+    [data-jhs-filter-chip]:is(.no-status, .jhs-vlt-no-tag, .is-no-tag):not(
+        .active,
+        .jhs-vlt-active,
+        .jhs-filter-excluded
+    ),
+:root[data-theme='dark']
+    [data-jhs-fs-theme]
+    [data-jhs-filter-chip]:is(.no-status, .jhs-vlt-no-tag, .is-no-tag):not(
+        .active,
+        .jhs-vlt-active,
+        .jhs-filter-excluded
+    ) {
+    background: var(--jhs-fs-chip-bg);
+    box-shadow: none;
+}
+
+[data-jhs-fs-theme] [data-jhs-filter-chip].jhs-chip-toned:not(.active, .jhs-vlt-active, .jhs-filter-excluded) {
+    border-color: var(--jhs-chip-border, var(--jhs-chip-solid, var(--jhs-fs-border-strong)));
+}
+
+/* 选中态/排除态统一扁平化：去内阴影、去字影、去位移，纯色清晰表达 */
+[data-jhs-fs-theme] [data-jhs-filter-chip]:is(.active, .jhs-vlt-active, .jhs-filter-excluded),
+[data-jhs-fs-theme] [data-jhs-filter-chip]:is(.active, .jhs-vlt-active, .jhs-filter-excluded):hover {
+    box-shadow: none;
+    text-shadow: none;
+    transform: none;
+}
+
+/* 选中态还原标签自己的原底色与原字色（如黄底黑字、青底黑字、蓝底白字） */
+[data-jhs-fs-theme] [data-jhs-filter-chip].jhs-chip-toned:is(.active, .jhs-vlt-active) {
+    background: var(--jhs-chip-solid);
+    border-color: var(--jhs-chip-border, var(--jhs-chip-solid));
+    color: var(--jhs-chip-solid-fg, #fff);
+}
+
+/* 评星筛选芯片：纯平橙金配色，无渐变无阴影 */
+[data-jhs-fs-theme] [data-jhs-filter-chip].score-chip:not(.active, .jhs-filter-excluded) {
+    border-color: #f57c00;
+    color: #d97706;
+    font-weight: 600;
+}
+
+:root[data-theme='dark'] [data-jhs-fs-theme] [data-jhs-filter-chip].score-chip:not(.active, .jhs-filter-excluded),
+[data-jhs-fs-theme='missav'] [data-jhs-filter-chip].score-chip:not(.active, .jhs-filter-excluded) {
+    border-color: #f59e0b;
+    color: #ffc107;
+}
+
+[data-jhs-fs-theme] [data-jhs-filter-chip].score-chip.active,
+[data-jhs-fs-theme] [data-jhs-filter-chip].score-chip.active:hover {
+    background: #f57c00;
+    border-color: #f57c00;
+    color: #fff;
+    font-weight: 600;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+[data-jhs-fs-theme] [data-jhs-filter-chip]:not(.active, .jhs-vlt-active, .jhs-filter-excluded):hover,
+:root[data-theme='dark']
+    [data-jhs-fs-theme]
+    [data-jhs-filter-chip]:not(.active, .jhs-vlt-active, .jhs-filter-excluded):hover {
+    background: var(--jhs-fs-chip-hover);
+    box-shadow: none;
+}
+
+/* 当前交叉筛选条件下计数归零的未选芯片：优雅淡化并保留原位不跳动 */
+[data-jhs-fs-theme]
+    [data-jhs-filter-chip][data-count='0']:not(.active, .jhs-vlt-active, .jhs-filter-excluded) {
+    opacity: 0.48;
+}
+
+/* 芯片数量显示：独立居中细竖线 + 与文字同字号同行高，视觉严格处于同一水平线 */
+.jhs-chip-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 1px;
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    opacity: 0.76;
+}
+
+.jhs-chip-count::before {
+    content: '';
+    display: inline-block;
+    width: 1px;
+    height: 10px;
+    flex-shrink: 0;
+    background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='dark'] .jhs-chip-count::before,
+[data-jhs-fs-theme='missav'] .jhs-chip-count::before {
+    background: rgb(255 255 255 / 24%);
+}
+
+[data-jhs-filter-chip]:is(.active, .jhs-vlt-active) .jhs-chip-count {
+    opacity: 0.92;
+}
+
+[data-jhs-filter-chip]:is(.active, .jhs-vlt-active) .jhs-chip-count::before {
+    background: currentcolor;
+    opacity: 0.35;
+}
+
+[data-jhs-filter-chip].jhs-filter-excluded .jhs-chip-count::before {
+    background: rgb(241 70 104 / 38%);
+}
+
+[data-jhs-filter-chip].jhs-filter-excluded .jhs-chip-label {
+    text-decoration: line-through;
+}
+
+@keyframes jhs-fs-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jhs-fs-btn,
+    .jhs-fs-expand-btn,
+    .jhs-fs-chevron {
+        transition: none;
+    }
+
+    .jhs-filter-stack[data-jhs-fs-expanded='true'],
+    .jhs-weekly-recommend-filters[data-jhs-fs-expanded='true'],
+    .jhs-missav-filter-stack[data-jhs-fs-expanded='true'],
+    [data-jhs-fs-popover='open'] {
+        animation: none;
+    }
+}

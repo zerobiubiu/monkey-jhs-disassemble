@@ -143,9 +143,9 @@ describe('预加载栏计数随其他栏实时重算', () => {
         expect(preloadBar).not.toBeNull();
 
         const readCount = (label: string): string =>
-            Array.from(preloadBar.querySelectorAll('.preload-filter-chip')).find((chip) =>
-                (chip.textContent ?? '').startsWith(label)
-            )?.lastChild?.textContent ?? '';
+            Array.from(preloadBar.querySelectorAll('.preload-filter-chip'))
+                .find((chip) => (chip.textContent ?? '').startsWith(label))
+                ?.textContent?.trim() ?? '';
 
         expect(readCount('成功匹配')).toBe('成功匹配 1');
         expect(readCount('匹配失败')).toBe('匹配失败 1');
@@ -187,5 +187,29 @@ describe('跨页写入后状态标签按 car_list 校准', () => {
         expect(tagTexts('V-2')).toEqual(['🔍 已观看']);
         expect(tagTexts('V-3')).toEqual([]);
         expect(tagTexts('V-4')).toEqual(['⭐ 已收藏']);
+    });
+
+    it('状态标签位于 .cover 内时，状态筛选栏正常采集计数与筛选', () => {
+        document.body.innerHTML = `<section><div><div class="movie-list">
+            <div class="item" id="C-1"><a class="box" href="/v/C-1">
+                <div class="cover"><span class="tag is-success status-tag">🔍 已观看</span></div>
+                <div class="video-title"><strong>C-1</strong> 标题</div>
+            </a></div>
+            <div class="item" id="C-2"><a class="box" href="/v/C-2">
+                <div class="cover"><span class="tag is-success status-tag">⭐ 已收藏</span></div>
+                <div class="video-title"><strong>C-2</strong> 标题</div>
+            </a></div>
+        </div></div></section>`;
+
+        const statusBar = buildStatusBar()!;
+        expect(statusBar).not.toBeNull();
+        const watchedChip = findChip(statusBar, '🔍 已观看');
+        const favChip = findChip(statusBar, '⭐ 已收藏');
+        expect(watchedChip?.textContent).toContain('1');
+        expect(favChip?.textContent).toContain('1');
+
+        watchedChip!.click();
+        expect(item('C-1').hasAttribute('data-status-tag-hidden')).toBe(false);
+        expect(item('C-2').hasAttribute('data-status-tag-hidden')).toBe(true);
     });
 });

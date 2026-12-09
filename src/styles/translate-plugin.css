@@ -1,15 +1,72 @@
-/* 标题翻译插件样式。原 translate-plugin.tsx initCss 返回的 <style> 块，改走 CSS 管线
-   （utils.insertStyle 自动包裹 <style> 注入 head，时机/作用域与原先一致）。
+/**
+ * 视频详情页标题与译文排版样式（TranslatePlugin）：
+ * - 番号保持沉稳深黑（与原站一致），并与中文主标题排在同一行；
+ * - 日文原文（.current-title / .origin-title）降权为柔和次级副标题置于下方一行，
+ *   去除重复番号与生硬灰框，完整适配亮/暗主题。
+ */
 
-   注意：原实现是「渐变底 + 4px 绿色左边框 + 20px 字号 + 投影」的醒目标注块，
-   与 DESIGN.md 的克制基线（无装饰渐变 / 无单边彩条 / 字号五档 / 扁平为默认）冲突。
-   此处按其交互意图（紧随原站标题之后的一行翻译提示）改为一枚低调的标题栏，
-   是本轮 polish 的**有意偏差**，非笔误。 */
+/* 有译文时用两列两行 Grid：第 1 行「黑色番号 + 中文主标题」同行，第 2 行柔和日文副标题 */
+.video-detail > h2.title:has(> .translated-title) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 6px;
+    align-items: baseline;
+    margin-bottom: 16px;
+}
+
+.video-detail > h2.title:has(> .translated-title) > strong:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.4;
+    color: #0f172a;
+    white-space: nowrap;
+}
+
+.video-detail > h2.title:has(> .translated-title) > .translated-title {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #0f172a;
+}
+
+.video-detail > h2.title:has(> .translated-title) > .current-title,
+.video-detail > h2.title:has(> .translated-title) > .origin-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: #64748b;
+}
+
+:root[data-theme='dark'] .video-detail > h2.title:has(> .translated-title) > strong:first-child,
+:root[data-theme='dark'] .video-detail > h2.title:has(> .translated-title) > .translated-title {
+    color: #f1f5f9;
+}
+
+:root[data-theme='dark'] .video-detail > h2.title:has(> .translated-title) > .current-title,
+:root[data-theme='dark'] .video-detail > h2.title:has(> .translated-title) > .origin-title {
+    color: #94a3b8;
+}
+
+/* 非详情页或 FC2 等其他容器中的兜底译文样式 */
 .translated-title {
-    margin-top: 8px;
-    padding: 12px;
-    border-radius: 6px;
-    border: 1px solid #e2e8f0;
-    background: #fbfcfd;
-    font-size: 14px;
+    margin-top: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: #0f172a;
+}
+
+:root[data-theme='dark'] .translated-title {
+    color: #f1f5f9;
 }

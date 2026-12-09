@@ -16,11 +16,18 @@
  */
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import {
+    FILTER_ROW_KEY_ATTR,
+    applyFilterStackOrder,
+    bindFilterStackDragReorder
+} from '@platform/site/filter-bar-order';
+import {
     bindFilterBarInteraction,
     bindFilterContainerClear,
     getChipState,
     readFilterSelections
 } from '@platform/site/filter-chips';
+import { attachFilterShell, detachFilterShell } from '@platform/site/filter-shell';
+import { getMissavGridCell } from '@platform/site/missav-grid-cell';
 import { isVideoDetailPath } from '@platform/site/missav-paths';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -147,8 +154,17 @@ export class MissavStatusFilterPlugin extends BasePlugin {
             'JavDB 归属清单筛选'
         );
 
+        statusRow.bar.setAttribute(FILTER_ROW_KEY_ATTR, 'status');
+        statusRow.bar.draggable = true;
+        savedRow.bar.setAttribute(FILTER_ROW_KEY_ATTR, 'missav-saved');
+        savedRow.bar.draggable = true;
+        vltRow.bar.setAttribute(FILTER_ROW_KEY_ATTR, 'vlt');
+        vltRow.bar.draggable = true;
+
         stack.append(statusRow.bar, savedRow.bar, vltRow.bar);
         mount.insertAdjacentElement('afterend', stack);
+        applyFilterStackOrder(stack);
+        bindFilterStackDragReorder(stack);
 
         this.filterStack = stack;
         this.statusBar = statusRow.bar;
@@ -196,6 +212,19 @@ export class MissavStatusFilterPlugin extends BasePlugin {
 
         // 外层筛选栈绑定空白区双击全清：双击任意一行标签旁或栈内空白处即一键重置全部三栏
         bindFilterContainerClear(stack);
+        attachFilterShell(stack, {
+            theme: 'missav',
+            persistExpanded: true,
+            countItems: () => {
+                const thumbs = document.querySelectorAll<HTMLElement>('.thumbnail.group');
+                let visible = 0;
+                for (const thumb of Array.from(thumbs)) {
+                    const cell = getMissavGridCell(thumb);
+                    if (cell.style.display !== 'none') visible++;
+                }
+                return { visible, total: thumbs.length };
+            }
+        });
 
         this.renderAllBars();
     }
@@ -308,5 +337,6 @@ export class MissavStatusFilterPlugin extends BasePlugin {
 
     destroy(): void {
         this.supervisor.abort();
+        detachFilterShell(this.filterStack);
     }
 }

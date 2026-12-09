@@ -31,15 +31,15 @@ describe('缺失 score 回退到外部评分源', () => {
         expect(getScore('A')).toBe(4);
     });
 
-    it('回退源也没有 → 0（已读未评分）', () => {
+    it('回退源也没有 → null（归入「未知评分」子状态，不再误归 0 星）', () => {
         setCarRecords([record('A', HAS_WATCH_ACTION)] as never);
         setScoreFallbackResolver(() => null);
-        expect(getScore('A')).toBe(0);
+        expect(getScore('A')).toBeNull();
     });
 
-    it('未注入回退源时行为与旧实现一致（缺失 → 0）', () => {
+    it('未注入回退源时缺失 score 返回 null（未知评分）', () => {
         setCarRecords([record('A', HAS_WATCH_ACTION)] as never);
-        expect(getScore('A')).toBe(0);
+        expect(getScore('A')).toBeNull();
     });
 
     it('记录有 score 时**不查**回退源（记录优先）', () => {
@@ -78,6 +78,6 @@ describe('缺失 score 回退到外部评分源', () => {
         setScoreFallbackResolver(() => 4);
         expect(getScore('A')).toBe(4);
         setScoreFallbackResolver(null);
-        expect(getScore('A')).toBe(0);
+        expect(getScore('A')).toBeNull();
     });
 });

@@ -28,7 +28,8 @@ function isRelevantNode(node: Node, target: Node, itemSel: string, tagsSel: stri
         el.tagName === 'SPAN' &&
         target instanceof Element &&
         target.matches(tagsSel) &&
-        !target.classList.contains('jhs-status-tags')
+        (!target.classList.contains('jhs-status-tags') ||
+            el.classList.contains('jhs-javdb-missav-inline-tag'))
     );
 }
 
@@ -65,6 +66,13 @@ export class SiteTagFilterPlugin extends BasePlugin {
 
         refreshSiteTagFilterBar();
         this.startObserving();
+        // MissAV 收藏镜像更新后，卡片底部内联 MissAV 标签可能变化，同步刷新「标签:」筛选栏。
+        this.supervisor.addEventListener(document, 'jhs:missav-saved-index-updated', () => {
+            clearTimeout(this.observerDebounce);
+            this.observerDebounce = this.supervisor.setTimeout(() => {
+                refreshSiteTagFilterBar();
+            }, 60);
+        });
     }
 
     private startObserving(): void {

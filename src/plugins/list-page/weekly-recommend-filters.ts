@@ -2,6 +2,7 @@ import { PRELOAD_FILTER_READY_EVENT, STATUS_FILTER_DATA_EVENT } from '@constants
 
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import { FILTER_CHANGE_EVENT } from '@platform/site/filter-chips';
+import { detachFilterShell } from '@platform/site/filter-shell';
 import { siteSelector } from '@platform/site/selectors';
 import { queryFilterItems, reconcileFilterVisibility } from '@platform/site/filter-scope';
 import type { FilterScope } from '@types-app/filter-scope';
@@ -16,7 +17,6 @@ import {
     buildPreloadFilterBar,
     buildStatusFilterBar,
     destroyMissavSavedFilterScope,
-    refreshMissavSavedFilterBar,
     refreshScopedPreloadFilter,
     refreshSiteTagFilterBar
 } from '@plugins/filter-surface/filter-surface.contract';
@@ -83,11 +83,11 @@ export class WeeklyRecommendFilters {
             refreshScopedPreloadFilter(this.scope);
         }
         refreshSiteTagFilterBar(this.scope);
-        refreshMissavSavedFilterBar(this.scope);
     }
 
     destroy(): void {
         this.supervisor.abort();
+        detachFilterShell(this.scope.mount);
         destroyMissavSavedFilterScope(this.scope);
         queryFilterItems(this.scope).forEach((item) => {
             const attributes = [

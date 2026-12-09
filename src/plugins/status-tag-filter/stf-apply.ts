@@ -18,8 +18,14 @@ import {
 
 import type { FilterScope } from '@types-app/filter-scope';
 
-import { JHS_HIDE_ATTR, NO_TAG_VALUE, STATUS_TAG_SELECTOR } from '@plugins/status-tag-filter/stf-collect';
-import { getItemCarNum, getScore, parseScoreChipValue } from '@plugins/status-tag-filter/stf-score';
+import { JHS_HIDE_ATTR, NO_TAG_VALUE, STATUS_TAG_SELECTOR, getStatusTagLabel } from '@plugins/status-tag-filter/stf-collect';
+import {
+    SCORE_UNKNOWN_VALUE,
+    getItemCarNum,
+    getScore,
+    isWatchedUnknownScore,
+    parseScoreChipValue
+} from '@plugins/status-tag-filter/stf-score';
 
 /** 标记本脚本隐藏的卡片（与 jhs 的 data-hide 区分，协同安全设计）。 */
 const HIDDEN_ATTR = 'data-status-tag-hidden';
@@ -54,14 +60,15 @@ export function applyFilter(scope?: FilterScope): void {
 
         const itemStatusTags = new Set<string>();
         item.querySelectorAll(STATUS_TAG_SELECTOR).forEach((el: Element) => {
-            const text = el.textContent?.trim() || '';
+            const text = getStatusTagLabel(el);
             if (text) itemStatusTags.add(text);
         });
 
+        const carNum = getItemCarNum(item);
         let cachedScore: number | null | undefined;
         const getItemScore = (): number | null => {
             if (cachedScore === undefined) {
-                cachedScore = getScore(getItemCarNum(item));
+                cachedScore = getScore(carNum);
             }
             return cachedScore;
         };
@@ -70,6 +77,10 @@ export function applyFilter(scope?: FilterScope): void {
             for (const value of values) {
                 if (value === NO_TAG_VALUE) {
                     if (itemStatusTags.size === 0) return true;
+                    continue;
+                }
+                if (value === SCORE_UNKNOWN_VALUE) {
+                    if (isWatchedUnknownScore(carNum)) return true;
                     continue;
                 }
                 const score = parseScoreChipValue(value);

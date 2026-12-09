@@ -10,6 +10,7 @@ import {
     getChipState,
     initFilterChip,
     applyChipTone,
+    syncFilterChipCount,
     type ChipFilterState
 } from '@platform/site/filter-chips';
 import {
@@ -25,8 +26,11 @@ import { STATUS_TAG_CONFIG } from '@platform/ui/util-status-tag';
 import { collectStatusTagCounts, countNoStatusItems, NO_TAG_VALUE } from '@plugins/status-tag-filter/stf-collect';
 import { applyFilter } from '@plugins/status-tag-filter/stf-apply';
 import {
+    SCORE_UNKNOWN_LABEL,
+    SCORE_UNKNOWN_VALUE,
     SCORE_VALUE_PREFIX,
     countWatchedByScore,
+    countWatchedUnknownScore,
     formatScoreLabel,
     visibleScoreChips
 } from '@plugins/status-tag-filter/stf-score';
@@ -63,9 +67,10 @@ export function createFilterChip(
     chip.dataset.value = value;
     if (count !== undefined) chip.dataset.count = String(count);
     initFilterChip(chip, { includeClass: INCLUDE_CLASS, initialState: state });
-    if (!isNoTag && value.startsWith(SCORE_VALUE_PREFIX)) {
-        applyChipTone(chip, '#ffc107', '#fff');
-        chip.style.setProperty('--jhs-chip-solid', '#d97706');
+    if (!isNoTag && value === SCORE_UNKNOWN_VALUE) {
+        applyChipTone(chip, '#eab308', '#fff');
+    } else if (!isNoTag && value.startsWith(SCORE_VALUE_PREFIX)) {
+        applyChipTone(chip, '#f57c00', '#fff');
     } else if (!isNoTag) {
         const matched = Object.values(STATUS_TAG_CONFIG).find((cfg) => cfg.text === labelText);
         if (matched) applyChipTone(chip, matched.color, '#fff');
@@ -99,47 +104,87 @@ export function doBuild(mount?: ListMountPoint, scope?: FilterScope): StatusFilt
 
     const refreshChips = (): void => {
         const savedStates = collectChipStates(chipsContainer, CHIP_SELECTOR, INCLUDE_CLASS);
-        const selectedKeys = new Set(savedStates.keys());
-
-        chipsContainer.innerHTML = '';
-
-        // "无状态标签" 芯片（始终在第一位，带计数）
-        const noCount = countNoStatusItems(scope);
-        const noTagChip = createFilterChip('无状态标签', NO_TAG_VALUE, {
-            isNoTag: true,
-            count: noCount,
-            state: savedStates.get(NO_TAG_VALUE) ?? 'none'
+        const existingMap = new Map<string, HTMLElement>();
+        chipsContainer.querySelectorAll<HTMLElement>(CHIP_SELECTOR).forEach((el) => {
+            if (el.dataset.value) existingMap.set(el.dataset.value, el);
         });
-        chipsContainer.appendChild(noTagChip);
+        const selectedKeys = new Set(savedStates.keys());
+        const nextNodes: HTMLElement[] = [];
+
+        // "无状态" 芯片（始终在第一位，带计数）
+        const noCount = countNoStatusItems(scope);
+        const existingNoTag = existingMap.get(NO_TAG_VALUE);
+        if (existingNoTag) {
+            syncFilterChipCount(existingNoTag, noCount);
+            nextNodes.push(existingNoTag);
+        } else {
+            nextNodes.push(
+                createFilterChip('无状态', NO_TAG_VALUE, {
+                    isNoTag: true,
+                    count: noCount,
+                    state: savedStates.get(NO_TAG_VALUE) ?? 'none'
+                })
+            );
+        }
 
         // 各状态标签芯片（根据页面实际内容动态生成，带计数）
         const allCounts = collectStatusTagCounts(scope);
         const tagNames = new Set(Object.keys(allCounts));
-        // 已包含/已排除的标签即使当前页面计数归零也保留芯片，
-        // 保证瀑布流/跨页刷新等「页面内容更新」不会静默丢失筛选状态。
         selectedKeys.forEach((value) => {
             if (value !== NO_TAG_VALUE && !value.startsWith(SCORE_VALUE_PREFIX)) tagNames.add(value);
         });
         const sortedTags = Array.from(tagNames).sort();
         sortedTags.forEach((tagName: string) => {
-            const chip = createFilterChip(tagName, tagName, {
-                count: allCounts[tagName] ?? 0,
-                state: savedStates.get(tagName) ?? 'none'
-            });
-            chipsContainer.appendChild(chip);
+            const count = allCounts[tagName] ?? 0;
+            const existing = existingMap.get(tagName);
+            if (existing) {
+                syncFilterChipCount(existing, count);
+                nextNodes.push(existing);
+                return;
+            }
+            nextNodes.push(
+                createFilterChip(tagName, tagName, {
+                    count,
+                    state: savedStates.get(tagName) ?? 'none'
+                })
+            );
         });
 
-        // 已读星级芯片（doc/24）：保留有计数或处于包含/排除态的档位
+        // 已读 7 种子状态：未知评分 + 0–5 星（保留有计数或处于包含/排除态的档位）
+        const unknownCount = countWatchedUnknownScore(scope);
+        if (unknownCount > 0 || selectedKeys.has(SCORE_UNKNOWN_VALUE)) {
+            const existingUnknown = existingMap.get(SCORE_UNKNOWN_VALUE);
+            if (existingUnknown) {
+                syncFilterChipCount(existingUnknown, unknownCount);
+                nextNodes.push(existingUnknown);
+            } else {
+                const chip = createFilterChip(SCORE_UNKNOWN_LABEL, SCORE_UNKNOWN_VALUE, {
+                    count: unknownCount,
+                    state: savedStates.get(SCORE_UNKNOWN_VALUE) ?? 'none'
+                });
+                chip.classList.add('score-chip', 'score-unknown-chip');
+                nextNodes.push(chip);
+            }
+        }
         const scoreCounts = countWatchedByScore(scope);
         visibleScoreChips(scoreCounts, selectedKeys).forEach((score: number) => {
             const value = `${SCORE_VALUE_PREFIX}${score}`;
+            const count = scoreCounts[score] ?? 0;
+            const existing = existingMap.get(value);
+            if (existing) {
+                syncFilterChipCount(existing, count);
+                nextNodes.push(existing);
+                return;
+            }
             const chip = createFilterChip(formatScoreLabel(score), value, {
-                count: scoreCounts[score] ?? 0,
+                count,
                 state: savedStates.get(value) ?? 'none'
             });
             chip.classList.add('score-chip');
-            chipsContainer.appendChild(chip);
+            nextNodes.push(chip);
         });
+
+        chipsContainer.replaceChildren(...nextNodes);
     };
 
     bindFilterBarInteraction(filterBar, {

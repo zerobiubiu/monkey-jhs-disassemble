@@ -235,9 +235,9 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
         try {
             await plugin.handle();
 
-            expect(chipByValue('score:4').textContent).toBe('4星 2');
-            expect(chipByValue('score:3').textContent).toBe('3星 1');
-            expect(chipByValue('score:0').textContent).toBe('0星 1');
+            expect(chipByValue('score:4').textContent).toBe('★ 4 2');
+            expect(chipByValue('score:3').textContent).toBe('★ 3 1');
+            expect(chipByValue('score:0').textContent).toBe('★ 0 1');
             // 仅渲染页面上实际出现或已激活的档位
             expect(document.querySelector('.missav-status-filter-chip[data-value="score:5"]')).toBeNull();
             // 评分未知（绿色「已看」）只计入「已观看」，不生成 0 星档
@@ -304,9 +304,9 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
 
             // 计数归零但处于包含态 → 保活显示「4星 0」，筛选结果随之收敛为空
             const kept = chipByValue('score:4');
-            expect(kept.textContent).toBe('4星 0');
+            expect(kept.textContent).toBe('★ 4 0');
             expect(kept.getAttribute('aria-pressed')).toBe('true');
-            expect(chipByValue('score:3').textContent).toBe('3星 3');
+            expect(chipByValue('score:3').textContent).toBe('★ 3 3');
             expect(visibleCells()).toEqual([]);
 
             // 取消 4 星包含 → 全部恢复，零计数的 4 星档随之清理
@@ -338,7 +338,7 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
                 ).body.firstElementChild!
             );
             await vi.advanceTimersByTimeAsync(200);
-            expect(chipByValue('score:5').textContent).toBe('5星 1');
+            expect(chipByValue('score:5').textContent).toBe('★ 5 1');
         } finally {
             plugin.destroy();
         }
@@ -398,7 +398,7 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
             const vltJingXuan = document.querySelector<HTMLElement>('.missav-vlt-filter-chip[data-value="精选"]')!;
             const vltNoTag = document.querySelector<HTMLElement>('.missav-vlt-filter-chip[data-value="no-vlt-tag"]')!;
 
-            expect(savedChip.textContent).toBe('♥ 已收藏 2');
+            expect(savedChip.textContent).toBe('已收藏 2');
             expect(vltJingXuan.textContent).toBe('精选 2');
             expect(vltNoTag.textContent).toBe('无清单 1');
 

@@ -141,6 +141,7 @@ export function syncBatchCheckboxes(plugin: ListPagePlugin): void {
 export function destroyBatchToolbar(): void {
     if (listenerBound) {
         document.removeEventListener('click', onDocumentClick);
+        document.removeEventListener('contextmenu', onDocumentContextMenu);
         document.removeEventListener('keydown', onBatchEscapeKeydown, true);
         listenerBound = false;
     }
@@ -159,8 +160,31 @@ export function destroyBatchToolbar(): void {
 function bindBatchEvents(): void {
     if (listenerBound) return;
     document.addEventListener('click', onDocumentClick);
+    document.addEventListener('contextmenu', onDocumentContextMenu);
     document.addEventListener('keydown', onBatchEscapeKeydown, true);
     listenerBound = true;
+}
+
+/** 右键卡片切换选中态时放行的内部控件（避免误拦截输入或外链菜单）。 */
+const CONTEXTMENU_SKIP_SELECTOR =
+    'input, textarea, select, button, .jhs-vlt-tag-link, .jhs-javdb-missav-inline-tag, .jhs-copy-carnum-btn';
+
+/**
+ * 鼠标右键点击列表卡片（.movie-list .item）快速切换选中/取消选中；
+ * 按住 Shift + 右键放行浏览器原生右键菜单。
+ */
+function onDocumentContextMenu(event: MouseEvent): void {
+    if (event.shiftKey) return;
+    const target = event.target as HTMLElement | null;
+    if (!target) return;
+    if (target.closest(CONTEXTMENU_SKIP_SELECTOR)) return;
+    const item = target.closest<HTMLElement>('.movie-list .item');
+    if (!item) return;
+    const boxEl = item.querySelector<HTMLElement>('.' + ITEM_CLASS);
+    if (!boxEl) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggleItem(boxEl);
 }
 
 /** 双击 ESC 清空选择的时间窗（ms）。 */

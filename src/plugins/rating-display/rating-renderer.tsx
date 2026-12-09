@@ -12,6 +12,22 @@
  * 此处改为 jsxToString 生成等价 HTML，满足工程 TSX 化要求（DOM 等价）。
  */
 import { jsxToString } from '@platform/ui/jsx-to-string';
+import { applyWatchedScoreToBadge } from '@platform/ui/util-status-tag';
+
+/**
+ * 将已读评分融合到卡片 `.status-tag`（已观看）内部（复用平台层共用状态组件）；
+ * 未知评分时仅保留纯「已观看」文案。
+ * 返回 true 表示已融合到 `.status-tag`，无需额外展示独立 `.jhs-user-rating` 胶囊。
+ */
+function syncRatingIntoStatusTag(item: HTMLElement, rating: number | null | undefined): boolean {
+    const statusTag = item.querySelector<HTMLElement>('.status-tag[data-jhs-status="watched"], .status-tag');
+    if (!statusTag) return false;
+    const baseLabel = statusTag.dataset.jhsStatusLabel || statusTag.textContent?.trim() || '';
+    if (!baseLabel.includes('已观看')) return false;
+    if (!statusTag.dataset.jhsStatusLabel) statusTag.dataset.jhsStatusLabel = baseLabel;
+    applyWatchedScoreToBadge(statusTag, rating, false);
+    return true;
+}
 
 /** 评分标签渲染层（保持原对象字面量风格）。 */
 export const RatingRenderer = {
@@ -30,16 +46,19 @@ export const RatingRenderer = {
     },
 
     /**
-     * 显示「已看」占位标签（绿色，无分值）。对应原 L412-424。
-     * 已存在标签时不重复创建；同时隐藏封面原生评分 span。
-     * @param item 列表页卡片元素
+     * 显示「已看」占位状态（未知评分）：
+     * - 当卡片已有「已观看」`.status-tag` 时，直接保持纯「已观看」（不显示任何分值），移除冗余 `.jhs-user-rating`；
+     * - 无 `.status-tag` 时回退保留原 `.jhs-user-rating.is-placeholder`。
      */
     showPlaceholder(item: HTMLElement): void {
         const cover = item.querySelector('.cover');
         if (!cover) return;
-        if (cover.querySelector('.jhs-user-rating')) return;
-
         this.hideNativeBadge(cover as HTMLElement);
+        if (syncRatingIntoStatusTag(item, undefined)) {
+            cover.querySelector('.jhs-user-rating')?.remove();
+            return;
+        }
+        if (cover.querySelector('.jhs-user-rating')) return;
 
         const el = document.createElement('div');
         el.className = 'jhs-user-rating is-placeholder';
@@ -49,16 +68,18 @@ export const RatingRenderer = {
     },
 
     /**
-     * 替换为评分标签（金色 ★ N）；若元素不存在则自行创建。对应原 L429-455。
-     * 明确评分 0..5 显示 ★0/★N；其他（undefined/越界）降级为绿色「已看」占位。
-     *
-     * innerHTML 改用 jsxToString 生成等价 HTML 片段（原脚本为字符串拼接）。
-     * @param item   列表页卡片元素
-     * @param rating 评分值（0 = 网站确认未评分，1-5 = 星级）；undefined/越界降级为占位
+     * 渲染已读评分（0–5 星）：
+     * - 优先融合到卡片「已观看」`.status-tag` 内部（单枚融合胶囊，未知评分不显分值）；
+     * - 无 `.status-tag` 时回退渲染独立 `.jhs-user-rating`。
      */
     showRating(item: HTMLElement, rating: number | null | undefined): void {
         const cover = item.querySelector('.cover');
         if (!cover) return;
+        this.hideNativeBadge(cover as HTMLElement);
+        if (syncRatingIntoStatusTag(item, rating)) {
+            cover.querySelector('.jhs-user-rating')?.remove();
+            return;
+        }
 
         let el = cover.querySelector('.jhs-user-rating') as HTMLElement | null;
         // 缓存命中时元素尚未创建，自行创建

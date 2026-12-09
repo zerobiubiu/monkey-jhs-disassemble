@@ -23,6 +23,7 @@ import accessibilityCssRaw from '@styles/accessibility.css?raw';
 import commonToolbarCssRaw from '@styles/common-toolbar.css?raw';
 import designTokensCssRaw from '@styles/design-tokens.css?raw';
 import filterChipBaseCssRaw from '@styles/filter-chip-base.css?raw';
+import filterShellCssRaw from '@styles/filter-shell/filter-shell.css?raw';
 import javdbSiteCssRaw from '@styles/javdb-site.css?raw';
 import loggerCssRaw from '@styles/logger.css?raw';
 import loadingCssRaw from '@styles/loading.css?raw';
@@ -91,6 +92,7 @@ export function injectGlobalCss(): void {
     injectCss(accessibilityCssRaw);
     injectCss(designTokensCssRaw);
     injectCss(filterChipBaseCssRaw);
+    injectCss(filterShellCssRaw);
 }
 
 /** 注入 loading 样式（在挂载 `window.loading` 之前调用）。 */

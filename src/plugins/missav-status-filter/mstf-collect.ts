@@ -5,7 +5,25 @@
  * 骨架占位节点 —— 它们没有真实视频路径，既不该被计入「无标签 / 未收藏 / 无清单」，
  * 也不该被筛选显隐改写（首页首位空位错乱的根因，doc/223）。
  */
-import { isMissavPlaceholderCard } from '@platform/site/missav-grid-cell';
+import {
+    MSF_SAVED_HIDDEN_ATTR,
+    MSF_STATUS_HIDDEN_ATTR,
+    MSF_VLT_HIDDEN_ATTR,
+    getMissavGridCell,
+    isMissavPlaceholderCard
+} from '@platform/site/missav-grid-cell';
+
+const MISSAV_FILTER_ATTRS = [
+    MSF_STATUS_HIDDEN_ATTR,
+    MSF_SAVED_HIDDEN_ATTR,
+    MSF_VLT_HIDDEN_ATTR
+] as const;
+
+/** 判断 MissAV 卡片是否被除 `ownAttr` 之外的其他筛选栏隐藏（用于三栏交叉计数）。 */
+function isHiddenByOtherMissavFilters(item: Element, ownAttr: string): boolean {
+    const cell = getMissavGridCell(item as HTMLElement);
+    return MISSAV_FILTER_ATTRS.some((attr) => attr !== ownAttr && cell.hasAttribute(attr));
+}
 
 import { STATUS_CONFIG } from '@plugins/car-status-sync/car-status-sync.contract';
 
@@ -22,12 +40,18 @@ export const NO_VLT_TAG_VALUE = 'no-vlt-tag';
 /** 星级芯片值前缀（与状态标签芯片的 `dataset.value` 区分，口径同 JavDB 侧 `score:N`）。 */
 export const SCORE_VALUE_PREFIX = 'score:';
 
-/** 可选星级（0–5；0 表示已观看但未评分）。 */
+/** 已读未知评分芯片值（与 JavDB 侧一致）。 */
+export const SCORE_UNKNOWN_VALUE = 'score:unknown';
+
+/** 已读未知评分芯片文案。 */
+export const SCORE_UNKNOWN_LABEL = '未知评分';
+
+/** 可选星级（0–5；0 表示明确 0 星）。 */
 export const SCORE_RANGE: readonly number[] = [0, 1, 2, 3, 4, 5];
 
-/** 星级芯片文案（如 `4星`）。 */
+/** 星级芯片文案（与封面右下角评分徽标一致，如 `★ 4`）。 */
 export function formatScoreLabel(score: number): string {
-    return `${score}星`;
+    return `★ ${score}`;
 }
 
 /** 解析星级芯片值；非星级芯片返回 null。 */
@@ -49,55 +73,66 @@ export function getItemStatus(item: Element): string | null {
 /**
  * 读取单张卡片展示的已观看星级。
  *
- * 评分唯一来源是封面右下角 `.jhs-missav-user-rating[data-score]`（与卡片右上角
- * 纯状态标签分离）。仅 `hasWatch` 卡片有星级语义：
- * - `data-score` 为 `0`–`5` → 返回该整数（`0` 是明确分值「已观看未评星」，独立成 `score:0` 档）；
- * - 无 `data-score`（绿色 `is-placeholder`，评分未知）→ 返回 `null`：
- *   计入「已观看」但不错误归入 `0星`；
- * - 非已观看返回 `null`。
+ * 优先从融合态右上角 `.missav-status-tag[data-score]` 读取，兼容回退旧版 `.jhs-missav-user-rating[data-score]`：
+ * - `data-score` 为 `0`–`5` → 返回该整数；
+ * - 无 `data-score`（评分未知）或非已观看 → 返回 `null`。
  */
 export function getItemScore(item: Element): number | null {
     if (getItemStatus(item) !== 'hasWatch') return null;
-    const rating = item.querySelector<HTMLElement>('.jhs-missav-user-rating[data-score]');
-    const raw = rating?.dataset.score;
+    const tag = item.querySelector<HTMLElement>('.missav-status-tag[data-score]');
+    const legacy = tag ? null : item.querySelector<HTMLElement>('.jhs-missav-user-rating[data-score]');
+    const raw = (tag ?? legacy)?.dataset.score;
     if (!raw) return null;
     const score = Number(raw);
     return Number.isInteger(score) && score >= 0 && score <= 5 ? score : null;
 }
 
+/** 判断 MissAV 卡片是否属于「已观看 · 未知评分」子状态。 */
+export function isItemWatchedUnknownScore(item: Element): boolean {
+    return getItemStatus(item) === 'hasWatch' && getItemScore(item) === null;
+}
+
 export function collectStatusCounts(): Record<string, number> {
     const counts: Record<string, number> = {};
     let noTag = 0;
+    let hasAnyNoTag = false;
     document.querySelectorAll('.thumbnail.group').forEach((item) => {
         if (isMissavPlaceholderCard(item)) return;
+        const visible = !isHiddenByOtherMissavFilters(item, MSF_STATUS_HIDDEN_ATTR);
         const status = getItemStatus(item);
         if (status) {
             const name = statusToLabel(status);
-            counts[name] = (counts[name] || 0) + 1;
+            if (!(name in counts)) counts[name] = 0;
+            if (visible) counts[name]++;
         } else {
-            noTag++;
+            hasAnyNoTag = true;
+            if (visible) noTag++;
         }
     });
-    if (noTag > 0) counts[NO_TAG_VALUE] = noTag;
+    if (hasAnyNoTag) counts[NO_TAG_VALUE] = noTag;
     return counts;
 }
 
 /**
- * 已观看卡片的星级分布与带分值张数（`watched === 0` 时不渲染星级芯片）。
- *
- * 只统计带明确 `data-score` 的已观看卡片；评分未知（绿色 `已看`）不计入任何星级档。
+ * 已观看卡片的 7 种子状态分布（0–5 星 + 未知评分）。
  */
-export function collectScoreCounts(): { counts: Record<number, number>; watched: number } {
+export function collectScoreCounts(): { counts: Record<number, number>; watched: number; unknown: number } {
     const counts: Record<number, number> = {};
     let watched = 0;
+    let unknown = 0;
     document.querySelectorAll('.thumbnail.group').forEach((item) => {
         if (isMissavPlaceholderCard(item)) return;
+        if (isHiddenByOtherMissavFilters(item, MSF_STATUS_HIDDEN_ATTR)) return;
+        if (getItemStatus(item) !== 'hasWatch') return;
         const score = getItemScore(item);
-        if (score === null) return;
+        if (score === null) {
+            unknown++;
+            return;
+        }
         watched++;
         counts[score] = (counts[score] ?? 0) + 1;
     });
-    return { counts, watched };
+    return { counts, watched, unknown };
 }
 
 /**
@@ -135,6 +170,7 @@ export function collectMissavSavedCounts(): { saved: number; unsaved: number } {
     let unsaved = 0;
     document.querySelectorAll('.thumbnail.group').forEach((item) => {
         if (isMissavPlaceholderCard(item)) return;
+        if (isHiddenByOtherMissavFilters(item, MSF_SAVED_HIDDEN_ATTR)) return;
         if (getItemMissavSaved(item)) saved++;
         else unsaved++;
     });
@@ -164,13 +200,15 @@ export function collectVltTagCounts(): {
     let noTagCount = 0;
     document.querySelectorAll('.thumbnail.group').forEach((item) => {
         if (isMissavPlaceholderCard(item)) return;
+        const visible = !isHiddenByOtherMissavFilters(item, MSF_VLT_HIDDEN_ATTR);
         const tags = getItemVltTags(item);
         if (tags.length === 0) {
-            noTagCount++;
+            if (visible) noTagCount++;
             return;
         }
         for (const name of tags) {
-            counts[name] = (counts[name] || 0) + 1;
+            if (!(name in counts)) counts[name] = 0;
+            if (visible) counts[name]++;
         }
     });
     const orderedNames = Object.keys(counts).sort((a, b) => {

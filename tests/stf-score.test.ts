@@ -48,14 +48,14 @@ describe('car_list → 评分索引', () => {
         expect(getScore('NOPE-000')).toBeNull();
     });
 
-    it('缺失/非法评分归一化为 0（未评分），越界值截断到 0–5', () => {
+    it('缺失评分返回 null（未知评分），越界值截断到 0–5', () => {
         setCarRecords([
             record('D1', HAS_WATCH_ACTION),
             record('D2', HAS_WATCH_ACTION, 9),
             record('D3', HAS_WATCH_ACTION, -3),
             record('D4', HAS_WATCH_ACTION, 3.6)
         ]);
-        expect(getScore('D1')).toBe(0);
+        expect(getScore('D1')).toBeNull();
         expect(getScore('D2')).toBe(5);
         expect(getScore('D3')).toBe(0);
         expect(getScore('D4')).toBe(4);
@@ -90,7 +90,7 @@ describe('星级芯片值', () => {
 
     it('刻度固定为 0–5 六档', () => {
         expect(SCORE_RANGE).toEqual([0, 1, 2, 3, 4, 5]);
-        expect(formatScoreLabel(3)).toBe('3星');
+        expect(formatScoreLabel(3)).toBe('★ 3');
     });
 });
 

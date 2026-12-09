@@ -292,7 +292,8 @@ function stackWeight(el: Element, order: FilterBarOrder): number {
         const index = order.rows.indexOf(rowKey);
         return (index >= 0 ? index + 1 : order.rows.length + 1) * 10;
     }
-    return Number(el.getAttribute(STACK_PRIORITY_ATTR) ?? 0);
+    const rawPriority = el.getAttribute(STACK_PRIORITY_ATTR);
+    return rawPriority !== null ? Number(rawPriority) : Number.MAX_SAFE_INTEGER;
 }
 
 /**

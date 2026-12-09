@@ -94,13 +94,14 @@ describe('FC2 卡片与常规视频同路径（doc/83）', () => {
         expect(openFc2Dialog).not.toHaveBeenCalled();
     });
 
-    it('FC2 标题点击不再拦截，原生导航保留', async () => {
+    it('FC2 标题点击统一走 iframe 详情弹窗，不再调用 Fc2Plugin', async () => {
         const item = card('FC2-PPV-1234567');
         document.querySelector('.movie-list')!.append(item);
         await bindClick(plugin);
         const event = clickEl(item.querySelector('.video-title')!);
         await flushClick();
-        expect(event.defaultPrevented).toBe(false);
+        expect(event.defaultPrevented).toBe(true);
+        expect(openPage).toHaveBeenCalledOnce();
         expect(getBean).not.toHaveBeenCalled();
         expect(openFc2Dialog).not.toHaveBeenCalled();
     });

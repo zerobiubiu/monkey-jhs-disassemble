@@ -266,9 +266,9 @@ describe('getItemScore / parseScoreChipValue', () => {
         expect(getItemScore(doc.querySelector('.thumbnail.group')!)).toBeNull();
     });
 
-    it('右上角状态标签上的 data-score 不再参与读取（唯一来源是评分徽标）', () => {
+    it('融合态右上角状态标签上的 data-score 优先参与读取（兼容回退旧评分徽标）', () => {
         const doc = parse(card('<span class="missav-status-tag" data-status="hasWatch" data-score="4"></span>'));
-        expect(getItemScore(doc.querySelector('.thumbnail.group')!)).toBeNull();
+        expect(getItemScore(doc.querySelector('.thumbnail.group')!)).toBe(4);
     });
 
     it('非已观看卡片 → null（不参与星级筛选）', () => {
@@ -314,7 +314,7 @@ describe('collectStatusCounts', () => {
 });
 
 describe('collectScoreCounts / visibleScoreChips', () => {
-    it('只统计带明确分值的已观看卡片；未知评分与占位骨架不计入任何档位', () => {
+    it('分别统计带明确分值的已观看卡片与未知评分卡片；占位骨架不计入', () => {
         document.body.innerHTML =
             PLACEHOLDER +
             card() +
@@ -322,7 +322,7 @@ describe('collectScoreCounts / visibleScoreChips', () => {
             watchCard(4) +
             watchCard(0) +
             watchCard();
-        expect(collectScoreCounts()).toEqual({ counts: { 4: 2, 0: 1 }, watched: 3 });
+        expect(collectScoreCounts()).toEqual({ counts: { 4: 2, 0: 1 }, watched: 3, unknown: 1 });
     });
 
     it('无已观看卡片且无激活星级芯片 → 不展示任何档位', () => {

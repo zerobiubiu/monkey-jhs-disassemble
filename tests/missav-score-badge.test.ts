@@ -202,55 +202,54 @@ describe('missav-renderer（右上角状态标签 + 右下角评分徽标）', (
         };
     };
 
-    it('明确分值（含 0 星）→ 金色 is-rated「★ N」+ data-score，右上角标签不含星级', () => {
+    it('明确分值（含 0 星）→ 融合内嵌进右上角 .missav-status-tag（data-score + .jhs-status-score），无独立右下角徽标', () => {
         for (const score of [0, 1, 2, 3, 4, 5]) {
             const { tag, rating } = renderCard('hasWatch', 'https://javdb.com/v/abc', score);
-            expect(tag!.textContent).toBe('\u{1F50D} 已观看');
-            expect(tag!.dataset.score).toBeUndefined();
-            expect(tag!.getAttribute('title')).toBe('点击跳转到 javdb 详情页');
-
-            expect(rating!.className).toBe('jhs-missav-user-rating is-rated');
-            expect(rating!.dataset.score).toBe(String(score));
-            expect(rating!.querySelector('.jhs-rd-icon')!.textContent).toBe('\u2605');
-            expect(rating!.querySelector('.jhs-rd-num')!.textContent).toBe(String(score));
-            expect(rating!.title).toBe(`JavDB 个人评分：${score}/5 星`);
+            expect(tag!.classList.contains('is-watched-rated')).toBe(true);
+            expect(tag!.dataset.score).toBe(String(score));
+            expect(tag!.querySelector('.jhs-status-score .jhs-rd-icon')!.textContent).toBe('\u2605');
+            expect(tag!.querySelector('.jhs-status-score .jhs-rd-num')!.textContent).toBe(String(score));
+            expect(tag!.getAttribute('title')).toBe(`JavDB 已观看 · ${score}/5 星（点击跳转 JavDB）`);
+            expect(rating).toBeNull();
         }
     });
 
-    it('评分未知 → 绿色 is-placeholder「已看」，不写 data-score（不误归 0 星）', () => {
-        const { rating } = renderCard('hasWatch', 'https://javdb.com/v/abc');
-        expect(rating!.className).toBe('jhs-missav-user-rating is-placeholder');
-        expect(rating!.dataset.score).toBeUndefined();
-        expect(rating!.textContent).toBe('已看');
-        expect(rating!.title).toBe('JavDB 已观看（评分未知）');
+    it('评分未知 → 仅保留纯「已观看」，不写 data-score、不渲染分值节点', () => {
+        const { tag, rating } = renderCard('hasWatch', 'https://javdb.com/v/abc');
+        expect(tag!.textContent).toBe('\u{1F50D} 已观看');
+        expect(tag!.dataset.score).toBeUndefined();
+        expect(tag!.querySelector('.jhs-status-score')).toBeNull();
+        expect(tag!.classList.contains('is-watched-rated')).toBe(false);
+        expect(tag!.title).toBe('JavDB 已观看（评分未知，点击跳转 JavDB）');
+        expect(rating).toBeNull();
     });
 
-    it('越界/非有限分值降级为未知；非 hasWatch 不渲染评分徽标', () => {
+    it('越界/非有限分值降级为未知；非 hasWatch 不渲染评分节点', () => {
         for (const score of [6, -1, Number.NaN]) {
-            expect(renderCard('hasWatch', 'https://javdb.com/v/abc', score).rating!.className).toContain(
-                'is-placeholder'
-            );
+            const { tag, rating } = renderCard('hasWatch', 'https://javdb.com/v/abc', score);
+            expect(tag!.dataset.score).toBeUndefined();
+            expect(tag!.querySelector('.jhs-status-score')).toBeNull();
+            expect(rating).toBeNull();
         }
 
         const favorite = renderCard('favorite', 'https://javdb.com/v/abc', 4);
         expect(favorite.tag!.textContent).toBe('\u2B50 已收藏');
+        expect(favorite.tag!.dataset.score).toBeUndefined();
         expect(favorite.rating).toBeNull();
     });
 
-    it('封面右下角已有站点原生时长徽标时加 has-duration-below，叠在时长正上方', () => {
-        const { rating } = renderCard(
+    it('清理历史残留的右下角 .jhs-missav-user-rating 节点，避免双显示', () => {
+        const { tag, rating } = renderCard(
             'hasWatch',
             'https://javdb.com/v/abc',
             4,
-            '<span class="bottom-1 right-1">12:34</span>'
+            '<div class="jhs-missav-user-rating is-rated" data-score="4">★4</div>'
         );
-        expect(rating!.classList.contains('has-duration-below')).toBe(true);
-
-        const noDuration = renderCard('hasWatch', 'https://javdb.com/v/abc', 4);
-        expect(noDuration.rating!.classList.contains('has-duration-below')).toBe(false);
+        expect(tag!.dataset.score).toBe('4');
+        expect(rating).toBeNull();
     });
 
-    it('分值变更原地更新，未变化时跳过；状态切离 hasWatch 移除评分徽标', () => {
+    it('分值变更原地更新，未变化时跳过；状态切离 hasWatch 移除评分节点', () => {
         document.body.innerHTML = cardHtml();
         const container = document.body.querySelector<HTMLElement>('.grid')!;
         const map = new Map([['HMN-095', { status: 'hasWatch', url: 'https://javdb.com/v/abc', score: 4 }]]);
@@ -260,24 +259,25 @@ describe('missav-renderer（右上角状态标签 + 右下角评分徽标）', (
 
         map.set('HMN-095', { status: 'hasWatch', url: 'https://javdb.com/v/abc', score: 0 });
         expect(renderBadges(container, map).total).toBe(1);
-        const rating = container.querySelector<HTMLElement>('.jhs-missav-user-rating')!;
-        expect(rating.dataset.score).toBe('0');
-        expect(rating.querySelector('.jhs-rd-num')!.textContent).toBe('0');
+        const tag = container.querySelector<HTMLElement>('.missav-status-tag')!;
+        expect(tag.dataset.score).toBe('0');
+        expect(tag.querySelector('.jhs-rd-num')!.textContent).toBe('0');
 
         map.set('HMN-095', { status: 'favorite', url: 'https://javdb.com/v/abc' });
         expect(renderBadges(container, map).total).toBe(1);
         expect(container.querySelector('.jhs-missav-user-rating')).toBeNull();
         expect(container.querySelector('.missav-status-tag')!.textContent).toBe('\u2B50 已收藏');
+        expect(container.querySelector('.missav-status-tag')!.querySelector('.jhs-status-score')).toBeNull();
     });
 
-    it('记录消失时同时移除状态标签与评分徽标', () => {
+    it('记录消失时完整移除状态标签与融合评分', () => {
         document.body.innerHTML = cardHtml();
         const container = document.body.querySelector<HTMLElement>('.grid')!;
         renderBadges(
             container,
             new Map([['HMN-095', { status: 'hasWatch', url: 'https://javdb.com/v/abc', score: 5 }]])
         );
-        expect(container.querySelector('.jhs-missav-user-rating')).not.toBeNull();
+        expect(container.querySelector<HTMLElement>('.missav-status-tag')!.dataset.score).toBe('5');
 
         renderBadges(container, new Map());
         expect(container.querySelector('.missav-status-tag')).toBeNull();
@@ -328,8 +328,10 @@ describe('missav-status-tag-plugin（详情页不注入 JavDB 状态）', () => 
         expect(document.querySelector('h1')!.querySelector('.jhs-missav-detail-javdb-badge')).toBeNull();
 
         const card = document.querySelector('.thumbnail.group')!;
-        expect(card.querySelector('.missav-status-tag')!.textContent).toBe('\u{1F50D} 已观看');
-        expect(card.querySelector<HTMLElement>('.jhs-missav-user-rating')!.dataset.score).toBe('5');
+        const statusTag = card.querySelector<HTMLElement>('.missav-status-tag')!;
+        expect(statusTag.textContent).toContain('已观看');
+        expect(statusTag.dataset.score).toBe('5');
+        expect(card.querySelector('.jhs-missav-user-rating')).toBeNull();
     });
 });
 

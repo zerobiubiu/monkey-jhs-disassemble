@@ -21,8 +21,8 @@ import {
 import type { StatusTagConfig } from '@platform/ui/util-status-tag';
 import { queryFilterItems } from '@platform/site/filter-scope';
 
-import { JHS_HIDE_ATTR } from '@plugins/status-tag-filter/stf-collect';
-import { collectMissingStatusTags, getItemCarNum, getStatus } from '@plugins/status-tag-filter/stf-score';
+import { JHS_HIDE_ATTR, getStatusTagLabel } from '@plugins/status-tag-filter/stf-collect';
+import { collectMissingStatusTags, getItemCarNum, getScore, getStatus } from '@plugins/status-tag-filter/stf-score';
 
 /** 状态 → 对应的渲染配置；无配置表示该状态不渲染标签。 */
 function tagConfigForStatus(status: string | null): StatusTagConfig | null {
@@ -82,17 +82,18 @@ export async function syncStatusTagsWithCarList(): Promise<number> {
         if (!config || !config.text) return true;
         const texts = Array.from(
             item.querySelectorAll('.status-tag'),
-            (tagEl) => tagEl.textContent?.trim() ?? ''
+            (tagEl) => getStatusTagLabel(tagEl)
         );
         return texts.length === 1 && texts[0] === config.text;
     });
-    for (const { item, status } of missing) {
+    for (const { item, carNum, status } of missing) {
         const config = tagConfigForStatus(status);
         if (!config || !config.text) continue;
         item.querySelectorAll('.status-tag').forEach((tagEl) => tagEl.remove());
+        const score = status === HAS_WATCH_ACTION ? (getScore(carNum) ?? undefined) : undefined;
         injectStatusTag(
             $(item),
-            buildStatusTagHtml('render', config.text, config.color, config.reasonType, positionStyle)
+            buildStatusTagHtml('render', config.text, config.color, config.reasonType, positionStyle, score)
         );
         changedItems.add(item);
     }

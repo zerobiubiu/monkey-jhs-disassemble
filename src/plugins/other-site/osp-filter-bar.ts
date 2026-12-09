@@ -122,13 +122,20 @@ export function buildFilterBar(plugin: OtherSitePlugin, scope?: FilterScope): HT
         chipsContainer.innerHTML = '';
         const counts = collectPreloadCounts(scope);
         for (const chip of PRELOAD_CHIPS) {
+            const count = counts[chip.value] ?? 0;
             const el = document.createElement('span');
             el.className = 'preload-filter-chip';
             el.dataset.value = chip.value;
+            el.dataset.count = String(count);
             const dot = document.createElement('span');
             dot.className = 'pf-dot';
-            el.appendChild(dot);
-            el.appendChild(document.createTextNode(`${chip.label} ${counts[chip.value] ?? 0}`));
+            const labelEl = document.createElement('span');
+            labelEl.className = 'jhs-chip-label';
+            labelEl.textContent = chip.label;
+            const countEl = document.createElement('span');
+            countEl.className = 'jhs-chip-count';
+            countEl.textContent = String(count);
+            el.append(dot, labelEl, document.createTextNode(' '), countEl);
             initFilterChip(el, {
                 includeClass: INCLUDE_CLASS,
                 initialState: savedStates.get(chip.value) ?? 'none'

@@ -28,6 +28,7 @@ import {
     MISSAV_UNSAVED_VALUE,
     NO_TAG_VALUE,
     NO_VLT_TAG_VALUE,
+    SCORE_UNKNOWN_VALUE,
     getItemMissavSaved,
     getItemScore,
     getItemStatus,
@@ -66,6 +67,9 @@ export function shouldShow(
     const key = itemStatus ?? NO_TAG_VALUE;
     return matchesIncludeExclude(selections, (values) => {
         if (values.has(key)) return true;
+        if (itemStatus === 'hasWatch' && itemScore === null && values.has(SCORE_UNKNOWN_VALUE)) {
+            return true;
+        }
         if (itemScore === null) return false;
         for (const value of values) {
             if (parseScoreChipValue(value) === itemScore) return true;

@@ -118,7 +118,7 @@ describe('推荐三栏协调', () => {
         expect(root.querySelector('[data-value="score:4"]')?.textContent).toContain('1');
     });
 
-    it('收藏镜像就绪后挂载第五栏，并在索引事件后重建（不触碰主列表）', () => {
+    it('MissAV 收藏筛选已并入标签栏，镜像更新不再挂载独立第五栏', () => {
         const { root, scope } = setup();
         expect(root.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
 
@@ -131,15 +131,8 @@ describe('推荐三栏协调', () => {
             ready: true
         });
         document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT));
-        const bar = scope.mount.querySelector('.jhs-missav-saved-filter-bar');
-        expect(bar).not.toBeNull();
-        expect(bar!.textContent).toContain('已收藏');
-        expect(document.querySelectorAll('.jhs-missav-saved-filter-bar')).toHaveLength(1);
-
-        // 跨站镜像再次更新：范围内重建，仍只有一栏
-        bar!.remove();
-        document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT));
-        expect(scope.mount.querySelectorAll('.jhs-missav-saved-filter-bar')).toHaveLength(1);
+        expect(scope.mount.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
+        expect(document.querySelectorAll('.jhs-missav-saved-filter-bar')).toHaveLength(0);
     });
 
     it('内容更新合批刷新并保留选中，不观察自身筛选DOM造成循环', async () => {

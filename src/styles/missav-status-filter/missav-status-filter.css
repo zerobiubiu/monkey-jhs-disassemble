@@ -78,6 +78,55 @@
     color: #d8dee9; /* nord4 */
 }
 
+/* ---------- 三栏垂直拖拽排序：抓手、拖拽态与落点指示（Nord frost） ---------- */
+.jhs-missav-filter-stack
+    :is(.missav-status-filter-label, .missav-saved-filter-label, .missav-vlt-filter-label) {
+    cursor: grab;
+}
+
+.jhs-missav-filter-stack
+    :is(.missav-status-filter-label, .missav-saved-filter-label, .missav-vlt-filter-label):active {
+    cursor: grabbing;
+}
+
+.jhs-missav-filter-stack
+    :is(.missav-status-filter-label, .missav-saved-filter-label, .missav-vlt-filter-label)::before {
+    content: '⋮⋮';
+    display: inline-block;
+    margin-right: 4px;
+    font-size: 10px;
+    line-height: 1;
+    letter-spacing: -1px;
+    opacity: 0.3;
+    transition:
+        opacity var(--jhs-transition-fast),
+        color var(--jhs-transition-fast);
+}
+
+.jhs-missav-filter-stack
+    :is(.missav-status-filter-bar, .missav-saved-filter-bar, .missav-vlt-filter-bar):hover
+    > :is(.missav-status-filter-label, .missav-saved-filter-label, .missav-vlt-filter-label)::before {
+    opacity: 0.78;
+}
+
+.jhs-missav-filter-stack
+    :is(.missav-status-filter-bar, .missav-saved-filter-bar, .missav-vlt-filter-bar):has(
+        .active,
+        .jhs-filter-excluded
+    )
+    > :is(.missav-status-filter-label, .missav-saved-filter-label, .missav-vlt-filter-label)::before {
+    color: #81a1c1; /* nord frost */
+    opacity: 0.9;
+}
+
+.jhs-missav-filter-stack .jhs-filter-drop-before {
+    box-shadow: inset 0 2px 0 0 #81a1c1;
+}
+
+.jhs-missav-filter-stack .jhs-filter-drop-after {
+    box-shadow: inset 0 -2px 0 0 #81a1c1;
+}
+
 /* ---------- 芯片容器 ---------- */
 .missav-status-filter-chips,
 .missav-saved-filter-chips,
@@ -96,17 +145,17 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    min-height: 26px;
-    padding: 2px 10px;
+    min-height: 24px;
+    padding: 3px 11px;
     font-size: var(--jhs-font-size-sm);
-    font-weight: 600;
-    line-height: 1.4;
+    font-weight: 500;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     border-radius: 50rem;
     cursor: pointer;
     user-select: none;
-    border: 1.5px solid #4c566a; /* nord3 */
+    border: 1px solid var(--jhs-chip-border, #4c566a); /* nord3 */
     background: #2e3440; /* nord0 */
     color: #d8dee9; /* nord4 */
     transition:
@@ -137,18 +186,34 @@
     opacity: 0.9;
 }
 
-/* ---------- 已观看星级芯片：Nord aurora frost 文字，与状态/收藏/清单芯片同形可辨 ---------- */
-.missav-status-filter-chip.score-chip {
-    color: #8fbcbb;
+/* ---------- 已观看星级芯片：对齐封面右下角纯平橙金配色 ---------- */
+.missav-status-filter-chip.score-chip:not(.active, .jhs-filter-excluded) {
+    border-color: #f59e0b;
+    color: #ffc107;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 芯片包含态（左键选中） ---------- */
+/* ---------- MissAV 已收藏芯片：玫瑰色外框与柔和玫瑰字，选中纯平玫瑰底白字 ---------- */
+.missav-saved-filter-chip.is-saved:not(.active, .jhs-filter-excluded) {
+    border-color: rgb(241 70 104 / 62%);
+    color: #ffb3c1;
+}
+
+/* ---------- 芯片包含态（左键选中，纯平无阴影） ---------- */
 .missav-status-filter-chip.active,
 .missav-vlt-filter-chip.active {
-    background: var(--jhs-color-primary);
-    border-color: var(--jhs-color-primary);
+    background: var(--jhs-chip-solid, var(--jhs-color-primary));
+    border-color: var(--jhs-chip-solid, var(--jhs-color-primary));
     border-style: solid;
+    color: var(--jhs-chip-solid-fg, #fff);
+    font-weight: 600;
+}
+
+.missav-status-filter-chip.score-chip.active,
+.missav-status-filter-chip.score-chip.active:hover {
+    background: #f57c00;
+    border-color: #f57c00;
     color: #fff;
 }
 
@@ -158,6 +223,7 @@
     border-color: #f14668;
     border-style: solid;
     color: #fff;
+    font-weight: 600;
 }
 
 /* ---------- 弱化虚线芯片（无状态 / 未收藏 / 无清单） ---------- */

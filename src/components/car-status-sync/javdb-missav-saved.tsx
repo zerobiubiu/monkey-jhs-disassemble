@@ -25,10 +25,12 @@ const UNCENSORED_LEAK_SUFFIX = '-uncensored-leak';
 /** 可点击直达时的 `title` 尾注。 */
 const LINK_TITLE_SUFFIX = '（点击直达 MissAV 视频页）';
 
-/** 卡片封面心形角标 class。 */
+/** 卡片封面心形胶囊 class。 */
 export const CARD_BADGE_CLASS = 'jhs-javdb-missav-cover-badge';
 /** 卡片封面徽标心形图标 class。 */
 export const CARD_ICON_CLASS = 'jhs-javdb-missav-cover-badge-icon';
+/** 卡片原生标签栏内联 MissAV 标签 class。 */
+export const CARD_INLINE_TAG_CLASS = 'jhs-javdb-missav-inline-tag';
 /** 筛选栏芯片 class。 */
 export const FILTER_CHIP_CLASS = 'jhs-missav-saved-filter-chip';
 
@@ -130,6 +132,26 @@ export function JavdbCardMissavSavedBadge({ labels = [], slugs = [] }: JavdbCard
             aria-label={title}
         >
             <MissavSavedHeartIcon className={CARD_ICON_CLASS} />
+            <span className="jhs-javdb-missav-cover-badge-text">MissAV</span>
+        </span>
+    );
+}
+
+/** 与 JavDB 原生 `.tags.has-addons` 并排的 MissAV 收藏内联标签。 */
+export function JavdbCardMissavInlineTag({ labels = [], slugs = [] }: JavdbCardMissavSavedBadgeProps) {
+    const primarySlug = pickPrimaryMissavSlug(slugs);
+    const title = buildBadgeTitle(labels, slugs, primarySlug);
+    return (
+        <span
+            role="link"
+            tabIndex={0}
+            className={`tag is-danger is-light ${CARD_INLINE_TAG_CLASS}`}
+            data-jhs-missav-saved-badge="1"
+            data-missav-slug={primarySlug || undefined}
+            title={title}
+            aria-label={title}
+        >
+            MissAV
         </span>
     );
 }
@@ -173,7 +195,8 @@ function SavedFilterChip({
             data-jhs-filter-chip=""
             aria-pressed={props.ariaPressed}
         >
-            {`${label} (${count})`}
+            <span className="jhs-chip-label">{label}</span>{' '}
+            <span className="jhs-chip-count">{count}</span>
         </button>
     );
 }
@@ -205,8 +228,8 @@ export function JavdbMissavSavedFilterBar({
         <div className="jhs-missav-saved-filter-bar">
             <span className="jhs-missav-saved-filter-label">MissAV:</span>
             <div className="jhs-missav-saved-filter-chips" role="group" aria-label="MissAV 收藏状态筛选">
-                <SavedFilterChip value="saved" label="♥ 已收藏" count={savedCount} state={savedState} />
                 <SavedFilterChip value="unsaved" label="未收藏" count={unsavedCount} state={unsavedState} />
+                <SavedFilterChip value="saved" label="已收藏" count={savedCount} state={savedState} />
             </div>
         </div>
     );
@@ -215,6 +238,11 @@ export function JavdbMissavSavedFilterBar({
 /** 卡片徽标 HTML（供 `.ts` 侧直接注入）。 */
 export function javdbCardMissavSavedBadgeHtml(labels: readonly string[], slugs: readonly string[]): string {
     return jsxToString(<JavdbCardMissavSavedBadge labels={labels} slugs={slugs} />);
+}
+
+/** 卡片原生标签栏内联 MissAV 标签 HTML。 */
+export function javdbCardMissavInlineTagHtml(labels: readonly string[], slugs: readonly string[]): string {
+    return jsxToString(<JavdbCardMissavInlineTag labels={labels} slugs={slugs} />);
 }
 
 /** 第五栏筛选栏 HTML。 */

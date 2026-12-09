@@ -38,12 +38,12 @@ import {
 } from '@components/car-status-sync/javdb-missav-saved';
 
 import { applyMissavSavedIndex } from './javdb-missav-saved-render';
-import { refreshMissavSavedFilterBar } from './javdb-missav-saved-filter';
 
 import javdbMissavSavedCssRaw from '@styles/car-status-sync/javdb-missav-saved.css?raw';
 
-/** 可跳转的卡片徽标选择器（只认带 slug 的节点）。 */
-const MISSAV_LINK_SELECTOR = '.jhs-javdb-missav-cover-badge[data-missav-slug]';
+/** 可跳转的卡片徽标与原生标签栏内联标签选择器（只认带 slug 的节点）。 */
+const MISSAV_LINK_SELECTOR =
+    '.jhs-javdb-missav-cover-badge[data-missav-slug], .jhs-javdb-missav-inline-tag[data-missav-slug]';
 /** 卡片渲染合批延迟（毫秒）。 */
 const CARD_RENDER_DELAY_MS = 80;
 
@@ -185,29 +185,25 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         }, CARD_RENDER_DELAY_MS);
     }
 
-    /** 监听卡片新增（瀑布流/翻页/推荐浮层移入）与筛选挂载容器晚到，合批刷新。 */
+    /** 监听卡片新增（瀑布流/翻页/推荐浮层移入），合批刷新卡片底部 MissAV 内联标签。 */
     private startListObserver(): void {
         const itemSelector = siteSelector('parsedItem');
-        const mountSelector = `${siteSelector('list')}, ${siteSelector('tabsBoxed')}`;
         this.supervisor.observe(
             document.body,
             (mutations: MutationRecord[]) => {
                 let cardsTouched = false;
-                let mountTouched = false;
                 for (const mutation of mutations) {
                     for (const node of mutation.addedNodes) {
                         if (node.nodeType !== Node.ELEMENT_NODE) continue;
                         const el = node as Element;
                         if (el.matches(itemSelector) || el.querySelector(itemSelector) !== null) {
                             cardsTouched = true;
-                        } else if (el.matches(mountSelector) || el.querySelector(mountSelector) !== null) {
-                            mountTouched = true;
+                            break;
                         }
                     }
+                    if (cardsTouched) break;
                 }
                 if (cardsTouched) this.scheduleCardRender();
-                // 挂载锚点晚于卡片出现时没有新增 `.item`，只重试筛选栏（无数据/已挂载时 no-op）。
-                else if (mountTouched) refreshMissavSavedFilterBar();
             },
             { childList: true, subtree: true }
         );

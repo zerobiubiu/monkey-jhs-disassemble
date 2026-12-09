@@ -18,7 +18,7 @@
 import { HAS_WATCH_ACTION } from '@constants/status';
 
 import type { CarRecord } from '@platform/storage/storage-manager';
-import { queryFilterItems } from '@platform/site/filter-scope';
+import { isHiddenByOtherFilters, queryFilterItems } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 
 import type { FilterScope } from '@types-app/filter-scope';
@@ -28,12 +28,18 @@ import { JHS_HIDE_ATTR } from '@plugins/status-tag-filter/stf-collect';
 /** 星级芯片值前缀（与普通标签芯片的 `dataset.value` 区分）。 */
 export const SCORE_VALUE_PREFIX = 'score:';
 
-/** 可选星级（0–5；0 表示未评分）。 */
+/** 已读未知评分芯片值（归属已观看 7 种子状态之一）。 */
+export const SCORE_UNKNOWN_VALUE = 'score:unknown';
+
+/** 已读未知评分芯片文案。 */
+export const SCORE_UNKNOWN_LABEL = '未知评分';
+
+/** 可选星级（0–5；0 表示明确 0 星）。 */
 export const SCORE_RANGE: readonly number[] = [0, 1, 2, 3, 4, 5];
 
-/** 星级芯片文案（如 `4星`）。 */
+/** 星级芯片文案（与封面右下角评分徽标一致，如 `★ 4`）。 */
 export function formatScoreLabel(score: number): string {
-    return `${score}星`;
+    return `★ ${score}`;
 }
 
 /**
@@ -139,19 +145,42 @@ export function setScoreFallbackResolver(resolver: ((carNum: string) => number |
 }
 
 /**
- * 取某番号的**本脚本评分**（仅已读记录）。
+ * 取某番号的**明确评分**（仅已读记录，0–5）。
  *
- * `car_list` 无 score 时回退到外部评分源（JavDB 个人评分缓存）；两边都没有 → 0。
+ * `car_list` 无 score 时回退到外部评分源（JavDB 个人评分缓存）；两边都没有 → `null`（归入「未知评分」子状态，不再误归 0 星）。
  *
  * @param carNum 番号
- * @returns 0–5 评分；非已读或无记录返回 null
+ * @returns 0–5 明确评分；非已读、无记录或评分未知返回 null
  */
 export function getScore(carNum: string): number | null {
     const entry = carIndex.get(carNum);
     if (!entry || entry.status !== HAS_WATCH_ACTION) return null;
     if (entry.hasScore) return entry.score;
     const fallback = scoreFallbackResolver?.(carNum) ?? null;
-    return fallback === null ? 0 : Math.min(5, Math.max(0, Math.round(fallback)));
+    return fallback === null ? null : Math.min(5, Math.max(0, Math.round(fallback)));
+}
+
+/**
+ * 判断某番号是否属于「已观看 · 未知评分」子状态。
+ *
+ * @param carNum 番号
+ * @returns 是已读记录且 car_list 与回退缓存均无明确分值时返回 true
+ */
+export function isWatchedUnknownScore(carNum: string): boolean {
+    const entry = carIndex.get(carNum);
+    if (!entry || entry.status !== HAS_WATCH_ACTION) return false;
+    if (entry.hasScore) return false;
+    return (scoreFallbackResolver?.(carNum) ?? null) === null;
+}
+
+/** 统计当前页「已观看 · 未知评分」卡片数量（交叉排除他栏隐藏卡片）。 */
+export function countWatchedUnknownScore(scope?: FilterScope): number {
+    let count = 0;
+    for (const item of Array.from(queryFilterItems(scope))) {
+        if (isHiddenByOtherFilters(item, 'data-status-tag-hidden')) continue;
+        if (isWatchedUnknownScore(getItemCarNum(item))) count++;
+    }
+    return count;
 }
 
 /**
@@ -195,11 +224,12 @@ function eachVisibleItemCarNum(visit: (carNum: string, item: Element) => void, s
  */
 export function countWatchedByScore(scope?: FilterScope): Record<number, number> {
     const counts: Record<number, number> = {};
-    eachVisibleItemCarNum((carNum: string) => {
-        const score = getScore(carNum);
-        if (score === null) return;
+    for (const item of Array.from(queryFilterItems(scope))) {
+        if (isHiddenByOtherFilters(item, 'data-status-tag-hidden')) continue;
+        const score = getScore(getItemCarNum(item));
+        if (score === null) continue;
         counts[score] = (counts[score] ?? 0) + 1;
-    }, scope);
+    }
     return counts;
 }
 

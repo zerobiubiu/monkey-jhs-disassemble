@@ -1,0 +1,693 @@
+/**
+ * JavDB 视频流卡片（.item）样式 —— 方案 B 终极精修版：
+ * 1. 状态色带不盖封面 + 悬浮顶层封面：卡片顶缘外伸 5px 状态顶翼（z-index: 1），封面明确悬在顶层（z-index: 4），
+ *    悬停时封面图片突破卡片边框大幅浮起放大（可覆盖相邻卡片，z-index: 60），实体悬浮感鲜明；
+ * 2. 固定标题行高与蓝色番号：`.video-title` 锁定固定高度，1 行与 2 行标题绝不影响下方布局；
+ *    番号默认清晰品牌蓝，标题与番号字体样式统一同步；
+ * 3. 分割线绝对同高：分割线固定在 Row 4 底部，清单（Row 5）与标签（Row 6）紧随其下，整排分割线严格齐平；
+ * 4. 已读融合状态胶囊：已观看（未知评分）仅显纯「已观看」，0–5 星融合内嵌 `.jhs-status-score`（`★ N`）于同一胶囊。
+ */
+
+/* ---------- 1. 列表页柔和画布与卡片骨架 ---------- */
+html:not([data-theme='dark']) body:has(.movie-list) {
+    background-color: #ebedf0;
+}
+
+.movie-list .item,
+#recommend-container .item {
+    display: flex;
+    flex-direction: column;
+    border-radius: 0 0 10px 10px;
+    z-index: 1;
+}
+
+/* 悬停卡片整体抬升层级，确保放大的悬浮封面能突破边框覆盖相邻卡片 */
+.movie-list .item:hover,
+#recommend-container .item:hover {
+    z-index: 40;
+}
+
+.movie-list .item > a.box,
+#recommend-container .item > a.box {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 72px auto auto auto 1fr;
+    align-content: start;
+    flex: 1 1 auto;
+    height: 100%;
+    padding: 0 !important;
+    border: 1px solid #e2e8f0;
+    border-radius: 0 0 10px 10px;
+    background: #fff;
+    box-shadow:
+        0 1px 3px rgb(15 23 42 / 6%),
+        0 1px 2px rgb(15 23 42 / 4%);
+    overflow: visible;
+    transition:
+        box-shadow 180ms ease,
+        border-color 180ms ease,
+        background-color 160ms ease;
+}
+
+.movie-list .item > a.box:hover,
+#recommend-container .item > a.box:hover {
+    border-color: rgb(37 99 235 / 40%);
+    box-shadow:
+        0 10px 24px rgb(15 23 42 / 12%),
+        0 4px 8px rgb(15 23 42 / 6%);
+}
+
+:root[data-theme='dark'] .movie-list .item > a.box,
+:root[data-theme='dark'] #recommend-container .item > a.box {
+    border-color: rgb(255 255 255 / 9%);
+    background: #1a1d24;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+:root[data-theme='dark'] .movie-list .item > a.box:hover,
+:root[data-theme='dark'] #recommend-container .item > a.box:hover {
+    border-color: rgb(96 165 250 / 45%);
+    box-shadow: 0 12px 26px rgb(0 0 0 / 55%);
+}
+
+/* ---------- 1.5 四周统一状态边框 + 右上角发光状态圆点（封面浮起时同步缩小淡出） ---------- */
+.movie-list .item:has(.status-tag[data-jhs-status]) > a.box::after,
+#recommend-container .item:has(.status-tag[data-jhs-status]) > a.box::after {
+    content: '';
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 11px;
+    height: 11px;
+    border-radius: 9999px;
+    border: 2px solid rgb(255 255 255 / 92%);
+    z-index: 12;
+    pointer-events: none;
+    transform: scale(1);
+    opacity: 1;
+    transition:
+        transform 110ms ease-out 0ms,
+        opacity 110ms ease-out 0ms;
+}
+
+/* 仅封面内缩热区触发放大时，右上角状态圆点同步缩小淡出（移出热区 110ms 立即恢复） */
+.movie-list .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) > a.box::after,
+#recommend-container .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) > a.box::after {
+    transform: scale(0);
+    opacity: 0;
+    transition:
+        transform 200ms ease 70ms,
+        opacity 200ms ease 70ms;
+}
+
+/* 已收藏：天蓝（四边统一边框，无顶部加粗） */
+.movie-list .item:has(.status-tag[data-jhs-status='fav']) > a.box,
+#recommend-container .item:has(.status-tag[data-jhs-status='fav']) > a.box {
+    border-color: rgb(14 165 233 / 52%);
+}
+
+.movie-list .item:has(.status-tag[data-jhs-status='fav']) > a.box::after,
+#recommend-container .item:has(.status-tag[data-jhs-status='fav']) > a.box::after {
+    background: #0ea5e9;
+    box-shadow: 0 1px 6px rgb(14 165 233 / 78%);
+}
+
+/* 已观看：琥珀金（四边统一边框，无顶部加粗） */
+.movie-list .item:has(.status-tag[data-jhs-status='watched']) > a.box,
+#recommend-container .item:has(.status-tag[data-jhs-status='watched']) > a.box {
+    border-color: rgb(234 179 8 / 58%);
+}
+
+.movie-list .item:has(.status-tag[data-jhs-status='watched']) > a.box::after,
+#recommend-container .item:has(.status-tag[data-jhs-status='watched']) > a.box::after {
+    background: #eab308;
+    box-shadow: 0 1px 6px rgb(234 179 8 / 80%);
+}
+
+/* 已屏蔽：警示红（四边统一边框，无顶部加粗） */
+.movie-list .item:has(.status-tag[data-jhs-status='blocked']) > a.box,
+#recommend-container .item:has(.status-tag[data-jhs-status='blocked']) > a.box {
+    border-color: rgb(239 68 68 / 52%);
+}
+
+.movie-list .item:has(.status-tag[data-jhs-status='blocked']) > a.box::after,
+#recommend-container .item:has(.status-tag[data-jhs-status='blocked']) > a.box::after {
+    background: #ef4444;
+    box-shadow: 0 1px 6px rgb(239 68 68 / 78%);
+}
+
+/* ---------- 1.8 批量选中态：高辨识主色外框 + 蓝色光晕 + 浅蓝底色微染（覆盖普通状态边框） ---------- */
+.movie-list .item:has(.jhs-lp-batch-item.is-checked) > a.box,
+#recommend-container .item:has(.jhs-lp-batch-item.is-checked) > a.box {
+    border-color: #2563eb !important;
+    background-color: #eff6ff;
+    box-shadow:
+        0 0 0 2px #2563eb,
+        0 0 0 5px rgb(37 99 235 / 20%),
+        0 10px 24px rgb(37 99 235 / 16%) !important;
+}
+
+:root[data-theme='dark'] .movie-list .item:has(.jhs-lp-batch-item.is-checked) > a.box,
+:root[data-theme='dark'] #recommend-container .item:has(.jhs-lp-batch-item.is-checked) > a.box {
+    border-color: #3b82f6 !important;
+    background-color: #172033;
+    box-shadow:
+        0 0 0 2px #3b82f6,
+        0 0 0 5px rgb(59 130 246 / 24%),
+        0 10px 24px rgb(0 0 0 / 50%) !important;
+}
+
+/* ---------- 2. Row 1：悬在顶层的纯净封面 + 仅鼠标悬停封面时原地无圆角放大 ---------- */
+.movie-list .item .cover,
+#recommend-container .item .cover {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    position: relative;
+    width: 100%;
+    z-index: 4;
+    overflow: visible !important;
+}
+
+.movie-list .item .cover > img,
+.movie-list .item > a.box:hover .cover > img,
+.movie-list .item .cover:hover > img,
+#recommend-container .item .cover > img,
+#recommend-container .item > a.box:hover .cover > img,
+#recommend-container .item .cover:hover > img {
+    /* 收缩 img 盒模型贴合图片真实尺寸并居中，压制原站缩放；放开 pointer-events 给独立内缩热区 */
+    inset: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: auto !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    pointer-events: none;
+
+    /* 预置同构透明 drop-shadow，离开内缩热区时 0ms 延迟 / 110ms 极速利落缩回 */
+    filter: drop-shadow(0 0 0 rgb(15 23 42 / 0%)) drop-shadow(0 0 0 rgb(15 23 42 / 0%));
+    transform-origin: center center;
+    transition:
+        transform 110ms ease-out 0ms,
+        filter 110ms ease-out 0ms;
+    will-change: transform, filter;
+}
+
+/* 独立内缩封面热区（默认 74%x74% 居中，JS 按图片真实比例精算收缩；不随图片放大，移出即立刻缩回） */
+.movie-list .item .cover > .jhs-cover-hover-zone,
+#recommend-container .item .cover > .jhs-cover-hover-zone {
+    position: absolute;
+    inset: 0;
+    width: 74%;
+    height: 74%;
+    margin: auto;
+    z-index: 62;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+:root[data-theme='dark'] .movie-list .item .cover > img,
+:root[data-theme='dark'] #recommend-container .item .cover > img {
+    filter: drop-shadow(0 0 0 rgb(0 0 0 / 0%)) drop-shadow(0 0 0 rgb(0 0 0 / 0%));
+}
+
+/* 仅鼠标进入内缩热区且未处于 checkbox 热区时触发唯一一次原地放大（70ms 缓冲 + 200ms 丝滑展开） */
+.movie-list .item:not(:has(.jhs-lp-batch-item:hover)) .cover:has(> .jhs-cover-hover-zone:hover) > img,
+#recommend-container .item:not(:has(.jhs-lp-batch-item:hover)) .cover:has(> .jhs-cover-hover-zone:hover) > img {
+    z-index: 60;
+    border-radius: 0 !important;
+    transform: scale(1.08) !important;
+    filter: drop-shadow(0 16px 28px rgb(15 23 42 / 38%)) drop-shadow(0 4px 10px rgb(15 23 42 / 22%));
+    transition:
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1) 70ms,
+        filter 200ms ease 70ms;
+}
+
+:root[data-theme='dark'] .movie-list .item:not(:has(.jhs-lp-batch-item:hover)) .cover:has(> .jhs-cover-hover-zone:hover) > img,
+:root[data-theme='dark'] #recommend-container .item:not(:has(.jhs-lp-batch-item:hover)) .cover:has(> .jhs-cover-hover-zone:hover) > img {
+    filter: drop-shadow(0 18px 32px rgb(0 0 0 / 68%)) drop-shadow(0 4px 12px rgb(0 0 0 / 45%));
+}
+
+/* 隐藏原站封面角标及封面上的 MissAV 叠标（保留内缩热区 .jhs-cover-hover-zone） */
+.movie-list .item .cover > .tag-can-play,
+.movie-list .item .cover > .jhs-javdb-missav-cover-badge,
+.movie-list .item .cover > :not(img, video, .jhs-user-rating, .status-tag, .jhs-cover-hover-zone),
+#recommend-container .item .cover > .tag-can-play,
+#recommend-container .item .cover > .jhs-javdb-missav-cover-badge,
+#recommend-container .item .cover > :not(img, video, .jhs-user-rating, .status-tag, .jhs-cover-hover-zone) {
+    display: none !important;
+}
+
+/* 批量勾选框：扩大隐形热区（38x38），仅鼠标移到勾选框本身或已选中时高亮并给明显可点击反馈 */
+.movie-list .item .jhs-lp-batch-item,
+#recommend-container .item .jhs-lp-batch-item {
+    top: 8px;
+    left: 8px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1.5px solid rgb(255 255 255 / 85%);
+    background-color: rgb(15 23 42 / 34%);
+    backdrop-filter: blur(4px);
+    opacity: 0.42;
+    z-index: 65;
+    transition:
+        opacity 150ms ease,
+        transform 150ms ease,
+        background-color 150ms ease,
+        border-color 150ms ease,
+        box-shadow 150ms ease;
+}
+
+/* 透明外扩热区：视觉保持精巧 22px，实际点击热区四周各扩 8px（38x38） */
+.movie-list .item .jhs-lp-batch-item::before,
+#recommend-container .item .jhs-lp-batch-item::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 10px;
+}
+
+/* 仅鼠标悬停在勾选框自身时才高亮提示可选（移入卡片其他区域不提前亮起） */
+.movie-list .item .jhs-lp-batch-item:hover,
+#recommend-container .item .jhs-lp-batch-item:hover {
+    opacity: 1;
+    transform: scale(1.12);
+    border-color: #60a5fa;
+    background-color: rgb(37 99 235 / 72%);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 28%);
+}
+
+.movie-list .item .jhs-lp-batch-item:not(.is-checked):hover::after,
+#recommend-container .item .jhs-lp-batch-item:not(.is-checked):hover::after {
+    content: '';
+    width: 4px;
+    height: 8px;
+    margin-top: -2px;
+    border: solid rgb(255 255 255 / 85%);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.movie-list .item .jhs-lp-batch-item.is-checked,
+#recommend-container .item .jhs-lp-batch-item.is-checked {
+    opacity: 1;
+    border-color: #2563eb;
+    background-color: #2563eb;
+    box-shadow: 0 2px 6px rgb(37 99 235 / 45%);
+}
+
+/* ---------- 3. Row 2：锁定 72px 固定高度身份栏 + 2 行标题（绝不受标题长度影响布局） ---------- */
+.movie-list .item .video-title,
+#recommend-container .item .video-title {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    box-sizing: border-box;
+    height: 72px !important;
+    min-height: 72px !important;
+    max-height: 72px !important;
+    margin: 0;
+    padding: 9px 11px 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 18px;
+    color: #1e293b;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    transition: color 140ms ease;
+}
+
+/* 番号采用清晰蓝色，与标题字体体系同步；右侧给融合状态胶囊留足空间 */
+.movie-list .item .video-title strong,
+#recommend-container .item .video-title strong {
+    display: inline-block;
+    vertical-align: middle;
+    max-width: calc(100% - 148px);
+    height: 22px;
+    margin: 0 0 5px;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 22px;
+    letter-spacing: 0.2px;
+    color: #2563eb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 140ms ease;
+}
+
+.movie-list .item > a.box:hover .video-title strong,
+#recommend-container .item > a.box:hover .video-title strong {
+    color: #1d4ed8;
+}
+
+/* 番号旁纯图标复制按钮 */
+.movie-list .item .jhs-copy-carnum-btn,
+#recommend-container .item .jhs-copy-carnum-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    width: 20px;
+    height: 20px;
+    margin: 0 0 5px 4px;
+    padding: 0;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    transition:
+        color 140ms ease,
+        background-color 140ms ease,
+        transform 120ms ease;
+}
+
+.movie-list .item .jhs-copy-carnum-btn:hover,
+#recommend-container .item .jhs-copy-carnum-btn:hover {
+    color: #2563eb;
+    background: rgb(37 99 235 / 10%);
+}
+
+.movie-list .item .jhs-copy-carnum-btn:active,
+#recommend-container .item .jhs-copy-carnum-btn:active {
+    transform: scale(0.9);
+}
+
+.movie-list .item .jhs-copy-carnum-btn .jhs-copied-icon,
+#recommend-container .item .jhs-copy-carnum-btn .jhs-copied-icon {
+    display: none;
+}
+
+.movie-list .item .jhs-copy-carnum-btn.is-copied,
+#recommend-container .item .jhs-copy-carnum-btn.is-copied {
+    color: #16a34a;
+    background: rgb(22 163 74 / 12%);
+}
+
+.movie-list .item .jhs-copy-carnum-btn.is-copied .jhs-copy-icon,
+#recommend-container .item .jhs-copy-carnum-btn.is-copied .jhs-copy-icon {
+    display: none;
+}
+
+.movie-list .item .jhs-copy-carnum-btn.is-copied .jhs-copied-icon,
+#recommend-container .item .jhs-copy-carnum-btn.is-copied .jhs-copied-icon {
+    display: block;
+}
+
+:root[data-theme='dark'] .movie-list .item .video-title,
+:root[data-theme='dark'] #recommend-container .item .video-title {
+    color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .movie-list .item .video-title strong,
+:root[data-theme='dark'] #recommend-container .item .video-title strong {
+    color: #60a5fa;
+}
+
+:root[data-theme='dark'] .movie-list .item > a.box:hover .video-title strong,
+:root[data-theme='dark'] #recommend-container .item > a.box:hover .video-title strong {
+    color: #93c5fd;
+}
+
+:root[data-theme='dark'] .movie-list .item .jhs-copy-carnum-btn,
+:root[data-theme='dark'] #recommend-container .item .jhs-copy-carnum-btn {
+    color: #64748b;
+}
+
+:root[data-theme='dark'] .movie-list .item .jhs-copy-carnum-btn:hover,
+:root[data-theme='dark'] #recommend-container .item .jhs-copy-carnum-btn:hover {
+    color: #60a5fa;
+    background: rgb(96 165 250 / 16%);
+}
+
+/* 视频状态融合胶囊（挂在 .cover 内，锚定封面正下方身份栏最右；有明确分值时呈一体双段 Split Pill） */
+.movie-list .item .cover > .status-tag,
+#recommend-container .item .cover > .status-tag {
+    position: absolute !important;
+    top: calc(100% + 9px) !important;
+    right: 11px !important;
+    left: auto !important;
+    bottom: auto !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    height: 22px !important;
+    min-height: 22px !important;
+    margin: 0 !important;
+    padding: 0 9px !important;
+    border-radius: 9999px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 14%);
+    overflow: hidden !important;
+    z-index: 6;
+}
+
+/* 融合评分态：同一纯净底色内以极淡竖线自然分隔「已观看」与「★ N」，浑然一体不生硬拼接 */
+.movie-list .item .cover > .status-tag.is-watched-rated,
+#recommend-container .item .cover > .status-tag.is-watched-rated {
+    padding: 0 9px !important;
+}
+
+.movie-list .item .status-tag .jhs-status-score,
+#recommend-container .item .status-tag .jhs-status-score {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    margin-left: 6px;
+    padding-left: 6px;
+    border-left: 1px solid rgb(255 255 255 / 38%);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.movie-list .item .status-tag .jhs-status-score .jhs-rd-icon,
+#recommend-container .item .status-tag .jhs-status-score .jhs-rd-icon {
+    font-size: 10.5px;
+    color: #fef08a;
+}
+
+/* 兜底：若卡片无 .status-tag 但残留独立 .jhs-user-rating，依然落位在身份栏右侧 */
+.movie-list .item .cover > .jhs-user-rating,
+#recommend-container .item .cover > .jhs-user-rating {
+    top: calc(100% + 9px);
+    bottom: auto;
+    right: 11px;
+    box-sizing: border-box;
+    height: 22px !important;
+    margin: 0;
+    padding: 0 8px !important;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    line-height: 1 !important;
+    z-index: 6;
+}
+
+/* ---------- 4. Row 3：站内评分（左）+ 发行日期（右）合并单行 ---------- */
+.movie-list .item .score,
+#recommend-container .item .score {
+    grid-column: 1;
+    grid-row: 3;
+    min-width: 0;
+    margin: 4px 0 0;
+    padding: 0 0 0 11px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.movie-list .item .meta,
+#recommend-container .item .meta {
+    grid-column: 2;
+    grid-row: 3;
+    margin: 4px 0 0;
+    padding: 0 11px 0 6px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: #94a3b8;
+    text-align: right;
+    white-space: nowrap;
+}
+
+:root[data-theme='dark'] .movie-list .item .score,
+:root[data-theme='dark'] #recommend-container .item .score {
+    color: #94a3b8;
+}
+
+:root[data-theme='dark'] .movie-list .item .meta,
+:root[data-theme='dark'] #recommend-container .item .meta {
+    color: #64748b;
+}
+
+/* ---------- 5. Row 4：预加载状态轻量条 + 统一固定高度分割线 ---------- */
+.movie-list .item .jhs-preload-status-bar,
+#recommend-container .item .jhs-preload-status-bar {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    min-height: 22px;
+    margin: 4px 0 0;
+    padding: 0 11px 7px;
+    border-bottom: 1px solid #eef2f6;
+}
+
+/* 无预加载条的卡片，将统一分割线挂在 Row 3 底部保持整排同一高度 */
+.movie-list .item > a.box:not(:has(> .jhs-preload-status-bar)) > .score,
+.movie-list .item > a.box:not(:has(> .jhs-preload-status-bar)) > .meta,
+#recommend-container .item > a.box:not(:has(> .jhs-preload-status-bar)) > .score,
+#recommend-container .item > a.box:not(:has(> .jhs-preload-status-bar)) > .meta {
+    padding-bottom: 7px;
+    border-bottom: 1px solid #eef2f6;
+}
+
+:root[data-theme='dark'] .movie-list .item .jhs-preload-status-bar,
+:root[data-theme='dark'] #recommend-container .item .jhs-preload-status-bar,
+:root[data-theme='dark'] .movie-list .item > a.box:not(:has(> .jhs-preload-status-bar)) > .score,
+:root[data-theme='dark'] .movie-list .item > a.box:not(:has(> .jhs-preload-status-bar)) > .meta,
+:root[data-theme='dark'] #recommend-container .item > a.box:not(:has(> .jhs-preload-status-bar)) > .score,
+:root[data-theme='dark'] #recommend-container .item > a.box:not(:has(> .jhs-preload-status-bar)) > .meta {
+    border-bottom-color: rgb(255 255 255 / 8%);
+}
+
+/* ---------- 6. Row 5–6：模式 2 · 双轨固定语义槽（上轨清单 + 下轨标签，空槽轻虚线占位） ---------- */
+.movie-list .item .jhs-vlt-tags-display,
+#recommend-container .item .jhs-vlt-tags-display {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 29px;
+    margin: 0;
+    padding: 7px 11px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 14px), transparent 100%);
+}
+
+.movie-list .item .jhs-vlt-tags-display:not(:has(> a.jhs-vlt-tag-link)),
+#recommend-container .item .jhs-vlt-tags-display:not(:has(> a.jhs-vlt-tag-link)) {
+    mask-image: none;
+}
+
+.movie-list .item .jhs-vlt-tags-display .jhs-vlt-tag-link,
+#recommend-container .item .jhs-vlt-tags-display .jhs-vlt-tag-link {
+    margin-right: 0;
+    flex-shrink: 0;
+}
+
+/* 上轨无清单空槽：将静态占位 span 精修为轻虚线「无清单」胶囊，保持双轨秩序对齐 */
+.movie-list .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link,
+#recommend-container .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 4px;
+    background: transparent !important;
+    color: #94a3b8 !important;
+    font-size: 0;
+    font-weight: 500;
+    line-height: 1;
+    box-shadow: none;
+    opacity: 0.78;
+}
+
+.movie-list .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link::after,
+#recommend-container .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link::after {
+    content: '无清单';
+    font-size: 10.5px;
+    line-height: 1;
+}
+
+/* Row 6：下轨固定标签槽（自动换行零裁切，`MissAV ↗` 始终最右；空槽展示轻虚线「无标签」） */
+.movie-list .item > a.box > .tags.has-addons,
+#recommend-container .item > a.box > .tags.has-addons {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    align-self: start;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+    min-height: 34px;
+    margin: 0;
+    padding: 5px 11px 9px;
+}
+
+/* 下轨无实际标签时，通过伪元素渲染与「无清单」同构的轻虚线「无标签」空槽（不污染 DOM 采集） */
+.movie-list .item > a.box > .tags.has-addons:not(:has(> .tag))::before,
+#recommend-container .item > a.box > .tags.has-addons:not(:has(> .tag))::before {
+    content: '无标签';
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 4px;
+    color: #94a3b8;
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1;
+    opacity: 0.78;
+    pointer-events: none;
+    user-select: none;
+}
+
+.movie-list .item > a.box > .tags.has-addons .tag,
+#recommend-container .item > a.box > .tags.has-addons .tag {
+    height: 20px;
+    margin: 0;
+    padding: 0 7px;
+    border-radius: 4px !important;
+    font-size: 11px;
+    line-height: 20px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+:root[data-theme='dark'] .movie-list .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link,
+:root[data-theme='dark'] #recommend-container .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link,
+:root[data-theme='dark'] .movie-list .item > a.box > .tags.has-addons:not(:has(> .tag))::before,
+:root[data-theme='dark'] #recommend-container .item > a.box > .tags.has-addons:not(:has(> .tag))::before {
+    border-color: rgb(255 255 255 / 14%);
+    color: #64748b !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .movie-list .item > a.box,
+    #recommend-container .item > a.box,
+    .movie-list .item .cover > img,
+    #recommend-container .item .cover > img,
+    .movie-list .item .jhs-lp-batch-item,
+    #recommend-container .item .jhs-lp-batch-item,
+    .movie-list .item .jhs-copy-carnum-btn,
+    #recommend-container .item .jhs-copy-carnum-btn {
+        transition: none;
+    }
+
+    .movie-list .item:not(:has(.jhs-lp-batch-item:hover)) .cover:has(> .jhs-cover-hover-zone:hover) > img,
+    #recommend-container .item:not(:has(.jhs-lp-batch-item:hover)) .cover:has(> .jhs-cover-hover-zone:hover) > img {
+        transform: none !important;
+    }
+}

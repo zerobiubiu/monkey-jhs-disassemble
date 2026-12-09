@@ -5,12 +5,12 @@
  * countNoStatusItems：计算无状态标签的卡片数（排除 jhs 屏蔽卡片）。
  */
 
-import { queryFilterItems } from '@platform/site/filter-scope';
+import { isHiddenByOtherFilters, queryFilterItems } from '@platform/site/filter-scope';
 
 import type { FilterScope } from '@types-app/filter-scope';
 
-/** 卡片内部 status-tag 选择器；卡片范围由查询调用方或最近卡片校验保证。 */
-export const STATUS_TAG_SELECTOR = '.tags.has-addons .tag.is-success.status-tag';
+/** 卡片内部 status-tag 选择器（兼容挂在 .cover 或 .tags.has-addons 下的状态标签）。 */
+export const STATUS_TAG_SELECTOR = '.tag.is-success.status-tag';
 
 /**
  * jhs 主项目的隐藏标记属性名。
@@ -20,8 +20,27 @@ export const STATUS_TAG_SELECTOR = '.tags.has-addons .tag.is-success.status-tag'
  */
 export const JHS_HIDE_ATTR = 'data-hide';
 
-/** 无状态标签芯片的值。 */
+/** 无状态芯片的值。 */
 export const NO_TAG_VALUE = 'no-tag';
+
+/** 本栏隐藏卡片属性（交叉计数时忽略自身、尊重其他筛选栏与基础屏蔽）。 */
+const STATUS_TAG_HIDDEN_ATTR = 'data-status-tag-hidden';
+
+/** 读取状态标签的纯净状态文案（兼容融合评分节点 `.jhs-status-score`）。 */
+export function getStatusTagLabel(el: Element): string {
+    const htmlEl = el as HTMLElement;
+    const preset = htmlEl.dataset?.jhsStatusLabel?.trim();
+    if (preset) return preset;
+    // 无预设属性时排除子评分节点文本
+    if (el.querySelector('.jhs-status-score')) {
+        let text = '';
+        for (const node of Array.from(el.childNodes)) {
+            if (node.nodeType === Node.TEXT_NODE) text += node.textContent ?? '';
+        }
+        return text.trim();
+    }
+    return el.textContent?.trim() || '';
+}
 
 /**
  * 收集每个 status-tag 文本的出现次数。
@@ -36,28 +55,27 @@ export function collectStatusTagCounts(scope?: FilterScope): Record<string, numb
     const counts: Record<string, number> = {};
     queryFilterItems(scope).forEach((item: Element) => {
         if (item.hasAttribute(JHS_HIDE_ATTR)) return;
+        const visible = !isHiddenByOtherFilters(item, STATUS_TAG_HIDDEN_ATTR);
         item.querySelectorAll(STATUS_TAG_SELECTOR).forEach((el: Element) => {
-            const text = el.textContent?.trim() || '';
-            if (text) counts[text] = (counts[text] || 0) + 1;
+            const text = getStatusTagLabel(el);
+            if (!text) return;
+            if (!(text in counts)) counts[text] = 0;
+            if (visible) counts[text]++;
         });
     });
     return counts;
 }
 
 /**
- * 计算无状态标签的卡片数。
+ * 计算无状态的卡片数。
  * 对应原 L57-66。
  *
- * doc/48 增强：排除被 jhs 屏蔽的卡片（带 data-hide 属性），
- * 计数只反映实际可见的卡片。
- *
- * @returns 无状态标签的卡片数
+ * @returns 无状态的卡片数
  */
 export function countNoStatusItems(scope?: FilterScope): number {
     let count = 0;
     queryFilterItems(scope).forEach((item: Element) => {
-        // 跳过被 jhs 屏蔽的卡片
-        if (item.hasAttribute(JHS_HIDE_ATTR)) return;
+        if (isHiddenByOtherFilters(item, STATUS_TAG_HIDDEN_ATTR)) return;
         if (!item.querySelector(STATUS_TAG_SELECTOR)) {
             count++;
         }

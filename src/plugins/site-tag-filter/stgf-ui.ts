@@ -117,16 +117,13 @@ export function buildSiteTagFilterBar(scope?: FilterScope): SiteTagFilterBar | u
         }
 
         const fragment = document.createDocumentFragment();
-        const showNoTagChip = noCount > 0 || savedStates.has(SITE_TAG_NO_TAG_VALUE);
-        if (showNoTagChip) {
-            fragment.appendChild(
-                createSiteTagChip('无标签', SITE_TAG_NO_TAG_VALUE, {
-                    isNoTag: true,
-                    count: noCount,
-                    state: savedStates.get(SITE_TAG_NO_TAG_VALUE) ?? 'none'
-                })
-            );
-        }
+        fragment.appendChild(
+            createSiteTagChip('无标签', SITE_TAG_NO_TAG_VALUE, {
+                isNoTag: true,
+                count: noCount,
+                state: savedStates.get(SITE_TAG_NO_TAG_VALUE) ?? 'none'
+            })
+        );
 
         const sortedTags = Array.from(tagNames).sort((a, b) => a.localeCompare(b, 'zh-CN'));
         sortedTags.forEach((tagName) => {

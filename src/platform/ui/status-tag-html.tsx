@@ -48,6 +48,8 @@ export interface StatusTagHtmlProps {
     positionStyle: string;
     /** 模板变体，默认 "filter"（renderItemStatusTag 调用方须传 "render"）。 */
     variant?: StatusTagVariant;
+    /** 已观看明确评分（0–5；undefined 表示未知评分，不渲染分值）。 */
+    score?: number;
 }
 
 /**
@@ -77,10 +79,31 @@ function parsePositionStyle(positionStyle: string): CSSProperties {
  * @param props.variant 模板变体（默认 filter；JSX 模式下不影响输出，保留接口）
  * @returns status-tag 的 React 元素，经 jsxToString 转 HTML 字符串后供 `.append()` 消费。
  */
-export function StatusTagHtml({ text, color, dataTip, positionStyle }: StatusTagHtmlProps) {
+/** 按标签文案推断语义状态键，供卡片上部 1/4 顶部色条与状态强调匹配。 */
+function inferStatusKind(text: string): 'fav' | 'watched' | 'blocked' | undefined {
+    if (text.includes('已收藏')) return 'fav';
+    if (text.includes('已观看')) return 'watched';
+    if (text.includes('屏蔽')) return 'blocked';
+    return undefined;
+}
+
+export function StatusTagHtml({ text, color, dataTip, positionStyle, score }: StatusTagHtmlProps) {
     const posStyle = parsePositionStyle(positionStyle);
     // 空文案不写 data-tip=""：否则全局 tooltip 会为状态标签渲染空的白色提示块。
     const tip = dataTip.trim() ? dataTip : undefined;
+    const statusKind = inferStatusKind(text);
+    const validScore =
+        statusKind === 'watched' &&
+        typeof score === 'number' &&
+        Number.isFinite(score) &&
+        score >= 0 &&
+        score <= 5
+            ? Math.round(score)
+            : undefined;
+    const className =
+        validScore !== undefined
+            ? 'tag is-success status-tag is-watched-rated'
+            : 'tag is-success status-tag';
     const spanStyle: CSSProperties = {
         marginRight: '5px',
         borderRadius: '10px',
@@ -90,8 +113,22 @@ export function StatusTagHtml({ text, color, dataTip, positionStyle }: StatusTag
         ...posStyle
     };
     return (
-        <span className="tag is-success status-tag" data-tip={tip} title="" style={spanStyle}>
+        <span
+            className={className}
+            data-jhs-status={statusKind}
+            data-jhs-status-label={text}
+            data-score={validScore !== undefined ? String(validScore) : undefined}
+            data-tip={tip}
+            title=""
+            style={spanStyle}
+        >
             {text}
+            {validScore !== undefined && (
+                <span className="jhs-status-score">
+                    <span className="jhs-rd-icon">★</span>
+                    <span className="jhs-rd-num">{validScore}</span>
+                </span>
+            )}
         </span>
     );
 }

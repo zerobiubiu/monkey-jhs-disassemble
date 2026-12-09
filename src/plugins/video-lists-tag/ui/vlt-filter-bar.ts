@@ -11,6 +11,7 @@ import {
     getChipState,
     initFilterChip,
     applyChipTone,
+    syncFilterChipCount,
     type ChipFilterState
 } from '@platform/site/filter-chips';
 import { queryFilterControls, mountScopedFilterBar } from '@platform/site/filter-scope';
@@ -67,26 +68,44 @@ export function createFilterChip(
  */
 export function refreshChips(plugin: VltTags, chipsContainer: HTMLElement): void {
     const savedStates = collectChipStates(chipsContainer, CHIP_SELECTOR, INCLUDE_CLASS);
+    const existingMap = new Map<string, HTMLElement>();
+    chipsContainer.querySelectorAll<HTMLElement>(CHIP_SELECTOR).forEach((el) => {
+        if (el.dataset.value) existingMap.set(el.dataset.value, el);
+    });
 
-    chipsContainer.innerHTML = '';
     const allCounts = collectTagCounts(plugin.filterScope);
+    const nextNodes: HTMLElement[] = [];
 
     // "无标签" 芯片（带计数）
     const noCount = countNoTagItems(plugin.filterScope);
-    const noTagChip = createFilterChip('无标签', 'no-tag', {
-        isNoTag: true,
-        count: noCount,
-        state: savedStates.get('no-tag') ?? 'none'
-    });
-    chipsContainer.appendChild(noTagChip);
+    const existingNoTag = existingMap.get('no-tag');
+    if (existingNoTag) {
+        syncFilterChipCount(existingNoTag, noCount);
+        nextNodes.push(existingNoTag);
+    } else {
+        nextNodes.push(
+            createFilterChip('无标签', 'no-tag', {
+                isNoTag: true,
+                count: noCount,
+                state: savedStates.get('no-tag') ?? 'none'
+            })
+        );
+    }
 
     // 各标签芯片（带计数），已激活/已排除的零计数标签继续保留直到取消
     const sortedTags = [...new Set(
         [...collectAllUniqueTags(plugin.filterScope), ...savedStates.keys()].filter((value) => value !== 'no-tag')
     )].sort();
     sortedTags.forEach((tagName: string) => {
+        const count = allCounts[tagName] ?? 0;
+        const existing = existingMap.get(tagName);
+        if (existing) {
+            syncFilterChipCount(existing, count);
+            nextNodes.push(existing);
+            return;
+        }
         const chip = createFilterChip(tagName, tagName, {
-            count: allCounts[tagName] ?? 0,
+            count,
             state: savedStates.get(tagName) ?? 'none'
         });
         const styled = Object.values(plugin.getTagsCache() ?? {})
@@ -105,8 +124,10 @@ export function refreshChips(plugin: VltTags, chipsContainer: HTMLElement): void
                 }
             }
         }
-        chipsContainer.appendChild(chip);
+        nextNodes.push(chip);
     });
+
+    chipsContainer.replaceChildren(...nextNodes);
 }
 
 /**
@@ -125,7 +146,7 @@ export function buildFilterBar(plugin: VltTags): void {
 
     const label = document.createElement('span');
     label.className = 'jhs-vlt-filter-label';
-    label.textContent = '筛选:';
+    label.textContent = '清单:';
     filterBar.appendChild(label);
 
     const chipsContainer = document.createElement('div');

@@ -74,11 +74,7 @@
     outline-offset: 2px;
 }
 
-/* 被选中的卡片本体也表态（避免只有角落一个小框的弱反馈） */
-.movie-list .item:has(.jhs-lp-batch-item.is-checked) {
-    outline: 2px solid var(--jhs-color-primary);
-    outline-offset: -2px;
-}
+/* 选中态外框交由 lp-card.css 直接作用于 a.box，避免 .item outline 错位 */
 
 /* ========== 视频流左侧常驻竖排选择栏 ========== */
 
@@ -151,31 +147,86 @@
 
 .jhs-lp-batch-bar {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 6px; /* 与 .jhs-rating-bar 同节奏 */
+    justify-content: center;
+    gap: 10px;
     max-width: calc(100vw - 32px);
-    padding: var(--jhs-space-sm) var(--jhs-space-md);
-    border: 1px solid var(--jhs-color-border);
-    border-radius: var(--jhs-radius-lg);
-    background-color: var(--jhs-color-bg);
-
-    /* 浮层托举：双影（DESIGN.md 唯一的分层阴影用法） */
+    padding: 8px 14px;
+    border: 1px solid rgb(15 23 42 / 10%);
+    border-radius: 14px;
+    background-color: rgb(255 255 255 / 94%);
+    backdrop-filter: blur(12px);
     box-shadow:
-        0 10px 40px rgb(15, 23, 42, 0.12),
-        0 2px 8px rgb(15, 23, 42, 0.06);
+        0 14px 36px rgb(15 23 42 / 18%),
+        0 2px 8px rgb(15 23 42 / 8%);
     color: var(--jhs-color-text);
-    font-size: var(--jhs-font-size-md);
+    font-size: 13px;
     pointer-events: auto;
 }
 
-/* 操作行：计数 + 三态按钮（对齐 .jhs-rating-actions 的间隙） */
+:root[data-theme='dark'] .jhs-lp-batch-bar {
+    border-color: rgb(255 255 255 / 12%);
+    background-color: rgb(24 27 34 / 92%);
+    box-shadow:
+        0 16px 38px rgb(0 0 0 / 55%),
+        0 2px 8px rgb(0 0 0 / 35%);
+}
+
+/* 紧凑五星评分条与操作组同行排布，右侧细竖线自然分区 */
+.jhs-lp-batch-bar .jhs-rating-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding-right: 10px;
+    border-right: 1px solid rgb(148 163 184 / 30%);
+}
+
+.jhs-lp-batch-bar button.jhs-star {
+    font-size: 20px;
+    line-height: 1;
+    padding: 2px;
+    transition: transform 120ms ease, color 120ms ease;
+}
+
+.jhs-lp-batch-bar button.jhs-star:hover {
+    transform: scale(1.18);
+}
+
+/* 操作行：已选计数胶囊 + 精巧三态与组合按钮 */
 .jhs-lp-batch-actions {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: var(--jhs-space-sm);
+    gap: 6px;
+}
+
+.jhs-lp-batch-bar .jhs-fav-btn,
+.jhs-lp-batch-bar .jhs-read-btn,
+.jhs-lp-batch-bar .jhs-block-btn,
+.jhs-lp-batch-bar .jhs-lp-batch-lists-btn {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        transform 120ms ease;
+}
+
+.jhs-lp-batch-bar .jhs-lp-batch-lists-btn {
+    background-color: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+}
+
+.jhs-lp-batch-bar .jhs-lp-batch-lists-btn:hover:not([disabled]) {
+    background-color: #1d4ed8;
+    border-color: #1d4ed8;
 }
 
 /* 星与三态按钮的视觉全部交还 rating-bar.css（与详情页一致）；
@@ -215,14 +266,32 @@
 }
 
 .jhs-lp-batch-count {
-    color: var(--jhs-color-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    background-color: rgb(37 99 235 / 10%);
+    color: #1d4ed8;
+    font-size: 12.5px;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
 .jhs-lp-batch-count strong {
-    color: var(--jhs-color-text);
-    font-weight: 600;
+    color: #2563eb;
+    font-weight: 800;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-count {
+    background-color: rgb(96 165 250 / 16%);
+    color: #93c5fd;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-count strong {
+    color: #bfdbfe;
 }
 
 

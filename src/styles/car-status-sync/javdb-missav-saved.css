@@ -27,44 +27,106 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border-radius: 999px;
-    background: rgb(24 24 28 / 38%);
-    color: rgb(244 114 140 / 72%);
-    border: 1px solid rgb(255 255 255 / 16%);
-    backdrop-filter: blur(4px);
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    background: rgb(204 15 53 / 88%);
+    color: #fff;
+    border: 1px solid rgb(255 255 255 / 26%);
+    font-size: 11px;
+    font-weight: 700;
     line-height: 1;
+    letter-spacing: 0.2px;
     cursor: pointer;
     user-select: none;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 22%);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 32%);
     transition:
         background-color 150ms ease,
-        border-color 150ms ease,
-        color 150ms ease,
         transform 150ms ease,
         box-shadow 150ms ease;
 }
 
 .jhs-javdb-missav-cover-badge:hover {
-    background: rgb(24 24 28 / 64%);
-    color: rgb(251 113 133 / 96%);
-    border-color: rgb(251 113 133 / 45%);
-    transform: scale(1.06);
-    box-shadow: 0 2px 6px rgb(0 0 0 / 32%);
+    background: #cc0f35;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgb(0 0 0 / 40%);
 }
 
-.jhs-javdb-missav-cover-badge:focus-visible {
-    outline: 2px solid rgb(251 113 133 / 90%);
+.jhs-javdb-missav-cover-badge:focus-visible,
+.jhs-javdb-missav-inline-tag:focus-visible {
+    outline: 2px solid #f14668;
     outline-offset: 2px;
 }
 
 .jhs-javdb-missav-cover-badge-icon {
-    width: 13px;
-    height: 13px;
+    width: 11px;
+    height: 11px;
     flex-shrink: 0;
     color: currentcolor;
+}
+
+.jhs-javdb-missav-cover-badge-text {
+    line-height: 1;
+}
+
+/* 与原站 `.tags.has-addons` 并排的内联 MissAV 标签（始终最右，带明显悬停可点击动效，点击直达 MissAV） */
+.jhs-javdb-missav-inline-tag {
+    order: 99;
+    margin-left: auto !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    font-weight: 700;
+    background: #fff1f2;
+    color: #cc0f35;
+    border: 1px solid #fecdd3;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease,
+        transform 140ms ease,
+        box-shadow 150ms ease;
+}
+
+.jhs-javdb-missav-inline-tag::after {
+    content: '↗';
+    font-size: 10px;
+    line-height: 1;
+    opacity: 0.78;
+    transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.jhs-javdb-missav-inline-tag:hover {
+    background: #cc0f35;
+    color: #fff;
+    border-color: #cc0f35;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgb(204 15 53 / 32%);
+}
+
+.jhs-javdb-missav-inline-tag:hover::after {
+    opacity: 1;
+    transform: translate(1px, -1px);
+}
+
+.jhs-javdb-missav-inline-tag:active {
+    transform: scale(0.95);
+    box-shadow: none;
+}
+
+:root[data-theme='dark'] .jhs-javdb-missav-inline-tag {
+    background: rgb(241 70 104 / 18%);
+    color: #ffb3c1;
+    border-color: rgb(241 70 104 / 40%);
+}
+
+:root[data-theme='dark'] .jhs-javdb-missav-inline-tag:hover {
+    background: #e11d48;
+    color: #fff;
+    border-color: #e11d48;
+    box-shadow: 0 3px 10px rgb(225 29 72 / 42%);
 }
 
 /* ==================== 第五栏筛选栏（与 filter-chip-base.css 五栏同构） ==================== */

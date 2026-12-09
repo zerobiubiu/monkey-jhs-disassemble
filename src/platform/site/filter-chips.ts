@@ -99,6 +99,48 @@ export function setChipState(
     );
 }
 
+/**
+ * 温和增强筛选芯片 DOM 结构：
+ * - 将末尾计数拆分为 `.jhs-chip-label` + 空格 + `.jhs-chip-count`，保持 `chip.textContent` 精确不变；
+ * - 附加空文本 `.jhs-chip-ban` 按钮（由 CSS `::before` 渲染 `−`），同样不改变 `chip.textContent`。
+ */
+function decorateFilterChip(chip: HTMLElement): void {
+    if (chip.dataset.jhsChipDecorated === '1') return;
+    // 若芯片已有复杂子节点（例如含 SVG 图标），只补排除按钮，不破坏原有结构
+    const hasElementChild = chip.childElementCount > 0;
+    const rawCount = chip.dataset.count;
+    const rawText = chip.textContent ?? '';
+
+    if (!hasElementChild && rawCount !== undefined && rawText.endsWith(` ${rawCount}`)) {
+        const labelText = rawText.slice(0, rawText.length - rawCount.length - 1);
+        chip.textContent = '';
+        const labelEl = document.createElement('span');
+        labelEl.className = 'jhs-chip-label';
+        labelEl.textContent = labelText;
+        const countEl = document.createElement('span');
+        countEl.className = 'jhs-chip-count';
+        countEl.textContent = rawCount;
+        chip.append(labelEl, document.createTextNode(' '), countEl);
+    } else if (!hasElementChild && rawText) {
+        chip.textContent = '';
+        const labelEl = document.createElement('span');
+        labelEl.className = 'jhs-chip-label';
+        labelEl.textContent = rawText;
+        chip.append(labelEl);
+    }
+
+    chip.dataset.jhsChipDecorated = '1';
+}
+
+/** 原地更新已存在芯片的数量文本与 `dataset.count`（保留原 DOM 节点，避免交叉刷新时销毁节点）。 */
+export function syncFilterChipCount(chip: HTMLElement, count: number): void {
+    chip.dataset.count = String(count);
+    const countEl = chip.querySelector('.jhs-chip-count');
+    if (countEl) {
+        countEl.textContent = String(count);
+    }
+}
+
 /** 初始化筛选芯片的无障碍角色、聚焦能力与初始三态。 */
 export function initFilterChip(
     chip: HTMLElement,
@@ -109,6 +151,7 @@ export function initFilterChip(
         chip.setAttribute('role', 'button');
         chip.tabIndex = 0;
     }
+    decorateFilterChip(chip);
     setChipState(chip, opts.initialState ?? 'none', opts.includeClass);
 }
 
@@ -288,6 +331,44 @@ export function bindFilterBarInteraction(
     });
 }
 
+/** 读取单个已注册筛选栏的芯片选择器与激活类名（供统一筛选壳层零耦合查询）。 */
+export function getFilterBarMeta(
+    bar: Element
+): { chipSelector: string; includeClass: string } | null {
+    const controller = barControllers.get(bar);
+    if (!controller) return null;
+    return {
+        chipSelector: controller.options.chipSelector,
+        includeClass: controller.options.includeClass
+    };
+}
+
+/** 清空单个筛选栏的全部选中状态并触发刷新与变更事件。 */
+export function clearFilterBar(bar: Element): void {
+    const controller = barControllers.get(bar);
+    if (!controller) return;
+    controller.clearOnly();
+    controller.refresh();
+    bar.dispatchEvent(new CustomEvent(FILTER_CHANGE_EVENT, { bubbles: true, detail: { bar } }));
+}
+
+/** 取消单个芯片的包含/排除状态并触发对应筛选栏的变更回调。 */
+export function resetFilterChip(bar: Element, chip: HTMLElement): void {
+    const controller = barControllers.get(bar);
+    if (!controller) return;
+    setChipState(chip, 'none', controller.options.includeClass);
+    controller.options.onChange({ bar: bar as HTMLElement, chip, nextState: 'none' });
+    bar.dispatchEvent(new CustomEvent(FILTER_CHANGE_EVENT, { bubbles: true, detail: { bar } }));
+}
+
+/** 刷新同一容器内除 `sourceBar` 之外的其他所有已注册筛选栏（供多维交叉计数联动）。 */
+export function refreshOtherFilterBars(container: ParentNode, sourceBar?: Element): void {
+    for (const child of Array.from(container.children)) {
+        if (child === sourceBar) continue;
+        barControllers.get(child)?.refresh();
+    }
+}
+
 /**
  * 清空指定筛选容器内所有已注册筛选栏的全部过滤条件：
  * 第一遍统一重置状态并移除各栏隐藏标记，第二遍统一刷新计数与清理零计数残留芯片。
@@ -332,8 +413,10 @@ export function bindFilterContainerClear(container: HTMLElement): void {
 }
 
 /**
- * 把来源标签的底色/字色写到筛选芯片上。
- * 实色徽章（浅字）休息态用浅底，选中时 `--jhs-chip-solid` 回到原色。
+ * 把来源标签自己的底色/字色忠实映射到筛选芯片 CSS 变量：
+ * - `--jhs-chip-border`：始终保留标签原色 `bg`（若 `bg` 极浅则同色相轻度加深，确保白底可见）；
+ * - `--jhs-chip-fg`：保持与 `bg` 同色相且在亮底可读（亮色如黄/青同色相压深，深色直接复用 `bg`）；
+ * - `--jhs-chip-solid` / `--jhs-chip-solid-fg`：选中态原样还原标签自己的 `bg` 与 `fg`（如黄底黑字、蓝底白字）。
  */
 export function applyChipTone(el: HTMLElement, bg: string, fg: string): void {
     const channels = (color: string): [number, number, number] | null => {
@@ -351,15 +434,29 @@ export function applyChipTone(el: HTMLElement, bg: string, fg: string): void {
         if (!rgb) return null;
         return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
     };
-    const shade = (fill: [number, number, number], target: number, ratio: number): string =>
-        `rgb(${fill.map((n) => Math.round(n + (target - n) * ratio)).join(' ')})`;
-    const ink = channels(fg);
-    const lightInk = !!ink && (0.2126 * ink[0] + 0.7152 * ink[1] + 0.0722 * ink[2]) / 255 > 0.72;
+    const luminance = (c: [number, number, number]): number =>
+        (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+    const mix = (c: [number, number, number], target: number, ratio: number): string =>
+        `rgb(${c.map((n) => Math.round(n + (target - n) * ratio)).join(' ')})`;
+
     const fill = channels(bg);
-    const tintable = lightInk && fill;
-    el.style.setProperty('--jhs-chip-bg', tintable ? shade(fill, 255, 0.92) : bg);
-    el.style.setProperty('--jhs-chip-fg', tintable ? shade(fill, 0, 0.6) : fg);
-    if (tintable) el.style.setProperty('--jhs-chip-border', shade(fill, 255, 0.55));
-    el.style.setProperty('--jhs-chip-solid', lightInk ? bg : fg);
+    const ink = channels(fg);
+    const fillLum = fill ? luminance(fill) : 0.5;
+    const inkLum = ink ? luminance(ink) : 0.5;
+
+    // 极浅洗底标签（如 Bulma is-light 浅绿/浅蓝底配深色字）的主色相在 fg 上，其余实底标签的主色相在 bg 上
+    const isWashTag = !!fill && !!ink && fillLum > 0.86 && inkLum < 0.55;
+    const hueRgb = isWashTag ? ink : fill;
+    const hueColor = isWashTag ? fg : bg;
+    const hueLum = hueRgb ? luminance(hueRgb) : 0.5;
+
+    const borderColor = hueRgb && hueLum > 0.78 ? mix(hueRgb, 0, 0.22) : hueColor;
+    const fgColor = hueRgb && hueLum > 0.48 ? mix(hueRgb, 0, Math.min(0.52, (hueLum - 0.35) * 0.9)) : hueColor;
+
+    el.style.setProperty('--jhs-chip-bg', bg);
+    el.style.setProperty('--jhs-chip-border', borderColor);
+    el.style.setProperty('--jhs-chip-fg', fgColor);
+    el.style.setProperty('--jhs-chip-solid', bg);
+    el.style.setProperty('--jhs-chip-solid-fg', fg);
     el.classList.add('jhs-chip-toned');
 }

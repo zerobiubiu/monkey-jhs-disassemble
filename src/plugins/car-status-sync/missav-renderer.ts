@@ -17,6 +17,7 @@ import {
 } from '@platform/site/missav-grid-cell';
 import { STATUS_CONFIG } from '@plugins/car-status-sync/domain/car-status-config';
 import { sanitizeUrl } from '@platform/ui/jsx-to-string';
+import { applyWatchedScoreToBadge, normalizeWatchedScore } from '@platform/ui/util-status-tag';
 
 /** 状态徽标记录视图（`score` 仅 `hasWatch` 且 0..5 时有效，`undefined` = 评分未知）。 */
 export interface MissavBadgeRecord {
@@ -26,40 +27,27 @@ export interface MissavBadgeRecord {
 }
 
 const RATING_SEL = '.jhs-missav-user-rating';
-/** 站点原生时长徽标（封面右下角），评分徽标需叠在其正上方。 */
-const DURATION_BADGE_SEL = '.bottom-1.right-1';
-const RATING_PLACEHOLDER_TEXT = '已看';
-const RATING_PLACEHOLDER_TITLE = 'JavDB 已观看（评分未知）';
-
-/**
- * 归一化展示用评分：仅 `hasWatch` 且为 0..5 的有限数值时有效。
- *
- * 0 是**明确分值**（已观看未评星），不是未知；未知由 `undefined` 表达。
- */
-function normalizeRatingScore(status: string, score: unknown): number | undefined {
-    if (status !== 'hasWatch') return undefined;
-    if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 5) return undefined;
-    return Math.round(score);
-}
+const RATING_PLACEHOLDER_TITLE = 'JavDB 已观看（评分未知，点击跳转 JavDB）';
 
 /**
  * 创建一个状态标签（<a> 元素，确保在 Alpine.js 事件层中可点击跳转）。
- * 来源：missavStatusTag.user.js L475-512 createBadge。
  *
- * 只承载状态文案，不承载星级（评分在 {@link syncUserRating} 的独立徽标里）。
+ * 已观看（`hasWatch`）融合 7 种子状态展示口径：
+ * - 未知评分（`score === undefined`）：仅展示纯 `已观看`，不显示分值；
+ * - 明确分值（`0..5`）：融合展示 `已观看` + 内嵌 `★ N` 徽记，并在元素上写 `data-score`。
  *
  * @param status 状态值（favorite/hasWatch/filter/hasDown）
  * @param url 点击跳转的 javdb URL
+ * @param score 可选明确评分（0..5；undefined 表示未知评分）
  * @returns HTMLAnchorElement 或 null（status 未知时）
  */
-export function createBadge(status: string, url: string): HTMLAnchorElement | null {
+export function createBadge(status: string, url: string, score?: number): HTMLAnchorElement | null {
     const cfg = STATUS_CONFIG[status];
     if (!cfg) return null;
 
     const a = document.createElement('a');
     a.className = 'missav-status-tag';
     a.dataset.status = status;
-    a.textContent = cfg.label;
     const safeUrl = sanitizeUrl(url || '');
     if (safeUrl && safeUrl !== '#') {
         a.href = safeUrl;
@@ -68,9 +56,8 @@ export function createBadge(status: string, url: string): HTMLAnchorElement | nu
     } else {
         a.removeAttribute('href');
     }
-    a.title = '点击跳转到 javdb 详情页';
     a.style.cssText = [
-        'border-radius:10px',
+        'border-radius:9999px',
         'position:absolute',
         'z-index:10',
         'right:5px',
@@ -82,91 +69,51 @@ export function createBadge(status: string, url: string): HTMLAnchorElement | nu
         'cursor:pointer',
         'align-items:center',
         'display:inline-flex',
+        'gap:0',
         'font-size:0.75rem',
-        'height:2em',
+        'height:22px',
         'justify-content:center',
-        'line-height:1.5',
+        'line-height:1',
         'white-space:nowrap',
         'color:rgb(255,255,255)',
         'pointer-events:auto',
         `background-color:${cfg.color} !important`,
-        'min-width:80px',
         'width:auto',
-        'padding:0 8px',
+        'padding:0 9px',
+        'overflow:hidden',
         'box-sizing:border-box',
         'text-decoration:none'
     ].join(';');
 
+    applyBadgeContent(a, status, cfg.label, score);
     return a;
 }
 
-/** 以 `document.createElement` 构建 `★ N` 内容（零硬编码 HTML，§9.7）。 */
-function fillRatedContent(el: HTMLElement, score: number): void {
-    el.textContent = '';
-    const icon = document.createElement('span');
-    icon.className = 'jhs-rd-icon';
-    icon.textContent = '\u2605';
-    const num = document.createElement('span');
-    num.className = 'jhs-rd-num';
-    num.textContent = String(score);
-    el.append(icon, num);
-}
-
-/**
- * 在封面 `div.relative` 右下角同步评分徽标（原地更新，绝不重建可见节点）。
- *
- * - 仅 `hasWatch` 卡片有评分语义；非已观看或无记录时移除残留徽标；
- * - 明确分值（含 0）→ 金色 `is-rated` + `data-score`；
- * - 未知分值 → 绿色 `is-placeholder`，**不写** `data-score`（星级筛选据此不误归 `0星`）；
- * - 封面右下角存在站点原生时长徽标时加 `.has-duration-below`，叠在时长正上方。
- *
- * @param thumb 封面容器（`div.relative`）
- * @param status 状态值
- * @param score 评分原值（`undefined` = 未知）
- * @returns 是否发生可见变更（供调用方统计）
- */
-function syncUserRating(thumb: HTMLElement, status: string, score: unknown): boolean {
-    const existing = thumb.querySelector<HTMLElement>(RATING_SEL);
-    if (status !== 'hasWatch') {
-        existing?.remove();
-        return existing !== null;
-    }
-
-    const rating = normalizeRatingScore(status, score);
-    const withDuration = thumb.querySelector(DURATION_BADGE_SEL) !== null;
-    const nextClass =
-        `jhs-missav-user-rating ${rating === undefined ? 'is-placeholder' : 'is-rated'}` +
-        (withDuration ? ' has-duration-below' : '');
+/** 原地同步状态标签的融合文案、`data-score` 与 title（复用平台层共用状态组件）。 */
+function applyBadgeContent(
+    badge: HTMLElement,
+    status: string,
+    label: string,
+    score: unknown
+): boolean {
+    const rating = status === 'hasWatch' ? normalizeWatchedScore(score) : undefined;
     const nextTitle =
-        rating === undefined ? RATING_PLACEHOLDER_TITLE : `JavDB 个人评分：${rating}/5 星`;
+        status === 'hasWatch'
+            ? rating === undefined
+                ? RATING_PLACEHOLDER_TITLE
+                : `JavDB 已观看 · ${rating}/5 星（点击跳转 JavDB）`
+            : '点击跳转到 javdb 详情页';
 
-    const el = existing ?? document.createElement('div');
     let changed = false;
-
-    if (el.className !== nextClass) {
-        el.className = nextClass;
+    if (!badge.textContent) {
+        badge.textContent = label;
         changed = true;
     }
-    if (rating === undefined) {
-        if (el.dataset.score !== undefined) {
-            delete el.dataset.score;
-            changed = true;
-        }
-        if (el.textContent !== RATING_PLACEHOLDER_TEXT) {
-            el.textContent = RATING_PLACEHOLDER_TEXT;
-            changed = true;
-        }
-    } else if (el.dataset.score !== String(rating) || el.childElementCount !== 2) {
-        el.dataset.score = String(rating);
-        fillRatedContent(el, rating);
+    if (applyWatchedScoreToBadge(badge, rating, true)) {
         changed = true;
     }
-    if (el.title !== nextTitle) {
-        el.title = nextTitle;
-        changed = true;
-    }
-    if (!existing) {
-        thumb.appendChild(el);
+    if (badge.title !== nextTitle) {
+        badge.title = nextTitle;
         changed = true;
     }
     return changed;
@@ -215,28 +162,40 @@ export function renderBadges(
         const safeUrl = sanitizeUrl(record.url || '');
         const expectedHref = safeUrl && safeUrl !== '#' ? safeUrl : null;
 
-        // 已有状态标签且 status / 跳转地址均未变：保留；任一变化：移除后重建。
+        // 已有状态标签且 status / 跳转地址均未变：原地融合更新分值；任一变化：移除后重建。
         const existing = item.querySelector<HTMLElement>('.missav-status-tag');
         let badgeChanged = false;
+        let currentBadge = existing;
         if (existing) {
             const sameStatus = existing.dataset.status === record.status;
             const sameHref = (existing.getAttribute('href') ?? '') === (expectedHref ?? '');
             if (!sameStatus || !sameHref) {
                 existing.remove();
+                currentBadge = null;
                 badgeChanged = true;
             }
         }
-        if (!existing || badgeChanged) {
-            const badge = createBadge(record.status, record.url);
+        if (!currentBadge) {
+            const badge = createBadge(record.status, record.url, record.score);
             if (badge) {
                 thumbDiv.appendChild(badge);
                 matched++;
                 badgeChanged = true;
             }
+        } else {
+            const cfg = STATUS_CONFIG[record.status];
+            if (cfg && applyBadgeContent(currentBadge, record.status, cfg.label, record.score)) {
+                badgeChanged = true;
+            }
         }
 
-        const ratingChanged = syncUserRating(thumbDiv, record.status, record.score);
-        if (badgeChanged || ratingChanged) total++;
+        // 评分已融合进右上角 `.missav-status-tag`，清理旧版独立右下角 `.jhs-missav-user-rating` 避免双显示。
+        const legacyRating = thumbDiv.querySelector<HTMLElement>(RATING_SEL);
+        if (legacyRating) {
+            legacyRating.remove();
+            badgeChanged = true;
+        }
+        if (badgeChanged) total++;
     }
 
     return { total, matched };

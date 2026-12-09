@@ -13,6 +13,7 @@ import {
     readFilterSelections
 } from '@platform/site/filter-chips';
 import {
+    isHiddenByOtherFilters,
     isHiddenByUnknownScript,
     queryFilterControls,
     queryFilterItems,
@@ -30,26 +31,29 @@ export function collectAllUniqueTags(scope?: FilterScope): string[] {
     return Object.keys(collectTagCounts(scope)).sort();
 }
 
-/** 收集每个标签的出现次数（排除占位符）。 */
+/** 收集每个标签的交叉可见次数（保留页面全量标签名防止整行跳动，被其他筛选栏隐藏时计数归零）。 */
 export function collectTagCounts(scope?: FilterScope): Record<string, number> {
     const counts: Record<string, number> = {};
-    const tags = new Set<Element>();
     queryFilterItems(scope).forEach((item) => {
-        item.querySelectorAll(".jhs-vlt-tag-link:not([style*='pointer-events: none'])").forEach((el) => tags.add(el));
-    });
-    tags.forEach((el) => {
-        const name = el.textContent?.trim() || '';
-        if (name && name !== '\u2014') {
-            counts[name] = (counts[name] || 0) + 1;
-        }
+        if (item.hasAttribute('data-hide')) return;
+        const visible = !isHiddenByOtherFilters(item, TAG_HIDDEN_ATTR);
+        const seenInItem = new Set<string>();
+        item.querySelectorAll(".jhs-vlt-tag-link:not([style*='pointer-events: none'])").forEach((el) => {
+            const name = el.textContent?.trim() || '';
+            if (!name || name === '\u2014' || seenInItem.has(name)) return;
+            seenInItem.add(name);
+            if (!(name in counts)) counts[name] = 0;
+            if (visible) counts[name]++;
+        });
     });
     return counts;
 }
 
-/** 计算无标签的卡片数（排除占位符，仅有占位符的卡片计为无标签）。 */
+/** 计算无标签的卡片数（排除占位符及其他筛选栏隐藏的卡片，仅有占位符的卡片计为无标签）。 */
 export function countNoTagItems(scope?: FilterScope): number {
     let count = 0;
     queryFilterItems(scope).forEach((item: Element) => {
+        if (isHiddenByOtherFilters(item, TAG_HIDDEN_ATTR)) return;
         const links = item.querySelectorAll(
             ".jhs-vlt-tag-link:not([style*='pointer-events: none'])"
         );

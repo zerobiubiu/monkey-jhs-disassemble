@@ -24,7 +24,8 @@ import {
     STATUS_TAG_CONFIG,
     getStatusTagPositionStyle,
     buildStatusTagHtml,
-    injectStatusTag
+    injectStatusTag,
+    normalizeWatchedScore
 } from '@platform/ui/util-status-tag';
 import type { StatusTagConfig } from '@platform/ui/util-status-tag';
 
@@ -60,12 +61,15 @@ export async function renderItemStatusTag(item: HTMLElement, carNum: string): Pr
         // 被状态筛选 observer 捕获（计数抖动/标签重复）。
         const setting = await storageManager.getSetting();
         const positionStyle = getStatusTagPositionStyle(setting?.tagPosition || 'rightTop');
+        const watchedScore =
+            status === HAS_WATCH_ACTION ? normalizeWatchedScore(carInfo?.score) : undefined;
         const html = buildStatusTagHtml(
             'render',
             tagConfig.text,
             tagConfig.color,
             tagConfig.reasonType,
-            positionStyle
+            positionStyle,
+            watchedScore
         );
         // 标签内容未变时跳过「移除 + 重建」：checkDom 每次容器变动都会全量过滤，
         // 无条件重建会让每张卡每轮产生 2 条 childList mutation 并扇出到
@@ -105,11 +109,17 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
         ]);
     const readDataTime = trackCounts ? utils.time('读取数据耗时') : undefined;
     const useLower = featureFlags.caseInsensitiveCarNum;
+    const watchedScoreMap = new Map<string, number>();
     const statusCarSets: Record<string, Set<string>> = carList.reduce(
         (acc: Record<string, Set<string>>, car) => {
             const status = car.status ?? '';
+            const key = useLower ? car.carNum.toLowerCase() : car.carNum;
             if (Object.prototype.hasOwnProperty.call(acc, status)) {
-                acc[status].add(useLower ? car.carNum.toLowerCase() : car.carNum);
+                acc[status].add(key);
+            }
+            if (status === HAS_WATCH_ACTION) {
+                const score = normalizeWatchedScore(car.score);
+                if (score !== undefined) watchedScoreMap.set(key, score);
             }
             return acc;
         },
@@ -267,19 +277,27 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
             }
             if (trackCounts && itemEl.matches(siteSelector('listItem'))) plugin.currentPageTotalCount++;
             const positionStyle = getStatusTagPositionStyle(tagPosition);
+            const existingTag = $item.find('.status-tag').get(0) as HTMLElement | undefined;
+            const existingScoreRaw = existingTag?.dataset?.score;
+            const existingScore =
+                existingScoreRaw !== undefined ? normalizeWatchedScore(Number(existingScoreRaw)) : undefined;
+            const watchedScore =
+                tagConfig === STATUS_TAG_CONFIG.IS_HAS_WATCH
+                    ? (watchedScoreMap.get(lookupCarNum) ?? existingScore)
+                    : undefined;
             const tagHtml = tagConfig.text
                 ? buildStatusTagHtml(
                       'filter',
                       tagConfig.text,
                       tagConfig.color,
                       reasonText as string,
-                      positionStyle
+                      positionStyle,
+                      watchedScore
                   )
                 : '';
             // 内容未变时保留现有节点：每个容器 mutation 都会全量过滤，
             // 无条件「移除 + 重建」会让每张卡每轮产生 2 条 childList mutation，
             // 并触发页面级观察者重扫（与预加载徽标同类浪费）。
-            const existingTag = $item.find('.status-tag').get(0) as HTMLElement | undefined;
             const sameTag =
                 !!existingTag &&
                 !!tagHtml &&

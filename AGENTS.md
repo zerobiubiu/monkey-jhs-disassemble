@@ -25,7 +25,7 @@ monkey-jhs-disassemble/
 │   ├── main.tsx            # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
 │   ├── bootstrap/          # 启动装配（css / globals / viewer / logger / plugins / boot）
 │   ├── kernel/             # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-│   ├── platform/           # 平台（86 个）：storage / net / sync / runtime / ui / site / util
+│   ├── platform/           # 平台（88 个）：storage / net / sync / runtime / ui / site / util
 │   ├── plugins/            # 47 个业务上下文；每个域有 <domain>.contract.ts 唯一公开契约
 │   ├── components/         # React 函数组件（jsxToString 转 HTML 字符串，按插件域分子目录）
 │   ├── constants/          # 站点与领域常量；top250.ts 榜单路径、list-page.ts 布局约定
@@ -82,10 +82,10 @@ monkey-jhs-disassemble/
 共 **47 个功能插件**（JavDB 41 + MissAV 6）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 9。
 **完整清单（含职责/来源脚本/flag）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)**，增删插件时同步更新该文件。
 
-### 3.4 共享基座 `src/kernel/` + `src/platform/`（95 个）
+### 3.4 共享基座 `src/kernel/` + `src/platform/`（97 个）
 
 - **`src/kernel/`（9 个）**：跨上下文共享的领域原语与纯规则（番号身份、分页状态、任务队列、键控队列、清单合并规则、排序/日期/重试/异步工具）。零 IO、零框架、零 DOM，**项目内出边为空**（R8 门禁强制）。
-- **`src/platform/`（86 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`、`shoelace/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+- **`src/platform/`（88 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`、`shoelace/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
 
 > 二者原合居 `src/core/`（71 文件）；P1 按规范 3.3.5 拆分。`constants/` 与 `types/` 原地保留（已是纯数据/类型层）。
 
@@ -136,7 +136,7 @@ MissAV 跨站与原生状态扩展由 `car-status-sync/` 与 `missav-status-filt
 `MissavStatusTagPlugin` 在 `.thumbnail.group` 底部独立渲染 `.jhs-missav-card-meta`（左侧 MissAV 原生心形徽标 + 右侧 JavDB 归属清单滚轮横向条，不覆盖封面，`MissavVideoPreviewPlugin` 放行点击），并在详情页与 iframe 预览弹窗内监听 `@click.prevent="toggleSave"` 按钮状态经同源 `BroadcastChannel` 实时刷新父页，同时支持同源 `fetch` 分页同步 `/{lang}/saved` 与浏览收藏页自动校对；
 `MissavStatusFilterPlugin` 以 `.jhs-missav-filter-stack`（`状态:` / `MissAV:` / `清单:` 三栏无框 Nord `subgrid` 交集）统一接入 `filter-chips`；收藏同步入口只在油猴菜单，筛选栏内不摆按钮。
 
-列表页筛选栈默认顺序由 `FILTER_BAR_PRIORITY` 单点权威决定：状态（含星级）→ 视频清单 → 预加载 → 网站标签 → MissAV 收藏，五栏全部独立展开成行（不再收折紧凑行），主列表与推荐浮层共用 `placeFilterBar` 与 `subgrid` 对齐；`platform/site/filter-bar-order` 支持五栏任意垂直拖放排序（自动兼容迁移旧版紧凑行存储结构），并将自定义顺序持久化至 GM 存储（含 `localStorage` 回退与跨标签页同步）。
+列表页筛选栈默认顺序由 `FILTER_BAR_PRIORITY` 单点权威决定：状态（含星级）→ 视频清单 → 预加载 → 网站标签 → MissAV 收藏，主列表、推荐浮层与 MissAV 三栏统一接入 `platform/site/filter-shell` 方案 A 壳层（默认收起为单行紧凑工具条 + 维度 Popover + 已选摘要条 + 命中计数 + 一键重置 + 点击排除模式，可一键「展开全部」切回 `subgrid` 全览面板并支持芯片搜索与五栏拖放排序持久化）。
 
 JavDB 侧由 `JavdbMissavSavedPlugin` 只读消费同一原生收藏镜像：仅在列表/首页卡片封面左下角渲染低亮度半透明心形角标（点击直达 MissAV 视频页，详情页不展示），并挂载第五栏「MissAV 收藏」筛选（`car-status-sync/javdb-saved/`），快照更新后广播给每周推荐浮层的独立筛选范围；MissAV 侧 `MissavCardGroupPlugin` 在同一网格内按番号与标题兼容性折叠多版本卡片，控件全部嵌在封面左上角叠层胶囊（主卡 `+N`/`收起`、成员 `2/3` 静默角标）并在筛选栈末尾追加无框内联开关，另提供油猴菜单入口；与状态/收藏/清单筛选共享 `platform/site/missav-grid-cell` 的 cell 级显隐裁决，收藏页不启用。状态徽标固定在封面右上角、只承载状态文案；已观看评分独立渲染在封面右下角 `.jhs-missav-user-rating`（明确分值含 0 显 `★ N`，未知评分显 `已看`），与 JavDB 侧 `.jhs-user-rating` 同一展示口径。
 
