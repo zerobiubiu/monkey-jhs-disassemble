@@ -207,6 +207,9 @@
 | [`131-javdb-card-dual-track-fixed-slots.md`](131-javdb-card-dual-track-fixed-slots.md) | 变更 | v2.13.10 | 落地卡片底部模式 2 · 双轨固定语义槽：固定上轨清单 + 下轨标签，空槽呈现纯 CSS 轻虚线「无清单 / 无标签」占位，双轨整排严格齐平 |
 | [`132-detail-page-title-translation-hierarchy.md`](132-detail-page-title-translation-hierarchy.md) | 变更 | v2.13.11 | 优化详情页标题与译文显示：去除译文重复拼接番号，重构为「蓝色番号 → 中文主标题 → 日文原文副标题」三层清晰排版 |
 | [`133-detail-page-title-inline-black-code.md`](133-detail-page-title-inline-black-code.md) | 变更 | v2.13.12 | 详情页番号恢复深黑并与中文主标题同行基线对齐，日文原文作为柔和副标题居于第二行 |
+| [`134-javdb-card-cover-status-and-inline-tags.md`](134-javdb-card-cover-status-and-inline-tags.md) | 变更 | v2.13.13 | JavDB 卡片移除封面右上角圆点并替换为视频状态胶囊（保留封面浮起隐藏动画），原番号右侧承接 JavDB 标签、MissAV 收藏状态与无标签占位，底部收敛为纯视频归属清单轨 |
+| [`135-javdb-card-status-zindex-and-checkbox-fix.md`](135-javdb-card-status-zindex-and-checkbox-fix.md) | 变更 | v2.13.14 | 修复封面状态标签被浮起封面瞬间遮挡看不到过渡动画（`z-index: 61 !important`）以及 `.tags.has-addons` 拦截包含块导致批量勾选框错位到标签上的问题 |
+| [`136-javdb-card-soft-batch-selection-ring.md`](136-javdb-card-soft-batch-selection-ring.md) | 变更 | v2.13.15 | 柔和化卡片批量选中外框与阴影，消除连续选中时粗外环溢入间隙干扰相邻卡片的问题 |
 
 
 

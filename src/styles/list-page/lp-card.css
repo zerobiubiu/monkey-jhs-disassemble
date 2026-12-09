@@ -1,10 +1,10 @@
 /**
  * JavDB 视频流卡片（.item）样式 —— 方案 B 终极精修版：
- * 1. 状态色带不盖封面 + 悬浮顶层封面：卡片顶缘外伸 5px 状态顶翼（z-index: 1），封面明确悬在顶层（z-index: 4），
- *    悬停时封面图片突破卡片边框大幅浮起放大（可覆盖相邻卡片，z-index: 60），实体悬浮感鲜明；
- * 2. 固定标题行高与蓝色番号：`.video-title` 锁定固定高度，1 行与 2 行标题绝不影响下方布局；
- *    番号默认清晰品牌蓝，标题与番号字体样式统一同步；
- * 3. 分割线绝对同高：分割线固定在 Row 4 底部，清单（Row 5）与标签（Row 6）紧随其下，整排分割线严格齐平；
+ * 1. 封面右上角视频状态胶囊 + 悬浮顶层封面：状态胶囊固定在封面右上角（与左上角批量勾选框对称），
+ *    悬停封面内缩热区时封面图片突破卡片边框大幅浮起放大（z-index: 60），状态胶囊同步缩小淡出；
+ * 2. 固定标题行高 + 番号右侧标签区：`.video-title` 锁定固定高度，番号右侧承接 JavDB 原生标签、
+ *    MissAV 收藏标签与无标签虚线占位（单行不换行、溢出可横向滚动）；
+ * 3. 分割线绝对同高 + 底部纯清单轨：分割线固定在 Row 4 底部，Row 5 仅展示视频归属清单（无清单时轻虚线占位）；
  * 4. 已读融合状态胶囊：已观看（未知评分）仅显纯「已观看」，0–5 星融合内嵌 `.jhs-status-score`（`★ N`）于同一胶囊。
  */
 
@@ -32,7 +32,7 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto 72px auto auto auto 1fr;
+    grid-template-rows: auto 72px auto auto 1fr;
     align-content: start;
     flex: 1 1 auto;
     height: 100%;
@@ -71,46 +71,12 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     box-shadow: 0 12px 26px rgb(0 0 0 / 55%);
 }
 
-/* ---------- 1.5 四周统一状态边框 + 右上角发光状态圆点（封面浮起时同步缩小淡出） ---------- */
-.movie-list .item:has(.status-tag[data-jhs-status]) > a.box::after,
-#recommend-container .item:has(.status-tag[data-jhs-status]) > a.box::after {
-    content: '';
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 11px;
-    height: 11px;
-    border-radius: 9999px;
-    border: 2px solid rgb(255 255 255 / 92%);
-    z-index: 12;
-    pointer-events: none;
-    transform: scale(1);
-    opacity: 1;
-    transition:
-        transform 110ms ease-out 0ms,
-        opacity 110ms ease-out 0ms;
-}
-
-/* 仅封面内缩热区触发放大时，右上角状态圆点同步缩小淡出（移出热区 110ms 立即恢复） */
-.movie-list .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) > a.box::after,
-#recommend-container .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) > a.box::after {
-    transform: scale(0);
-    opacity: 0;
-    transition:
-        transform 200ms ease 70ms,
-        opacity 200ms ease 70ms;
-}
+/* ---------- 1.5 四周统一状态边框（原右上角圆点已替换为封面右上角视频状态胶囊） ---------- */
 
 /* 已收藏：天蓝（四边统一边框，无顶部加粗） */
 .movie-list .item:has(.status-tag[data-jhs-status='fav']) > a.box,
 #recommend-container .item:has(.status-tag[data-jhs-status='fav']) > a.box {
     border-color: rgb(14 165 233 / 52%);
-}
-
-.movie-list .item:has(.status-tag[data-jhs-status='fav']) > a.box::after,
-#recommend-container .item:has(.status-tag[data-jhs-status='fav']) > a.box::after {
-    background: #0ea5e9;
-    box-shadow: 0 1px 6px rgb(14 165 233 / 78%);
 }
 
 /* 已观看：琥珀金（四边统一边框，无顶部加粗） */
@@ -119,43 +85,29 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     border-color: rgb(234 179 8 / 58%);
 }
 
-.movie-list .item:has(.status-tag[data-jhs-status='watched']) > a.box::after,
-#recommend-container .item:has(.status-tag[data-jhs-status='watched']) > a.box::after {
-    background: #eab308;
-    box-shadow: 0 1px 6px rgb(234 179 8 / 80%);
-}
-
 /* 已屏蔽：警示红（四边统一边框，无顶部加粗） */
 .movie-list .item:has(.status-tag[data-jhs-status='blocked']) > a.box,
 #recommend-container .item:has(.status-tag[data-jhs-status='blocked']) > a.box {
     border-color: rgb(239 68 68 / 52%);
 }
 
-.movie-list .item:has(.status-tag[data-jhs-status='blocked']) > a.box::after,
-#recommend-container .item:has(.status-tag[data-jhs-status='blocked']) > a.box::after {
-    background: #ef4444;
-    box-shadow: 0 1px 6px rgb(239 68 68 / 78%);
-}
-
-/* ---------- 1.8 批量选中态：高辨识主色外框 + 蓝色光晕 + 浅蓝底色微染（覆盖普通状态边框） ---------- */
+/* ---------- 1.8 批量选中态：柔和细蓝边 + 浅蓝底色微染（零外溢不干扰相邻卡片，覆盖普通状态边框） ---------- */
 .movie-list .item:has(.jhs-lp-batch-item.is-checked) > a.box,
 #recommend-container .item:has(.jhs-lp-batch-item.is-checked) > a.box {
-    border-color: #2563eb !important;
-    background-color: #eff6ff;
+    border-color: #3b82f6 !important;
+    background-color: #f4f8ff;
     box-shadow:
-        0 0 0 2px #2563eb,
-        0 0 0 5px rgb(37 99 235 / 20%),
-        0 10px 24px rgb(37 99 235 / 16%) !important;
+        0 0 0 1px rgb(59 130 246 / 55%),
+        0 3px 10px rgb(37 99 235 / 10%) !important;
 }
 
 :root[data-theme='dark'] .movie-list .item:has(.jhs-lp-batch-item.is-checked) > a.box,
 :root[data-theme='dark'] #recommend-container .item:has(.jhs-lp-batch-item.is-checked) > a.box {
-    border-color: #3b82f6 !important;
-    background-color: #172033;
+    border-color: rgb(96 165 250 / 78%) !important;
+    background-color: #192233;
     box-shadow:
-        0 0 0 2px #3b82f6,
-        0 0 0 5px rgb(59 130 246 / 24%),
-        0 10px 24px rgb(0 0 0 / 50%) !important;
+        0 0 0 1px rgb(96 165 250 / 35%),
+        0 4px 12px rgb(0 0 0 / 36%) !important;
 }
 
 /* ---------- 2. Row 1：悬在顶层的纯净封面 + 仅鼠标悬停封面时原地无圆角放大 ---------- */
@@ -322,12 +274,12 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     transition: color 140ms ease;
 }
 
-/* 番号采用清晰蓝色，与标题字体体系同步；右侧给融合状态胶囊留足空间 */
+/* 番号采用清晰蓝色，与标题字体体系同步；与右侧标签区按 42%/58% 留足安全间隙防重叠 */
 .movie-list .item .video-title strong,
 #recommend-container .item .video-title strong {
     display: inline-block;
     vertical-align: middle;
-    max-width: calc(100% - 148px);
+    max-width: calc(42% - 26px);
     height: 22px;
     margin: 0 0 5px;
     font-family: inherit;
@@ -427,12 +379,12 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     background: rgb(96 165 250 / 16%);
 }
 
-/* 视频状态融合胶囊（挂在 .cover 内，锚定封面正下方身份栏最右；有明确分值时呈一体双段 Split Pill） */
+/* 视频状态融合胶囊（挂在 .cover 内，锚定封面右上角，与左上角勾选框对称；封面浮起时同步缩小淡出） */
 .movie-list .item .cover > .status-tag,
 #recommend-container .item .cover > .status-tag {
     position: absolute !important;
-    top: calc(100% + 9px) !important;
-    right: 11px !important;
+    top: 8px !important;
+    right: 8px !important;
     left: auto !important;
     bottom: auto !important;
     box-sizing: border-box !important;
@@ -448,9 +400,17 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     font-size: 11px !important;
     font-weight: 600 !important;
     line-height: 1 !important;
-    box-shadow: 0 1px 3px rgb(15 23 42 / 14%);
+    box-shadow:
+        0 2px 6px rgb(15 23 42 / 32%),
+        0 0 0 1px rgb(255 255 255 / 22%);
     overflow: hidden !important;
-    z-index: 6;
+    z-index: 61 !important;
+    transform: scale(1);
+    opacity: 1;
+    transform-origin: top right;
+    transition:
+        transform 110ms ease-out 0ms,
+        opacity 110ms ease-out 0ms;
 }
 
 /* 融合评分态：同一纯净底色内以极淡竖线自然分隔「已观看」与「★ N」，浑然一体不生硬拼接 */
@@ -481,12 +441,13 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     color: #fef08a;
 }
 
-/* 兜底：若卡片无 .status-tag 但残留独立 .jhs-user-rating，依然落位在身份栏右侧 */
+/* 兜底：若卡片无 .status-tag 但残留独立 .jhs-user-rating，依然落位在封面右上角 */
 .movie-list .item .cover > .jhs-user-rating,
 #recommend-container .item .cover > .jhs-user-rating {
-    top: calc(100% + 9px);
+    top: 8px;
     bottom: auto;
-    right: 11px;
+    right: 8px;
+    left: auto;
     box-sizing: border-box;
     height: 22px !important;
     margin: 0;
@@ -494,7 +455,29 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     border-radius: 9999px;
     font-size: 11.5px;
     line-height: 1 !important;
-    z-index: 6;
+    box-shadow:
+        0 2px 6px rgb(15 23 42 / 32%),
+        0 0 0 1px rgb(255 255 255 / 22%);
+    z-index: 61 !important;
+    transform: scale(1);
+    opacity: 1;
+    transform-origin: top right;
+    transition:
+        transform 110ms ease-out 0ms,
+        opacity 110ms ease-out 0ms;
+}
+
+/* 仅封面内缩热区触发放大时，右上角视频状态胶囊同步缩小淡出（移出热区 110ms 立即恢复） */
+.movie-list .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) .cover > .status-tag,
+#recommend-container .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) .cover > .status-tag,
+.movie-list .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) .cover > .jhs-user-rating,
+#recommend-container .item:has(.jhs-cover-hover-zone:hover):not(:has(.jhs-lp-batch-item:hover)) .cover > .jhs-user-rating {
+    transform: scale(0);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        transform 200ms ease 70ms,
+        opacity 200ms ease 70ms;
 }
 
 /* ---------- 4. Row 3：站内评分（左）+ 发行日期（右）合并单行 ---------- */
@@ -565,7 +548,7 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     border-bottom-color: rgb(255 255 255 / 8%);
 }
 
-/* ---------- 6. Row 5–6：模式 2 · 双轨固定语义槽（上轨清单 + 下轨标签，空槽轻虚线占位） ---------- */
+/* ---------- 6. Row 5：底部归属清单轨（唯一底栏，空槽轻虚线「无清单」占位） ---------- */
 .movie-list .item .jhs-vlt-tags-display,
 #recommend-container .item .jhs-vlt-tags-display {
     grid-column: 1 / -1;
@@ -574,9 +557,9 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     display: flex;
     align-items: center;
     gap: 5px;
-    min-height: 29px;
+    min-height: 36px;
     margin: 0;
-    padding: 7px 11px 0;
+    padding: 8px 11px 10px;
     overflow-x: auto;
     scrollbar-width: none;
     mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 14px), transparent 100%);
@@ -593,7 +576,7 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     flex-shrink: 0;
 }
 
-/* 上轨无清单空槽：将静态占位 span 精修为轻虚线「无清单」胶囊，保持双轨秩序对齐 */
+/* 无清单空槽：将静态占位 span 精修为轻虚线「无清单」胶囊 */
 .movie-list .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link,
 #recommend-container .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link {
     display: inline-flex;
@@ -618,24 +601,38 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     line-height: 1;
 }
 
-/* Row 6：下轨固定标签槽（自动换行零裁切，`MissAV ↗` 始终最右；空槽展示轻虚线「无标签」） */
+/* ---------- 7. Row 2 番号右侧：JavDB 原生标签 + MissAV 收藏内联标签（空槽轻虚线「无标签」） ---------- */
 .movie-list .item > a.box > .tags.has-addons,
 #recommend-container .item > a.box > .tags.has-addons {
     grid-column: 1 / -1;
-    grid-row: 6;
+    grid-row: 2;
     align-self: start;
+    justify-self: end;
+
+    /* Grid Item 无需 position: relative 即可生效 z-index；必须保持 static 避免拦截内嵌 .jhs-lp-batch-item 的包含块 */
+    z-index: 6;
     box-sizing: border-box;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: flex-start;
-    gap: 5px;
-    min-height: 34px;
-    margin: 0;
-    padding: 5px 11px 9px;
+    justify-content: safe flex-end;
+    gap: 4px;
+    max-width: calc(58% - 26px);
+    height: 22px;
+    min-height: 22px;
+    margin: 9px 11px 0 0;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
 }
 
-/* 下轨无实际标签时，通过伪元素渲染与「无清单」同构的轻虚线「无标签」空槽（不污染 DOM 采集） */
+.movie-list .item > a.box > .tags.has-addons::-webkit-scrollbar,
+#recommend-container .item > a.box > .tags.has-addons::-webkit-scrollbar {
+    display: none;
+}
+
+/* 无实际标签时，通过伪元素渲染与「无清单」同构的轻虚线「无标签」空槽（不污染 DOM 采集） */
 .movie-list .item > a.box > .tags.has-addons:not(:has(> .tag))::before,
 #recommend-container .item > a.box > .tags.has-addons:not(:has(> .tag))::before {
     content: '无标签';
@@ -658,12 +655,24 @@ html:not([data-theme='dark']) body:has(.movie-list) {
 #recommend-container .item > a.box > .tags.has-addons .tag {
     height: 20px;
     margin: 0;
-    padding: 0 7px;
+    padding: 0 6px;
     border-radius: 4px !important;
-    font-size: 11px;
+    font-size: 10.5px;
     line-height: 20px;
     white-space: nowrap;
     flex-shrink: 0;
+}
+
+/* 番号右侧紧凑单行内，MissAV 标签紧随原生标签排最右（order: 99），不再用 margin-left: auto 拉开空隙 */
+.movie-list .item > a.box > .tags.has-addons .jhs-javdb-missav-inline-tag,
+#recommend-container .item > a.box > .tags.has-addons .jhs-javdb-missav-inline-tag {
+    margin-left: 0 !important;
+}
+
+.movie-list .item > a.box > .tags.has-addons .jhs-javdb-missav-inline-tag:hover,
+#recommend-container .item > a.box > .tags.has-addons .jhs-javdb-missav-inline-tag:hover {
+    transform: none;
+    box-shadow: none;
 }
 
 :root[data-theme='dark'] .movie-list .item .jhs-vlt-tags-display > span.jhs-vlt-tag-link,
@@ -679,6 +688,10 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     #recommend-container .item > a.box,
     .movie-list .item .cover > img,
     #recommend-container .item .cover > img,
+    .movie-list .item .cover > .status-tag,
+    #recommend-container .item .cover > .status-tag,
+    .movie-list .item .cover > .jhs-user-rating,
+    #recommend-container .item .cover > .jhs-user-rating,
     .movie-list .item .jhs-lp-batch-item,
     #recommend-container .item .jhs-lp-batch-item,
     .movie-list .item .jhs-copy-carnum-btn,
