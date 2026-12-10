@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
 import { OtherSitePlugin } from '@plugins/other-site-plugin';
-import { cancelPreloadTask, enqueuePreloadTask, preloadListPage, syncAllBadges } from '@plugins/other-site/osp-preload';
+import { cancelPreloadTask, enqueuePreloadTask, preloadListPage, syncAllBadges, updatePreloadStatus } from '@plugins/other-site/osp-preload';
+import { findPreloadItemsByCarNum } from '@plugins/other-site/osp-preload-items';
 import { observePreloadLists } from '@plugins/other-site/osp-preload-observer';
 import { createStorage } from './helpers/storage-stub';
 
@@ -238,6 +239,38 @@ describe('每周推荐按需预加载', () => {
         await Promise.resolve();
         expect(http).not.toHaveBeenCalled();
         expect(instance.preloadTasks.size).toBe(0);
+    });
+
+    it('推荐收起时徽标更新不重扫整页番号（热路径 O(1)）', () => {
+        fixture();
+        const instance = new OtherSitePlugin();
+        instance.siteConfigs = [{ id: 'testBtn' } as never];
+        const findCarNumAndHref = vi.fn(() => ({ carNum: 'MAIN' }));
+        vi.spyOn(instance, 'getBean').mockReturnValue({ findCarNumAndHref } as never);
+        plugins.push(instance);
+
+        const main = document.getElementById('MAIN')!;
+        for (let index = 0; index < 20; index++) {
+            updatePreloadStatus(instance, $(main), 'testBtn', index % 2 ? 'queued' : 'requesting');
+        }
+
+        // 推荐浮层收起时页面只有当前宿主卡，更新徽标不得为找同番号而全量扫描。
+        expect(findCarNumAndHref).not.toHaveBeenCalled();
+        expect(main.querySelector('.jhs-preload-status[data-site-id="testBtn"]')).not.toBeNull();
+    });
+
+    it('同番号扫描按元素缓存，卡片内容变化后重新解析', () => {
+        fixture(card('AAA', 'a'), card('BBB', 'b'));
+        const instance = plugin();
+
+        expect(findPreloadItemsByCarNum(instance, 'AAA').map((item) => item.id)).toEqual(['a']);
+
+        const node = document.getElementById('a')!;
+        node.querySelector('strong')!.textContent = 'CCC';
+        node.querySelector('a')!.setAttribute('href', '/v/CCC');
+
+        expect(findPreloadItemsByCarNum(instance, 'CCC').map((item) => item.id)).toEqual(['a']);
+        expect(findPreloadItemsByCarNum(instance, 'AAA')).toEqual([]);
     });
 
     it('推荐打开时新增卡片触发防抖调度，徽标增删与隐藏推荐变化不重复触发', async () => {

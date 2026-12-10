@@ -121,6 +121,36 @@ describe('番号匹配跟随 caseInsensitiveCarNum（默认开）', () => {
         expect(list[0].status).toBe(HAS_WATCH_ACTION);
     });
 
+    it('updateCarInfo 接受已屏蔽/已下载，空 action 保留原状态（doc/81 P1-05）', async () => {
+        const { sm, forage } = setup();
+
+        await sm.updateCarInfo({
+            carNum: 'ABC-1',
+            url: 'https://javdb.com/v/abc1',
+            names: '已屏蔽',
+            actionType: 'filter'
+        });
+        expect((await listOf(forage))[0].status).toBe('filter');
+
+        // 历史「已下载」记录仍可被编辑弹窗保存；该状态只在存量数据中出现。
+        await sm.updateCarInfo({
+            carNum: 'ABC-1',
+            url: 'https://javdb.com/v/abc1',
+            names: '已下载',
+            actionType: 'hasDown'
+        });
+        expect((await listOf(forage))[0].status).toBe('hasDown');
+
+        // 「-- 请选择 --」：不传 actionType 时只更新其它字段，状态保持不变。
+        await sm.updateCarInfo({
+            carNum: 'ABC-1',
+            url: 'https://javdb.com/v/abc1',
+            names: '保留状态'
+        });
+        expect((await listOf(forage))[0].status).toBe('hasDown');
+        expect((await listOf(forage))[0].carNum).toBe('ABC-1');
+    });
+
     it('clearCarWatchStatus 与其他路径同口径（对照）', async () => {
         const { sm, forage } = setup();
         await sm.updateCarInfo({

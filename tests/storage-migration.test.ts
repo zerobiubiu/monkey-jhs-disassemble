@@ -209,6 +209,18 @@ describe('StorageManager.runMigrations', () => {
         expect(blCars[0].names).toBe('Carol');
     });
 
+    it('缺少两个 blacklist 旧键时也完成 1→6 迁移（doc/81 P1-01）', async () => {
+        // 步骤 1 读取两个旧清单键；旧实现的 `(getItem(...) as Promise<T>) || []`
+        // 作用在 Promise 上恒真，缺键时 await 得到 null → .length 抛错，版本卡在 1。
+        forage.seed(SCHEMA_KEY, 1);
+        forage.seed('setting', {});
+
+        const sm = new StorageManager(forage);
+        await sm.runMigrations();
+
+        expect(await forage.getItem(SCHEMA_KEY)).toBe(6);
+    });
+
     it('迁移后缓存失效：getBlacklistCarList 返回迁移后数据', async () => {
         forage.seed(SCHEMA_KEY, 5); // 仅步骤 6 待执行
         forage.seed('blacklist_car_list', [{ carNum: 'BBB-001', actress: 'Eve' }]);

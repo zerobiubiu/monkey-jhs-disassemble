@@ -35,15 +35,18 @@ export function normalizeCarNum(raw: string | null | undefined, policy: CarNumNo
         return raw.trim().toUpperCase().replace(/\s+/g, '-');
     }
     if (policy === 'path') {
-        // 1) 取最后一段（去掉路径前缀）
-        const filename = raw.split('/').pop() || '';
+        // 1) 取最后一段（去掉路径前缀）并去首尾空白：页面 alt / URL 可能带空白，
+        //    不 trim 会让 FC2 正则失配并丢掉数字段（属性测试反例：' fc2-ppv-123 '）。
+        const filename = (raw.split('/').pop() || '').trim();
         // 2) FC2 系列保留完整形态
         if (/^FC2-PPV-\d+$/i.test(filename)) return filename.toUpperCase();
-        // 3) 按下划线或横线拆分，取前两段拼回
-        const separator = filename.includes('_') ? '_' : '-';
-        const parts = filename.split(separator);
+        // 3) 按 _ 或 - 拆分，取前两段拼回。两种分隔符一起拆，
+        //    否则 'a_b-c' 会先按 _ 拼成 'A-B-C'，再归一化变成 'A-B'（不幂等）。
+        const parts = filename.split(/[_-]/);
         const code = parts.length >= 2 ? parts[0] + '-' + parts[1] : filename;
-        return code.toUpperCase();
+        // 最终再 trim：分隔符后的空白段（如 '- -'）会让第一次输出以空格结尾，
+        // 第二次归一化又被 trim 掉，形成不幂等。
+        return code.trim().toUpperCase();
     }
     return raw.trim().toUpperCase();
 }

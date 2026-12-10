@@ -26,6 +26,8 @@ export interface CacheTarget {
     clearSettingCache(): void;
     /** 屏蔽用演员/番号清单缓存。 */
     clearFilterActorActressCarListCache(): void;
+    /** 收藏演员清单缓存（doc/81 P1-03：写路径已回写，跨标签失效同样必须清）。 */
+    clearFavoriteActressListCache(): void;
 }
 
 /**
@@ -42,5 +44,6 @@ export function invalidateCachesFor(kind: RemoteChangeKind, target: CacheTarget)
     }
     target.clearCarListCache();
     target.clearFilterActorActressCarListCache();
-    return ['carList', 'filterActorActressCarList'];
+    target.clearFavoriteActressListCache();
+    return ['carList', 'filterActorActressCarList', 'favoriteActressList'];
 }

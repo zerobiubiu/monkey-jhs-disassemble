@@ -214,7 +214,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 - `entry: 'src/main.tsx'`；`userscript`：name/namespace/version/match/include/grant/connect/run-at
 - `grant`：GM_xmlhttpRequest/GM_openInTab/GM_setValue/GM_getValue/GM_addValueChangeListener/GM_registerMenuCommand/unsafeWindow
 - `@require`：7 库 CDN 引入（build.externalGlobals 自动生成，URL 与原始脚本一致）；parallel_GM_xmlhttpRequest URL 失效不引入
-- `css.lightningcss.errorRecovery: true`（layer.css IE hack 容错）；`build.minify` 默认 esbuild（terser 可选已回退）
+- `css.lightningcss.errorRecovery: true`（layer.css IE hack 容错）；`build.minify` 未显式设置：vite-plugin-monkey 会把 Vite 默认值覆盖为 `false`（产物保持未压缩），需要压缩时必须显式设 `minify: true`/`'oxc'`（terser 可选已回退）
 
 ### 6.1.1 版本号自动递增规则（强制）
 

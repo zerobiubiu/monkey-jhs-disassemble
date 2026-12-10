@@ -112,6 +112,26 @@ describe('推荐面板独立预加载筛选', () => {
         expect(chip(scoped, 'failed').classList.contains('active')).toBe(true);
     });
 
+    it('连续状态更新只注册一次刷新计时器，执行后可再次注册', async () => {
+        const { plugin } = fixture();
+        buildFilterBar(plugin);
+
+        refreshFilterBar(plugin);
+        const first = plugin.filterRefreshDebounce;
+        expect(first).not.toBe(0);
+
+        // 同一批状态更新（排队/请求/成功）只保留一个待执行刷新，不再 clear + 重设。
+        refreshFilterBar(plugin);
+        refreshFilterBar(plugin);
+        expect(plugin.filterRefreshDebounce).toBe(first);
+
+        await vi.advanceTimersByTimeAsync(150);
+        expect(plugin.filterRefreshDebounce).toBe(0);
+
+        refreshFilterBar(plugin);
+        expect(plugin.filterRefreshDebounce).not.toBe(0);
+    });
+
     it('别栏先隐藏时仍独立计算本栏条件，逐栏清空不会提前展示', () => {
         const { plugin, scope } = fixture();
         const scoped = buildFilterBar(plugin, scope)!;

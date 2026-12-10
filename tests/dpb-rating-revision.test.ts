@@ -187,11 +187,35 @@ describe('详情与列表评价共同执行锁及意图回执', () => {
         });
         await quickBlock(plugin as unknown as DetailPageButtonPlugin);
         await confirmed;
+        // 关页失败 / needClosePage=no（此处 closePage 为 stub，从未真正关页）也必须释放 busy，
+        // 否则星级/已读/收藏/拉黑在普通标签页永久失效（doc/81 P1-10）。
+        expect(plugin._setRatingBusy.mock.calls).toEqual([[true], [false]]);
         await vi.advanceTimersByTimeAsync(0);
         const newer = upsertOpSync({ carNum: 'A', url: '/v/A', kind: 'filter', origin: 'list' });
         gate.resolve();
         await plugin._reviewChain;
         expect(getOpSyncRecord('A', 'filter')).toMatchObject({ revision: newer.revision, state: 'pending' });
+    });
+
+    it('拉黑本地写入失败时仍释放 busy，且不再推送站点', async () => {
+        const gate = deferred();
+        const plugin = createPlugin(gate);
+        let confirmed: Promise<void> | undefined;
+        vi.stubGlobal('utils', {
+            closePage: vi.fn(),
+            q: (_title: unknown, _content: unknown, confirm: () => Promise<void>) => { confirmed = confirm(); }
+        });
+        storageManager.saveCar.mockRejectedValueOnce(new Error('本地写入失败'));
+
+        await quickBlock(plugin as unknown as DetailPageButtonPlugin);
+        await confirmed;
+
+        // busy 先置 true，失败路径必须配一次 false（否则 pointer-events:none 永久锁死）。
+        expect(plugin._setRatingBusy.mock.calls).toEqual([[true], [false]]);
+        expect(plugin._triggerJavdbReview).not.toHaveBeenCalled();
+        expect(plugin.broadcastWantWatchedSync).not.toHaveBeenCalled();
+        expect(show.error).toHaveBeenCalledWith('操作失败: 本地写入失败');
+        expect(clog.error).toHaveBeenCalledWith('[JHS-快键] 拉黑失败', expect.any(Error));
     });
 
     it('旧收藏与新已读类型不同也会跳过旧请求，避免网站从5星退回想看', async () => {

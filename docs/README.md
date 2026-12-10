@@ -210,6 +210,7 @@
 | [`134-javdb-card-cover-status-and-inline-tags.md`](134-javdb-card-cover-status-and-inline-tags.md) | 变更 | v2.13.13 | JavDB 卡片移除封面右上角圆点并替换为视频状态胶囊（保留封面浮起隐藏动画），原番号右侧承接 JavDB 标签、MissAV 收藏状态与无标签占位，底部收敛为纯视频归属清单轨 |
 | [`135-javdb-card-status-zindex-and-checkbox-fix.md`](135-javdb-card-status-zindex-and-checkbox-fix.md) | 变更 | v2.13.14 | 修复封面状态标签被浮起封面瞬间遮挡看不到过渡动画（`z-index: 61 !important`）以及 `.tags.has-addons` 拦截包含块导致批量勾选框错位到标签上的问题 |
 | [`136-javdb-card-soft-batch-selection-ring.md`](136-javdb-card-soft-batch-selection-ring.md) | 变更 | v2.13.15 | 柔和化卡片批量选中外框与阴影，消除连续选中时粗外环溢入间隙干扰相邻卡片的问题 |
+| [`137-preload-hotpath-and-rule-tests.md`](137-preload-hotpath-and-rule-tests.md) | 变更 | v2.13.16 | 预加载大列表热路径去 O(N²)（400 卡 164.8x / 2000 卡 1140.8x）、番号 `path` 幂等与 FC2 数字修复、收藏演员跨标签失效补齐、22 条 P1 全部补成直接回归测试 + 属性测试；删除零引用 `jhs-sync` barrel |
 
 
 

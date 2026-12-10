@@ -454,11 +454,40 @@ export function updatePreloadStatus(
     });
 }
 
+/**
+ * 卡片元素 → 站点 id → 徽标节点。
+ *
+ * 同一任务会经历排队/请求/成功三次状态更新，第二次起直接改缓存节点的
+ * class 与文本，不再逐层 jQuery 查询；节点被 cancel/clear 移除后
+ * `isConnected` 为 false，自动回退到重建路径。
+ */
+const badgeRefs = new WeakMap<Element, Map<string, HTMLElement>>();
+
+/** 写入徽标状态：只改 class 与既有文本节点，避免制造 childList mutation。 */
+function applyBadgeStatus(badgeEl: HTMLElement, status: PreloadStatus): void {
+    const { cls, text } = PRELOAD_STATUS_MAP[status];
+    const nextClass = `jhs-ps-badge ${cls}`;
+    if (badgeEl.className !== nextClass) badgeEl.className = nextClass;
+    const textNode = badgeEl.firstChild;
+    if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+        if (textNode.nodeValue !== text) textNode.nodeValue = text;
+    } else {
+        badgeEl.textContent = text;
+    }
+}
+
 /** 同一个任务可供主列表与推荐共享，每张展示卡片独立保留徽标节点。 */
 function renderPreloadStatus(
     plugin: OtherSitePlugin, $item: JQuery<HTMLElement>, siteId: string, status: PreloadStatus
 ): void {
     if (!plugin.preloadStatusEnabled) return;
+    const itemEl = $item[0] as HTMLElement | undefined;
+    const cached = itemEl ? badgeRefs.get(itemEl)?.get(siteId) : undefined;
+    if (cached?.isConnected) {
+        applyBadgeStatus(cached, status);
+        refreshFilterBar(plugin);
+        return;
+    }
     const $videoTitle = $item.find('.video-title').first();
     if ($videoTitle.length === 0) return;
     if ($item.find('.jhs-preload-status-bar').length === 0) {
@@ -476,21 +505,30 @@ function renderPreloadStatus(
                 />
             )
         );
+        const created = $bar.find(`[data-site-id="${siteId}"] .jhs-ps-badge`).get(0) as HTMLElement | undefined;
+        if (created && itemEl) {
+            let refs = badgeRefs.get(itemEl);
+            if (!refs) {
+                refs = new Map();
+                badgeRefs.set(itemEl, refs);
+            }
+            refs.set(siteId, created);
+        }
         return;
     }
-    const { cls, text } = PRELOAD_STATUS_MAP[status];
     // 只改 class 与既有文本节点的 nodeValue：整体替换文本会生成 childList
     // mutation，被页面级 observer 当成「新增内容」反复扫描；characterData
     // 不在它们的观察范围内，视觉结果完全一致。
     const badgeEl = $badge.find('.jhs-ps-badge').get(0) as HTMLElement | undefined;
     if (badgeEl) {
-        const nextClass = `jhs-ps-badge ${cls}`;
-        if (badgeEl.className !== nextClass) badgeEl.className = nextClass;
-        const textNode = badgeEl.firstChild;
-        if (textNode && textNode.nodeType === Node.TEXT_NODE) {
-            if (textNode.nodeValue !== text) textNode.nodeValue = text;
-        } else {
-            badgeEl.textContent = text;
+        applyBadgeStatus(badgeEl, status);
+        if (itemEl) {
+            let refs = badgeRefs.get(itemEl);
+            if (!refs) {
+                refs = new Map();
+                badgeRefs.set(itemEl, refs);
+            }
+            refs.set(siteId, badgeEl);
         }
     }
     // 实时刷新筛选栏计数（防抖合并频繁的状态变更）

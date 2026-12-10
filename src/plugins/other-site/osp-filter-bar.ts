@@ -242,8 +242,12 @@ function applyPreloadFilter(scope?: FilterScope): void {
  */
 export function refreshFilterBar(plugin: OtherSitePlugin): void {
     if (!plugin.preloadStatusEnabled) return;
-    clearTimeout(plugin.filterRefreshDebounce);
+    // 已有待执行刷新时不再重新注册：连续状态更新（每个任务排队/请求/成功 3 次）
+    // 只需一次 150ms 后的重算。旧写法每次 clear + 重设，被清掉的 supervisor 条目
+    // 永远不会走到 removeEntry，长页面会积累成百上千个已失效定时器条目。
+    if (plugin.filterRefreshDebounce) return;
     plugin.filterRefreshDebounce = plugin.supervisor.setTimeout(() => {
+        plugin.filterRefreshDebounce = 0;
         const bar = queryFilterControls('.preload-filter-bar')[0];
         const refresher = bar && barRefreshers.get(bar);
         if (refresher) {
