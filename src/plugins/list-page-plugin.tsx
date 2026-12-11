@@ -88,6 +88,17 @@ export class ListPagePlugin extends BasePlugin {
     );
     private recommendationRefresh = Promise.resolve();
 
+    /** 列表容器观察器（批量加载结束时需要临时 disconnect 后做一次全量刷新）。 */
+    private listObserver: MutationObserver | null = null;
+    /** 列表容器观察目标（refresh 后按原节点重连）。 */
+    private listObserverTarget: Element | null = null;
+    /** 正在进行的列表全量刷新（观察器与批量结束刷新共用，避免并发全量过滤）。 */
+    private listRefreshPromise: Promise<void> | null = null;
+    /** 可见性驱动的标题翻译观察器（只翻译视口附近卡牌，避免 500 卡并发请求）。 */
+    private translationObserver: IntersectionObserver | null = null;
+    /** 已登记待翻译的卡牌（避免每轮全量过滤重复 observe）。 */
+    private translationObserved = new WeakSet<Element>();
+
     /** 翻译缓存（IndexedDB persistentDataStore，番号→译文）。 */
     cache: Record<string, string> = {};
 
@@ -269,7 +280,38 @@ export class ListPagePlugin extends BasePlugin {
             subtree: false
         };
         const observer = this.supervisor.observe(containerEl, async () => {
-            observer.disconnect();
+            // 批量加载期间逐页 append 会触发本观察器；每次全量过滤/排序是 O(卡片数)，
+            // 17 页会退化成 O(页数×卡片数)。加载期间跳过，结束时由 refreshAfterBulkLoad 统一做一次。
+            if (this.isBulkLoading()) return;
+            await this.refreshList();
+        }, observerOptions);
+        this.listObserver = observer;
+        this.listObserverTarget = containerEl;
+    }
+
+    /**
+     * 批量加载结束后统一刷新列表：先临时 disconnect 观察器，避免自己的
+     * 标签/排序 mutation 再次触发全量过滤；结束后按原目标重连。
+     */
+    async refreshAfterBulkLoad(): Promise<void> {
+        // 批量加载开始时可能已有一个旧的全量刷新在跑（其 itemEls 快照不含新卡片）；
+        // 先等它结束，再强制做一次包含全部新卡片的全量刷新。旧刷新失败不应阻断新刷新。
+        if (this.listRefreshPromise) {
+            try {
+                await this.listRefreshPromise;
+            } catch {
+                /* 旧刷新失败由自身日志记录；这里继续做包含新卡片的刷新 */
+            }
+        }
+        await this.refreshList();
+    }
+
+    /** 执行一次列表全量刷新（观察器回调与批量结束共用）。 */
+    private refreshList(): Promise<void> {
+        if (this.listRefreshPromise) return this.listRefreshPromise;
+        const observer = this.listObserver;
+        observer?.disconnect();
+        this.listRefreshPromise = (async () => {
             try {
                 this.replaceHdImg();
                 this.addJumpPageControl();
@@ -279,9 +321,14 @@ export class ListPagePlugin extends BasePlugin {
                 $(this.getSelector().itemSelector + ' a').attr('target', '_blank');
                 this.getBean('AutoPagePlugin').checkLoad();
             } finally {
-                observer.observe(containerEl, observerOptions);
+                if (observer && this.listObserverTarget?.isConnected) {
+                    observer.observe(this.listObserverTarget, { childList: true, subtree: false });
+                }
             }
-        }, observerOptions);
+        })().finally(() => {
+            this.listRefreshPromise = null;
+        });
+        return this.listRefreshPromise;
     }
 
     /** 触发列表过滤。对应原 L8432-8440。 */
@@ -348,8 +395,33 @@ export class ListPagePlugin extends BasePlugin {
 
     // ── 翻译（lp-translate.ts）────────────────────────────────────────────
 
-    async translate($item: JQuery): Promise<void> {
-        return _translate(this, $item);
+    async translate($item: JQuery, immediate = false): Promise<void> {
+        return _translate(this, $item, immediate);
+    }
+
+    /**
+     * 将未缓存译文的卡牌登记到可见性观察器：只翻译进入视口附近（600px）的卡片。
+     * 批量加载 500 卡时不再一次性发起 500 个翻译请求；滚动到哪翻译到哪。
+     */
+    observeTranslation(item: Element): void {
+        if (this.translationObserved.has(item)) return;
+        if (!this.translationObserver) {
+            this.translationObserver = this.supervisor.intersectionObserver(
+                (entries) => {
+                    for (const entry of entries) {
+                        if (!entry.isIntersecting) continue;
+                        this.translationObserver?.unobserve(entry.target);
+                        this.translationObserved.delete(entry.target);
+                        void this.translate($(entry.target), true).catch((error: unknown) => {
+                            clog.error('[JHS] 延迟翻译失败', error);
+                        });
+                    }
+                },
+                { rootMargin: '600px 0px' }
+            );
+        }
+        this.translationObserved.add(item);
+        this.translationObserver.observe(item);
     }
     async revertTranslation(): Promise<void> {
         return _revertTranslation(this);

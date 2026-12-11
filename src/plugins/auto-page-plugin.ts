@@ -3,8 +3,8 @@
  *
  * 在列表页（window.isListPage）滚动接近底部时自动抓取下一页并追加到列表容器。
  * 不修改地址栏 URL（保持进入列表时的原始地址）。JavDb 站超过 60 页（c11 类目
- * 30 页）或月度页时改走 Beyond60Plugin；翻页结果重复番号比例≥50%时判定被 JavDB
- * 限制页码并停止瀑布流。
+ * 30 页）或月度页时改走 Beyond60Plugin；翻页按 videoId 判重，连续多页无新增卡片
+ * 才判定被 JavDB 限制页码并停止瀑布流。
  *
  * 原构造函数中 i(this,"field",val)（Object.defineProperty，[[Define]] 语义）
  * 改为 class 字段语法（useDefineForClassFields:true，语义一致）；单字母局部变量
@@ -39,7 +39,8 @@ import {
     setLoadMode,
     setState,
     showLoadAllBtn,
-    updateLoadAllBtn
+    updateLoadAllBtn,
+    type LoadAllButtonState
 } from '@plugins/auto-page/ap-scroll';
 
 import autoPageCssRaw from '@styles/auto-page-plugin.css?raw';
@@ -73,6 +74,13 @@ export class AutoPagePlugin extends BasePlugin {
     loadAllBtn: HTMLButtonElement | null = null;
     /** 是否正在自动加载全部后续页（防重入）。 */
     isLoadingAll = false;
+    /**
+     * 连续「整页无新增卡片」的页数（按 videoId 判重）。
+     * JavDB 部分排序分页会出现大比例重叠；容忍若干页后仍无新增才判定页码受限。
+     */
+    duplicatePageStreak = 0;
+    /** 本次「加载全部」是否已尝试跨排序补全（防重复抓取）。 */
+    crossSortFillAttempted = false;
     /**
      * 触底加载方式：auto=滑到底自动加载下一页；click=滑到底显示按钮，点击再加载。
      * 设置项 autoPageLoadMode，缺省 auto。瀑布流本身常开。
@@ -198,6 +206,8 @@ export class AutoPagePlugin extends BasePlugin {
             return;
         }
         const container = this.container;
+        this.duplicatePageStreak = 0;
+        this.crossSortFillAttempted = false;
         this.loader = document.createElement('div');
         const loader = this.loader;
         loader.className = 'jhs-scroll';
@@ -301,8 +311,12 @@ export class AutoPagePlugin extends BasePlugin {
     /**
      * 更新「加载全部」按钮文案与禁用态。委托至 auto-page/ap-scroll。
      */
-    updateLoadAllBtn(text: string, disabled: boolean): void {
-        updateLoadAllBtn(this, text, disabled);
+    updateLoadAllBtn(
+        text: string,
+        disabled: boolean,
+        state?: LoadAllButtonState
+    ): void {
+        updateLoadAllBtn(this, text, disabled, state);
     }
 
     /**

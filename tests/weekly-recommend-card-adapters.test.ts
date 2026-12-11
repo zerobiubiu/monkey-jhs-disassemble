@@ -22,7 +22,10 @@ vi.mock('@plugins/video-lists-tag/vlt-sync', () => ({
     removeDetailPageCheckbox: vi.fn(),
     updateDetailPageCheckboxLabel: vi.fn()
 }));
-vi.mock('@plugins/video-lists-tag/sync/vlt-remote-sync', () => ({ setupListMgmtBroadcastListener: vi.fn() }));
+vi.mock('@plugins/video-lists-tag/sync/vlt-remote-sync', () => ({
+    setupListMgmtBroadcastListener: vi.fn(),
+    setupTagsRefreshListener: vi.fn()
+}));
 vi.mock('@plugins/video-lists-tag/sync/vlt-sync-listener', () => ({ subscribeTagSync: vi.fn() }));
 vi.mock('@plugins/video-lists-tag/vlt-reconcile', () => ({
     setAutoReconcileDelay: vi.fn(),

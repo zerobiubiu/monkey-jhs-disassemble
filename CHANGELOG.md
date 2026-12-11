@@ -9,6 +9,126 @@
 
 ---
 
+## v2.18.5
+
+**预览暂停下沉到 `loadNextPage`，覆盖自动瀑布流；补入可复现的点卡录制器**
+
+- v2.18.4 的暂停只在「加载全部」按钮循环里；默认 `loadMode='auto'` 的 `checkLoad` 直接调 `loadNextPage`，点卡时自动瀑布流不会被暂停
+- 暂停改到共享入口 `loadNextPage`（`holdForPreview`）：按钮与自动瀑布流一次覆盖；同一插件并发调用只放行一个等待者，等待结束后重查 `canLoad`/`nextUrl` 再 `startLoading`
+- 点卡取证录制器从一次性临时实现整理为 `scripts/record-click-freeze-trace.mjs`：目标卡数、真实鼠标事件、trace 摘要；文档引用改为真实工具
+- 定向测试 2 文件 / 29 用例通过（含共享入口暂停、并发挡重入与关闭修复后变红的验证）；本机 `@require` 的 D: 构建实跑 240 卡：详情 responseEnd 748.5→542.7ms、FCP 916→692ms、load 1374→781ms
+- 变更记录 `docs/151-load-all-preview-pause-and-pagination-observer.md`
+
+---
+
+## v2.18.4
+
+**点开视频预览时暂停「加载全部」，分页观察器不再随每页追加强制布局**
+
+- 真机 Chrome trace（加载途中点同一张卡）：详情 iframe commit 120 卡 289ms / 240 卡 754ms，FCP 412 / 916ms；点击后 1.5s 内主线程忙占比 81% / 66%
+- 「加载全部」在真实用户按开卡片 `/v/` 链接后暂停续页 2.5s；存在可见预览 iframe 时继续等待，总上限 15s，预览稳定后自动恢复
+- 分页栏观察器只响应分页栏自身增删改；补全插入的页码用「子项数+链接数」签名跳过重复刷新。追加卡片不再读取 `scrollWidth`（早期 500 卡 trace 中该类同步布局约 164ms）
+- 定向测试 2 文件 / 28 用例通过（含关闭修复后变红的验证）；dev-sandbox 实机追加 40 卡不重测量、替换分页仍补全；构建 638 modules
+- 变更记录 `docs/151-load-all-preview-pause-and-pagination-observer.md`
+
+---
+
+## v2.18.3
+
+**恢复 `filterMovieList` 500 卡并发，修复 v2.18.2 分片带来的总时长回退**
+
+- v2.18.2 真机复测：长任务 1106→801ms、success 最大帧 668.9→368.8ms，但 `working` 从 668ms 增到 1285ms；原因是每片 `await Promise.all(chunk)` 形成屏障，把原本并发的 500 个 `plugin.translate` 拆成 13 段串行
+- 改成每 16 卡启动 `processItem`、让出一帧后继续启动，最后统一 `await Promise.all(tasks)`：保留原有并发，同时把同步启动段切成短任务
+- 全量 136 文件 / 1466 用例通过；构建 637 modules；312/178ms 与 success 合成缺口仍未解决，待下一步
+- 变更记录 `docs/147-filter-translate-concurrency-restore.md`
+
+---
+
+## v2.18.2
+
+**拆分「加载全部」后的两次同步大任务，避免 500 卡整理/入队冻结**
+
+- 真实 500 卡报告（v2.18.1）：逐页加载阶段 p95 12.5ms、无长任务；但「整理中」出现 588ms、success 后 335ms 长任务，success 阶段最大帧 668.9ms，用户感知为加载完成后鼠标冻结
+- `filterMovieList` 500 卡单任务与 `preloadListPage` 500 卡入队是两处同步循环；前者每 40 卡分片，后者分片之外把 `preloadQueue.getTasks().some(...)` 的 O(N²) 去重改为 `AsyncTaskQueue.has()` 的 O(1) 键集合查找
+- 全量 136 文件 / 1466 用例通过；构建 637 modules；真实页面需用 `scripts/load-all-perf-probe.user.js` 复测长任务是否下降
+- 变更记录 `docs/146-load-all-post-refresh-chunking.md`
+
+---
+
+## v2.18.1
+
+**修复加载大量卡片后的滚动/鼠标卡顿：移除每卡 backdrop-filter**
+
+- 每张卡的批量勾选框都有一个 `backdrop-filter: blur(4px)`；500 卡生成 500 个合成层，滚动时 Layerize 占主导。移除后改用更实的半透明底，勾选框仍可见
+- 512 卡沙箱实测：8 次滚动 Layerize **253ms → 9.5ms**；滚动帧 p95 **31.1ms → 12.4ms**，>16.7ms 帧 **66 → 0**；hover p95 12.6ms，无 >50ms 帧
+- 全量 136 文件 / 1465 用例通过；构建 637 modules，2,153.27 kB / gzip 532.82 kB
+- 变更记录 `docs/144-load-all-backdrop-layer-perf.md`
+
+---
+
+## v2.18.0
+
+**「加载全部」改为按页反馈，不再使用总数/百分比**
+
+- loading 显示 `加载第 N 页`（请求中目标页 = `pageItems.length+1`；完成后显示已加载页，仍不取不随批量加载更新的 `currentPage`），移除 `12/500` 与百分比进度条；success 只显示「已全部加载」并用「共 N 页」作 aria，partial 改为「已加载 N 页」/「页码受限」
+- 页面标题总数仅保留在内部判断提前停止与跨排序补全，不再作为 UI 进度；修复批量加载期间一直显示第 1 页的问题
+- 全量 136 文件 / 1465 用例通过
+- 变更记录 `docs/143-load-all-page-based-progress.md`
+
+---
+
+## v2.17.0
+
+**「加载全部」按钮全生命周期 UI**
+
+- 「加载全部」按钮状态机：idle 主色 + ↓、loading spinner + 已加载/总数 + 进度条、working「整理中」等待最终刷新、success 浅绿 5s 后淡出、partial 琥珀计数、error 浅红重试；`aria-live/aria-busy/aria-label`、真实 `disabled`、停靠 96px 稳定宽度、移动端横排与暗色/hover 状态；白字主色对比度 3.68→4.81（success 5.85 / partial 5.95 / error 7.14）；自动加载到末尾 300ms 淡出移除
+- 终态只在批量统一刷新完成后出现：刷新期间显示「整理中」，避免成功文案早于标签/排序/计数刷新
+- 全量 136 文件 / 1465 用例通过
+- 变更记录 `docs/142-load-all-button-lifecycle-ui.md`
+
+---
+
+## v2.16.0
+
+**「加载全部」大列表卡顿优化**
+
+- 批量加载期间 ListPage 全量过滤/排序、PageSort 守卫重排、OtherSite 徽标扫描、状态筛选 `applyFilter` 全部跳过，`checkLoad` 不再起新页，结束后按 PageSort→ListPage→StatusFilter→OtherSite 顺序统一刷新一次；标题翻译改为视口附近（600px）懒加载，未缓存译文不再对 500 卡一次性发请求。沙箱实测 510 张离屏卡：滚动前 0 个翻译请求，滚到底 14 个；新增 2 条加载结束/checkLoad 用例
+- 全量 136 文件 / 1464 用例通过
+- 变更记录 `docs/141-bulk-load-refresh-and-lazy-translation.md`
+
+---
+
+## v2.15.0
+
+**PageSort 自定义排序组件新增发布时间升降序**
+
+- PageSort 排序按钮组新增「按照时间升序 / 按照时间降序」：读取卡片 `.item > a > .meta`（`YYYY-MM-DD`，可选 `HH:mm[:ss]`），无日期卡片前后都置末尾，同日期保持原相对顺序；按钮 4→6，新增 1 条 jsdom 用例，沙箱实测升降序与选中态（夹具无 `.toolbar`，验证时临时注入）
+- 全量 136 文件 / 1462 用例通过
+- 变更记录 `docs/140-page-sort-time-asc-desc.md`
+
+---
+
+## v2.14.0
+
+**编号清单整理/撤销同步 VLT 本地镜像，修复整理后数据错乱**
+
+- 编号清单整理此前只写 JavDB 服务器，不更新 VLT IndexedDB 本地镜像：整理后卡片清单标签与计数仍是旧归属，详情页自动对账还会把旧关联补推回服务器，导致同一影片同时留在来源与目标清单。用户反馈「整理完之后数据混乱……脚本中存储的数据没同步更新」
+- 执行整理在服务端确认后按批（默认 20 步）单事务回填本地：关联增删、清单计数按真实关联重算、清单 revision 递增、缺失影片记录补齐（避免后续全量对账守卫持续 conflict）；实际变更广播 `jdb:last-sync` 刷新标签
+- 撤销对称回填：按回执成功的加回/移出同步本地，被拒操作不污染镜像；历史回滚日志缺番号时跳过本地回填
+- 每条服务端确认的搬运先发布最新清单意图，修复自动对账按整理前旧意图把移出关联反向补推的问题；校准只改写早于枚举开始且与服务器矛盾的组内旧意图，枚举开始后的新意图不覆盖
+- 生成整理计划时按已枚举的服务端成员校准本地镜像（数量核对 + revision/fingerprint 守卫 + 跨入口意图校验），修复历史整理留下的旧归属，并阻止自动对账将整理结果反向补推；单次变更超过 50 条时改用一次全量标签刷新广播
+- 识别编号组后新增「强制校验同步」入口：重读 `/users/lists` 与组内清单，按服务器成员重建这些清单的本地镜像（不写 JavDB；组内未推送的本地关联会被覆盖，组外清单不受影响）；校验后用同一轮枚举直接生成计划，组内重复/待搬运会显示并开放「执行整理」按先加后删收敛
+- 修复「强制校验完成：成功 0，跳过 N」：`/users/lists` 的数量在 `span.meta`（「N 部影片」）而非 anchor 的 `(N)`，旧解析导致 `member.count` 全为 `null` 被守卫全部跳过；现优先解析 `span.meta`、名称取 `strong.list-name`，并保留 anchor 兜底
+- 强制校验/计划枚举补 `[编号整理]` 实时日志（抓取 / 组发现 / 分页枚举 / 校准 / 强制校验），面板报告逐清单列出跳过原因；完整性核对优先用清单页「N 部影片」总数（缺失回退 `/users/lists`），抓取统一走 `fetchJavdbPageHtml`（Cloudflare/登录页检测）
+- 本地回填失败只追加 `[本地镜像]` 警告，不回滚已生效的服务器搬运
+- 修复「发布时间排序」下「加载全部」：分页大比例重叠不再整轮中止（按 videoId 判重、整页重复仍推进、连续 3 页无新增才停）；用户复测 DOM 489/500，确认该排序分页本身到 489 结束（`next=无`）。新增跨排序补全：分页结束仍不足时用默认排序 `/lists/{id}?locale=zh` 抓取缺失 videoId，按 `.meta` 发布日期插入当前列表；只补 DOM，按钮显示「✓ 已全部加载（跨排序补全 N）」，无需再切加入时间排序
+- 跨排序补全仅在非默认排序触发（比较「加入時間排序」链接，忽略 page/locale）；补到标题总数立即停止，不抓默认排序后续页；新增 3 条 jsdom 用例覆盖只补缺失 videoId、日期插入、无重复、默认排序跳过。用户实机确认：发布时间排序点「加载全部」后按钮「✓ 已全部加载（跨排序补全 11）」、DOM 500/500
+- 清单页「加载全部」补诊断：每页输出 `[瀑布流]` URL/HTML 字节/卡片/番号/重复番号/新增卡片/重复 videoId/next，结束输出 DOM 卡片数/标题总数/loader 文案/next；DOM 少于标题总数时提示「已加载 X/Y」，不再误报「✓ 已全部加载」
+- 新增 19 个回归用例（关联回填 6 / 意图与广播 4 / 执行同步 4 / 撤销同步 2 / 番号透传 1 / 数量解析 2）；全量 136 文件 / 1461 用例通过
+- 变更记录 `docs/138-list-reflow-local-mirror-sync.md`、`docs/139-list-full-load-truncation-diagnosis.md`
+
+---
+
 ## v2.13.16
 
 **预加载大列表热路径去 O(N²)、番号 path 归一化修正与回归测试补齐**

@@ -17,7 +17,8 @@ export type {
     ListReconcileSnapshot,
     ListReconcileGuard,
     ListReconcileState,
-    ListReconcileResult
+    ListReconcileResult,
+    ListReconcileApplied
 } from '@plugins/video-lists-tag/db/vlt-db-core';
 
 import {
@@ -33,6 +34,7 @@ import {
 import {
     getListReconcileState,
     getListAssociationCounts,
+    getListMemberEntries,
     reconcileListSnapshot
 } from '@plugins/video-lists-tag/db/vlt-db-reconcile';
 import { importData, isImported, exportData } from '@plugins/video-lists-tag/db/vlt-db-migrate';
@@ -58,6 +60,9 @@ export class VltDb {
 
     /** 返回每个已登记清单的真实关联数（不信任 inventory.count）。 */
     static getListAssociationCounts = getListAssociationCounts;
+
+    /** 读取某清单当前的本地关联成员（番号 + videoId）。 */
+    static getListMemberEntries = getListMemberEntries;
 
     /**
      * 用已经完整验证的 JavDB 清单快照替换单个清单的关联集合。

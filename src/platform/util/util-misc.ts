@@ -49,6 +49,15 @@ export function sleep(ms: number = 1000): Promise<void> {
     return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * 让出主线程一次，供大列表同步循环分片。
+ * 用 setTimeout(0) 产生新的宏任务，让浏览器有机会处理输入/绘制。
+ * @returns 让出后 resolve 的 Promise
+ */
+export function yieldToMain(): Promise<void> {
+    return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
 /** JSON 深拷贝（防外部污染缓存）。 */
 export function copyObj<T>(data: T): T {
     return JSON.parse(JSON.stringify(data));

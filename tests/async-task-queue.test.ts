@@ -67,6 +67,22 @@ describe('AsyncTaskQueue', () => {
         expect(queue.getTasks()).toEqual([]);
     });
 
+    it('has 追踪等待中/执行中键，取消或完成后清理，空键不参与', async () => {
+        const queue = new AsyncTaskQueue(1);
+        const first = deferred();
+        queue.addTask(() => first.promise, 'a');
+        queue.addTask(() => first.promise, 'a');
+        queue.addTask(() => undefined, '');
+        expect(queue.has('a')).toBe(true);
+        expect(queue.has('')).toBe(false);
+        // 取消等待中的重复键只递减计数；执行中的同名任务仍在，has 保持 true。
+        expect(queue.cancel('a')).toBe(true);
+        expect(queue.has('a')).toBe(true);
+        first.resolve();
+        await queue.waitAllFinished();
+        expect(queue.has('a')).toBe(false);
+    });
+
     it('单任务抛错被吞掉且不中断后续任务', async () => {
         const queue = new AsyncTaskQueue(1);
         const ran: string[] = [];

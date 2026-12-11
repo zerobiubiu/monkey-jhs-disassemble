@@ -202,8 +202,10 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     height: 22px;
     border-radius: 6px;
     border: 1.5px solid rgb(255 255 255 / 85%);
-    background-color: rgb(15 23 42 / 34%);
-    backdrop-filter: blur(4px);
+
+    /* 不要给每张卡的勾选框加 backdrop-filter：500 卡会生成 500 个合成层，
+       实测滚动 Layerize 253ms → 51ms。用更实的半透明底替代毛玻璃。 */
+    background-color: rgb(15 23 42 / 44%);
     opacity: 0.42;
     z-index: 65;
     transition:

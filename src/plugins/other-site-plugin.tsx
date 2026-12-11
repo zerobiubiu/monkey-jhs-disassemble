@@ -228,6 +228,17 @@ export class OtherSitePlugin extends BasePlugin {
     }
 
     /**
+     * 批量加载结束后补一次徽标同步与预加载调度。
+     * 加载期间容器观察器跳过逐页全量扫描，避免 O(页数×卡片数)。
+     */
+    refreshAfterBulkLoad(): void {
+        if (!this.preloadFilterReady) return;
+        clearTimeout(this.preloadDebounce);
+        syncAllBadges(this);
+        preloadListPage(this).then();
+    }
+
+    /**
      * 渲染第三方站点跳转按钮组并逐站点探测详情链接。对应原 L4886-4915。
      * @param carNum 番号，缺省时取当前详情页 getPageInfo().carNum。
      * @param sourceCarNum 源番号（写入各 siteConfig.sourceCarNum 供 condition 判定），缺省为 undefined。

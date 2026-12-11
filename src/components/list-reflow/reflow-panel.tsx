@@ -6,7 +6,8 @@
  * 视觉样式由 list-reflow.css 提供。
  *
  * 期1 只读预览；期2a 增「执行整理/中止」写入入口；
- * 期2b 增「续传/撤销」韧性入口；期2c 增进度条 + 汇总报告区。
+ * 期2b 增「续传/撤销」韧性入口；期2c 增进度条 + 汇总报告区；
+ * 另含「强制校验同步」本地镜像修复入口（不写 JavDB）。
  */
 
 /**
@@ -42,6 +43,14 @@ export function ReflowPanel() {
                     hidden
                 >
                     生成整理计划
+                </button>
+                <button
+                    type="button"
+                    className="jhs-reflow-panel__force-sync"
+                    data-reflow-force-sync
+                    hidden
+                >
+                    强制校验同步
                 </button>
                 <button
                     type="button"

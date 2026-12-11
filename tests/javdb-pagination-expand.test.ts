@@ -328,4 +328,24 @@ describe('observeJavdbPagination', () => {
         expect(replaced.scrollLeft).toBe(120);
         expect(afterCleanup.defaultPrevented).toBe(false);
     });
+
+    it('追加卡片不会触发分页栏重新测量', async () => {
+        const { ul } = buildList(page(1) + page(2));
+        defineLayout(ul, { clientWidth: 100, scrollWidth: 200 });
+
+        const cleanup = observeJavdbPagination(document);
+        expect(ul.classList.contains('is-overflow-right')).toBe(true);
+
+        // 模拟瀑布流逐页追加卡片：变更与分页栏无关，不得重新读取布局。
+        // 若观察器未过滤，这里会读到新的 100/100 布局并移除溢出类。
+        defineLayout(ul, { clientWidth: 100, scrollWidth: 100 });
+        const list = document.createElement('div');
+        list.className = 'movie-list';
+        list.innerHTML = '<div class="item">卡片</div>';
+        document.body.appendChild(list);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(ul.classList.contains('is-overflow-right')).toBe(true);
+        cleanup();
+    });
 });

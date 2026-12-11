@@ -11,6 +11,7 @@ import { FAVORITE_ACTION, HAS_WATCH_ACTION, YES } from '@constants/status';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import { siteSelector } from '@platform/site/selectors';
+import { yieldToMain } from '@platform/util/util-misc';
 
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { getEnabledSites } from '@plugins/other-site/osp-enabled-sites';
@@ -31,6 +32,9 @@ import type { PreloadStatus } from '@components/misc/preload-status-badge';
 
 /** 预加载日志前缀。 */
 export const PRELOAD_LOG = '[OtherSite 预加载]';
+
+/** 大列表入队分片大小：500 卡时约 13 片，避免整页同步入队形成 >50ms 长任务。 */
+const PRELOAD_CHUNK_SIZE = 40;
 
 /**
  * 列表页预加载：遍历 .movie-list .item 提取番号，对无缓存的番号
@@ -98,7 +102,7 @@ export async function preloadListPage(plugin: OtherSitePlugin): Promise<void> {
         console.log(`${PRELOAD_LOG} 预加载优先级：带状态标签（已读/已收藏）的卡片已排到队尾`);
     }
 
-    $(orderedItems).each((_index: number, itemEl: HTMLElement) => {
+    const processItem = (itemEl: HTMLElement): void => {
         // 设置/评分读取期间可能关掉推荐面板；排队前按当前可见范围重新判定。
         if (!itemEl.isConnected || !itemEl.matches(siteSelector('preloadItem'))) return;
         const $item = $(itemEl);
@@ -137,7 +141,14 @@ export async function preloadListPage(plugin: OtherSitePlugin): Promise<void> {
             enqueuePreloadTask(plugin, carNum, siteConfig, itemEl);
             preloadCount++;
         }
-    });
+    };
+
+    for (let index = 0; index < orderedItems.length; index += PRELOAD_CHUNK_SIZE) {
+        for (const itemEl of orderedItems.slice(index, index + PRELOAD_CHUNK_SIZE)) {
+            processItem(itemEl);
+        }
+        if (index + PRELOAD_CHUNK_SIZE < orderedItems.length) await yieldToMain();
+    }
 
     console.log(
         `${PRELOAD_LOG} ${$items.length} 个 item（屏蔽 ${skippedHiddenCount}）| ` +
@@ -171,7 +182,7 @@ export function enqueuePreloadTask(
         (!itemEl.isConnected || !itemEl.matches(siteSelector('preloadItem')))) return key;
     const active = plugin.preloadTasks.get(key);
     if (active?.status === 'queued' || active?.status === 'requesting' ||
-        plugin.preloadQueue.getTasks().some((task) => task.key === key) || plugin.inflightPreloads.has(key)) {
+        plugin.preloadQueue.has(key) || plugin.inflightPreloads.has(key)) {
         if (itemEl) updatePreloadStatus(plugin, $(itemEl), siteConfig.id,
             active?.status === 'requesting' ? 'requesting' : 'queued');
         return key;

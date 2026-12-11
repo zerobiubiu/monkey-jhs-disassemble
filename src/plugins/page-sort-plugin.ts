@@ -104,6 +104,47 @@ function getScore($item: any): number {
 }
 
 /**
+ * 从 item 节点提取发布时间戳。
+ * 解析 `a > div.meta`，支持 `YYYY-MM-DD` 与可选的 `HH:mm[:ss]`；
+ * 无日期/格式不匹配返回 null（排序时统一置末尾）。
+ *
+ * @param $item jQuery 包装的 item
+ * @returns UTC 毫秒时间戳；无法解析返回 null
+ */
+function getTime($item: JQuery<HTMLElement>): number | null {
+    const $meta = $item.children('a').children(siteSelector('listMeta'));
+    if (!$meta.length) return null;
+    const text = $meta.first().text().trim();
+    const match = text.match(
+        /(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/
+    );
+    if (!match) return null;
+    const timestamp = Date.UTC(
+        Number(match[1]),
+        Number(match[2]) - 1,
+        Number(match[3]),
+        Number(match[4] || 0),
+        Number(match[5] || 0),
+        Number(match[6] || 0)
+    );
+    return Number.isNaN(timestamp) ? null : timestamp;
+}
+
+/** 按发布时间比较；无日期卡片无论升降序都排在末尾。 */
+function compareTime(
+    $itemA: JQuery<HTMLElement>,
+    $itemB: JQuery<HTMLElement>,
+    direction: 1 | -1
+): number {
+    const timeA = getTime($itemA);
+    const timeB = getTime($itemB);
+    if (timeA === null && timeB === null) return 0;
+    if (timeA === null) return 1;
+    if (timeB === null) return -1;
+    return (timeA - timeB) * direction;
+}
+
+/**
  * 创建排序按钮 span 元素。
  *
  * @param text 按钮文本
@@ -136,6 +177,16 @@ const SORT_CONFIGS: SortConfig[] = [
     {
         label: '按照评分降序',
         sortFn: (items) => items.sort((a, b) => getScore($(b)) - getScore($(a))),
+        implemented: true
+    },
+    {
+        label: '按照时间升序',
+        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), 1)),
+        implemented: true
+    },
+    {
+        label: '按照时间降序',
+        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), -1)),
         implemented: true
     }
 ];
@@ -260,6 +311,9 @@ export class PageSortPlugin extends BasePlugin {
 
         // 排序守卫：监听页面是否把顺序改了回来
         const sortGuard = new MutationObserver(() => {
+            // 批量加载期间逐页 append 会触发守卫；每页全量重排是 O(卡片数)，
+            // 且会耗尽重试次数。加载结束后由 refreshAfterBulkLoad 统一重排一次。
+            if (this.isBulkLoading()) return;
             if (this.activeSort && !this.isApplyingSort) {
                 if (this.sortGuardRetries >= this.MAX_GUARD_RETRIES) {
                     console.warn(
@@ -341,6 +395,16 @@ export class PageSortPlugin extends BasePlugin {
 
         console.log(`${LOG} 排序选择器已注入，共 ${$items.length} 个影片`);
         return true;
+    }
+
+    /**
+     * 批量加载结束后按当前激活排序统一重排一次。
+     * 加载期间 sortGuard 会跳过硬加载页，避免每页全量排序耗尽重试。
+     */
+    refreshAfterBulkLoad(): void {
+        if (!this.activeSort) return;
+        this.sortGuardRetries = 0;
+        this.applySort(this.activeSort);
     }
 
     /**

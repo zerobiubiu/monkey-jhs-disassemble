@@ -23,6 +23,12 @@ export const MAX_GAP_EXPAND = 2000;
  */
 const PAGINATION_LINK_CLASS = siteSelector('paginationCurrent').slice(1).split('.')[0]!;
 
+/** 分页栏 nav 选择器（注册表派生，避免新增站点字面量）。 */
+const PAGINATION_NAV_SELECTOR = siteSelector('paginationNav');
+
+/** 分页列表选择器（注册表派生）。 */
+const PAGINATION_LIST_SELECTOR = `ul${siteSelector('paginationList')}`;
+
 /** 分页栏类名：增强后的 nav / ul。 */
 const NAV_CLASS = 'jhs-pagination-nav';
 const SCROLL_CLASS = 'jhs-pagination-scroll';
@@ -241,9 +247,46 @@ export function attachPaginationHorizontalWheel(ul: HTMLElement): () => void {
 function findPaginationLists(root: ParentNode): HTMLElement[] {
     return Array.from(
         root.querySelectorAll<HTMLElement>(
-            `${siteSelector('paginationNav')} > ul${siteSelector('paginationList')}`
+            `${PAGINATION_NAV_SELECTOR} > ${PAGINATION_LIST_SELECTOR}`
         )
     );
+}
+
+/** 分页列表结构签名：子项数 + 链接数，用于跳过自身补全产生的重复刷新。 */
+const paginationSignatures = new WeakMap<HTMLElement, string>();
+
+/** 计算分页列表结构签名。 */
+function paginationSignature(ul: HTMLElement): string {
+    return `${ul.children.length}:${ul.querySelectorAll('a').length}`;
+}
+
+/** 节点本身或其子树是否包含分页栏。 */
+function containsPagination(node: Node): boolean {
+    if (!(node instanceof Element)) return false;
+    if (node.matches(PAGINATION_NAV_SELECTOR) || node.matches(PAGINATION_LIST_SELECTOR)) {
+        return true;
+    }
+    return node.querySelector(`${PAGINATION_NAV_SELECTOR}, ${PAGINATION_LIST_SELECTOR}`) !== null;
+}
+
+/**
+ * 该次 DOM 变更是否与分页栏有关。
+ *
+ * 观察器挂在分页栏父容器（无分页栏时退回页面主内容区），瀑布流逐页追加 40 张卡片
+ * 也会触发回调；若不过滤，每次追加都会重新读取 scrollWidth/scrollLeft 触发强制布局，
+ * 卡片越多单次越贵（500 卡实测约 164ms）。这里只放行分页栏自身的增删改。
+ */
+function isPaginationMutation(record: MutationRecord): boolean {
+    if (record.type !== 'childList') return false;
+    const target = record.target;
+    if (target instanceof Element && target.closest(PAGINATION_NAV_SELECTOR)) return true;
+    for (const node of record.addedNodes) {
+        if (containsPagination(node)) return true;
+    }
+    for (const node of record.removedNodes) {
+        if (containsPagination(node)) return true;
+    }
+    return false;
 }
 
 /** 增强单个分页栏，返回解绑函数。 */
@@ -253,6 +296,7 @@ function enhanceList(ul: HTMLElement): () => void {
     expandPaginationList(ul);
     centerCurrentPage(ul);
     updateScrollOverflowState(ul);
+    paginationSignatures.set(ul, paginationSignature(ul));
     return attachPaginationHorizontalWheel(ul);
 }
 
@@ -277,6 +321,7 @@ export function enhanceJavdbPagination(root: ParentNode = document): () => void 
  *
  * 瀑布流 AutoPagePlugin 会整块替换分页栏 DOM，一次性增强会随之丢失。本函数
  * 观察分页栏父容器（无分页栏时退回页面主内容区），在重入守卫保护下：
+ * - 只响应与分页栏有关的 DOM 变更；瀑布流追加卡片不触发重新测量；
  * - 对未带增强类的新分页栏重新执行完整增强；
  * - 对已增强分页栏补全新出现的可展开省略号并刷新左右溢出状态；
  * - 解绑已脱离 DOM 的旧分页栏监听。
@@ -305,9 +350,13 @@ export function observeJavdbPagination(root: ParentNode = document): () => void 
                     attached.set(ul, enhanceList(ul));
                     continue;
                 }
-                // 已增强的列表：子项变化（如 JumpPageControl 后挂）后补全并刷新溢出。
+                // 已增强的列表：仅在结构真的变化（如 JumpPageControl 后挂）时补全并刷新溢出。
+                // 补全自身插入的页码不会再次触发整轮测量。
+                const signature = paginationSignature(ul);
+                if (paginationSignatures.get(ul) === signature) continue;
                 expandPaginationList(ul);
                 updateScrollOverflowState(ul);
+                paginationSignatures.set(ul, paginationSignature(ul));
             }
         } finally {
             enhancing = false;
@@ -329,7 +378,9 @@ export function observeJavdbPagination(root: ParentNode = document): () => void 
         if (fallback) containers.add(fallback);
     }
 
-    const observer = new MutationObserver(refresh);
+    const observer = new MutationObserver((records) => {
+        if (records.some(isPaginationMutation)) refresh();
+    });
     for (const container of containers) {
         observer.observe(container, { childList: true, subtree: true });
     }

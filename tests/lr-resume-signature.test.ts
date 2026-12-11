@@ -20,7 +20,8 @@ import {
 
 vi.mock('@plugins/video-lists-tag/video-lists-tag.contract', () => ({
     postJavdbListMutation: vi.fn(),
-    fetchAuthoritativeCheckboxState: vi.fn()
+    fetchAuthoritativeCheckboxState: vi.fn(),
+    applyServerAssociationChanges: vi.fn(async () => ({ applied: [], skipped: 0 }))
 }));
 
 vi.mock('@plugins/list-reflow/lr-journal', () => ({

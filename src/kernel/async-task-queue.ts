@@ -64,6 +64,8 @@ export class AsyncTaskQueue {
     private running = new Set<TaskHandle>();
     /** 等待执行的任务队列。 */
     private pending: TaskEntry[] = [];
+    /** 键 → 在队/执行中任务数；供 has() 做 O(1) 去重，避免逐次扫描整队列。 */
+    private keyCounts = new Map<string, number>();
     /** waitAllFinished 的等待者。 */
     private idleWaiters: Array<() => void> = [];
 
@@ -99,8 +101,21 @@ export class AsyncTaskQueue {
     addTask(task: QueueTaskRunner, key = ''): QueueTaskHandle {
         const handle = new TaskHandle(key);
         this.pending.push({ handle, run: task });
+        if (key) {
+            this.keyCounts.set(key, (this.keyCounts.get(key) ?? 0) + 1);
+        }
         this.pump();
         return handle;
+    }
+
+    /**
+     * 判断业务键当前是否在队列中（等待中或执行中）。
+     * 公共入队去重路径使用；O(1)，不复制队列快照。
+     * @param key 业务键
+     * @returns 存在未完成任务时 true
+     */
+    has(key: string): boolean {
+        return key !== '' && (this.keyCounts.get(key) ?? 0) > 0;
     }
 
     /** 当前队列快照（先执行中、后等待中）。 */
@@ -127,6 +142,7 @@ export class AsyncTaskQueue {
         if (index >= 0) {
             const [removed] = this.pending.splice(index, 1);
             removed.handle.markCancelled();
+            this.releaseKey(removed.handle.key);
             this.notifyIdle();
             return true;
         }
@@ -186,11 +202,24 @@ export class AsyncTaskQueue {
                 .finally(() => {
                     this.runningCount--;
                     this.running.delete(entry.handle);
+                    this.releaseKey(entry.handle.key);
                     this.pump();
                     this.notifyIdle();
                 });
         }
         this.notifyIdle();
+    }
+
+    /** 递减业务键计数；归零后删除，避免长队列泄漏键。 */
+    private releaseKey(key: string): void {
+        if (!key) return;
+        const count = this.keyCounts.get(key);
+        if (!count) return;
+        if (count <= 1) {
+            this.keyCounts.delete(key);
+        } else {
+            this.keyCounts.set(key, count - 1);
+        }
     }
 
     /** 队列空闲时唤醒 waitAllFinished。 */

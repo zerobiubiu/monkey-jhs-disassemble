@@ -29,48 +29,123 @@
 }
 
 /*
- * 「加载全部」按钮。
- * - 默认（未停靠）：独立浮层形态（左下角）—— **仅在未被停靠时生效**；
- * - 停靠后（`.is-docked`，已并入左侧常驻竖排栏**第一位**）：几何**显式复位**，
- *   不依赖上面那条规则被 `:not()` 排除 —— 只要有任何一条未限定的 `.jhs-load-all-btn`
- *   规则生效，遗留的 `position: fixed` 就会在栏内（父元素带 transform）压住其它按钮并错位。
+ * 「加载全部」按钮 —— 全生命周期状态：
+ * idle（主色 + ↓）、loading（spinner + 计数 + 进度条）、success（绿 + ✓）、
+ * partial（琥珀 + !）、error（红 + ↻）。
+ *
+ * - 默认（未停靠）：左下角独立胶囊；
+ * - 停靠后（`.is-docked`）：左侧竖排栏第一位，几何显式复位为流内。
+ *
+ * 对比度：白字/主色底使用 primary-hover（#4a73b0，4.81:1）；成功/部分/错误
+ * 使用浅色底 + 深色文字，避免白字在 #64bb69/#d7a80c 上低于 AA。
  */
-.jhs-load-all-btn:not(.is-docked) {
+.jhs-scroll.waterfall-partial {
+    color: var(--jhs-color-warning);
+}
+
+@keyframes jhs-load-all-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.jhs-load-all-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    transition:
+        background-color var(--jhs-transition-fast),
+        border-color var(--jhs-transition-fast),
+        color var(--jhs-transition-fast),
+        box-shadow var(--jhs-transition-fast),
+        opacity var(--jhs-transition-fast),
+        transform var(--jhs-transition-fast);
+}
+
+/* 状态图标（aria-hidden 由伪元素天然承担；完整状态走 aria-label） */
+.jhs-load-all-btn::before {
+    content: '↓';
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.jhs-load-all-btn[data-state='loading']::before,
+.jhs-load-all-btn[data-state='working']::before {
+    content: '';
+    width: 11px;
+    height: 11px;
+    border: 2px solid currentcolor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: jhs-load-all-spin 0.8s linear infinite;
+}
+
+.jhs-load-all-btn[data-state='success']::before {
+    content: '✓';
+}
+
+.jhs-load-all-btn[data-state='partial']::before {
+    content: '!';
+}
+
+.jhs-load-all-btn[data-state='error']::before {
+    content: '↻';
+    font-size: 14px;
+}
+
+
+/* ---------- 浮层形态 ---------- */
+.jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked) {
     position: fixed;
     left: 20px;
     bottom: 80px;
     z-index: var(--jhs-z-page);
-    padding: 10px 20px;
-    background: linear-gradient(to right, #5d87c2, #4a90d9);
+    min-width: 116px;
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-radius: var(--jhs-radius-full);
+    background: linear-gradient(135deg, #4a73b0, #3f5f8f);
     color: #fff;
-    border-radius: 20px;
     cursor: pointer;
-    font-size: 14px;
-    box-shadow: 0 2px 8px rgb(0, 0, 0, 0.3);
-    transition: opacity 0.5s, transform 0.2s;
+    font-size: var(--jhs-font-size-lg);
+    font-weight: 600;
+    box-shadow: var(--jhs-shadow-md);
     user-select: none;
 }
 
-.jhs-load-all-btn:not(.is-docked):hover {
+.jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked):hover:not(:disabled) {
+    background: linear-gradient(135deg, #3f5f8f, #355277);
+    box-shadow: var(--jhs-shadow-lg);
+    color: #fff;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgb(0, 0, 0, 0.4);
 }
 
-/* 停靠进左侧竖排栏（组内第一位）：显式复位为流内几何 + 主色实底 */
+.jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked):active:not(:disabled) {
+    transform: translateY(0);
+}
+
+/* ---------- 停靠形态 ---------- */
 .jhs-load-all-btn.is-docked {
     position: static;
     inset: auto;
-    order: -1; /* 与「请求列表 / 全选 / 反选 / 清空」同组且排第一位 */
+    order: -1;
     flex: 0 0 auto;
     align-self: stretch;
     width: 100%;
+    min-width: 96px;
     margin: 0;
     padding: 4px 8px;
-    border: 1px solid var(--jhs-color-primary);
+    border: 1px solid var(--jhs-color-primary-hover);
     border-radius: var(--jhs-radius-sm);
-    background: var(--jhs-color-primary);
+    background: var(--jhs-color-primary-hover);
     box-shadow: none;
-    color: var(--jhs-color-bg);
+    color: #fff;
     font-size: var(--jhs-font-size-sm);
     font-weight: 600;
     line-height: 1;
@@ -78,18 +153,142 @@
     transform: none;
 }
 
-.jhs-load-all-btn.is-docked:hover:not(.jhs-load-all-disabled) {
-    border-color: var(--jhs-color-primary-hover);
-    background: var(--jhs-color-primary-hover);
+.jhs-load-all-btn.is-docked[data-state='idle']:hover:not(:disabled),
+.jhs-load-all-btn.is-docked[data-state='loading']:hover:not(:disabled) {
+    border-color: #3f5f8f;
+    background: #3f5f8f;
     box-shadow: none;
+    color: #fff;
     transform: none;
 }
 
-.jhs-load-all-btn.jhs-load-all-disabled {
-    opacity: 0.6;
-    cursor: wait;
+/* 成功：浅绿底 + 深绿字（对比度 8+） */
+.jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='success'] {
+    border-color: #64bb69;
+    background: #edf7ee;
+    color: #2f6b33;
 }
 
-.jhs-load-all-btn.jhs-load-all-fadeout {
+/* 部分完成：浅琥珀底 + 深棕字 */
+.jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='partial'] {
+    border-color: #d7a80c;
+    background: #fff8e1;
+    color: #7a5b00;
+}
+
+/* 错误/重试：浅红底 + 深红字 */
+.jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='error'] {
+    border-color: #de3333;
+    background: #fdecec;
+    color: #9b1c1c;
+}
+
+.jhs-load-all-btn.is-docked[data-state='success']:hover:not(:disabled),
+.jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked)[data-state='success']:hover:not(:disabled) {
+    background: #e2f2e4;
+    color: #245228;
+}
+
+.jhs-load-all-btn.is-docked[data-state='partial']:hover:not(:disabled),
+.jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked)[data-state='partial']:hover:not(:disabled) {
+    background: #fff1c2;
+    color: #5f4700;
+}
+
+.jhs-load-all-btn.is-docked[data-state='error']:hover:not(:disabled),
+.jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked)[data-state='error']:hover:not(:disabled) {
+    background: #fbdcdc;
+    color: #7f1616;
+}
+
+/* 禁用：loading 保持满对比度（进度仍需可读），其余状态不灰到看不清。
+   lp-batch 的 .jhs-lp-batch-side-btn[disabled] 也会设 opacity，必须用更高优先级覆盖。 */
+.jhs-load-all-btn.jhs-lp-batch-side-btn.jhs-load-all-disabled {
+    opacity: 1;
+    cursor: progress;
+}
+
+.jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='success']:disabled,
+.jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='partial']:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+.jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='error']:disabled {
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+/* 终态淡出必须压过 success/partial/error 的 :disabled opacity:1（同 0,4,0，放在其后）。 */
+.jhs-load-all-btn.jhs-lp-batch-side-btn.jhs-load-all-fadeout,
+.jhs-load-all-btn.jhs-lp-batch-side-btn.jhs-load-all-fadeout:disabled {
     opacity: 0;
+    pointer-events: none;
+}
+
+.jhs-load-all-btn:focus-visible {
+    outline: 2px solid var(--jhs-color-primary);
+    outline-offset: 2px;
+}
+
+/* 暗色：成功/部分/错误用低饱和语义底，保持文字对比 */
+:root[data-theme='dark'] .jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='success'] {
+    border-color: rgb(100 187 105 / 55%);
+    background: rgb(100 187 105 / 16%);
+    color: #a7e6aa;
+}
+
+:root[data-theme='dark'] .jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='partial'] {
+    border-color: rgb(215 168 12 / 60%);
+    background: rgb(215 168 12 / 16%);
+    color: #ffd66b;
+}
+
+:root[data-theme='dark'] .jhs-load-all-btn.jhs-lp-batch-side-btn[data-state='error'] {
+    border-color: rgb(222 51 51 / 58%);
+    background: rgb(222 51 51 / 16%);
+    color: #ff9b9b;
+}
+
+/* 暗色 hover 必须压过浅色 hover（后者 0,5,0），否则悬停会闪回浅底。 */
+:root[data-theme='dark'] .jhs-load-all-btn.is-docked[data-state='success']:hover:not(:disabled),
+:root[data-theme='dark'] .jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked)[data-state='success']:hover:not(:disabled) {
+    border-color: rgb(100 187 105 / 70%);
+    background: rgb(100 187 105 / 24%);
+    color: #b9f0bc;
+}
+
+:root[data-theme='dark'] .jhs-load-all-btn.is-docked[data-state='partial']:hover:not(:disabled),
+:root[data-theme='dark'] .jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked)[data-state='partial']:hover:not(:disabled) {
+    border-color: rgb(215 168 12 / 75%);
+    background: rgb(215 168 12 / 24%);
+    color: #ffe08a;
+}
+
+:root[data-theme='dark'] .jhs-load-all-btn.is-docked[data-state='error']:hover:not(:disabled),
+:root[data-theme='dark'] .jhs-load-all-btn.jhs-lp-batch-side-btn:not(.is-docked)[data-state='error']:hover:not(:disabled) {
+    border-color: rgb(222 51 51 / 72%);
+    background: rgb(222 51 51 / 24%);
+    color: #ffb3b3;
+}
+
+@media (width <= 768px) {
+    /* 底部横排选择栏里不能让加载按钮独占整行 */
+    .jhs-load-all-btn.is-docked {
+        width: auto;
+        align-self: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jhs-load-all-btn {
+        transition: none;
+    }
+
+    .jhs-load-all-btn[data-state='loading']::before,
+    .jhs-load-all-btn[data-state='working']::before {
+        animation: none;
+        border-right-color: currentcolor;
+    }
+
 }

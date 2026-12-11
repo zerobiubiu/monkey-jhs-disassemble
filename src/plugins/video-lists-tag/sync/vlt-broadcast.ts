@@ -20,6 +20,9 @@ const WANT_WATCHED_SYNC_KEY = 'jdb:want-watched-sync';
 /** 清单管理广播键（独立通道，不与 jdb:last-sync 混用）。 */
 const LIST_MGMT_KEY = 'jdb:list-mgmt';
 
+/** 标签全量刷新广播键（批量本地镜像变更后使用，避免逐番号广播）。 */
+export const TAGS_REFRESH_KEY = 'jdb:vlt-tags-refresh';
+
 /** 「想看/观看」状态变更广播载荷（GM/localStorage 写入结构）。 */
 interface WantWatchedSyncPayload {
     carNum: string;
@@ -100,4 +103,14 @@ export function broadcastListMgmt(
 ): void {
     const payload = { type, listId, newName: extra?.newName, time: Date.now() };
     broadcastSend(LIST_MGMT_KEY, payload, { onError: () => {} });
+}
+
+/**
+ * 广播「清单标签全量刷新」事件。
+ *
+ * 批量回填本地镜像（如编号整理校准）可能一次改变数百条关联；逐番号广播会产生
+ * 同等数量的 GM/localStorage 写入。超过阈值时改用本通道一次触发 refreshAllTags。
+ */
+export function broadcastTagsRefresh(): void {
+    broadcastSend(TAGS_REFRESH_KEY, { time: Date.now() }, { onError: () => {} });
 }

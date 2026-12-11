@@ -10,13 +10,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeCompactionPlan } from '@plugins/list-reflow/lr-execute';
 import type { CompactionPlan, ReflowMove } from '@plugins/list-reflow/domain/lr-types';
 import {
+    applyServerAssociationChanges,
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
-} from '@plugins/video-lists-tag/server/vlt-server-api';
+} from '@plugins/video-lists-tag/video-lists-tag.contract';
 
-vi.mock('@plugins/video-lists-tag/server/vlt-server-api', () => ({
+vi.mock('@plugins/video-lists-tag/video-lists-tag.contract', () => ({
     postJavdbListMutation: vi.fn(),
-    fetchAuthoritativeCheckboxState: vi.fn()
+    fetchAuthoritativeCheckboxState: vi.fn(),
+    applyServerAssociationChanges: vi.fn(async () => ({ applied: [], skipped: 0 }))
 }));
 
 vi.mock('@plugins/list-reflow/lr-journal', () => ({
@@ -29,6 +31,7 @@ vi.mock('@plugins/list-reflow/lr-journal', () => ({
 
 const mockPost = vi.mocked(postJavdbListMutation);
 const mockAuth = vi.mocked(fetchAuthoritativeCheckboxState);
+const mockApply = vi.mocked(applyServerAssociationChanges);
 
 function makePlan(moves: ReflowMove[]): CompactionPlan {
     return {
@@ -50,6 +53,8 @@ const run = (plan: CompactionPlan, count = 10, signal = { aborted: false }) =>
 beforeEach(() => {
     mockPost.mockReset();
     mockAuth.mockReset();
+    mockApply.mockReset();
+    mockApply.mockResolvedValue({ applied: [], skipped: 0 });
 });
 
 describe('executeCompactionPlan', () => {
@@ -129,5 +134,64 @@ describe('executeCompactionPlan', () => {
         );
         expect(result.status).toBe('aborted');
         expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    it('服务端确认后按番号回填本地镜像（加入在前、移除在后）', async () => {
+        mockPost.mockResolvedValue({ kind: 'confirmed', message: 'ok' });
+        const result = await run(
+            makePlan([
+                { videoId: 'v1', designation: 'ABC-123', removeFrom: ['A'], addTo: 'B' }
+            ])
+        );
+        expect(result.completed).toBe(1);
+        expect(mockApply).toHaveBeenCalledTimes(1);
+        expect(mockApply.mock.calls[0][0]).toEqual([
+            { videoId: 'v1', designation: 'ABC-123', listId: 'B', checked: true, listName: 'B' },
+            { videoId: 'v1', designation: 'ABC-123', listId: 'A', checked: false, listName: 'A' }
+        ]);
+    });
+
+    it('缺少番号时不回填本地镜像', async () => {
+        mockPost.mockResolvedValue({ kind: 'confirmed', message: 'ok' });
+        const result = await run(makePlan([{ videoId: 'v1', removeFrom: ['A'], addTo: null }]));
+        expect(result.completed).toBe(1);
+        expect(mockApply).not.toHaveBeenCalled();
+    });
+
+    it('本地镜像回填失败只记警告，不改变服务器执行结果', async () => {
+        mockPost.mockResolvedValue({ kind: 'confirmed', message: 'ok' });
+        mockApply.mockRejectedValue(new Error('IDB 不可用'));
+        const result = await run(
+            makePlan([{ videoId: 'v1', designation: 'ABC-123', removeFrom: [], addTo: 'B' }])
+        );
+        expect(result.status).toBe('done');
+        expect(result.completed).toBe(1);
+        expect(result.failed).toBe(0);
+        expect(result.errors.some((error) => error.includes('[本地镜像]'))).toBe(true);
+    });
+
+    it('中止时先回填已确认的本地镜像再返回', async () => {
+        mockPost.mockResolvedValue({ kind: 'confirmed', message: 'ok' });
+        const signal = { aborted: false };
+        const result = await executeCompactionPlan(
+            makePlan([
+                { videoId: 'v1', designation: 'ABC-123', removeFrom: ['A'], addTo: null },
+                { videoId: 'v2', designation: 'DEF-456', removeFrom: ['A'], addTo: null }
+            ]),
+            {
+                startIndex: 0,
+                count: 10,
+                interval: 0,
+                signal,
+                onProgress: () => {
+                    signal.aborted = true;
+                }
+            }
+        );
+        expect(result.status).toBe('aborted');
+        expect(mockApply).toHaveBeenCalledTimes(1);
+        expect(mockApply.mock.calls[0][0]).toEqual([
+            { videoId: 'v1', designation: 'ABC-123', listId: 'A', checked: false, listName: 'A' }
+        ]);
     });
 });

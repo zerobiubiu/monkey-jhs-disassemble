@@ -10,7 +10,12 @@ import { planCompaction } from '@plugins/list-reflow/lr-planner';
 import type { PlannerListInput } from '@plugins/list-reflow/domain/lr-types';
 
 function list(listId: string, num: number, videoIds: string[]): PlannerListInput {
-    return { listId, num, name: `清单${num}`, videoIds };
+    return {
+        listId,
+        num,
+        name: `清单${num}`,
+        videos: videoIds.map((videoId) => ({ videoId, designation: null }))
+    };
 }
 
 /** 生成 n 个不重复影片 ID。 */
@@ -118,5 +123,30 @@ describe('planCompaction', () => {
         const plan = planCompaction('x', [list('1', 1, ['a', 'a', 'b'])]);
         expect(plan.totalUnique).toBe(2);
         expect(plan.moves.length).toBe(0);
+    });
+
+    it('搬运明细携带番号（供本地镜像回填）', () => {
+        const plan = planCompaction('x', [
+            {
+                listId: '1',
+                num: 1,
+                name: '清单1',
+                videos: []
+            },
+            {
+                listId: '2',
+                num: 2,
+                name: '清单2',
+                videos: [{ videoId: 'v1', designation: 'ABC-123' }]
+            },
+            {
+                listId: '3',
+                num: 3,
+                name: '清单3',
+                videos: [{ videoId: 'v2', designation: 'DEF-456' }]
+            }
+        ]);
+        expect(plan.moves.find((move) => move.videoId === 'v1')?.designation).toBe('ABC-123');
+        expect(plan.moves.find((move) => move.videoId === 'v2')?.designation).toBe('DEF-456');
     });
 });

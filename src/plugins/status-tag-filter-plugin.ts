@@ -278,6 +278,14 @@ export class StatusTagFilterPlugin extends BasePlugin {
     }
 
     /**
+     * 批量加载结束后补一次筛选栏计数与筛选应用。
+     * 加载期间观察器跳过逐页全量 applyFilter。
+     */
+    refreshAfterBulkLoad(): void {
+        this.updateFilterBar();
+    }
+
+    /**
      * 刷新筛选器：更新芯片列表并重新应用筛选。对应原 L234-240。
      */
     private updateFilterBar(): void {
@@ -315,6 +323,9 @@ export class StatusTagFilterPlugin extends BasePlugin {
                 }
 
                 if (shouldRefresh) {
+                    // 批量加载期间每次 append 都会触发；applyFilter 会遍历全部卡片，
+                    // 17 页退化成 O(页数×卡片数)。加载结束后统一刷新一次。
+                    if (this.isBulkLoading()) return;
                     clearTimeout(this.observerDebounce);
                     this.observerDebounce = this.supervisor.setTimeout(() => {
                         this.updateFilterBar();

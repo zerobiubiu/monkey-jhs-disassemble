@@ -105,6 +105,17 @@ export class BasePlugin {
         return this.pluginManager.getBean(name);
     }
 
+    /**
+     * 当前是否处于「加载全部」批量追加期。
+     *
+     * 各列表观察器据此跳过高成本全量工作，避免逐页 append 退化成 O(页数×卡片数)。
+     * 单元测试直接 new 插件时 pluginManager 未注入，按“非批量”处理。
+     */
+    isBulkLoading(): boolean {
+        const manager = this.pluginManager as PluginManager | undefined;
+        return !!manager?.getBean('AutoPagePlugin')?.isLoadingAll;
+    }
+
     /** 子类可覆写以注入 CSS；返回空串表示无样式。对应原 L3079-3081。 */
     async initCss(): Promise<string> {
         return '';

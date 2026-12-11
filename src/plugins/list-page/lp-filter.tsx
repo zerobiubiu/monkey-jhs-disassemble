@@ -28,10 +28,14 @@ import {
     normalizeWatchedScore
 } from '@platform/ui/util-status-tag';
 import type { StatusTagConfig } from '@platform/ui/util-status-tag';
+import { yieldToMain } from '@platform/util/util-misc';
 
 import type { ListPagePlugin } from '@plugins/list-page-plugin';
 
 import { PageCountTable } from '@components/misc/page-count-table';
+
+/** 每片启动的过滤任务数：先启动再让出，最后统一 await，保留 500 卡并发。 */
+const FILTER_CHUNK_SIZE = 16;
 
 /**
  * 增量刷新某个视频卡片的 JHS status-tag。
@@ -180,137 +184,144 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
         plugin.currentPageTotalCount = 0;
         utils.time('处理页面耗时');
     }
-    await Promise.all(
-        itemEls.map(async (itemEl) => {
-            const $item = $(itemEl);
-            const { carNum, title } = plugin.findCarNumAndHref($item);
-            const {
-                filter: filterSet,
-                favorite: favoriteSet,
-                hasWatch: hasWatchSet
-            } = statusCarSets;
-            const lookupCarNum = useLower ? carNum.toLowerCase() : carNum;
-            const lowerTitle = useLower ? (title || '').toLowerCase() : title || '';
-            const isFavorite = favoriteSet.has(lookupCarNum);
-            const isHasWatch = hasWatchSet.has(lookupCarNum);
-            const isFiltered = filterSet.has(lookupCarNum);
-            const isActorBlacklist = actorCarNumToNameMap.has(carNum);
-            const isActressBlacklist = actressCarNumToNameMap.has(carNum);
-            const isBlacklistActor = isActorBlacklist || isActressBlacklist;
-            const matchedKeyword = titleFilterKeywords.find((keyword: string) => {
-                if (useLower) {
-                    return (
-                        lowerTitle.includes(keyword.toLowerCase()) ||
-                        lookupCarNum.startsWith(keyword.toLowerCase())
-                    );
+    const processItem = async (itemEl: HTMLElement): Promise<void> => {
+        const $item = $(itemEl);
+        const { carNum, title } = plugin.findCarNumAndHref($item);
+        const {
+            filter: filterSet,
+            favorite: favoriteSet,
+            hasWatch: hasWatchSet
+        } = statusCarSets;
+        const lookupCarNum = useLower ? carNum.toLowerCase() : carNum;
+        const lowerTitle = useLower ? (title || '').toLowerCase() : title || '';
+        const isFavorite = favoriteSet.has(lookupCarNum);
+        const isHasWatch = hasWatchSet.has(lookupCarNum);
+        const isFiltered = filterSet.has(lookupCarNum);
+        const isActorBlacklist = actorCarNumToNameMap.has(carNum);
+        const isActressBlacklist = actressCarNumToNameMap.has(carNum);
+        const isBlacklistActor = isActorBlacklist || isActressBlacklist;
+        const matchedKeyword = titleFilterKeywords.find((keyword: string) => {
+            if (useLower) {
+                return (
+                    lowerTitle.includes(keyword.toLowerCase()) ||
+                    lookupCarNum.startsWith(keyword.toLowerCase())
+                );
+            }
+            return title.includes(keyword) || carNum.startsWith(keyword);
+        });
+        const hasKeywordMatch = !!matchedKeyword;
+        if (!isSearchOrUserPage) {
+            let shouldHide =
+                (showFavoriteItem === NO && isFavorite) ||
+                (showHasWatchItem === NO && isHasWatch) ||
+                (showFilterItem === NO && isFiltered && !isFavorite && !isHasWatch) ||
+                (showFilterActorItem === NO && isBlacklistActor) ||
+                (showFilterKeywordItem === NO && hasKeywordMatch);
+            if ($item.attr('data-movieShowType') !== movieShowType) {
+                $item.css('border', '');
+                $item.children().css('visibility', '');
+                $item.removeAttr('data-hide');
+                // hide 模式统一交给多栏交集裁决：不能直接 show()，
+                // 否则会把状态/清单/原生标签/预加载筛选栏设置的隐藏标记冲掉。
+                if (movieShowType === 'hide') {
+                    reconcileFilterVisibility(itemEl);
+                } else {
+                    $item.show();
                 }
-                return title.includes(keyword) || carNum.startsWith(keyword);
-            });
-            const hasKeywordMatch = !!matchedKeyword;
-            if (!isSearchOrUserPage) {
-                let shouldHide =
-                    (showFavoriteItem === NO && isFavorite) ||
-                    (showHasWatchItem === NO && isHasWatch) ||
-                    (showFilterItem === NO && isFiltered && !isFavorite && !isHasWatch) ||
-                    (showFilterActorItem === NO && isBlacklistActor) ||
-                    (showFilterKeywordItem === NO && hasKeywordMatch);
-                if ($item.attr('data-movieShowType') !== movieShowType) {
-                    $item.css('border', '');
-                    $item.children().css('visibility', '');
+            }
+            const isHidden = $item.attr('data-hide') === YES;
+            if (showAllItem === YES) {
+                shouldHide = false;
+            }
+            if (shouldHide !== isHidden) {
+                if (shouldHide) {
+                    $item.attr('data-hide', YES);
+                } else {
                     $item.removeAttr('data-hide');
-                    // hide 模式统一交给多栏交集裁决：不能直接 show()，
-                    // 否则会把状态/清单/原生标签/预加载筛选栏设置的隐藏标记冲掉。
-                    if (movieShowType === 'hide') {
-                        reconcileFilterVisibility(itemEl);
-                    } else {
-                        $item.show();
-                    }
                 }
-                const isHidden = $item.attr('data-hide') === YES;
-                if (showAllItem === YES) {
-                    shouldHide = false;
+                if (movieShowType === 'hide') {
+                    reconcileFilterVisibility(itemEl);
+                } else if (movieShowType === 'visibility') {
+                    const borderStyle = shouldHide
+                        ? '1px solid rgb(192 176 176)'
+                        : 'none';
+                    const visibilityValue = shouldHide ? 'hidden' : 'visible';
+                    $item.css('border', borderStyle);
+                    $item.children().css('visibility', visibilityValue);
+                } else {
+                    throw new Error('movieShowType值有误:' + movieShowType);
                 }
-                if (shouldHide !== isHidden) {
-                    if (shouldHide) {
-                        $item.attr('data-hide', YES);
-                    } else {
-                        $item.removeAttr('data-hide');
-                    }
-                    if (movieShowType === 'hide') {
-                        reconcileFilterVisibility(itemEl);
-                    } else if (movieShowType === 'visibility') {
-                        const borderStyle = shouldHide
-                            ? '1px solid rgb(192 176 176)'
-                            : 'none';
-                        const visibilityValue = shouldHide ? 'hidden' : 'visible';
-                        $item.css('border', borderStyle);
-                        $item.children().css('visibility', visibilityValue);
-                    } else {
-                        throw new Error('movieShowType值有误:' + movieShowType);
-                    }
-                    if ($item.attr('data-movieShowType') !== movieShowType) {
-                        $item.attr('data-movieShowType', movieShowType);
-                    }
+                if ($item.attr('data-movieShowType') !== movieShowType) {
+                    $item.attr('data-movieShowType', movieShowType);
                 }
             }
-            let tagConfig: StatusTagConfig = STATUS_TAG_CONFIG.IS_WAIT_CHECK;
-            let reasonText: string | null = null;
-            if (isFiltered) {
-                tagConfig = STATUS_TAG_CONFIG.IS_FILTERED;
-            } else if (isFavorite) {
-                tagConfig = STATUS_TAG_CONFIG.IS_FAVORITE;
-            } else if (isHasWatch) {
-                tagConfig = STATUS_TAG_CONFIG.IS_HAS_WATCH;
-            } else if (hasKeywordMatch) {
-                tagConfig = STATUS_TAG_CONFIG.IS_KEYWORD_FILTER;
-                reasonText = matchedKeyword || '未知';
-            } else if (isActorBlacklist) {
-                tagConfig = STATUS_TAG_CONFIG.IS_ACTOR_FILTER;
-                reasonText = actorCarNumToNameMap.get(carNum) || '';
-            } else if (isActressBlacklist) {
-                tagConfig = STATUS_TAG_CONFIG.IS_ACTRESS_FILTER;
-                reasonText = actressCarNumToNameMap.get(carNum) || '';
+        }
+        let tagConfig: StatusTagConfig = STATUS_TAG_CONFIG.IS_WAIT_CHECK;
+        let reasonText: string | null = null;
+        if (isFiltered) {
+            tagConfig = STATUS_TAG_CONFIG.IS_FILTERED;
+        } else if (isFavorite) {
+            tagConfig = STATUS_TAG_CONFIG.IS_FAVORITE;
+        } else if (isHasWatch) {
+            tagConfig = STATUS_TAG_CONFIG.IS_HAS_WATCH;
+        } else if (hasKeywordMatch) {
+            tagConfig = STATUS_TAG_CONFIG.IS_KEYWORD_FILTER;
+            reasonText = matchedKeyword || '未知';
+        } else if (isActorBlacklist) {
+            tagConfig = STATUS_TAG_CONFIG.IS_ACTOR_FILTER;
+            reasonText = actorCarNumToNameMap.get(carNum) || '';
+        } else if (isActressBlacklist) {
+            tagConfig = STATUS_TAG_CONFIG.IS_ACTRESS_FILTER;
+            reasonText = actressCarNumToNameMap.get(carNum) || '';
+        }
+        reasonText ||= tagConfig.reasonType;
+        if (trackCounts && itemEl.matches(siteSelector('listItem')) && tagConfig.isCounted) {
+            (plugin as unknown as Record<string, number>)[tagConfig.countKey]++;
+        }
+        if (trackCounts && itemEl.matches(siteSelector('listItem'))) plugin.currentPageTotalCount++;
+        const positionStyle = getStatusTagPositionStyle(tagPosition);
+        const existingTag = $item.find('.status-tag').get(0) as HTMLElement | undefined;
+        const existingScoreRaw = existingTag?.dataset?.score;
+        const existingScore =
+            existingScoreRaw !== undefined ? normalizeWatchedScore(Number(existingScoreRaw)) : undefined;
+        const watchedScore =
+            tagConfig === STATUS_TAG_CONFIG.IS_HAS_WATCH
+                ? (watchedScoreMap.get(lookupCarNum) ?? existingScore)
+                : undefined;
+        const tagHtml = tagConfig.text
+            ? buildStatusTagHtml(
+                  'filter',
+                  tagConfig.text,
+                  tagConfig.color,
+                  reasonText as string,
+                  positionStyle,
+                  watchedScore
+              )
+            : '';
+        // 内容未变时保留现有节点：每个容器 mutation 都会全量过滤，
+        // 无条件「移除 + 重建」会让每张卡每轮产生 2 条 childList mutation，
+        // 并触发页面级观察者重扫（与预加载徽标同类浪费）。
+        const sameTag =
+            !!existingTag &&
+            !!tagHtml &&
+            existingTag.outerHTML.replace(/\s+/g, '') === tagHtml.replace(/\s+/g, '');
+        if (!sameTag) {
+            if (existingTag) $item.find('.status-tag').remove();
+            if (tagHtml && isJavdbSite) {
+                injectStatusTag($item, tagHtml);
             }
-            reasonText ||= tagConfig.reasonType;
-            if (trackCounts && itemEl.matches(siteSelector('listItem')) && tagConfig.isCounted) {
-                (plugin as unknown as Record<string, number>)[tagConfig.countKey]++;
-            }
-            if (trackCounts && itemEl.matches(siteSelector('listItem'))) plugin.currentPageTotalCount++;
-            const positionStyle = getStatusTagPositionStyle(tagPosition);
-            const existingTag = $item.find('.status-tag').get(0) as HTMLElement | undefined;
-            const existingScoreRaw = existingTag?.dataset?.score;
-            const existingScore =
-                existingScoreRaw !== undefined ? normalizeWatchedScore(Number(existingScoreRaw)) : undefined;
-            const watchedScore =
-                tagConfig === STATUS_TAG_CONFIG.IS_HAS_WATCH
-                    ? (watchedScoreMap.get(lookupCarNum) ?? existingScore)
-                    : undefined;
-            const tagHtml = tagConfig.text
-                ? buildStatusTagHtml(
-                      'filter',
-                      tagConfig.text,
-                      tagConfig.color,
-                      reasonText as string,
-                      positionStyle,
-                      watchedScore
-                  )
-                : '';
-            // 内容未变时保留现有节点：每个容器 mutation 都会全量过滤，
-            // 无条件「移除 + 重建」会让每张卡每轮产生 2 条 childList mutation，
-            // 并触发页面级观察者重扫（与预加载徽标同类浪费）。
-            const sameTag =
-                !!existingTag &&
-                !!tagHtml &&
-                existingTag.outerHTML.replace(/\s+/g, '') === tagHtml.replace(/\s+/g, '');
-            if (!sameTag) {
-                if (existingTag) $item.find('.status-tag').remove();
-                if (tagHtml && isJavdbSite) {
-                    injectStatusTag($item, tagHtml);
-                }
-            }
-            await plugin.translate($item);
-        })
-    );
+        }
+        await plugin.translate($item);
+    };
+
+    const tasks: Promise<void>[] = [];
+    for (let index = 0; index < itemEls.length; index += FILTER_CHUNK_SIZE) {
+        for (const itemEl of itemEls.slice(index, index + FILTER_CHUNK_SIZE)) {
+            tasks.push(processItem(itemEl));
+        }
+        if (index + FILTER_CHUNK_SIZE < itemEls.length) await yieldToMain();
+    }
+    await Promise.all(tasks);
     if (!trackCounts) return;
     const processPageTime = utils.time('处理页面耗时');
     const totalTime = utils.time('累计耗费时间');

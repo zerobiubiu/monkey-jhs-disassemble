@@ -15,11 +15,15 @@ export { fetchAuthoritativeCheckboxState, postJavdbListMutation } from '@plugins
 export { handleCheckboxChange } from '@plugins/video-lists-tag/sync/vlt-checkbox';
 export { createList } from '@plugins/video-lists-tag/vlt-create-list-api';
 export { VltDb } from '@plugins/video-lists-tag/vlt-db';
-export type { InventoryRecord, MigrationData } from '@plugins/video-lists-tag/vlt-db';
+export type { InventoryRecord, ListReconcileResult, MigrationData } from '@plugins/video-lists-tag/vlt-db';
 export { extractListNameFromInput, getCheckboxCount, getCode, getListInfo, getMovieInfo, getSeries, isListPanelPending, normalizeListName, readListPanelResult } from '@plugins/video-lists-tag/vlt-helpers';
 export type { ListInfo, MovieInfo } from '@plugins/video-lists-tag/vlt-helpers';
 export { enqueueAssociationTask, listAssociationKey } from '@plugins/video-lists-tag/vlt-lock-queue';
 export { enqueueServerCheckboxMutation } from '@plugins/video-lists-tag/sync/vlt-server';
 export { removeFromNonProtectedListsOnWatch } from '@plugins/video-lists-tag/vlt-sync';
+export { reconcileListFromServerEntries } from '@plugins/video-lists-tag/vlt-reconcile';
+export type { EnumeratedListVideo } from '@plugins/video-lists-tag/vlt-reconcile';
+export { applyServerAssociationChanges } from '@plugins/video-lists-tag/vlt-server-association';
+export type { ServerAssociationApplyResult, ServerAssociationChange } from '@plugins/video-lists-tag/vlt-server-association';
 export { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
 export { showToast } from '@plugins/video-lists-tag/ui/vlt-toast';

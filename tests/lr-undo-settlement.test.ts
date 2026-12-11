@@ -13,13 +13,15 @@ import { undoSession } from '@plugins/list-reflow/lr-execute';
 import type { RollbackEntry } from '@plugins/list-reflow/lr-journal';
 import { loadRollback } from '@plugins/list-reflow/lr-journal';
 import {
+    applyServerAssociationChanges,
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
 } from '@plugins/video-lists-tag/video-lists-tag.contract';
 
 vi.mock('@plugins/video-lists-tag/video-lists-tag.contract', () => ({
     postJavdbListMutation: vi.fn(),
-    fetchAuthoritativeCheckboxState: vi.fn()
+    fetchAuthoritativeCheckboxState: vi.fn(),
+    applyServerAssociationChanges: vi.fn(async () => ({ applied: [], skipped: 0 }))
 }));
 
 vi.mock('@plugins/list-reflow/lr-journal', () => ({
@@ -33,6 +35,7 @@ vi.mock('@plugins/list-reflow/lr-journal', () => ({
 
 const mockPost = vi.mocked(postJavdbListMutation);
 const mockAuth = vi.mocked(fetchAuthoritativeCheckboxState);
+const mockApply = vi.mocked(applyServerAssociationChanges);
 const mockLoadRollback = vi.mocked(loadRollback);
 
 const ENTRY: RollbackEntry = { videoId: 'v1', addedTo: 'B', removedFrom: ['A'] };
@@ -47,6 +50,8 @@ const always = (kind: 'confirmed' | 'rejected' | 'unknown', message = 'msg') =>
 beforeEach(() => {
     mockPost.mockReset();
     mockAuth.mockReset();
+    mockApply.mockReset();
+    mockApply.mockResolvedValue({ applied: [], skipped: 0 });
     mockLoadRollback.mockReset();
     mockLoadRollback.mockReturnValue([ENTRY]);
 });
@@ -135,5 +140,29 @@ describe('undoSession 回执结算（P1-13）', () => {
             ['v1', 'A', true],
             ['v1', 'B', false]
         ]);
+    });
+
+    it('撤销确认后同步本地镜像（先加回来源、再移出目标）', async () => {
+        always('confirmed');
+        mockLoadRollback.mockReturnValue([{ ...ENTRY, designation: 'ABC-123' }]);
+
+        const result = await run();
+
+        expect(result.undone).toBe(1);
+        expect(mockApply).toHaveBeenCalledTimes(1);
+        expect(mockApply.mock.calls[0][0]).toEqual([
+            { videoId: 'v1', designation: 'ABC-123', listId: 'A', checked: true, listName: 'A' },
+            { videoId: 'v1', designation: 'ABC-123', listId: 'B', checked: false, listName: 'B' }
+        ]);
+    });
+
+    it('加回来源被拒时不同步本地镜像（服务器未变）', async () => {
+        always('rejected', '清单已满');
+        mockLoadRollback.mockReturnValue([{ ...ENTRY, designation: 'ABC-123' }]);
+
+        const result = await run();
+
+        expect(result.failed).toBe(1);
+        expect(mockApply).not.toHaveBeenCalled();
     });
 });

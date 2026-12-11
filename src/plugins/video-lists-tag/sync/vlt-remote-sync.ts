@@ -7,6 +7,8 @@
  */
 import { broadcastSubscribe } from '@platform/util/broadcast';
 
+import { TAGS_REFRESH_KEY } from '@plugins/video-lists-tag/sync/vlt-broadcast';
+
 /** 日志前缀。 */
 const LOG_PREFIX = '[JavDB]';
 
@@ -47,6 +49,24 @@ export function setupListMgmtBroadcastListener(
 
     // 三重通道（CustomEvent / storage / GM）接收并解析广播 payload
     broadcastSubscribe<ListMgmtPayload>(LIST_MGMT_KEY, (payload) => handlePayload(payload), {
+        signal: opts.signal
+    });
+}
+
+/**
+ * 注册「清单标签全量刷新」广播监听器（三重通道）。
+ *
+ * 用于批量本地镜像变更（编号整理校准等）后一次性刷新所有卡片标签，
+ * 避免逐番号广播产生数百次 GM/localStorage 写入。
+ *
+ * @param onRefresh 刷新回调（列表页通常为 VltTags.refreshAllTags）
+ * @param opts 可选取消信号（插件销毁时自动停止接收）
+ */
+export function setupTagsRefreshListener(
+    onRefresh: () => void,
+    opts: { signal?: AbortSignal } = {}
+): void {
+    broadcastSubscribe<{ time?: number }>(TAGS_REFRESH_KEY, () => onRefresh(), {
         signal: opts.signal
     });
 }

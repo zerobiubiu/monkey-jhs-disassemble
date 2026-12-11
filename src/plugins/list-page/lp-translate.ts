@@ -17,8 +17,12 @@ import { siteSelector } from '@platform/site/selectors';
 import type { ListPagePlugin } from '@plugins/list-page-plugin';
 import { replaceTitleTextNodes } from '@plugins/list-page/lp-dom';
 
-/** 翻译 JavDb 列表项标题为中文（带持久数据缓存）。对应原 L8934-8997。 */
-export async function translate(plugin: ListPagePlugin, $item: JQuery): Promise<void> {
+/** 翻译 JavDb 列表项标题为中文（带持久数据缓存；未缓存时按可见性延迟请求）。 */
+export async function translate(
+    plugin: ListPagePlugin,
+    $item: JQuery,
+    immediate = false
+): Promise<void> {
     // 列表页标题就地替换逻辑保留在本方法；TranslatePlugin 负责详情页
     if ((await storageManager.getSetting('translateTitle', YES)) !== YES) {
         return;
@@ -45,6 +49,11 @@ export async function translate(plugin: ListPagePlugin, $item: JQuery): Promise<
             replaceTitleTextNodes(videoTitleEl, cached);
             videoTitleEl.attr('title', cached);
         }
+        return;
+    }
+    const itemEl: HTMLElement | undefined = $item.get(0);
+    if (!immediate && itemEl) {
+        plugin.observeTranslation(itemEl);
         return;
     }
     translateText(sourceText)

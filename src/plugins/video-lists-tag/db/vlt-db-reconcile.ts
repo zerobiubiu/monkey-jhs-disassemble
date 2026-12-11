@@ -61,6 +61,26 @@ export async function getListAssociationCounts(): Promise<Record<string, number>
     });
 }
 
+/** 本地清单成员（番号 + 影片 ID，供校准前识别组内旧关联）。 */
+export interface ListMemberEntry {
+    designation: string;
+    /** 由 movies.href 解析；记录缺失时为 null。 */
+    videoId: string | null;
+}
+
+/** 读取某清单当前的本地关联成员。 */
+export async function getListMemberEntries(listId: string): Promise<ListMemberEntry[]> {
+    return withState('readonly', (state) =>
+        associationDesignations(state.movieInventory, listId).map((designation) => {
+            const href = state.movies[designation]?.href ?? '';
+            return {
+                designation,
+                videoId: href.match(/\/v\/([^/?#]+)/)?.[1] ?? null
+            };
+        })
+    );
+}
+
 /**
  * 用已经完整验证的 JavDB 清单快照替换单个清单的关联集合。
  * 抓取期间若本地发生了写入，返回 conflict 且零写入，调用方可重新抓取。
@@ -133,10 +153,15 @@ export async function reconcileListSnapshot(
         };
         bumpListRevision(state.meta, snapshot.listId);
 
-        let added = 0;
-        let removed = 0;
-        for (const designation of incoming) if (!previous.has(designation)) added++;
-        for (const designation of previous) if (!incoming.has(designation)) removed++;
-        return { status: 'applied', added, removed, count: snapshot.expectedCount };
+        const addedDesignations = [...incoming].filter((designation) => !previous.has(designation));
+        const removedDesignations = [...previous].filter((designation) => !incoming.has(designation));
+        return {
+            status: 'applied',
+            added: addedDesignations.length,
+            removed: removedDesignations.length,
+            count: snapshot.expectedCount,
+            addedDesignations,
+            removedDesignations
+        };
     });
 }

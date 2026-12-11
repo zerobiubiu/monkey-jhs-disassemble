@@ -73,7 +73,7 @@ doc/200 的详情页合并只能管「新片往哪放」（前向填充），无
 | 加入/移除端点 | `vlt-server-api.ts` `postJavdbListMutation` | `POST /users/save_video_to_list`（X-CSRF-Token + body `{video_id, checked, list_id}`），**页面内原生 fetch（same-origin）**继承浏览器 Cloudflare 通行态，比 `GM_xmlhttpRequest` 安全得多；返回成功/失败 → `confirmed/rejected/unknown` |
 | 权威状态校验 | `fetchAuthoritativeCheckboxState` | 分页读 `/users/simple_lists?vid=`，返回 `{checked, count, name}`，可在每次增删后复核 |
 | 健壮管线参照 | `vlt-server.ts` `performServerCheckboxMutation` | 串行队列（`enqueueAssociationTask`）+ 恢复日志（`createPendingJournal`/localStorage）+ 增删后权威校验 + 失败回滚 |
-| 组发现 | `/users/lists` 页 | 每条 `a[href*="/lists/{id}"]` 文本形如「清单名 (数量)」（`fetchListIdByName` 已用此解析并去数量后缀），分页用 `a.pagination-next`；复用 doc/200 `parseListName` 归组 |
+| 组发现 | `/users/lists` 页 | 每条为 `div.column.is-10 > a > strong.list-name`，数量在同级 `span.meta`（「501 部影片, 被點擊了 2003 次」）；标题 href 原始形式为 `?id=xxx`、兼容 `/lists/xxx`，分页用 `a.pagination-next`；复用 doc/200 `parseListName` 归组 |
 | 清单内影片枚举 | `/lists/{id}` | 标准 javdb 视频网格页：`.movie-list .item` + `.pagination-next` 翻页；影片 ID 取 `a[href*="/v/"]` → `/v/([^/?#]+)` |
 | CSRF | `getCsrfToken()` | 读 `meta[name=csrf-token]`（Rails 全站 meta），清单页同样存在 |
 

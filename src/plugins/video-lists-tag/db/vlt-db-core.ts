@@ -75,8 +75,20 @@ export interface ListReconcileState {
 
 /** 完整清单对账结果。 */
 export type ListReconcileResult =
-    | { status: 'applied'; added: number; removed: number; count: number }
+    | {
+          status: 'applied';
+          added: number;
+          removed: number;
+          count: number;
+          /** 新增关联的番号（供调用方按番号广播标签刷新）。 */
+          addedDesignations: string[];
+          /** 移除关联的番号。 */
+          removedDesignations: string[];
+      }
     | { status: 'conflict' };
+
+/** 校准成功分支（`reconcileListFromServerEntries` 冲突时返回 null，不会返回此联合的 conflict）。 */
+export type ListReconcileApplied = Extract<ListReconcileResult, { status: 'applied' }>;
 
 export interface VltMeta {
     version?: number;

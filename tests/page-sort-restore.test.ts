@@ -16,8 +16,8 @@ import { PageSortPlugin } from '@plugins/page-sort-plugin';
 import { createStorage } from './helpers/storage-stub';
 
 /** 生成与站点一致的影片卡片（compareItems 依赖 a > div.video-title > strong）。 */
-const itemHtml = (id: string, title: string): string =>
-    `<div class="item" id="${id}"><a href="/v/${id}"><div class="video-title"><strong>${title}</strong></div></a></div>`;
+const itemHtml = (id: string, title: string, date = ''): string =>
+    `<div class="item" id="${id}"><a href="/v/${id}"><div class="video-title"><strong>${title}</strong></div><div class="meta">${date}</div></a></div>`;
 
 /** 精确匹配 page-sort-plugin 的 toolbar / listHome 选择器结构。 */
 function mountListPage(): void {
@@ -56,7 +56,7 @@ describe('PageSortPlugin 恢复原始顺序（P1-18）', () => {
             'body > section > div > div.toolbar .buttons.has-addons .button.is-small'
         );
         // 注入前置：按钮组存在，否则点击是空操作、断言会假通过。
-        expect(buttons.length).toBe(4);
+        expect(buttons.length).toBe(6);
 
         const m0 = document.getElementById('m0')!;
         const m1 = document.getElementById('m1')!;
@@ -89,5 +89,43 @@ describe('PageSortPlugin 恢复原始顺序（P1-18）', () => {
         expect(order).toEqual(['m0', 'm1', 'n1', 'n2']);
         expect(n1.getAttribute('data-original-index')).toBe('2');
         expect(n2.getAttribute('data-original-index')).toBe('3');
+    });
+
+    it('按发布时间升序/降序排序，无日期卡片置末尾', async () => {
+        const container = document.querySelector('body > section > div > div.movie-list')!;
+        container.innerHTML =
+            itemHtml('t0', 'B', '2024-01-02') +
+            itemHtml('t1', 'A', '2024-01-03') +
+            itemHtml('t2', 'C', '2024-01-01') +
+            itemHtml('t3', 'D') +
+            itemHtml('t4', 'E', '2024-01-02');
+
+        await new PageSortPlugin().handle();
+
+        const buttons = $(
+            'body > section > div > div.toolbar .buttons.has-addons .button.is-small'
+        );
+        expect(buttons.length).toBe(6);
+        const clickSort = (label: string): void => {
+            buttons.filter((_: number, el: Element) => $(el).text() === label).trigger('click');
+        };
+
+        clickSort('按照时间升序');
+        expect(Array.from(container.children).map((el) => el.id)).toEqual([
+            't2',
+            't0',
+            't4',
+            't1',
+            't3'
+        ]);
+
+        clickSort('按照时间降序');
+        expect(Array.from(container.children).map((el) => el.id)).toEqual([
+            't1',
+            't0',
+            't4',
+            't2',
+            't3'
+        ]);
     });
 });

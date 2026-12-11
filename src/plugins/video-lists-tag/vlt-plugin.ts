@@ -46,7 +46,7 @@ import {
     removeDetailPageCheckbox,
     updateDetailPageCheckboxLabel
 } from '@plugins/video-lists-tag/vlt-sync';
-import { setupListMgmtBroadcastListener } from '@plugins/video-lists-tag/sync/vlt-remote-sync';
+import { setupListMgmtBroadcastListener, setupTagsRefreshListener } from '@plugins/video-lists-tag/sync/vlt-remote-sync';
 import { subscribeTagSync } from '@plugins/video-lists-tag/sync/vlt-sync-listener';
 import {
     setAutoReconcileDelay,
@@ -176,6 +176,8 @@ export class VideoListsTagPlugin extends BasePlugin {
             },
             { signal }
         );
+        // 5. 批量本地镜像变更（编号整理校准）→ 一次全量刷新，避免逐番号广播
+        setupTagsRefreshListener(() => this.vltTags?.refreshAllTags().then(), { signal });
     }
 
     /**

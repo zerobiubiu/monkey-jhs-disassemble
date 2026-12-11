@@ -45,6 +45,8 @@ export interface JournalEntry {
 /** 回滚日志条目（单步）。 */
 export interface RollbackEntry {
     videoId: string;
+    /** 番号；用于撤销时同步回 VLT 本地镜像（旧日志可能缺失）。 */
+    designation?: string;
     /** 加入的目标清单（null 表示纯去重无加入）。 */
     addedTo: string | null;
     /** 移除的来源清单列表。 */

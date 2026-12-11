@@ -63,6 +63,9 @@ export function observePreloadLists(
     preload: () => Promise<void>
 ): void {
     const schedule = (): void => {
+        // 批量加载期间逐页 append 会触发；syncAllBadges 会扫描全部卡片，
+        // 17 页退化成 O(页数×卡片数)。加载结束后由 refreshAfterBulkLoad 统一补一次。
+        if (plugin.isBulkLoading()) return;
         syncBadges();
         ensureFilterBar(plugin);
         refreshFilterBar(plugin);

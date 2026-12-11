@@ -9,9 +9,11 @@
  * 期2c 将叠加：执行进度 UI 完善、汇总报告。
  */
 import {
+    applyServerAssociationChanges,
     fetchAuthoritativeCheckboxState,
     postJavdbListMutation
 } from '@plugins/video-lists-tag/video-lists-tag.contract';
+import type { ServerAssociationChange } from '@plugins/video-lists-tag/video-lists-tag.contract';
 
 import type { CompactionPlan, ReflowMove } from '@plugins/list-reflow/domain/lr-types';
 import type { JournalEntry, RollbackEntry } from '@plugins/list-reflow/lr-journal';
@@ -113,19 +115,56 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * 把一批服务端确认的关联回填本地镜像。
+ *
+ * 失败只记警告、不回滚服务器：搬运已经生效，丢片风险高于本地镜像滞后；
+ * 下次打开清单页重新生成计划会按服务端枚举再次校准。
+ *
+ * @param pending 待回填队列（清空已提交部分）
+ * @param errors 错误收集数组（仅追加警告，不计入 failed）
+ */
+async function flushServerAssociationChanges(
+    pending: ServerAssociationChange[],
+    errors: string[]
+): Promise<void> {
+    if (pending.length === 0) return;
+    const batch = pending.splice(0);
+    try {
+        const result = await applyServerAssociationChanges(batch);
+        if (result.skipped > 0) {
+            errors.push(
+                `[本地镜像] 跳过 ${result.skipped} 条（缺少番号或清单名），请重新生成计划校准`
+            );
+        }
+    } catch (error) {
+        errors.push(
+            `[本地镜像] 同步 ${batch.length} 条失败：${
+                error instanceof Error ? error.message : String(error)
+            }（JavDB 已更新，请重新生成计划校准）`
+        );
+    }
+}
+
+/**
  * 执行单个搬运：先加入目标清单（校验成功后）再移除来源清单。
  *
  * 安全核心（不变式1 永不丢片）：
  * - 加入被拒/未确认 → 立即返回，**不删来源**（影片仍安全在原处）。
  * - 移除失败 → 仅记错（影片已在目标或原处，不丢，标记待清理）。
  *
- * @returns [errors, rollbackEntry]
+ * @returns 错误、回滚条目、待清理标记与已确认的本地镜像变更
  */
 async function executeMove(
     move: ReflowMove,
     nameOf: (id: string) => string
-): Promise<{ errors: string[]; rollback: RollbackEntry | null; cleanup: boolean }> {
+): Promise<{
+    errors: string[];
+    rollback: RollbackEntry | null;
+    cleanup: boolean;
+    localChanges: ServerAssociationChange[];
+}> {
     const errors: string[] = [];
+    const localChanges: ServerAssociationChange[] = [];
     let addedTo: string | null = null;
 
     // 先加后删：先加入目标清单
@@ -135,21 +174,30 @@ async function executeMove(
             errors.push(
                 `[${move.videoId}] 加入「${nameOf(move.addTo)}」被拒：${add.message}（跳过，不删来源）`
             );
-            return { errors, rollback: null, cleanup: false };
+            return { errors, rollback: null, cleanup: false, localChanges };
         }
         if (add.kind === 'unknown') {
             const auth = await fetchAuthoritativeCheckboxState(move.videoId, move.addTo);
             // auth 为 null = 权威回查失败，不能等同于「未加入」（复检 r3 P2）
             if (auth === null) {
                 errors.push(`[${move.videoId}] 加入「${nameOf(move.addTo)}」权威状态读取失败（跳过，不删来源）`);
-                return { errors, rollback: null, cleanup: false };
+                return { errors, rollback: null, cleanup: false, localChanges };
             }
             if (!auth.checked) {
                 errors.push(`[${move.videoId}] 加入「${nameOf(move.addTo)}」未确认（跳过，不删来源）`);
-                return { errors, rollback: null, cleanup: false };
+                return { errors, rollback: null, cleanup: false, localChanges };
             }
         }
         addedTo = move.addTo;
+        if (move.designation) {
+            localChanges.push({
+                videoId: move.videoId,
+                designation: move.designation,
+                listId: move.addTo,
+                checked: true,
+                listName: nameOf(move.addTo)
+            });
+        }
     }
 
     // 再移除来源清单
@@ -177,12 +225,24 @@ async function executeMove(
         }
     }
 
+    if (move.designation) {
+        for (const removeId of removedFrom) {
+            localChanges.push({
+                videoId: move.videoId,
+                designation: move.designation,
+                listId: removeId,
+                checked: false,
+                listName: nameOf(removeId)
+            });
+        }
+    }
+
     const rollback: RollbackEntry | null =
         addedTo !== null || removedFrom.length > 0
-            ? { videoId: move.videoId, addedTo, removedFrom }
+            ? { videoId: move.videoId, designation: move.designation, addedTo, removedFrom }
             : null;
 
-    return { errors, rollback, cleanup: hasCleanup };
+    return { errors, rollback, cleanup: hasCleanup, localChanges };
 }
 
 /**
@@ -225,6 +285,7 @@ export async function executeCompactionPlan(
     const end = Math.min(plan.moves.length, startIndex + count);
     const errors: string[] = [];
     const pendingCleanup: string[] = [];
+    const pendingLocal: ServerAssociationChange[] = [];
     let completed = 0;
     let failed = 0;
     let nextIndex = startIndex;
@@ -254,6 +315,7 @@ export async function executeCompactionPlan(
             journal.completed = completed;
             journal.failed = failed;
             saveJournal(journal);
+            await flushServerAssociationChanges(pendingLocal, errors);
             return { status: 'aborted', completed, failed, nextIndex: i, errors, sessionId, pendingCleanup };
         }
 
@@ -265,6 +327,7 @@ export async function executeCompactionPlan(
             journal.failed = failed;
             saveJournal(journal);
             errors.push(`连续失败 ${consecutiveFailures} 次，暂停执行（可从 ${i} 续传）`);
+            await flushServerAssociationChanges(pendingLocal, errors);
             return { status: 'suspended', completed, failed, nextIndex: i, errors, sessionId, pendingCleanup };
         }
 
@@ -294,6 +357,7 @@ export async function executeCompactionPlan(
             if (result.cleanup) {
                 pendingCleanup.push(move.videoId);
             }
+            pendingLocal.push(...result.localChanges);
             // 回滚日志
             if (result.rollback) {
                 appendRollback(sessionId, result.rollback);
@@ -312,12 +376,13 @@ export async function executeCompactionPlan(
 
         nextIndex = i + 1;
 
-        // 批检查点
+        // 批检查点：与恢复日志同步提交本地镜像
         if ((i - startIndex + 1) % batchSize === 0 || i + 1 >= end) {
             journal.nextIndex = nextIndex;
             journal.completed = completed;
             journal.failed = failed;
             saveJournal(journal);
+            await flushServerAssociationChanges(pendingLocal, errors);
         }
 
         if (i + 1 < end && !signal.aborted) await sleep(currentInterval);
@@ -349,6 +414,8 @@ export async function undoSession(
 ): Promise<{ undone: number; failed: number; errors: string[] }> {
     const rollbackLog = loadRollback(sessionId);
     const errors: string[] = [];
+    const nameOf = options.nameOf ?? ((id: string) => id);
+    const pendingLocal: ServerAssociationChange[] = [];
     let undone = 0;
     let failed = 0;
 
@@ -378,6 +445,15 @@ export async function undoSession(
                         break;
                     }
                 }
+                if (entry.designation) {
+                    pendingLocal.push({
+                        videoId: entry.videoId,
+                        designation: entry.designation,
+                        listId,
+                        checked: true,
+                        listName: nameOf(listId)
+                    });
+                }
             }
             // 再删目标（仅在来源已确认加回后执行）
             if (stepOk && entry.addedTo) {
@@ -393,6 +469,15 @@ export async function undoSession(
                         stepOk = false;
                     }
                 }
+                if (stepOk && entry.designation) {
+                    pendingLocal.push({
+                        videoId: entry.videoId,
+                        designation: entry.designation,
+                        listId: entry.addedTo,
+                        checked: false,
+                        listName: nameOf(entry.addedTo)
+                    });
+                }
             }
             if (stepOk) {
                 undone++;
@@ -403,8 +488,13 @@ export async function undoSession(
             failed++;
             errors.push(`[${entry.videoId}] 撤销失败：${err instanceof Error ? err.message : String(err)}`);
         }
+        // 每 20 步提交一次本地镜像；中止/结束后统一 flush 剩余
+        if ((rollbackLog.length - 1 - i) % 20 === 19) {
+            await flushServerAssociationChanges(pendingLocal, errors);
+        }
         if (i > 0 && !options.signal.aborted) await sleep(options.interval);
     }
 
+    await flushServerAssociationChanges(pendingLocal, errors);
     return { undone, failed, errors };
 }

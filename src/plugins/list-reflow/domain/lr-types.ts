@@ -33,13 +33,31 @@ export interface ReflowGroup {
     members: ReflowList[];
 }
 
+/** 清单页枚举到的一部影片（videoId 用于清单接口，designation 用于本地镜像）。 */
+export interface ListVideoEntry {
+    videoId: string;
+    /** 番号（卡片标题 strong，取自站点选择器注册表）；解析失败为 null。 */
+    designation: string | null;
+}
+
+/** 单个清单的完整枚举结果。 */
+export interface ListEnumeration {
+    videos: ListVideoEntry[];
+    /** 清单页标题显示的服务端影片总数（“N 部影片”）；解析失败为 null。 */
+    expectedCount: number | null;
+    /** 清单页标题名称；解析失败为 null。 */
+    name: string | null;
+}
+
 /** 规划器输入：某成员清单及其影片集合（枚举阶段产出）。 */
 export interface PlannerListInput {
     listId: string;
     num: number;
     name: string;
-    /** 清单内影片 ID（页序；顺序不参与规划）。 */
-    videoIds: string[];
+    /** 清单页标题给出的服务端总数；用于校准完整性核对。 */
+    expectedCount?: number | null;
+    /** 清单内影片（页序；顺序不参与规划）。 */
+    videos: ListVideoEntry[];
 }
 
 /** 各清单的目标数量行。 */
@@ -56,6 +74,8 @@ export interface PlanTargetRow {
 /** 单条搬运动作（一部影片）。 */
 export interface ReflowMove {
     videoId: string;
+    /** 番号；用于把服务端确认的搬运同步回 VLT 本地镜像（旧计划可能缺失）。 */
+    designation?: string;
     /** 需从中移除的清单 ID（当前所在但非目标）。 */
     removeFrom: string[];
     /** 需加入的目标清单 ID；影片已在目标清单则为 null。 */

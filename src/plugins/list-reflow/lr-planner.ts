@@ -14,6 +14,7 @@ import { LIST_FULL_THRESHOLD } from '@kernel/list-merge';
 
 import type {
     CompactionPlan,
+    ListVideoEntry,
     PlanTargetRow,
     PlannerListInput,
     ReflowMove
@@ -27,14 +28,14 @@ function sortListsAsc(lists: PlannerListInput[]): PlannerListInput[] {
     });
 }
 
-/** 去重并保持首次出现顺序。 */
-function dedupePreserveOrder(ids: string[]): string[] {
+/** 按 videoId 去重并保持首次出现顺序。 */
+function dedupePreserveOrder(videos: ListVideoEntry[]): ListVideoEntry[] {
     const seen = new Set<string>();
-    const out: string[] = [];
-    for (const id of ids) {
-        if (!seen.has(id)) {
-            seen.add(id);
-            out.push(id);
+    const out: ListVideoEntry[] = [];
+    for (const video of videos) {
+        if (!seen.has(video.videoId)) {
+            seen.add(video.videoId);
+            out.push(video);
         }
     }
     return out;
@@ -49,12 +50,23 @@ function dedupePreserveOrder(ids: string[]): string[] {
 export function planCompaction(base: string, lists: PlannerListInput[]): CompactionPlan {
     const sorted = sortListsAsc(lists);
     const count = sorted.length;
-    const dedupedVideos = sorted.map((list) => dedupePreserveOrder(list.videoIds));
+    const dedupedVideos = sorted.map((list) => dedupePreserveOrder(list.videos));
+    const videoIdsByList = dedupedVideos.map((videos) => videos.map((video) => video.videoId));
+
+    // videoID → 番号（首个非空值；搬运回填本地镜像时使用）
+    const designationOf = new Map<string, string>();
+    for (const videos of dedupedVideos) {
+        for (const video of videos) {
+            if (video.designation && !designationOf.has(video.videoId)) {
+                designationOf.set(video.videoId, video.designation);
+            }
+        }
+    }
 
     // video → 所在清单 ID 集合（组内）
     const membership = new Map<string, string[]>();
     sorted.forEach((list, index) => {
-        for (const videoId of dedupedVideos[index]) {
+        for (const videoId of videoIdsByList[index]) {
             const existing = membership.get(videoId);
             if (existing) existing.push(list.listId);
             else membership.set(videoId, [list.listId]);
@@ -79,7 +91,7 @@ export function planCompaction(base: string, lists: PlannerListInput[]): Compact
     const placed = new Set<string>();
     // 第一步：就近保留（各清单现含影片在目标容量内留原位）
     for (let i = 0; i < count; i++) {
-        for (const videoId of dedupedVideos[i]) {
+        for (const videoId of videoIdsByList[i]) {
             if (cap[i] > 0 && !placed.has(videoId)) {
                 final.set(videoId, sorted[i].listId);
                 placed.add(videoId);
@@ -111,7 +123,7 @@ export function planCompaction(base: string, lists: PlannerListInput[]): Compact
         const removeFrom = current.filter((id) => id !== finalList);
         const addTo = current.includes(finalList) ? null : finalList;
         if (removeFrom.length > 0 || addTo !== null) {
-            moves.push({ videoId, removeFrom, addTo });
+            moves.push({ videoId, designation: designationOf.get(videoId), removeFrom, addTo });
         }
     }
 
@@ -122,7 +134,7 @@ export function planCompaction(base: string, lists: PlannerListInput[]): Compact
         listId: list.listId,
         num: list.num,
         name: list.name,
-        current: dedupedVideos[i].length,
+        current: videoIdsByList[i].length,
         target: targets[i]
     }));
     const addCount = moves.filter((m) => m.addTo !== null).length;

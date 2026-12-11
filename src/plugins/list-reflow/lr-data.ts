@@ -6,27 +6,59 @@
  */
 import { isMergeExcluded, parseListName } from '@kernel/list-merge';
 import type { ListMergeConfig } from '@kernel/list-merge';
+import { fetchJavdbPageHtml } from '@platform/net/util-fetch-html';
+import { siteSelector } from '@platform/site/selectors';
 
-import type { DiscoveredList, ReflowGroup, ReflowList } from '@plugins/list-reflow/domain/lr-types';
+import type { DiscoveredList, ListEnumeration, ListVideoEntry, ReflowGroup, ReflowList } from '@plugins/list-reflow/domain/lr-types';
+
+/** 日志前缀（便于控制台过滤「编号整理」）。 */
+const LOG_PREFIX = '[编号整理]';
+
+/** 调试日志：同时写浏览器控制台与脚本日志面板。 */
+export function logReflow(message: string, ...extra: unknown[]): void {
+    console.log(message, ...extra);
+    clog.log(message, ...extra);
+}
+
+/** 调试警告：同时写浏览器控制台与脚本日志面板。 */
+export function logReflowWarn(message: string, ...extra: unknown[]): void {
+    console.warn(message, ...extra);
+    clog.warn(message, ...extra);
+}
+
+/** 调试错误：同时写浏览器控制台与脚本日志面板。 */
+export function logReflowError(message: string, ...extra: unknown[]): void {
+    console.error(message, ...extra);
+    clog.error(message, ...extra);
+}
 
 /** 最大翻页保护，防异常无限加载。 */
 const MAX_PAGES = 200;
 
 /**
- * 原生 fetch 读取文本（same-origin）。
+ * 抓取 JavDB 同源页面 HTML。
+ *
+ * 统一走 `fetchJavdbPageHtml`（含 Cloudflare 验证页/登录页检测与 429/5xx 退避），
+ * 避免裸 fetch 在清单页被挑战页替代后静默返回 0 条影片。每次请求输出长度日志。
+ *
  * @param url 目标 URL
  * @returns 响应文本
- * @throws 非 2xx 时抛出 Error
+ * @throws 非 2xx、重试耗尽或验证页/登录页替代时抛出
  */
 export async function fetchText(url: string): Promise<string> {
-    const response = await fetch(url, { credentials: 'same-origin' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.text();
+    try {
+        const html = await fetchJavdbPageHtml(url);
+        logReflow(`${LOG_PREFIX}[抓取] ${url} → ${html.length} 字节`);
+        return html;
+    } catch (error) {
+        logReflowError(`${LOG_PREFIX}[抓取失败] ${url}`, error);
+        throw error;
+    }
 }
 
-/** 取下一页绝对 URL（全站 a.pagination-next），无则 null。 */
+/** 取下一页绝对 URL（全站分页选择器），无则 null。 */
 function absoluteNextUrl(doc: Document, baseUrl: string): string | null {
-    const next = doc.querySelector('a.pagination-next') as HTMLAnchorElement | null;
+    const next = doc.querySelector(siteSelector('paginationNext')) as HTMLAnchorElement | null;
     const href = next?.getAttribute('href');
     if (!href) return null;
     return new URL(href, baseUrl).href;
@@ -74,6 +106,7 @@ export async function fetchAllUserLists(): Promise<DiscoveredList[]> {
         const html = await fetchText(url);
         const doc = new DOMParser().parseFromString(html, 'text/html');
         const items = doc.querySelectorAll('#lists > ul > li');
+        logReflow(`${LOG_PREFIX}[组发现] ${url} → 条目 ${items.length}`);
         items.forEach((li) => {
             // 标题链接：div.column.is-10 > a（modMyListOpenWay / list-waterfall 验证），
             // 其原始 href 为 ?id=xxx 形式，非 /lists/xxx
@@ -83,14 +116,36 @@ export async function fetchAllUserLists(): Promise<DiscoveredList[]> {
             const listId = extractListId(anchor.getAttribute('href') || '');
             if (!listId || listId === 'users' || listId === 'new' || seenIds.has(listId)) return;
             seenIds.add(listId);
-            const text = (anchor.textContent || '').trim();
-            const countMatch = text.match(/\((\d+)\)\s*$/);
-            const count = countMatch ? Number(countMatch[1]) : null;
-            const name = text.replace(/\s*\(\d+\)\s*$/, '').trim();
-            if (name) lists.push({ listId, name, count });
+            const anchorText = (anchor.textContent || '').trim();
+            // 2026-12 实测 /users/lists 结构：
+            //   标题 a 内的清单名 strong，同级 span.meta「501 部影片, 被點擊了 2003 次」
+            // 数量不在 <a> 文本里；旧代码只匹配 anchor 的 "(N)" 会全部解析为 null。
+            const metaText = (li.querySelector(siteSelector('listMeta'))?.textContent || '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const metaCountMatch = metaText.match(/(\d+)\s*部影片/);
+            const anchorCountMatch = anchorText.match(/\((\d+)\)\s*$/);
+            const count = metaCountMatch
+                ? Number(metaCountMatch[1])
+                : anchorCountMatch
+                  ? Number(anchorCountMatch[1])
+                  : null;
+            const strongName = (
+                anchor.querySelector(siteSelector('userListName'))?.textContent || ''
+            ).trim();
+            const name = strongName || anchorText.replace(/\s*\(\d+\)\s*$/, '').trim();
+            if (name) {
+                lists.push({ listId, name, count });
+                logReflow(
+                    `${LOG_PREFIX}[组发现] 清单 id=${listId} name=「${name}」` +
+                        `count=${count ?? '未知'} meta=「${metaText || '无'}」` +
+                        ` anchor=「${anchorText || '空'}」`
+                );
+            }
         });
         url = absoluteNextUrl(doc, url);
     }
+    logReflow(`${LOG_PREFIX}[组发现] 共识别 ${lists.length} 个清单`);
     return lists;
 }
 
@@ -130,38 +185,109 @@ export function discoverGroup(
         }
     }
     members.sort((a, b) => (a.num !== b.num ? a.num - b.num : a.listId < b.listId ? -1 : 1));
+    logReflow(
+        `${LOG_PREFIX}[组发现] 组「${base}」成员：` +
+            members.map((m) => `${m.num}:${m.name}(${m.count ?? '?'})`).join(' | ')
+    );
     return { base, members };
 }
 
+/** 解析清单页标题中的「N 部影片」总数与清单名（与 VLT 快照解析一致）。 */
+function parseListHeading(doc: Document): { name: string; count: number } | null {
+    for (const heading of doc.querySelectorAll('h1, h2, h3, .title')) {
+        const text = (heading.textContent || '').replace(/\s+/g, ' ').trim();
+        const match = text.match(/^(.*?)\s+(\d+)\s*部影片/);
+        if (!match) continue;
+        const count = Number(match[2]);
+        if (Number.isSafeInteger(count)) return { name: match[1].trim(), count };
+    }
+    return null;
+}
+
 /**
- * 枚举某清单内全部影片 ID（分页去重）。
+ * 枚举某清单内全部影片（分页去重），并读取清单页标题的服务端总数。
+ *
+ * 同时解析卡片番号（站点选择器注册表的 listTitleStrong，与 VLT 标签渲染同一元素），
+ * 供执行后回填本地清单镜像；番号缺失的条目仍参与服务端搬运，只跳过本地同步。
+ *
  * @param listId 清单 ID
- * @returns 影片 ID 列表（页序；顺序不参与规划）
+ * @returns 影片条目、服务端总数与清单页名称
  */
-export async function enumerateListVideos(listId: string): Promise<string[]> {
-    const videoIds: string[] = [];
+export async function enumerateListVideos(listId: string): Promise<ListEnumeration> {
+    const entries: ListVideoEntry[] = [];
     const seen = new Set<string>();
-    let url: string | null = new URL(`/lists/${listId}`, window.location.origin).href;
     const visited = new Set<string>();
+    const firstUrl = new URL(`/lists/${encodeURIComponent(listId)}`, window.location.origin);
+    firstUrl.searchParams.set('locale', 'zh');
+    let url: string | null = firstUrl.href;
+    let expectedCount: number | null = null;
+    let name: string | null = null;
+    let pageCount = 0;
 
     for (let page = 0; url && page < MAX_PAGES; page++) {
-        if (visited.has(url)) break;
+        if (visited.has(url)) {
+            logReflowWarn(`${LOG_PREFIX}[枚举] list=${listId} 分页出现循环，已中止：${url}`);
+            break;
+        }
         visited.add(url);
         const html = await fetchText(url);
         const doc = new DOMParser().parseFromString(html, 'text/html');
+
+        if (page === 0) {
+            const heading = parseListHeading(doc);
+            expectedCount = heading?.count ?? null;
+            name = heading?.name ?? null;
+            logReflow(
+                `${LOG_PREFIX}[枚举] list=${listId} 首页标题=「${name ?? '未识别'}」` +
+                    `服务端总数=${expectedCount ?? '未识别'}`
+            );
+        }
+
         const items = doc.querySelectorAll('.movie-list .item');
+        const before = entries.length;
+        let validLinks = 0;
+        let emptyDesignations = 0;
         items.forEach((item) => {
             const anchor = item.querySelector('a[href*="/v/"]') as HTMLAnchorElement | null;
             const href = anchor?.getAttribute('href') || '';
             const matched = href.match(/\/v\/([^/?#]+)/);
             if (!matched) return;
+            validLinks++;
             const videoId = matched[1];
-            if (!seen.has(videoId)) {
-                seen.add(videoId);
-                videoIds.push(videoId);
-            }
+            if (seen.has(videoId)) return;
+            seen.add(videoId);
+            const strong = item.querySelector(siteSelector('listTitleStrong'));
+            const designation = strong && strong.innerHTML ? strong.innerHTML : null;
+            if (!designation) emptyDesignations++;
+            entries.push({ videoId, designation });
         });
-        url = absoluteNextUrl(doc, url);
+
+        const nextUrl = absoluteNextUrl(doc, url);
+        logReflow(
+            `${LOG_PREFIX}[枚举] list=${listId} 第 ${page + 1} 页 卡片=${items.length}` +
+                ` 有效链接=${validLinks} 新增=${entries.length - before} 累计=${entries.length}` +
+                ` 本页番号空值=${emptyDesignations}` +
+                ` HTML=${html.length}B 下一页=${nextUrl ?? '无'}`
+        );
+        if (items.length === 0) {
+            logReflowWarn(
+                `${LOG_PREFIX}[枚举] list=${listId} 第 ${page + 1} 页未找到 .movie-list .item；` +
+                    `页面标题=${doc.title || '空'}`
+            );
+        }
+        url = nextUrl;
+        pageCount++;
     }
-    return videoIds;
+
+    if (expectedCount !== null && entries.length !== expectedCount) {
+        logReflowWarn(
+            `${LOG_PREFIX}[枚举] list=${listId} 数量不一致：服务端 ${expectedCount}，` +
+                `实际枚举 ${entries.length}（${pageCount} 页）`
+        );
+    }
+    logReflow(
+        `${LOG_PREFIX}[枚举] list=${listId} 完成：${entries.length} 部 / ${pageCount} 页；` +
+            `番号样本=${entries.slice(0, 3).map((e) => e.designation ?? 'null').join(',') || '无'}`
+    );
+    return { videos: entries, expectedCount, name };
 }

@@ -7,17 +7,19 @@
  * - 「执行整理」→ 期2a 先加后删写路径 + 试运行闸。
  * - 「继续上次整理」→ 期2b 恢复日志续传。
  * - 「撤销本次整理」→ 期2b 回滚日志逆序反向搬运。
+ * - 「强制校验同步」→ 按 JavDB 组内清单成员重建本地镜像（不写服务器）。
  * - 进度条 + 汇总报告 → 期2c 体验层。
  */
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { LIST_FULL_THRESHOLD } from '@kernel/list-merge';
 import type { ListMergeConfig } from '@kernel/list-merge';
-import { discoverGroup, fetchAllUserLists, getCurrentListId } from '@plugins/list-reflow/lr-data';
+import { discoverGroup, fetchAllUserLists, getCurrentListId, logReflow } from '@plugins/list-reflow/lr-data';
 import { computePlanSignature, executeCompactionPlan, undoSession } from '@plugins/list-reflow/lr-execute';
 import type { ExecuteResult } from '@plugins/list-reflow/lr-execute';
 import { hasResumableJournal, loadJournal, clearJournal } from '@plugins/list-reflow/lr-journal';
-import { runPlanPreview } from '@plugins/list-reflow/lr-plan';
+import { calibrateGroupLocalMirror, renderPlan, runPlanPreview } from '@plugins/list-reflow/lr-plan';
+import type { LocalMirrorCalibrationResult } from '@plugins/list-reflow/lr-plan';
 import type { CompactionPlan, ReflowGroup } from '@plugins/list-reflow/domain/lr-types';
 
 import { ReflowPanel } from '@components/list-reflow/reflow-panel';
@@ -96,6 +98,34 @@ function renderReport(reportElement: HTMLElement, result: ExecuteResult): void {
     reportElement.append(pre);
 }
 
+/** 渲染强制校验同步报告（逐清单原因）。 */
+function renderCalibrationReport(
+    reportElement: HTMLElement,
+    result: LocalMirrorCalibrationResult
+): void {
+    reportElement.replaceChildren();
+    reportElement.hidden = false;
+
+    const lines: string[] = [
+        `强制校验同步：成功 ${result.calibrated}，跳过 ${result.skipped}，失败 ${result.failed}`
+    ];
+    if (result.reasons.length > 0) {
+        lines.push('');
+        lines.push('明细：');
+        for (const reason of result.reasons.slice(0, 20)) {
+            lines.push(`  ${reason}`);
+        }
+        if (result.reasons.length > 20) {
+            lines.push(`  …共 ${result.reasons.length} 条`);
+        }
+    }
+
+    const pre = document.createElement('pre');
+    pre.className = 'jhs-reflow-panel__report-text';
+    pre.textContent = lines.join('\n');
+    reportElement.append(pre);
+}
+
 /** 更新进度条（期2c）。 */
 function updateProgress(
     progressElement: HTMLElement,
@@ -138,6 +168,7 @@ export function initReflowPanel(config: ListMergeConfig): void {
     const reportElement = panel.querySelector<HTMLElement>('[data-reflow-report]');
     const identifyButton = panel.querySelector<HTMLButtonElement>('[data-reflow-identify]');
     const planButton = panel.querySelector<HTMLButtonElement>('[data-reflow-plan-btn]');
+    const forceSyncButton = panel.querySelector<HTMLButtonElement>('[data-reflow-force-sync]');
     const execButton = panel.querySelector<HTMLButtonElement>('[data-reflow-exec-btn]');
     const abortButton = panel.querySelector<HTMLButtonElement>('[data-reflow-abort-btn]');
     const resumeButton = panel.querySelector<HTMLButtonElement>('[data-reflow-resume-btn]');
@@ -152,6 +183,7 @@ export function initReflowPanel(config: ListMergeConfig): void {
         !reportElement ||
         !identifyButton ||
         !planButton ||
+        !forceSyncButton ||
         !execButton ||
         !abortButton ||
         !resumeButton ||
@@ -185,14 +217,15 @@ export function initReflowPanel(config: ListMergeConfig): void {
         void (async () => {
             try {
                 const allLists = await fetchAllUserLists();
-                clog.log(`[编号整理] /users/lists 识别到 ${allLists.length} 个清单`);
+                logReflow(`[编号整理] /users/lists 识别到 ${allLists.length} 个清单`);
                 group = discoverGroup(currentListId, allLists, config);
                 if (!group) {
-                    clog.log(
+                    logReflow(
                         `[编号整理] 当前清单 ${currentListId} 未归入编号组（名称未匹配序号规则或被排除）`
                     );
                     listsElement.hidden = true;
                     planButton.hidden = true;
+                    forceSyncButton.hidden = true;
                     if (planElement) planElement.hidden = true;
                     setStatus('此清单不属于编号组');
                     return;
@@ -200,6 +233,7 @@ export function initReflowPanel(config: ListMergeConfig): void {
                 renderMemberRows(listsElement, group);
                 listsElement.hidden = false;
                 planButton.hidden = false;
+                forceSyncButton.hidden = false;
                 setStatus(`编号组「${group.base}」· ${group.members.length} 个清单`, 'is-ok');
             } catch (error) {
                 setStatus(
@@ -232,9 +266,99 @@ export function initReflowPanel(config: ListMergeConfig): void {
             });
     });
 
+    forceSyncButton.addEventListener('click', () => {
+        if (!group) return;
+        utils.q(
+            null,
+            '将从 JavDB 读取编号组内每个清单的实际成员，重建本地清单镜像（不修改服务器）。' +
+                '组内尚未推送到服务器的本地关联会被服务器状态覆盖；组外清单与其他分类归属不受影响。确认开始？',
+            () => {
+                void (async () => {
+                    forceSyncButton.disabled = true;
+                    planButton.disabled = true;
+                    identifyButton.disabled = true;
+                    // 校验会重读服务器；旧计划可能已过期，强制重新生成。
+                    plan = null;
+                    execButton.hidden = true;
+                    planElement.hidden = true;
+                    reportElement.hidden = true;
+                    reportElement.replaceChildren();
+                    try {
+                        setStatus('正在重新识别编号组…');
+                        const allLists = await fetchAllUserLists();
+                        const fresh = discoverGroup(currentListId, allLists, config);
+                        if (!fresh) {
+                            setStatus('当前清单已不属于编号组，无法强制校验', 'is-error');
+                            return;
+                        }
+                        group = fresh;
+                        renderMemberRows(listsElement, fresh);
+                        listsElement.hidden = false;
+                        logReflow(
+                            `[编号整理][强制校验] 重新识别组「${fresh.base}」：` +
+                                fresh.members
+                                    .map((m) => `${m.num}:${m.name}(${m.count ?? '?'})`)
+                                    .join(' | ')
+                        );
+                        setStatus('正在强制校验同步…');
+                        const result = await calibrateGroupLocalMirror(fresh, setStatus);
+                        logReflow('[编号整理][强制校验] 结果', result);
+                        renderCalibrationReport(reportElement, result);
+                        const calibrationPlan = result.plan;
+                        if (calibrationPlan) {
+                            plan = calibrationPlan;
+                            renderPlan(planElement, calibrationPlan);
+                            planElement.hidden = false;
+                            if (calibrationPlan.moves.length > 0) execButton.hidden = false;
+                        }
+                        if (result.executingElsewhere) {
+                            setStatus('另一标签页正在执行整理，已跳过；请稍后重试', 'is-error');
+                        } else if (result.failed > 0) {
+                            setStatus(
+                                `强制校验完成：成功 ${result.calibrated}，跳过 ${result.skipped}，失败 ${result.failed}（详见控制台 [编号整理] 日志）`,
+                                'is-error'
+                            );
+                        } else if (result.skipped > 0) {
+                            setStatus(
+                                `强制校验完成：成功 ${result.calibrated}，跳过 ${result.skipped}（数量不符或并发冲突，详见控制台 [编号整理][校准] 日志）`,
+                                'is-error'
+                            );
+                        } else if (calibrationPlan && calibrationPlan.duplicateCount > 0) {
+                            setStatus(
+                                `强制校验完成：本地已按服务器校准；服务器仍有 ${calibrationPlan.duplicateCount} 部组内重复，计划已生成，请点「执行整理」去重`,
+                                'is-error'
+                            );
+                        } else if (calibrationPlan && calibrationPlan.moves.length > 0) {
+                            setStatus(
+                                `强制校验完成：本地已校准；计划需搬运 ${calibrationPlan.moves.length} 部，请点「执行整理」`,
+                                'is-ok'
+                            );
+                        } else {
+                            setStatus(
+                                `强制校验完成：${result.calibrated} 个清单已按服务器校准，组内无重复；刷新页面后生效`,
+                                'is-ok'
+                            );
+                        }
+                    } catch (error) {
+                        setStatus(
+                            '强制校验失败：' + (error instanceof Error ? error.message : String(error)),
+                            'is-error'
+                        );
+                    } finally {
+                        forceSyncButton.disabled = false;
+                        planButton.disabled = false;
+                        identifyButton.disabled = false;
+                    }
+                })();
+            },
+            () => {}
+        );
+    });
+
     const finishExecution = (result?: ExecuteResult): void => {
         execButton.disabled = false;
         execButton.hidden = false;
+        forceSyncButton.disabled = false;
         abortButton.hidden = true;
         resumeButton.hidden = true;
         if (result) {
@@ -254,6 +378,7 @@ export function initReflowPanel(config: ListMergeConfig): void {
         execSignal = { aborted: false };
         execButton.disabled = true;
         execButton.hidden = true;
+        forceSyncButton.disabled = true;
         abortButton.hidden = false;
         resumeButton.hidden = true;
         undoButton.hidden = true;
