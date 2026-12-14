@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     applyChipTone,
@@ -13,6 +13,8 @@ import { attachFilterShell, detachFilterShell } from '@platform/site/filter-shel
 import { FILTER_SHELL_EXPANDED_KEY } from '@platform/site/filter-shell-state';
 import { findListMountPoint } from '@platform/site/list-mount';
 import { fixMissingMoreTranslation } from '@plugins/list-page/lp-dom';
+
+import { createStorage } from './helpers/storage-stub';
 
 function createBar(
     barClass: string,
@@ -54,11 +56,16 @@ describe('filter-shell（统一筛选壳层）', () => {
     beforeEach(() => {
         document.body.replaceChildren();
         gmStore.clear();
+        vi.stubGlobal('localStorage', createStorage());
         (globalThis as unknown as { GM_getValue?: unknown }).GM_getValue = (k: string, d: unknown) =>
             gmStore.has(k) ? gmStore.get(k) : d;
         (globalThis as unknown as { GM_setValue?: unknown }).GM_setValue = (k: string, v: unknown) => {
             gmStore.set(k, v);
         };
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
     });
 
     it('默认展开且不污染 stack.children，收起后点击维度胶囊弹出原 bar 并可 Escape 关闭', () => {

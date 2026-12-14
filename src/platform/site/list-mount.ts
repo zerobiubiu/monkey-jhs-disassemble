@@ -57,9 +57,9 @@ function isAboveOrContains(a: Element, b: Element, position: ListMountPoint['pos
 /**
  * 寻找过滤/筛选栏的挂载点。
  *
- * 保证挂载结果永远位于 `listToolbar`（`body > section > div > div.toolbar`）下方：
- * 导演/片商/番号等页面上 `tabsBoxed` 可能高于 `toolbar`，命中此类前置锚点时
- * 自动改挂到位于 `toolbar` 下方的 `.movie-list` 之前（无列表时兜底挂在 `toolbar` 之后）。
+ * 保证挂载结果永远位于 listToolbar（body > section > div > div.toolbar）下方：
+ * 导演/片商/番号等页面上 tabsBoxed 可能高于 toolbar，命中此类前置锚点时
+ * 自动改挂到位于 toolbar 下方的 .movie-list 之前（无列表时兜底挂在 toolbar 之后）。
  *
  * @param pathname 当前路径（默认读 location，便于测试注入）
  * @returns 挂载点；页面无可用锚点时返回 null（调用方自决，如超时强挂）

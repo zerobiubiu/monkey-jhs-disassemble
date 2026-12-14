@@ -15,6 +15,7 @@
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { isShortcutTypingTarget } from '@platform/ui/shortcut-keys';
 import { getActressNames } from '@platform/site/actress-links';
+import { siteSelector } from '@platform/site/selectors';
 import { injectStatusTag } from '@platform/ui/util-status-tag';
 
 import type { BatchListItem } from '@types-app/batch-lists';
@@ -178,7 +179,7 @@ function onDocumentContextMenu(event: MouseEvent): void {
     const target = event.target as HTMLElement | null;
     if (!target) return;
     if (target.closest(CONTEXTMENU_SKIP_SELECTOR)) return;
-    const item = target.closest<HTMLElement>('.movie-list .item');
+    const item = target.closest<HTMLElement>(siteSelector('listItem'));
     if (!item) return;
     const boxEl = item.querySelector<HTMLElement>('.' + ITEM_CLASS);
     if (!boxEl) return;

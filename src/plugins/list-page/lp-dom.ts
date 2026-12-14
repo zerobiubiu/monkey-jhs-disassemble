@@ -14,6 +14,14 @@ import { siteSelector } from '@platform/site/selectors';
 
 import type { ListPagePlugin } from '@plugins/list-page-plugin';
 
+/** 将 displayItem 组合选择器的每个分支都收窄到指定子元素（保留首页推荐区）。 */
+function displayItemScoped(child: string): string {
+    return siteSelector('displayItem')
+        .split(',')
+        .map((selector) => `${selector.trim()} ${child}`)
+        .join(', ');
+}
+
 /**
  * 替换 .video-title 下的文本节点内容（D1：合并三处重复逻辑）。
  * 仅处理 nodeType===3 且 trim 后非空的文本节点；excludeCarNum 非空时
@@ -56,7 +64,7 @@ export function findCarNumAndHref($item: JQuery): {
     let publishTime: string | undefined;
     const linkEl = $item.find('a');
     const aHref = linkEl.attr('href');
-    const videoTitleEl = $item.find('.video-title');
+    const videoTitleEl = $item.find(siteSelector('listTitle'));
     if (videoTitleEl.length > 0) {
         const strongEl = videoTitleEl.find('strong');
         if (strongEl.length > 0) {
@@ -121,7 +129,7 @@ export function replaceHdImg(plugin: ListPagePlugin, imgEls?: JQuery): void {
 export function showCarNumBox(carNum: string): void {
     const matchedEls = $(siteSelector('displayItem'))
         .toArray()
-        .filter((itemEl: HTMLElement) => $(itemEl).find('.video-title strong').text() === carNum);
+        .filter((itemEl: HTMLElement) => $(itemEl).find(siteSelector('listCardTitle')).text() === carNum);
     for (const matchedEl of matchedEls) {
         const $matched = $(matchedEl);
         if ($matched.attr('data-hide') === `${carNum}-hide`) {
@@ -151,12 +159,14 @@ const COPY_ICON_SVG =
 export function injectCopyCarNumButtons(rootOrItems: ParentNode | Iterable<Element> = document): void {
     const strongs: Element[] = [];
     if ('querySelectorAll' in rootOrItems && typeof rootOrItems.querySelectorAll === 'function') {
-        rootOrItems.querySelectorAll('.movie-list .item .video-title > strong, #recommend-container .item .video-title > strong').forEach((el) => {
-            strongs.push(el);
-        });
+        rootOrItems
+            .querySelectorAll(`${displayItemScoped(siteSelector('listTitle'))} > strong`)
+            .forEach((el) => {
+                strongs.push(el);
+            });
     } else {
         for (const item of rootOrItems as Iterable<Element>) {
-            const strong = item.querySelector('.video-title > strong');
+            const strong = item.querySelector(`${siteSelector('listTitle')} > strong`);
             if (strong) strongs.push(strong);
         }
     }
@@ -201,7 +211,7 @@ export function injectCoverHoverZones(rootOrItems: ParentNode | Iterable<Element
     const covers: HTMLElement[] = [];
     if ('querySelectorAll' in rootOrItems && typeof rootOrItems.querySelectorAll === 'function') {
         rootOrItems
-            .querySelectorAll<HTMLElement>('.movie-list .item .cover, #recommend-container .item .cover')
+            .querySelectorAll<HTMLElement>(displayItemScoped(siteSelector('listCover')))
             .forEach((el) => covers.push(el));
     } else {
         for (const item of rootOrItems as Iterable<Element>) {
@@ -291,8 +301,7 @@ export function fixMissingMoreTranslation(root: ParentNode = document): void {
 export async function bindClick(plugin: ListPagePlugin): Promise<void> {
     // 稳定 document 委托兼容推荐骨架与卡片晚到；命名空间保证重复绑定幂等。
     $(document).off('.jhsListCard');
-    const controlSelector = (child: string): string => siteSelector('displayItem')
-        .split(',').map((selector) => `${selector.trim()} ${child}`).join(', ');
+    const controlSelector = displayItemScoped;
     const cardLinkSelector = controlSelector('a.box');
 
     $(document).on('click.jhsListCard', cardLinkSelector, async (event: MouseEvent) => {
@@ -340,7 +349,7 @@ export async function bindClick(plugin: ListPagePlugin): Promise<void> {
         event.preventDefault();
         event.stopPropagation();
         const btn = event.currentTarget as HTMLElement | null;
-        const carNum = btn?.closest('.video-title')?.querySelector('strong')?.textContent?.trim() ?? '';
+        const carNum = btn?.closest(siteSelector('listTitle'))?.querySelector('strong')?.textContent?.trim() ?? '';
         if (!carNum || !btn) return;
         const copied = await copyTextToClipboard(carNum);
         if (!copied) return;
