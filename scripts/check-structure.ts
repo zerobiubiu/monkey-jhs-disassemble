@@ -1,7 +1,8 @@
 /**
- * check-structure.ts — 大文件行数 / 目录扁平度机械门禁（§10 / §11）
+ * check-structure.ts — 大文件行数 / 目录扁平度 / 代码区文档机械门禁（§10 / §11）
  *
  * 独立命令：`bun run check:structure`。不接入 build / lint / test。
+ * 代码目录不新增 Markdown 文档；项目文档统一放 `docs/`。
  * 棘轮（ratchet）机制：对当前已超限的文件/目录以精确现状值设上限，
  * 只允许下调，不允许抬高；新文件/新目录直接受硬上限约束。
  */
@@ -59,6 +60,8 @@ function walk(dir: string): void {
       if (lines > ceiling) {
         violations.push(`${rel}: ${lines} > ${ceiling}`);
       }
+    } else if (entry.isFile() && entry.name.endsWith(".md")) {
+      violations.push(`${full.replace(/\\/g, "/")}: 代码区禁止 Markdown 文档，请放 docs/ 并更新索引`);
     }
   }
 }

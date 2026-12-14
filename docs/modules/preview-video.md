@@ -1,11 +1,11 @@
-# Module / Context: missav-video-preview
+# Module / Context: preview-video
 
 > 初版由重构流程从代码事实生成（文件清单 / 契约导出 / 白名单边 / 测试）；之后随本域演进手工维护。
-> 规范依据：3.3（分层）、4.3（公开契约）、8.1（MODULE.md）、附录 A。
+> 规范依据：3.3（分层）、4.3（公开契约）、8.1（模块声明卡）、附录 A。
 
-- **合规级别**：L3（全域，见 [ADR-0001](../../../../docs/decisions/0001-full-l3-dev-frame.md)）
-- **物理规模**：2 个 TS/TSX 文件
-- **公开契约**：`missav-video-preview.contract.ts`
+- **合规级别**：L3（全域，见 [ADR-0001](../decisions/0001-full-l3-dev-frame.md)）
+- **物理规模**：3 个 TS/TSX 文件
+- **公开契约**：`preview-video.contract.ts`
 
 ## 1. 职责
 
@@ -16,8 +16,12 @@
 
 ### (根目录)
 
-- `missav-video-preview-plugin.ts`
-- `mv-selectors.ts`
+- `dmm-resolver.tsx`
+- `video-toolbar.tsx`
+
+### domain/
+
+- `domain/quality-selector.ts`
 
 ## 3. 公开契约（跨域唯一入口）
 
@@ -29,9 +33,9 @@
 
 ## 5. 数据归属与一致性
 
-存储键与聚合归属见 [`docs/architecture/README.md`](../../../../docs/architecture/README.md) §6。
+存储键与聚合归属见 [`ARCHITECTURE.md`](../../ARCHITECTURE.md) §4.3。
 GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不另行假设更强保证。
 
 ## 6. 相关测试
 
-- `tests/missav-video-preview.test.ts`
+无命名匹配的专项测试（覆盖率以 `bun run test` 全量结果为准）。

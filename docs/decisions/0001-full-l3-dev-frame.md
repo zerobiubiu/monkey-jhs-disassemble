@@ -78,3 +78,4 @@
 - 架构现状：[`../architecture/README.md`](../architecture/README.md)
 - 契约与白名单：[`../../arch/boundary-whitelist.json`](../../arch/boundary-whitelist.json)
 - 门禁实现：[`../../scripts/check-arch.ts`](../../scripts/check-arch.ts)
+- 后续修正：[`0003-module-declarations-in-docs.md`](0003-module-declarations-in-docs.md)（模块声明卡位置）

@@ -7,13 +7,15 @@
 
 | 编号 | 标题 | 状态 | 影响范围 | 关联 |
 | :--- | :--- | :--- | :--- | :--- |
-| `0001-full-l3-dev-frame.md` | 全域 L3 分级与本项目的一致性缺口 | 已采纳（2026-12-05） | 全仓库分级、原子化要求、文档与门禁 | [架构现状](../architecture/README.md) |
+| `0001-full-l3-dev-frame.md` | 全域 L3 分级与本项目的一致性缺口 | 已采纳（2026-12-05） | 全仓库分级、原子化要求、文档与门禁 | [架构现状](../../ARCHITECTURE.md) |
 | `0002-contract-and-cycle.md` | 跨域契约化与运行时环破解 | 已采纳（2026-12-05） | `src/plugins/**`、`src/kernel`、`src/platform`、边界白名单 | [技术债](../architecture/tech-debt.md) |
+| `0003-module-declarations-in-docs.md` | 模块声明卡统一放 docs/modules | 已采纳（2026-12-14） | `docs/modules/**`、`src/plugins/**` 文档位置 | [模块索引](../modules/README.md) |
 
 ## 阅读顺序
 
 1. `0001`：为什么整体按 L3 治理、哪些一致性缺口不可消除（GM 无事务、无唯一约束、站点写不可回滚）。
 2. `0002`：跨域契约入口、共享件下沉、vlt 端口反转的决策过程与度量变化（§5 含 P1 遗留收敛）。
+3. `0003`：模块声明卡迁入 `docs/modules/`，替代 0001 中“MODULE.md 放模块根目录”的文档位置约定。
 
 ## 相关代码 / 配置
 

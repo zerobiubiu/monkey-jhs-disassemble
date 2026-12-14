@@ -10,7 +10,7 @@
  * 4. catalog §2 列出的单文件数（`a.ts / b.ts` 逐个计数，`storage/`、`sync/`、`util/`
  *    汇总行按该子目录实际文件数计）== `src/kernel/` + `src/platform/` 下 .ts/.tsx 文件总数
  *
- * 数据落点规则见 docs/README.md 与 AGENTS.md §3.3/§3.4：
+ * 数据落点规则见 docs/README.md 与 ARCHITECTURE.md 的插件/模块清单：
  * 增删插件或核心模块时必须同步更新 catalog，本门禁负责在漂移时拦下。
  */
 import { readdirSync, readFileSync } from "node:fs";

@@ -1,9 +1,9 @@
 # Module / Context: missav-card-group
 
 > 初版由重构流程从代码事实生成（文件清单 / 契约导出 / 白名单边 / 测试）；之后随本域演进手工维护。
-> 规范依据：3.3（分层）、4.3（公开契约）、8.1（MODULE.md）、附录 A。
+> 规范依据：3.3（分层）、4.3（公开契约）、8.1（模块声明卡）、附录 A。
 
-- **合规级别**：L3（全域，见 [ADR-0001](../../../../docs/decisions/0001-full-l3-dev-frame.md)）
+- **合规级别**：L3（全域，见 [ADR-0001](../decisions/0001-full-l3-dev-frame.md)）
 - **物理规模**：2 个 TS/TSX 文件
 - **公开契约**：无（无跨域消费者）
 
@@ -37,7 +37,7 @@ MissAV 列表页同番号卡片折叠：同一 `div.grid` 内「番号相同 + �
 
 **出边（本域依赖）**：无跨域边（仅依赖 `src/platform/`、`src/components/` 与 `src/styles/`）。
 
-权威登记：[`arch/boundary-whitelist.json`](../../../../arch/boundary-whitelist.json)。
+权威登记：[`arch/boundary-whitelist.json`](../../arch/boundary-whitelist.json)。
 
 ## 5. 数据归属与一致性
 

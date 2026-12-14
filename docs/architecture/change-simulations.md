@@ -108,6 +108,6 @@ $$\text{必要变更占比} = \frac{\text{必要变更单元数量}}{\text{实�
 1. `list-page → site-tag-filter / status-tag-filter / other-site` 三条只读边仍存在；
    抽只读筛选上下文后，场景 5 的阅读范围可进一步缩小。
 2. `tests/` 与 `src/` 的域对应关系靠文件名近似匹配，缺少「用例 → 测试」的机器索引；
-   规范 8.1 的 MODULE.md 已人工补充相关测试小节。
+   规范 8.1 的 `docs/modules` 声明卡已人工补充相关测试小节。
 3. `components/` 未被域目录收编，改 UI 时需同时看 `components/<domain>/` 与
    `plugins/<domain>/ui/`（这是「组件统一放 components」与「按域组织」的折中代价）。

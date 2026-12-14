@@ -1,7 +1,7 @@
 # JavDB Power Tools 文档中心
 
 > 本文档是项目全部文档的**索引、规范与要求**的唯一入口。
-> 架构说明（目录结构 / 插件系统 / 构建配置 / 代码风格）见根目录 `AGENTS.md`；产品设计约束见 `PRODUCT.md`。
+> 系统架构现状见根目录 [`ARCHITECTURE.md`](../ARCHITECTURE.md)；agent 执行规则（Git、版本、验证、文档同步、代码风格、结构约束）见根目录 [`AGENTS.md`](../AGENTS.md)；产品与视觉约束见 `PRODUCT.md`、`DESIGN.md`。
 > 本文档只负责：① 所有文档的索引与说明；② 文档规范；③ 文档相关的各项要求。
 
 ## 1. 文档索引与说明
@@ -226,23 +226,30 @@
 | [`150-load-all-chrome-trace.md`](150-load-all-chrome-trace.md) | 工具 / 性能诊断 | 自动录制 | 独立 CLI 自动导出 Chrome trace，标记 160/200 卡与「整理中」；含 `fetch` 重叠判读更正、沙箱与边界实测 |
 | [`151-load-all-preview-pause-and-pagination-observer.md`](151-load-all-preview-pause-and-pagination-observer.md) | 变更 / 性能修复 | v2.18.5 | 真机 120/240 卡 A/B：加载途中点同一视频，iframe commit 289→754ms、FCP 412→916ms；分页观察器只响应分页栏变更（追加卡片不再强制布局）；暂停下沉到 `loadNextPage` 共享入口（按钮 + 自动瀑布流），并发挡重入，点开 `/v/` 预览后暂停 2.5s（可见预览延长，上限 15s）；补入 `scripts/record-click-freeze-trace.mjs`；2.18.5 本地构建实跑 240 卡 FCP 916→692ms；定向 29 用例通过 |
 | [`152-batch-pending-update-quick-action.md`](152-batch-pending-update-quick-action.md) | 变更 / 快捷操作 | v2.19.0 | 批量「评价与清单」新增「加入「等待更新」并收藏」一键入口：合并组优先（同关键词多个组时精确匹配），按集合成员序号路由、满员续建；未合并时按末尾序号取实体清单；点击即固定收藏评价开始，不使用当前表单选择 |
+| [`153-batch-lists-lifecycle-ui.md`](153-batch-lists-lifecycle-ui.md) | 变更 / UI | v2.19.1 | 批量「评价与清单」全生命周期重构：固定标题 + 滚动主体 + 贴底操作栏；选择页三段结构、紧凑快捷条、选中摘要与重新读取；进度页阶段色调、当前项、视频/评价双进度与统计卡；完成/待完成/已停止/执行未完成四种结算与主次操作；浮钮状态点与进度条；窄屏 44px 与减动适配 |
+| [`154-batch-execution-hardening.md`](154-batch-execution-hardening.md) | 变更 / 执行与恢复 | v2.19.2 | 批量执行/恢复链加固：预写前失败重跑原 start、空恢复不再假成功；手动/恢复窗跨页占位；结果重试按 jobIds 限定；新增「暂停自动恢复」；混合 pauseRevision 不再拖停；journal v3 分片（索引/meta/item/暂停）与写后回读、单键快照回退；统计口径与稳定 live region |
+| [`155-module-docs-migration.md`](155-module-docs-migration.md) | 变更 / 文档治理 | 无程序版本变更 | 全局规范改为文档集中 docs；23 个域声明卡从 `src/plugins/<domain>/MODULE.md` 迁入 `docs/modules/`；修正断链与索引，历史文档保留旧路径，后继 ADR-0003 |
+| [`156-architecture-vs-agents-docs.md`](156-architecture-vs-agents-docs.md) | 变更 / 文档治理 | 无程序版本变更 | 拆分根目录 `AGENTS.md` 与 `ARCHITECTURE.md` 职责：前者只留 agent 执行规则，后者承载架构事实；`docs/architecture/README.md` 缩为分类索引，同步当前引用与计数 |
 
 
 
 ### 1.3 架构与决策文档（固定名称 / 目录内编号，持续维护）
 
-架构现状与不可变决策单独成目录：
+架构现状主文档在仓库根目录；架构治理与不可变决策在 `docs/` 对应目录：
 
 | 文件 | 类型 | 阶段 / 编号 | 内容概览 |
 |------|------|-------------|----------|
-| [`architecture/README.md`](architecture/README.md) | 架构（现状） | 分级与裁量、物理结构映射、上下文清单、R1–R8 门禁状态、事件与一致性模型、存储事务缺口、验证方式 |
+| [`../ARCHITECTURE.md`](../ARCHITECTURE.md) | 架构（现状主文档） | 项目概述与分级、目录结构与分层、启动与插件系统、关键业务上下文架构、依赖与一致性模型、构建配置与验证门禁 |
+| [`architecture/README.md`](architecture/README.md) | 架构（分类索引） | 指向根目录 `ARCHITECTURE.md`；本目录变更场景模拟与技术债台账入口 |
 | [`architecture/change-simulations.md`](architecture/change-simulations.md) | 架构（验证） | 规范 7.1 六类变更场景模拟（规则/用例/技术/数据结构/UI/新功能）与必要变更占比 |
 | [`architecture/tech-debt.md`](architecture/tech-debt.md) | 架构（债务） | 技术债登记：10 项（存储一致性 / 类型安全 / 全局单例 / 领域覆盖 / UI 归属 / 测试覆盖 / 依赖升级），含移除条件 |
+| [`modules/README.md`](modules/README.md) | 架构（模块） | 23 个有内部结构的插件域声明卡索引、阅读顺序、维护约定 |
 | [`decisions/0001-full-l3-dev-frame.md`](decisions/0001-full-l3-dev-frame.md) | ADR | 全域 L3 决策、与规范裁量条款的偏离、一致性缺口登记与重审条件 |
 | [`decisions/0002-contract-and-cycle.md`](decisions/0002-contract-and-cycle.md) | ADR | 跨域契约化、共享件下沉、vlt 运行时环端口反转的决策与度量变化 |
+| [`decisions/0003-module-declarations-in-docs.md`](decisions/0003-module-declarations-in-docs.md) | ADR | 模块声明卡迁入 `docs/modules/`，历史文档旧路径保留为当时事实 |
 
-> 模块级声明：`src/plugins/<domain>/MODULE.md`（23 个有内部结构的域）记录文件清单、契约导出、
-> 实际协作边与相关测试；24 个单文件插件的声明见 [`plugin-catalog.md`](plugin-catalog.md)。
+> 模块级声明：`docs/modules/<domain>.md`（23 个有内部结构的域，索引见 [`modules/README.md`](modules/README.md)）
+> 记录文件清单、契约导出、实际协作边与相关测试；24 个单文件插件的声明见 [`plugin-catalog.md`](plugin-catalog.md)。
 
 ### 1.4 站点参考文档（固定名称，持续维护）
 
@@ -334,8 +341,8 @@
 - 小变更（几行代码的 bug 修复/优化）可合并到同一份 doc 中，但必须在背景部分说明合并了哪些变更。
 - 大变更（新增/删除插件、架构调整）必须独立一份 doc。
 - 文档必须包含：背景、方案、实施（修改文件清单）、执行验证记录（tsc + vite build 输出）、后续验证建议。
-- 同时更新本 README 的文档索引（§1.1 新增一行）+ 根目录 `CHANGELOG.md` + `vite.config.ts` version（按 AGENTS.md §6.1.1 规则）。
-- 新增/删除插件或核心模块时，同步更新 [`plugin-catalog.md`](plugin-catalog.md)（AGENTS.md §3.3/§3.4 的目录数据落点），并用 `bun run check:docs` 校验（catalog 一致性 + 文档链接/索引完整性）。
+- 同时更新本 README 的文档索引（§1.1 新增一行）+ 根目录 `CHANGELOG.md` + `vite.config.ts` version（按 `AGENTS.md` §4 版本号规则）。
+- 新增/删除插件或核心模块时，同步更新 [`plugin-catalog.md`](plugin-catalog.md)（`ARCHITECTURE.md` 的插件/模块清单落点）与 `ARCHITECTURE.md` 计数，并用 `bun run check:docs` 校验（catalog 一致性 + 文档链接/索引完整性）。
 - **禁止**只改代码不写文档就回复用户。
 
 ### 3.2 编号与定期归并
@@ -345,9 +352,9 @@
 
 ### 3.3 版本号与文档
 
-- 纯文档修改（`docs/` 下的 `.md`）、纯 `AGENTS.md` 修改不递增 `userscript.version`（见 AGENTS.md §6.1.1）。
-- `package.json` 的 `version` 与 `userscript.version` 的同步与校验：`bun run check:version`（见 AGENTS.md §6.3）。
-- 文档变更若同时含 `src/` 逻辑修改，按 AGENTS.md §6.1.1 正常递增。
+- 纯文档修改（`docs/` 下的 `.md`、纯 `AGENTS.md` / `ARCHITECTURE.md` 修改）不递增 `userscript.version`（见 `AGENTS.md` §4）。
+- `package.json` 的 `version` 与 `userscript.version` 的同步与校验：`bun run check:version`（见 `AGENTS.md` §4、`ARCHITECTURE.md` §5.1）。
+- 文档变更若同时含 `src/` 逻辑修改，按 `AGENTS.md` §4 正常递增。
 
 ### 3.4 执行验证记录
 
@@ -368,11 +375,12 @@
 
 ## 4. 相关文件
 
-- 插件与核心模块清单：`plugin-catalog.md`（AGENTS.md §3.3/§3.4 的目录数据落点，增删时同步更新）
+- 插件与核心模块清单：`plugin-catalog.md`（`ARCHITECTURE.md` 的插件/模块清单落点，增删时同步更新）
 - 原始脚本：`archetype/jhs.user.js`（只读参考）
 - 宿主站点参考：`javdb-site-style.md`（视觉语言）、`javdb-site-structure.md`（DOM 结构）；选择器有效性清单见 `21-javdb-selector-audit.md`
 - 升级对照脚本：`archetype/jhs.3.3.6.027.user.js`（说明见 `11-missav-and-finale.md`）
 - 工程入口：`src/main.tsx`（完整启动序列）
 - 构建配置：`vite.config.ts`
-- 架构说明：根目录 `AGENTS.md`
+- 架构说明：根目录 [`ARCHITECTURE.md`](../ARCHITECTURE.md)
+- Agent 执行规则：根目录 [`AGENTS.md`](../AGENTS.md)
 - 更新日志：[根目录 `CHANGELOG.md`](../CHANGELOG.md)；历史变更文档保留的 `changelog/CHANGELOG.md` 是迁移前路径，现统一使用根目录文件。

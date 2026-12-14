@@ -2,9 +2,9 @@
 
 > **文档类型**：📄 参考说明（当前状态文档）
 > **文档状态**：📄 参考
-> **说明**：本文件是 `AGENTS.md` §3.3/§3.4 的目录数据落点——全部插件清单与共享基座（`src/kernel/` + `src/platform/`）模块清单。
-> 架构关系与规则见 [`AGENTS.md`](../AGENTS.md)；文档索引、规范与要求见 [`README.md`](README.md)。
-> **新增/删除插件、核心模块或存储域文件时，必须同步更新本文件与 `AGENTS.md` 的插件/模块计数；`bun run check:docs` 会校验插件集合、插件计数、站点拆分（JavDB/MissAV）与共享基座（kernel + platform）文件数，不符即 FAIL。**
+> **说明**：本文件是 `ARCHITECTURE.md` 的插件与共享基座目录数据落点——全部插件清单与共享基座（`src/kernel/` + `src/platform/`）模块清单。
+> 架构关系与规则见 [`ARCHITECTURE.md`](../ARCHITECTURE.md)；文档索引、规范与要求见 [`README.md`](README.md)。
+> **新增/删除插件、核心模块或存储域文件时，必须同步更新本文件与 `ARCHITECTURE.md` 的插件/模块计数；`bun run check:docs` 会校验插件集合、插件计数、站点拆分（JavDB/MissAV）与共享基座（kernel + platform）文件数，不符即 FAIL。**
 > 本文件是可机器校验的**当前状态文档**：§1 插件表必须与 `src/main.tsx` 的 `manager.register(...)` 一一对应；§2 模块表必须覆盖 `src/kernel/` 与 `src/platform/` 全部 `.ts`/`.tsx`（子目录允许用汇总行，行内数量须与目录实际文件数一致）。
 
 ## 1. 插件清单
@@ -13,7 +13,7 @@
 
 ### 1.1 主脚本拆分插件（21 个）
 
-来自原始主脚本 `jhs.user.js`（源码已归档于 git 历史，见 [architecture/README.md](architecture/README.md) §8）
+来自原始主脚本 `jhs.user.js`（源码已归档于 git 历史，见 [ARCHITECTURE.md](../ARCHITECTURE.md) §6.1）
 
 | 插件 | 职责 |
 |------|------|
@@ -41,7 +41,7 @@
 
 ### 1.2 独立脚本集成插件（12 个）
 
-来自独立脚本 `*.user.js`（源码已归档于 git 历史，见 [architecture/README.md](architecture/README.md) §8）
+来自独立脚本 `*.user.js`（源码已归档于 git 历史，见 [ARCHITECTURE.md](../ARCHITECTURE.md) §6.1）
 
 | 插件 | 来源脚本 |
 |------|----------|

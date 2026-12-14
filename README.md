@@ -149,7 +149,7 @@ src/
 └── types/                # 类型声明
 ```
 
-架构说明与依赖规则见 [`docs/architecture/README.md`](./docs/architecture/README.md)。
+架构说明与依赖规则见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)。
 
 插件与核心模块完整清单见 [`docs/plugin-catalog.md`](./docs/plugin-catalog.md)。
 
@@ -162,7 +162,7 @@ bun run test             # 运行 Vitest 套件
 ### 文档
 
 开发文档见 [`docs/`](./docs/)（文档中心），索引、规范与要求见 [`docs/README.md`](./docs/README.md)。
-文档体系：01–11 为上游 242 份档案的阶段文档；12–84 为逐次变更记录（编号不可重排，索引按版本分段）；架构现状与 ADR 分列 `docs/architecture/` 与 `docs/decisions/`。已执行文档不可回改。
+文档体系：01–11 为上游 242 份档案的阶段文档；12–84 为逐次变更记录（编号不可重排，索引按版本分段）；架构现状见根目录 `ARCHITECTURE.md`，ADR 与架构治理台账分列 `docs/decisions/` 与 `docs/architecture/`。已执行文档不可回改。
 
 ## 📝 更新日志
 

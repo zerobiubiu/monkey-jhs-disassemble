@@ -6,9 +6,9 @@
  * 校验三件事（任一不符即 FAIL）：
  * 1. **相对链接有效**：`docs/**` 中所有 `](xxx.md)` 指向的文件必须存在
  *    （跳过 http/https、纯锚点、代码块内的示例）。
- * 2. **编号文档已入索引**：`docs/NN-*.md` 必须出现在 `docs/README.md` 中
+ * 2. **编号文档已入索引**：`docs/<编号>-*.md` 必须出现在 `docs/README.md` 中
  *    （链接或反引号均可），防止新增文档忘记补索引。
- * 3. **分类目录有 README**：`docs/architecture/`、`docs/decisions/` 必须各有 `README.md`
+ * 3. **分类目录有 README**：`docs/architecture/`、`docs/decisions/`、`docs/modules/` 必须各有 `README.md`
  *    （规范 §2.1「每个独立文档分类目录应包含 README」）。
  *
  * 历史背景：v2.0.1 整理时发现 `docs/architecture/README.md` 有 2 条相对路径写错
@@ -71,7 +71,7 @@ for (const file of files) {
 
 const indexText = readFileSync(INDEX, 'utf8');
 const numbered = readdirSync(DOCS)
-    .filter((name) => /^\d{2}-.*\.md$/.test(name))
+    .filter((name) => /^\d+-.*\.md$/.test(name))
     .sort();
 
 for (const name of numbered) {
@@ -82,7 +82,7 @@ for (const name of numbered) {
 
 // ───────── 3. 分类目录 README ─────────
 
-for (const dir of ['architecture', 'decisions']) {
+for (const dir of ['architecture', 'decisions', 'modules']) {
     const p = join(DOCS, dir, 'README.md');
     if (!existsSync(p)) {
         violations.push(`分类目录缺少 README：${relative('.', p).split('\\').join('/')}`);

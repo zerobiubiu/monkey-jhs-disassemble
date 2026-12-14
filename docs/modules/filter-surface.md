@@ -1,9 +1,9 @@
 # Module / Context: filter-surface
 
 > 只读筛选门面（P1-3a 引入）。手工维护。
-> 规范依据：4.3（公开契约 / 只读投影独立上下文）、8.1（MODULE.md）。
+> 规范依据：4.3（公开契约 / 只读投影独立上下文）、8.1（模块声明卡）。
 
-- **合规级别**：L3（全域，见 [ADR-0001](../../../../docs/decisions/0001-full-l3-dev-frame.md)）
+- **合规级别**：L3（全域，见 [ADR-0001](../decisions/0001-full-l3-dev-frame.md)）
 - **物理规模**：1 个 TS 文件（契约）
 - **公开契约**：`filter-surface.contract.ts`
 
@@ -32,12 +32,12 @@
 - **出边**：→ `status-tag-filter`、`site-tag-filter`、`other-site`（各 1 条，keep-contract）
 - **入边**：← `list-page`（1 条，keep-contract）
 
-权威登记：[arch/boundary-whitelist.json](../../../../arch/boundary-whitelist.json)。
+权威登记：[arch/boundary-whitelist.json](../../arch/boundary-whitelist.json)。
 
 ## 5. 数据归属与一致性
 
 无自有数据；只读取筛选域在 DOM 上呈现的状态。存储缺口见
-[docs/architecture/README.md](../../../../docs/architecture/README.md) §6。
+[ARCHITECTURE.md](../../ARCHITECTURE.md) §4.3。
 
 ## 6. 相关测试
 

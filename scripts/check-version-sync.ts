@@ -25,7 +25,7 @@ if (!userscriptVersion) {
 if (userscriptVersion !== packageVersion) {
   console.log(
     `check-version-sync: FAIL（vite.config.ts userscript.version=${userscriptVersion} != ` +
-      `package.json version=${packageVersion}；同步属元数据修正，见 AGENTS.md §6.3）`
+      `package.json version=${packageVersion}；同步属元数据修正，见 AGENTS.md §4）`
   );
   process.exit(1);
 }
