@@ -2,17 +2,43 @@ import { jsxToString } from '@platform/ui/jsx-to-string';
 import type { BatchListChoice, BatchListItem, BatchListProgress, BatchRatingChoice } from '@types-app/batch-lists';
 
 import { emptyBatchListProgress, isBatchListExecutionRunning, recoverBatchListJobs, startBatchListJob } from '@plugins/list-page/batch-lists/service';
+import { progressForBatchListJobs } from '@plugins/list-page/batch-lists/executor';
 import { fetchBatchListChoices } from '@plugins/list-page/batch-lists/site';
-import { isBatchListJobPending, readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { isBatchListJobPending, readBatchListJobs, setBatchListJobsPaused } from '@plugins/list-page/batch-lists/journal';
 import { findPendingUpdateChoice } from '@plugins/list-page/batch-lists/shortcuts';
+import { claimRecoveryWindow } from '@plugins/list-page/batch-lists/window-claim';
 
-import { BatchListsDialogShell, BatchListsFloatingButton, BatchListsPicker, BatchListsProgress, getBatchListProgressState } from '@components/list-page/batch-lists-dialog';
+import { BatchListsDialogShell, BatchListsFloatingButton, BatchListsNotice, BatchListsPicker, BatchListsProgress,
+    getBatchListProgressState } from '@components/list-page/batch-lists-dialog';
 
 import batchListsCss from '@styles/list-page/batch-lists.css?raw';
 
 let activeDialog: HTMLDialogElement | null = null;
 let activePromise: Promise<void> | null = null;
 let restoreActiveDialog: (() => void) | null = null;
+
+interface BatchStartParams {
+    selected: BatchListChoice[];
+    desired: boolean;
+    rating?: BatchRatingChoice;
+}
+
+/** 模态窗口句柄：执行、收起与结果均操作同一个窗口实例。 */
+interface BatchDialogView {
+    dialog: HTMLDialogElement;
+    body: HTMLElement;
+    live: HTMLElement;
+    closed: Promise<void>;
+    close: () => void;
+    isMinimized: () => boolean;
+    getProgress: () => BatchListProgress;
+    renderResult: (progress: BatchListProgress, error?: string) => void;
+    renderNotice: (title: string, message: string) => void;
+    updateFloating: (progress: BatchListProgress, executing: boolean, error: string, stopping: boolean) => void;
+    isRunning: () => boolean;
+    setStopHandler: (handler: () => void) => void;
+    setRunning: (value: boolean) => void;
+}
 
 export function isBatchListDialogOpen(): boolean {
     return activeDialog?.isConnected === true;
@@ -50,7 +76,7 @@ function readSelectedLists(container: HTMLElement, choices: BatchListChoice[]): 
 }
 
 /** 使用浏览器模态层保护焦点，不受 layer 全局关闭逻辑影响。 */
-function createDialog(title: string, canMinimize = false) {
+function createDialog(title: string, canMinimize = false, count?: number): BatchDialogView {
     if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) {
         throw new Error('当前浏览器不支持模态对话框，无法安全显示批量执行进度');
     }
@@ -62,15 +88,17 @@ function createDialog(title: string, canMinimize = false) {
     }
     const dialog = document.createElement('dialog');
     dialog.id = 'jhs-batch-list-dialog';
-    dialog.className = 'jhs-batch-lists-dialog jhs-scrollbar';
+    dialog.className = 'jhs-batch-lists-dialog';
     dialog.tabIndex = -1;
     dialog.setAttribute('aria-labelledby', 'jhs-batch-list-title');
-    dialog.innerHTML = jsxToString(<BatchListsDialogShell title={title} canMinimize={canMinimize} />);
+    dialog.innerHTML = jsxToString(<BatchListsDialogShell title={title} count={count} canMinimize={canMinimize} />);
     const floatingContainer = document.createElement('div');
     if (canMinimize) floatingContainer.innerHTML = jsxToString(<BatchListsFloatingButton />);
     const floating = floatingContainer.querySelector<HTMLButtonElement>('button');
     const body = dialog.querySelector<HTMLElement>('[data-role="batch-list-body"]')!;
+    const live = dialog.querySelector<HTMLElement>('[data-role="batch-list-live"]')!;
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    let lastProgress = emptyBatchListProgress();
     let running = false;
     let minimized = false;
     // 原生 close 异步派发；快速展开后也要消费此前最小化产生的事件。
@@ -105,6 +133,7 @@ function createDialog(title: string, canMinimize = false) {
         if (minimize && floating && !minimized) {
             minimized = true;
             floating.hidden = false;
+            floating.setAttribute('aria-expanded', 'false');
             pendingMinimizeCloses++;
             dialog.close();
             floating.focus();
@@ -140,9 +169,45 @@ function createDialog(title: string, canMinimize = false) {
         if (!minimized || !dialog.isConnected || !floating) return;
         minimized = false;
         floating.hidden = true;
+        floating.setAttribute('aria-expanded', 'true');
         floating.classList.remove('is-unread');
         dialog.showModal();
         dialog.querySelector<HTMLElement>('[data-role="progress-heading"]')?.focus();
+    };
+    const updateFloating = (progress: BatchListProgress, executing: boolean, error: string, stopping: boolean): void => {
+        lastProgress = progress;
+        if (!floating) return;
+        const { state, tone } = getBatchListProgressState(progress, executing, error, stopping);
+        floating.querySelector('[data-role="floating-state"]')!.textContent = state;
+        floating.querySelector('[data-role="floating-progress"]')!.textContent = `${progress.done} / ${progress.total} · ${executing ? '点击展开' : '查看结果'}`;
+        const bar = floating.querySelector<HTMLElement>('[data-role="floating-bar"]');
+        if (bar) bar.style.width = `${progress.total > 0 ? Math.min(100, Math.round(progress.done / progress.total * 100)) : 0}%`;
+        for (const value of ['is-running', 'is-success', 'is-warning', 'is-error']) {
+            floating.classList.toggle(value, value === `is-${tone}`);
+        }
+        floating.classList.toggle('is-unread', minimized && !executing);
+    };
+    const renderResult = (progress: BatchListProgress, error = ''): void => {
+        if (!dialog.isConnected) return;
+        lastProgress = progress;
+        body.innerHTML = jsxToString(<BatchListsProgress progress={progress} running={false} error={error} />);
+        updateFloating(progress, false, error, false);
+        const { state } = getBatchListProgressState(progress, false, error);
+        live.textContent = `${state}。${progress.current || ''}`;
+        if (!minimized) body.querySelector<HTMLElement>('[data-list-act="close"]')?.focus();
+    };
+    const renderNotice = (title: string, message: string): void => {
+        if (!dialog.isConnected) return;
+        body.innerHTML = jsxToString(<BatchListsNotice title={title} message={message} />);
+        live.textContent = title;
+        if (floating) {
+            floating.querySelector('[data-role="floating-state"]')!.textContent = title;
+            floating.querySelector('[data-role="floating-progress"]')!.textContent = '点击展开';
+            for (const value of ['is-running', 'is-success', 'is-error']) floating.classList.remove(value);
+            floating.classList.add('is-warning');
+            floating.classList.remove('is-unread');
+        }
+        if (!minimized) body.querySelector<HTMLElement>('[data-list-act="close"]')?.focus();
     };
     document.body.appendChild(dialog);
     if (floating) {
@@ -153,15 +218,12 @@ function createDialog(title: string, canMinimize = false) {
     restoreActiveDialog = restore;
     dialog.showModal();
     return {
-        dialog, body, closed, close,
+        dialog, body, live, closed, close,
         isMinimized: (): boolean => minimized,
-        updateFloating: (progress: BatchListProgress, executing: boolean, error: string, stopping: boolean): void => {
-            if (!floating) return;
-            const { state } = getBatchListProgressState(progress, executing, error, stopping);
-            floating.querySelector('[data-role="floating-state"]')!.textContent = state;
-            floating.querySelector('[data-role="floating-progress"]')!.textContent = `${progress.done} / ${progress.total} · ${executing ? '点击展开' : '查看结果'}`;
-            floating.classList.toggle('is-unread', minimized && !executing);
-        },
+        getProgress: (): BatchListProgress => lastProgress,
+        renderResult,
+        renderNotice,
+        updateFloating,
         isRunning: (): boolean => running,
         setStopHandler: (handler: () => void): void => { requestStop = handler; },
         setRunning: (value: boolean): void => { running = value; }
@@ -170,7 +232,7 @@ function createDialog(title: string, canMinimize = false) {
 
 /** 本轮错误保留最后已观察到的计数，不把异常包装成完成。 */
 async function executeInDialog(
-    view: ReturnType<typeof createDialog>,
+    view: BatchDialogView,
     work: (notify: (progress: BatchListProgress) => void, signal?: AbortSignal) => Promise<BatchListProgress>
 ): Promise<void> {
     if (view.isRunning()) return;
@@ -179,8 +241,14 @@ async function executeInDialog(
     let stopping = false;
     let progress = emptyBatchListProgress();
     const render = (running: boolean, error = ''): void => {
+        const active = document.activeElement;
+        const action = active instanceof HTMLElement && view.body.contains(active)
+            ? active.closest<HTMLElement>('[data-list-act]')?.dataset.listAct : undefined;
         view.body.innerHTML = jsxToString(<BatchListsProgress progress={progress} running={running} stopping={stopping} error={error} />);
         view.updateFloating(progress, running, error, stopping);
+        if (action) view.body.querySelector<HTMLElement>(`[data-list-act="${action}"]`)?.focus();
+        const { state } = getBatchListProgressState(progress, running, error, stopping);
+        view.live.textContent = `${state}。${progress.current || ''}`;
     };
     view.setStopHandler(() => {
         if (controller.signal.aborted) return;
@@ -195,13 +263,44 @@ async function executeInDialog(
     try {
         progress = await work((value) => { progress = value; render(true); }, controller.signal);
     } catch (error: unknown) {
-        errorText = '执行未完成：' + (error instanceof Error ? error.message : String(error));
+        errorText = error instanceof Error ? error.message : String(error);
         clog.error('[批量清单] 执行未完成', error);
     } finally {
         view.setRunning(false);
         view.setStopHandler(() => undefined);
-        render(false, errorText);
+        // 结算后不再有等待中的请求；避免结果态继续显示停止占位。
+        stopping = false;
+        if (!errorText && progress.total === 0 && progress.phase === 'done' && !progress.stopped) {
+            view.renderNotice('没有可恢复的任务', '未找到待继续的持久任务，可能已在其他标签页完成。');
+        } else {
+            render(false, errorText);
+        }
         if (!view.isMinimized()) view.body.querySelector<HTMLButtonElement>('[data-list-act="close"]')?.focus();
+    }
+}
+
+/** 暂停当前任务，并保留可手动继续的记录；关闭结果窗后不再自动重试。 */
+async function pauseBatchDialog(view: BatchDialogView): Promise<void> {
+    const progress = view.getProgress();
+    const ids = progress.jobIds ?? [];
+    if (!ids.length) {
+        view.renderNotice('没有可暂停的任务', '这次执行没有写入可恢复的持久任务。');
+        return;
+    }
+    const button = view.body.querySelector<HTMLButtonElement>('[data-list-act="pause"]');
+    if (button) button.disabled = true;
+    try {
+        const fresh = await setBatchListJobsPaused(new Set(ids), true, { newIntent: true });
+        if (!view.dialog.isConnected) return;
+        if (!fresh.length) {
+            view.renderNotice('没有可暂停的任务', '未找到待暂停的持久任务，可能已在其他标签页完成。');
+            return;
+        }
+        const remaining = progressForBatchListJobs(fresh);
+        view.renderResult({ ...progress, pending: remaining.pending, ratingPending: remaining.ratingPending,
+            jobIds: remaining.jobIds, stopped: true, phase: 'done', current: '已暂停自动恢复，未完成记录已保留' }, '');
+    } catch (error: unknown) {
+        view.renderResult(progress, '暂停失败：' + (error instanceof Error ? error.message : String(error)));
     }
 }
 
@@ -211,35 +310,41 @@ export async function runBatchListProgress(
     title = '恢复批量清单操作'
 ): Promise<void> {
     if (isBatchListDialogOpen()) return activePromise ?? Promise.resolve();
-    const view = createDialog(title, true);
-    activePromise = view.closed;
-    view.dialog.addEventListener('click', (event) => {
-        const action = (event.target as Element).closest<HTMLElement>('[data-list-act]')?.dataset.listAct;
-        if (action === 'close') view.close();
-        if (action === 'retry') void executeInDialog(view, (notify, signal) => recoverBatchListJobs(notify, true, signal));
-    });
-    await executeInDialog(view, work);
-    await view.closed;
+    const claim = claimRecoveryWindow();
+    if (!claim) return Promise.resolve();
+    try {
+        const view = createDialog(title, true);
+        activePromise = view.closed;
+        view.dialog.addEventListener('click', (event) => {
+            const action = (event.target as Element).closest<HTMLElement>('[data-list-act]')?.dataset.listAct;
+            if (action === 'close') view.close();
+            if (action === 'pause') void pauseBatchDialog(view);
+            if (action === 'retry') {
+                const ids = view.getProgress().jobIds ?? [];
+                if (!ids.length) {
+                    view.renderNotice('没有可恢复的任务', '这次恢复没有登记到具体任务，已保留原记录。');
+                    return;
+                }
+                void executeInDialog(view, (notify, signal) => recoverBatchListJobs(notify, true, signal, new Set(ids)));
+            }
+        });
+        await executeInDialog(view, work);
+        await view.closed;
+    } finally {
+        claim.release();
+    }
 }
 
-export async function openBatchListDialog(items: BatchListItem[]): Promise<void> {
-    if (isBatchListDialogOpen()) {
-        restoreActiveDialog?.();
-        return activePromise ?? Promise.resolve();
-    }
-    if (items.length === 0 || !items[0].videoId) throw new Error('请先选择具有有效影片信息的视频');
-    const view = createDialog('批量设置评价与清单');
-    activePromise = view.closed;
-    view.body.innerHTML = jsxToString(<BatchListsPicker count={items.length} choices={[]} loading error="" />);
-    view.dialog.addEventListener('click', (event) => {
-        const button = (event.target as Element).closest<HTMLButtonElement>('[data-list-act]');
-        if (!button || button.disabled) return;
-        if (button.dataset.listAct === 'close') view.close();
-        if (button.dataset.listAct === 'resume' || button.dataset.listAct === 'retry') {
-            if (button.dataset.listAct === 'resume') view.dialog.querySelector('h2')!.textContent = '继续未完成操作';
-            void executeInDialog(view, (notify, signal) => recoverBatchListJobs(notify, true, signal));
-        }
-    });
+/** 目录加载完成前没有可提交的目标；首次读取与重新读取共用同一流程。 */
+async function loadPickerChoices(
+    view: BatchDialogView,
+    items: BatchListItem[],
+    state: { choices: BatchListChoice[]; quick: BatchListChoice | null }
+): Promise<void> {
+    state.choices = [];
+    state.quick = null;
+    view.body.innerHTML = jsxToString(<BatchListsPicker choices={[]} loading error="" />);
+    view.dialog.focus();
     try {
         const choices = await Promise.race([
             fetchBatchListChoices(items[0].videoId),
@@ -249,9 +354,11 @@ export async function openBatchListDialog(items: BatchListItem[]): Promise<void>
         const hasRecoverable = await hasRecoverableJobs();
         if (!view.dialog.isConnected) return;
         const quick = findPendingUpdateChoice(choices);
-        view.body.innerHTML = jsxToString(<BatchListsPicker count={items.length} choices={choices} loading={false} error="" hasRecoverable={hasRecoverable} quickTarget={quick?.name ?? ''} />);
-        const search = view.body.querySelector<HTMLInputElement>('#jhs-batch-list-search')!;
-        const start = view.body.querySelector<HTMLButtonElement>('[data-list-act="start"]')!;
+        state.choices = choices;
+        state.quick = quick ?? null;
+        view.body.innerHTML = jsxToString(<BatchListsPicker choices={choices} loading={false} error="" hasRecoverable={hasRecoverable} quickTarget={quick?.name ?? ''} />);
+        const search = view.body.querySelector<HTMLInputElement>('#jhs-batch-list-search');
+        if (!search) return;
         const rows = Array.from(view.body.querySelectorAll<HTMLElement>('.jhs-batch-lists-choice'));
         const choiceNames = new Map(choices.map((choice) => [choice.id, choice.name.toLocaleLowerCase()]));
         search.addEventListener('input', () => {
@@ -260,56 +367,140 @@ export async function openBatchListDialog(items: BatchListItem[]): Promise<void>
                 const id = row.querySelector<HTMLInputElement>('input')?.value ?? '';
                 row.hidden = !(choiceNames.get(id) ?? '').includes(query);
             });
-            const noMatches = view.body.querySelector<HTMLElement>('[data-role="no-matches"]')!;
-            noMatches.hidden = rows.some((row) => !row.hidden);
-        });
-        view.body.addEventListener('change', () => {
-            const watched = view.body.querySelector<HTMLSelectElement>('#jhs-batch-rating-kind')?.value === 'watched';
-            const scoreRow = view.body.querySelector<HTMLElement>('.jhs-batch-lists-rating-score');
-            const score = view.body.querySelector<HTMLSelectElement>('#jhs-batch-rating-score');
-            if (scoreRow) scoreRow.hidden = !watched;
-            if (score) score.disabled = !watched;
-            const selected = readSelectedLists(view.body, choices);
-            start.disabled = selected.length === 0;
-            const target = view.body.querySelector<HTMLElement>('[data-role="selected-target"]');
-            if (target) target.textContent = selected.length > 0
-                ? `已选 ${selected.length} 个清单：${selected.map((choice) => choice.name).join('、')}`
-                : '尚未选择清单';
-            const groups = selected.filter((choice) => choice.group);
-            const behavior = view.body.querySelector<HTMLElement>('[data-role="group-behavior"]');
-            if (behavior) {
-                behavior.hidden = groups.length === 0;
-                const removing = view.body.querySelector<HTMLInputElement>('input[name="jhs-batch-list-direction"]:checked')?.value === 'remove';
-                behavior.textContent = groups.length === 0 ? '' : removing
-                    ? `所选 ${groups.length} 个清单组分别移出组内已关联的清单。`
-                    : `所选 ${groups.length} 个清单组分别自动分配到可用清单，全部满员时自动续建。`;
-            }
-        });
-        view.dialog.addEventListener('click', (event) => {
-            const action = (event.target as Element).closest<HTMLElement>('[data-list-act]')?.dataset.listAct;
-            if (action === 'pending') {
-                if (!quick) return;
-                start.disabled = true;
-                void executeInDialog(view, (notify, signal) => startBatchListJob(items, [quick], true,
-                    notify, signal, { kind: 'favorite', score: 0 }));
-                return;
-            }
-            if (action !== 'start' || start.disabled) return;
-            const selected = readSelectedLists(view.body, choices);
-            if (selected.length === 0) return;
-            const desired = view.body.querySelector<HTMLInputElement>('input[name="jhs-batch-list-direction"]:checked')?.value !== 'remove';
-            const rating = readSelectedRating(view.body);
-            start.disabled = true;
-            void executeInDialog(view, (notify, signal) => rating
-                ? startBatchListJob(items, selected, desired, notify, signal, rating)
-                : startBatchListJob(items, selected, desired, notify, signal));
+            const noMatches = view.body.querySelector<HTMLElement>('[data-role="no-matches"]');
+            if (noMatches) noMatches.hidden = rows.some((row) => !row.hidden);
         });
         search.focus();
     } catch (error: unknown) {
         const hasRecoverable = await hasRecoverableJobs();
         if (view.dialog.isConnected) {
-            view.body.innerHTML = jsxToString(<BatchListsPicker count={items.length} choices={[]} loading={false} error={'无法读取网站清单：' + (error instanceof Error ? error.message : String(error))} hasRecoverable={hasRecoverable} />);
+            view.body.innerHTML = jsxToString(<BatchListsPicker choices={[]} loading={false} error={'无法读取网站清单：' + (error instanceof Error ? error.message : String(error))} hasRecoverable={hasRecoverable} />);
         }
     }
+}
+
+export async function openBatchListDialog(items: BatchListItem[]): Promise<void> {
+    if (isBatchListDialogOpen()) {
+        restoreActiveDialog?.();
+        return activePromise ?? Promise.resolve();
+    }
+    const claim = claimRecoveryWindow();
+    try {
+        await openBatchListDialogView(items);
+    } finally {
+        claim?.release();
+    }
+}
+
+/** 手动选择/结果窗也占跨页位；已被恢复窗占用时只允许手动打开，不覆盖对方。 */
+async function openBatchListDialogView(items: BatchListItem[]): Promise<void> {
+    if (isBatchListDialogOpen()) {
+        restoreActiveDialog?.();
+        return activePromise ?? Promise.resolve();
+    }
+    if (items.length === 0 || !items[0].videoId) throw new Error('请先选择具有有效影片信息的视频');
+    const view = createDialog('批量设置评价与清单', false, items.length);
+    activePromise = view.closed;
+    const state: { choices: BatchListChoice[]; quick: BatchListChoice | null } = { choices: [], quick: null };
+    let lastStart: BatchStartParams | null = null;
+    let persistedJobId = '';
+    const beginStart = (params: BatchStartParams): void => {
+        lastStart = params;
+        persistedJobId = '';
+        void executeInDialog(view, (notify, signal) => startBatchListJob(items, params.selected, params.desired,
+            notify, signal, params.rating, (id) => { persistedJobId = id; }));
+    };
+    const retryCurrent = (): void => {
+        if (persistedJobId) {
+            void executeInDialog(view, (notify, signal) =>
+                recoverBatchListJobs(notify, true, signal, new Set([persistedJobId])));
+            return;
+        }
+        if (lastStart) {
+            // 预写前失败时进度已带临时 id，但日志中还没有任务；重跑原 start 而不是空恢复。
+            beginStart(lastStart);
+            return;
+        }
+        const targetIds = view.getProgress().jobIds ?? [];
+        if (targetIds.length) {
+            void executeInDialog(view, (notify, signal) => recoverBatchListJobs(notify, true, signal, new Set(targetIds)));
+            return;
+        }
+        view.renderNotice('没有可恢复的任务', '未找到待继续的持久任务，可能已在其他标签页完成。');
+    };
+    view.dialog.addEventListener('click', (event) => {
+        const button = (event.target as Element).closest<HTMLButtonElement>('[data-list-act]');
+        if (!button || button.disabled) return;
+        const action = button.dataset.listAct;
+        if (action === 'close') {
+            view.close();
+            return;
+        }
+        if (action === 'reload') {
+            void loadPickerChoices(view, items, state);
+            return;
+        }
+        if (action === 'pause') {
+            void pauseBatchDialog(view);
+            return;
+        }
+        if (action === 'retry') {
+            retryCurrent();
+            return;
+        }
+        if (action === 'resume') {
+            view.dialog.querySelector('h2')!.textContent = '继续未完成操作';
+            // 全局恢复可能包含其他批次，不能再声称“已选 N 部视频”。
+            view.dialog.querySelector('.jhs-batch-lists-context')?.remove();
+            lastStart = null;
+            persistedJobId = '';
+            void executeInDialog(view, (notify, signal) => recoverBatchListJobs(notify, true, signal));
+            return;
+        }
+        const start = view.body.querySelector<HTMLButtonElement>('[data-list-act="start"]');
+        if (action === 'pending') {
+            const quick = state.quick;
+            if (!quick) return;
+            if (start) start.disabled = true;
+            beginStart({ selected: [quick], desired: true, rating: { kind: 'favorite', score: 0 } });
+            return;
+        }
+        if (!start || action !== 'start' || start.disabled) return;
+        const selected = readSelectedLists(view.body, state.choices);
+        if (selected.length === 0) return;
+        const desired = view.body.querySelector<HTMLInputElement>('input[name="jhs-batch-list-direction"]:checked')?.value !== 'remove';
+        const rating = readSelectedRating(view.body);
+        start.disabled = true;
+        beginStart({ selected, desired, rating });
+    });
+    view.body.addEventListener('change', () => {
+        const watched = view.body.querySelector<HTMLSelectElement>('#jhs-batch-rating-kind')?.value === 'watched';
+        const scoreRow = view.body.querySelector<HTMLElement>('.jhs-batch-lists-rating-score');
+        const score = view.body.querySelector<HTMLSelectElement>('#jhs-batch-rating-score');
+        if (scoreRow) scoreRow.hidden = !watched;
+        if (score) score.disabled = !watched;
+        const selected = readSelectedLists(view.body, state.choices);
+        const start = view.body.querySelector<HTMLButtonElement>('[data-list-act="start"]');
+        if (start) start.disabled = selected.length === 0;
+        const target = view.body.querySelector<HTMLElement>('[data-role="selected-target"]');
+        if (target) {
+            const summary = selected.length > 0
+                ? `已选 ${selected.length} 个清单：${selected.map((choice) => choice.name).join('、')}`
+                : '尚未选择清单';
+            target.textContent = summary;
+            target.title = selected.length > 0 ? summary : '';
+            target.classList.toggle('is-selected', selected.length > 0);
+        }
+        const groups = selected.filter((choice) => choice.group);
+        const behavior = view.body.querySelector<HTMLElement>('[data-role="group-behavior"]');
+        if (behavior) {
+            behavior.hidden = groups.length === 0;
+            const removing = view.body.querySelector<HTMLInputElement>('input[name="jhs-batch-list-direction"]:checked')?.value === 'remove';
+            behavior.textContent = groups.length === 0 ? '' : removing
+                ? `所选 ${groups.length} 个清单组分别移出组内已关联的清单。`
+                : `所选 ${groups.length} 个清单组分别自动分配到可用清单，全部满员时自动续建。`;
+        }
+    });
+    await loadPickerChoices(view, items, state);
     await view.closed;
 }

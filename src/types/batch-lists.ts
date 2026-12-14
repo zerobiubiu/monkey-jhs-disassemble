@@ -64,6 +64,8 @@ export interface BatchListProgress {
     ratingFailed: number;
     /** 评价尚未全部确认的视频数；清单成功不能掩盖这部分未完成责任。 */
     ratingPending?: number;
+    /** 本轮执行/恢复涉及的持久任务；结果窗重试据此限定范围。 */
+    jobIds?: string[];
 }
 
 export interface BatchListJournalOperation {

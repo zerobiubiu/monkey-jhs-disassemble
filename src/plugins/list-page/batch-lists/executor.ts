@@ -3,8 +3,8 @@ import type { BatchListJob, BatchListJournalItem, BatchListProgress } from '@typ
 import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
 import { finishBatchRatings, prepareBatchRatings } from '@plugins/list-page/batch-lists/ratings';
 import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
-import { isBatchListItemPending, isBatchListJobPending, persistBatchListProgress, readBatchListJobs,
-    setBatchListJobsPaused, syncBatchListItem, updateBatchListItemState } from '@plugins/list-page/batch-lists/journal';
+import { isBatchListItemPending, isBatchListJobPending, persistBatchListProgress, readBatchListItem,
+    readBatchListPauseState, setBatchListJobsPaused, syncBatchListItem, updateBatchListItemState } from '@plugins/list-page/batch-lists/journal';
 import { publishBatchListExecution } from '@plugins/list-page/batch-lists/execution-state';
 
 const PACING_MS = 900;
@@ -31,7 +31,7 @@ export function progressForBatchListJobs(jobs: readonly BatchListJob[]): BatchLi
     const videos = videosForJobs(jobs);
     const superseded = videos.filter((video) => video.entries.every(({ item }) => !isBatchListItemPending(item))).length;
     return { ...emptyBatchListProgress(), total: videos.length, done: superseded, superseded,
-        pending: videos.length - superseded,
+        pending: videos.length - superseded, jobIds: jobs.map((job) => job.id),
         ratingPending: videos.filter((video) => video.entries.some(({ item }) => !item.ratingsComplete)).length };
 }
 
@@ -40,7 +40,7 @@ export async function pauseBatchListJobs(jobs: BatchListJob[], progress: BatchLi
     const fresh = await setBatchListJobsPaused(new Set(jobs.map((job) => job.id)), true);
     const remaining = progressForBatchListJobs(fresh);
     const stopped: BatchListProgress = { ...progress, pending: remaining.pending, ratingPending: remaining.ratingPending,
-        stopped: true, phase: 'done', current: '已停止执行，未完成记录已保留；点击继续执行后恢复' };
+        jobIds: remaining.jobIds, stopped: true, phase: 'done', current: '已停止执行，未完成记录已保留；点击继续执行后恢复' };
     notify(stopped);
     return stopped;
 }
@@ -49,14 +49,15 @@ export async function pauseBatchListJobs(jobs: BatchListJob[], progress: BatchLi
 export async function executeBatchListJobs(jobs: BatchListJob[], notify: (progress: BatchListProgress) => void,
     signal?: AbortSignal): Promise<BatchListProgress> {
     const videos = videosForJobs(jobs);
-    if (!videos.length) return { ...emptyBatchListProgress(), phase: 'done' };
+    if (!videos.length) return { ...emptyBatchListProgress(), phase: 'done', jobIds: jobs.map((job) => job.id) };
     const controller = new AbortController();
     const stop = (): void => controller.abort();
     signal?.addEventListener('abort', stop, { once: true });
     const execution = publishBatchListExecution(jobs);
     const publish = (progress: BatchListProgress): void => { execution.update(progress); notify(progress); };
     const observePause = (): void => {
-        if (signal?.aborted || readBatchListJobs().some((job) => job.paused && jobs.some((entry) => entry.id === job.id))) stop();
+        const paused = signal?.aborted ? null : readBatchListPauseState();
+        if (!paused || jobs.some((job) => paused[job.id]?.paused)) stop();
     };
     try {
         observePause();
@@ -96,7 +97,7 @@ async function runWorkers(jobs: BatchListJob[], videos: Video[], notify: (progre
         notify({ ...progress });
     };
     const refresh = ({ job, item }: Entry): void => {
-        const stored = readBatchListJobs().find((entry) => entry.id === job.id)?.items.find((entry) => entry.videoId === item.videoId);
+        const stored = readBatchListItem(job.id, item.videoId);
         if (!stored) throw new Error('视频恢复记录丢失，已停止执行');
         syncBatchListItem(item, stored);
         observePause();

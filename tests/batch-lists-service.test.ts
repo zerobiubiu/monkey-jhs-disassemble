@@ -107,12 +107,23 @@ describe('完整预写与多清单恢复', () => {
             const original = env.gmSet.getMockImplementation()!;
             let failed = false;
             env.gmSet.mockImplementation((key, value) => {
-                if (key === journalKey && !failed) { failed = true; throw new Error('成功日志写入失败'); }
+                if ((key.includes(':v3:item:') || key.includes(':v3:job:')) && !failed) { failed = true; throw new Error('成功日志写入失败'); }
                 original(key, value);
             });
         });
         expect(await startBatchListJob([item(1)], [list], true, vi.fn())).toMatchObject({ succeeded: 0, failed: 1, pending: 1 });
         expect(readBatchListJobs()[0].items[0].operations[0]).toMatchObject({ state: 'pending', error: '成功日志写入失败' });
+    });
+
+    it('按任务 id 恢复只执行指定任务，不唤醒其他待完成记录', async () => {
+        env.seed(
+            pendingJob({ id: 'a', items: [journalItem(1)] }),
+            pendingJob({ id: 'b', items: [journalItem(2)] })
+        );
+        expect(await recoverBatchListJobs(vi.fn(), true, undefined, new Set(['a']))).toMatchObject({ total: 1, succeeded: 1, pending: 0 });
+        expect(applyBatchListItem).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(applyBatchListItem).mock.calls[0][0].videoId).toBe('v1');
+        expect(readBatchListJobs().find((job) => job.id === 'b')!.items[0].state).toBe('pending');
     });
 
     it('模块重载只执行未完成视频，已完成视频不加入恢复分母', async () => {

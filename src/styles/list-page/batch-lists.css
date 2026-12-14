@@ -1,10 +1,15 @@
 /* 批量清单：浏览器模态层提供焦点约束，视觉沿用列表页与 Bulma 控件。 */
+
+/* 窗口采用「固定标题 + 滚动主体 + 贴底操作栏」结构，长目录和窄屏下主按钮始终可达。 */
 .jhs-batch-lists-dialog {
+    --jhs-batch-lists-pad: var(--jhs-space-xl);
+
     box-sizing: border-box;
+    flex-direction: column;
     width: min(520px, calc(100vw - 32px));
     max-height: calc(100dvh - 32px);
     margin: auto;
-    padding: var(--jhs-space-xl);
+    padding: 0;
     border: 1px solid var(--jhs-color-border);
     border-radius: var(--jhs-radius-lg);
     background: var(--jhs-color-bg);
@@ -12,190 +17,151 @@
     font: inherit;
     font-size: var(--jhs-font-size-md);
     line-height: 1.5;
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
+}
+
+/* 作者样式的 display:flex 会盖过 UA 的 dialog:not([open]) 隐藏规则，只对打开状态生效。 */
+.jhs-batch-lists-dialog[open] {
+    display: flex;
 }
 
 .jhs-batch-lists-dialog::backdrop {
     background: rgb(0 0 0 / 40%);
 }
 
-.jhs-batch-lists-dialog h2 {
+.jhs-batch-lists-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--jhs-space-md);
+    padding: var(--jhs-space-lg) var(--jhs-batch-lists-pad) var(--jhs-space-md);
+    border-bottom: 1px solid var(--jhs-color-border);
+}
+
+.jhs-batch-lists-heading {
+    min-width: 0;
+}
+
+.jhs-batch-lists-header h2 {
     margin: 0;
     font-size: var(--jhs-font-size-xl);
     font-weight: 600;
     line-height: 1.35;
 }
 
-.jhs-batch-lists-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--jhs-space-md);
-    margin-bottom: var(--jhs-space-lg);
+.jhs-batch-lists-context {
+    margin: 2px 0 0;
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
 }
 
-.jhs-batch-lists-header button {
+.jhs-batch-lists-context strong {
+    color: var(--jhs-color-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.jhs-batch-lists-header > button {
     flex-shrink: 0;
     min-height: var(--jhs-touch-target);
     margin: 0;
 }
 
-/* 位于底部选择栏上方；收起时只有按钮接收点击，页面没有遮罩。 */
-.jhs-batch-lists-floating {
-    position: fixed;
-    z-index: var(--jhs-z-page);
-    right: var(--jhs-space-lg);
-    bottom: 140px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--jhs-space-xs);
-    box-sizing: border-box;
-    max-width: min(240px, calc(100vw - 32px));
-    min-height: var(--jhs-touch-target);
-    padding: var(--jhs-space-sm) var(--jhs-space-md);
-    border: 1px solid var(--jhs-color-primary);
-    border-radius: var(--jhs-radius-md);
-    background: var(--jhs-color-bg);
-    color: var(--jhs-color-text);
-    font: inherit;
-    font-size: var(--jhs-font-size-sm);
-    line-height: 1.5;
-    text-align: left;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
+.jhs-batch-lists-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--jhs-space-lg) var(--jhs-batch-lists-pad) 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
-.jhs-batch-lists-floating[hidden] {
-    display: none;
+/* 稳定的播报区：进度主体每次重绘也不会重建这个 live region。 */
+.jhs-batch-lists-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
-.jhs-batch-lists-floating:hover {
-    background: var(--jhs-color-bg-secondary);
-}
-
-.jhs-batch-lists-floating:focus-visible {
-    outline: 2px solid var(--jhs-color-primary);
-    outline-offset: 2px;
-}
-
-.jhs-batch-lists-floating.is-unread {
-    background: var(--jhs-color-primary-light);
-    animation: jhs-batch-result-flash 1.6s ease-in-out infinite;
-}
-
-@keyframes jhs-batch-result-flash {
-    50% {
-        border-color: var(--jhs-color-text);
-        background: var(--jhs-color-bg);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .jhs-batch-lists-floating.is-unread {
-        animation: none;
-    }
-}
-
-.jhs-batch-lists-dialog h3 {
-    margin: 0 0 var(--jhs-space-sm);
-    font-size: var(--jhs-font-size-lg);
-    font-weight: 600;
-}
-
-.jhs-batch-lists-description,
-.jhs-batch-lists-current {
+/* 分组标题只建立层级，不用卡片或分隔线堆叠。 */
+.jhs-batch-lists-section {
     margin: 0 0 var(--jhs-space-lg);
-    overflow-wrap: anywhere;
+    padding: 0;
+    border: 0;
 }
 
-.jhs-batch-lists-rating {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--jhs-space-sm) var(--jhs-space-md);
-    margin-bottom: var(--jhs-space-lg);
-}
-
-.jhs-batch-lists-rating-kind {
-    flex: 1 1 160px;
-    min-width: 0;
-}
-
-.jhs-batch-lists-rating-score {
-    flex: 0 1 144px;
-}
-
-.jhs-batch-lists-rating-score[hidden] {
-    display: none;
-}
-
-.jhs-batch-lists-rating select {
+.jhs-batch-lists-group-title {
     display: block;
-    margin-top: var(--jhs-space-sm);
-}
-
-.jhs-batch-lists-rating-note {
-    flex-basis: 100%;
-    margin: 0;
-    color: var(--jhs-color-text-secondary);
-    font-size: var(--jhs-font-size-sm);
+    margin: 0 0 var(--jhs-space-sm);
+    padding: 0;
+    font-size: var(--jhs-font-size-md);
+    font-weight: 600;
+    line-height: 1.4;
 }
 
 .jhs-batch-lists-quick {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--jhs-space-sm) var(--jhs-space-md);
-    margin-bottom: var(--jhs-space-lg);
-    padding: var(--jhs-space-md);
-    border: 1px solid var(--jhs-color-primary);
+    gap: var(--jhs-space-xs) var(--jhs-space-md);
+    margin: 0 0 var(--jhs-space-lg);
+    padding: var(--jhs-space-sm) var(--jhs-space-md);
+    border: 1px solid var(--jhs-color-border);
     border-radius: var(--jhs-radius-md);
     background: var(--jhs-color-bg-secondary);
+}
+
+.jhs-batch-lists-quick-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--jhs-space-sm);
+}
+
+.jhs-batch-lists-quick-label {
+    color: var(--jhs-color-primary-hover);
+    font-size: var(--jhs-font-size-sm);
+    font-weight: 600;
 }
 
 .jhs-batch-lists-quick button {
     margin: 0;
 }
 
-.jhs-batch-lists-quick .jhs-batch-lists-note {
-    flex-basis: 100%;
+.jhs-batch-lists-quick-note {
     margin: 0;
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
 }
 
-.jhs-batch-lists-direction {
+.jhs-batch-lists-rating {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--jhs-space-lg);
-    margin: 0 0 var(--jhs-space-lg);
-    padding: 0;
-    border: 0;
+    gap: var(--jhs-space-sm) var(--jhs-space-md);
 }
 
-.jhs-batch-lists-direction legend,
-.jhs-batch-lists-search-label {
-    display: block;
-    margin-bottom: var(--jhs-space-sm);
-    font-weight: 600;
-}
-
-.jhs-batch-lists-direction label,
-.jhs-batch-lists-choice {
+.jhs-batch-lists-field {
     display: flex;
-    align-items: center;
-    gap: var(--jhs-space-sm);
-    min-height: 36px;
-    cursor: pointer;
+    flex: 1 1 180px;
+    flex-direction: column;
+    gap: var(--jhs-space-xs);
+    min-width: 0;
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
 }
 
-.jhs-batch-lists-dialog input[type="radio"],
-.jhs-batch-lists-dialog input[type="checkbox"] {
-    flex: 0 0 auto;
-    width: 16px;
-    height: 16px;
-    margin: 0;
-    accent-color: var(--jhs-color-primary);
+.jhs-batch-lists-rating-score {
+    flex: 0 1 140px;
+}
+
+.jhs-batch-lists-rating-score[hidden] {
+    display: none;
 }
 
 .jhs-batch-lists-dialog input[type="search"],
@@ -211,14 +177,61 @@
     font: inherit;
 }
 
-.jhs-batch-lists-dialog :focus-visible {
-    outline: 2px solid var(--jhs-color-primary);
-    outline-offset: 2px;
+.jhs-batch-lists-dialog input[type="radio"],
+.jhs-batch-lists-dialog input[type="checkbox"] {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--jhs-color-primary);
+}
+
+.jhs-batch-lists-direction {
+    margin-bottom: var(--jhs-space-lg);
+}
+
+.jhs-batch-lists-direction legend {
+    float: none;
+    margin-bottom: var(--jhs-space-sm);
+}
+
+.jhs-batch-lists-direction-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jhs-space-sm) var(--jhs-space-lg);
+}
+
+.jhs-batch-lists-direction label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--jhs-space-sm);
+    min-height: 32px;
+    cursor: pointer;
+}
+
+.jhs-batch-lists-search-label {
+    display: block;
+    margin: 0 0 var(--jhs-space-xs);
+    font-size: var(--jhs-font-size-sm);
+    font-weight: 600;
+}
+
+.jhs-batch-lists-selected {
+    max-height: 3em;
+    margin: var(--jhs-space-sm) 0;
+    overflow: hidden;
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+.jhs-batch-lists-selected.is-selected {
+    color: var(--jhs-color-text);
 }
 
 .jhs-batch-lists-choices {
-    max-height: min(32dvh, 240px);
-    margin-top: var(--jhs-space-sm);
+    max-height: min(34dvh, 260px);
+    margin: 0;
     padding: var(--jhs-space-xs) var(--jhs-space-sm);
     border: 1px solid var(--jhs-color-border);
     border-radius: var(--jhs-radius-md);
@@ -227,11 +240,22 @@
 }
 
 .jhs-batch-lists-choice {
-    padding: var(--jhs-space-xs) 0;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--jhs-space-sm);
+    min-height: 36px;
+    padding: 6px 0;
+    font-size: var(--jhs-font-size-md);
+    cursor: pointer;
     overflow-wrap: anywhere;
 }
 
-.jhs-batch-lists-choice span {
+.jhs-batch-lists-choice input {
+    margin-top: 3px;
+}
+
+.jhs-batch-lists-choice-name {
+    flex: 1 1 auto;
     min-width: 0;
 }
 
@@ -247,26 +271,34 @@
     display: none;
 }
 
-.jhs-batch-lists-note {
-    margin: var(--jhs-space-lg) 0 0;
+.jhs-batch-lists-loading,
+.jhs-batch-lists-empty {
+    margin: var(--jhs-space-sm) var(--jhs-space-xs);
     color: var(--jhs-color-text-secondary);
     font-size: var(--jhs-font-size-sm);
 }
 
-.jhs-batch-lists-selected {
+.jhs-batch-lists-note {
     margin: var(--jhs-space-sm) 0 0;
-    font-weight: 600;
-    overflow-wrap: anywhere;
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
 }
 
 .jhs-batch-lists-recovery {
-    margin-top: var(--jhs-space-lg);
-    padding-top: var(--jhs-space-lg);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--jhs-space-sm) var(--jhs-space-md);
+    margin-top: var(--jhs-space-md);
+    padding-top: var(--jhs-space-md);
     border-top: 1px solid var(--jhs-color-border);
 }
 
 .jhs-batch-lists-recovery p {
-    margin: 0 0 var(--jhs-space-sm);
+    flex: 1 1 220px;
+    margin: 0;
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
 }
 
 .jhs-batch-lists-recovery button {
@@ -274,22 +306,54 @@
 }
 
 .jhs-batch-lists-error {
-    margin: var(--jhs-space-md) 0 0;
-    color: #dc2626;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--jhs-space-sm) var(--jhs-space-md);
+    margin: var(--jhs-space-md) 0;
+    padding: var(--jhs-space-sm) var(--jhs-space-md);
+    border-left: 3px solid var(--jhs-color-error);
+    border-radius: var(--jhs-radius-sm);
+    background: var(--jhs-color-bg-secondary);
     overflow-wrap: anywhere;
 }
 
+.jhs-batch-lists-error p {
+    flex: 1 1 200px;
+    margin: 0;
+}
+
+.jhs-batch-lists-error button {
+    margin: 0;
+}
+
+/* 贴底操作栏：窗口主体滚动时保持可见，长目录与窄屏下不必先滚到底再提交。 */
 .jhs-batch-lists-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--jhs-space-sm);
-    margin-top: var(--jhs-space-xl);
+    margin: var(--jhs-space-xl) calc(-1 * var(--jhs-batch-lists-pad)) 0;
+    padding: var(--jhs-space-md) var(--jhs-batch-lists-pad);
+    border-top: 1px solid var(--jhs-color-border);
+    background: var(--jhs-color-bg);
 }
 
 .jhs-batch-lists-footer button {
     min-height: 36px;
     margin: 0;
+}
+
+.jhs-batch-lists-dialog:focus-visible {
+    outline: none;
+}
+
+.jhs-batch-lists-dialog :focus-visible {
+    outline: 2px solid var(--jhs-color-primary);
+    outline-offset: 2px;
 }
 
 .jhs-batch-lists-dialog button:disabled,
@@ -298,13 +362,89 @@
     opacity: 0.6;
 }
 
+/* 结果状态：文字直接表达状态，圆点只补充色调。 */
+.jhs-batch-lists-state {
+    display: flex;
+    align-items: center;
+    margin: 0 0 var(--jhs-space-sm);
+}
+
+.jhs-batch-lists-state h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--jhs-space-sm);
+    margin: 0;
+    font-size: var(--jhs-font-size-lg);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.jhs-batch-lists-state-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--jhs-radius-full);
+    background: var(--jhs-color-primary);
+}
+
+.jhs-batch-lists-progress.is-success .jhs-batch-lists-state-dot {
+    background: var(--jhs-color-success);
+}
+
+.jhs-batch-lists-progress.is-warning .jhs-batch-lists-state-dot {
+    background: var(--jhs-color-warning);
+}
+
+.jhs-batch-lists-progress.is-error .jhs-batch-lists-state-dot {
+    background: var(--jhs-color-error);
+}
+
+.jhs-batch-lists-current {
+    margin: 0 0 var(--jhs-space-md);
+    padding: var(--jhs-space-sm) var(--jhs-space-md);
+    border-radius: var(--jhs-radius-sm);
+    background: var(--jhs-color-bg-secondary);
+    overflow-wrap: anywhere;
+}
+
+.jhs-batch-lists-current-label {
+    margin-right: var(--jhs-space-sm);
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
+}
+
+.jhs-batch-lists-meter {
+    margin: 0 0 var(--jhs-space-md);
+}
+
+.jhs-batch-lists-meter-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--jhs-space-sm);
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
+}
+
+.jhs-batch-lists-meter-value {
+    color: var(--jhs-color-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.jhs-batch-lists-meter-flag {
+    margin-left: var(--jhs-space-sm);
+    color: var(--jhs-color-text-secondary);
+    font-weight: 400;
+}
+
 .jhs-batch-lists-progress progress {
     display: block;
     width: 100%;
-    height: 8px;
-    margin: var(--jhs-space-sm) 0 var(--jhs-space-lg);
+    height: 6px;
+    margin: var(--jhs-space-xs) 0 0;
     border: 0;
-    border-radius: var(--jhs-radius-sm);
+    border-radius: var(--jhs-radius-full);
     background: var(--jhs-color-border);
     accent-color: var(--jhs-color-primary);
     overflow: hidden;
@@ -330,34 +470,202 @@
     background: var(--jhs-color-warning);
 }
 
+.jhs-batch-lists-rating-meter {
+    margin: 0 0 var(--jhs-space-md);
+}
+
+.jhs-batch-lists-rating-meter progress {
+    height: 4px;
+}
+
 .jhs-batch-lists-summary {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--jhs-space-sm) var(--jhs-space-xl);
-    margin: 0;
-    font-variant-numeric: tabular-nums;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+    gap: var(--jhs-space-sm);
+    margin: 0 0 var(--jhs-space-md);
 }
 
 .jhs-batch-lists-summary div {
     display: flex;
-    gap: var(--jhs-space-sm);
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--jhs-space-sm) var(--jhs-space-md);
+    border-radius: var(--jhs-radius-sm);
+    background: var(--jhs-color-bg-secondary);
+}
+
+.jhs-batch-lists-summary dt {
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
+    line-height: 1.3;
 }
 
 .jhs-batch-lists-summary dd {
     margin: 0;
+    font-size: var(--jhs-font-size-xl);
     font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 位于底部选择栏上方；收起时只有按钮接收点击，页面没有遮罩。 */
+.jhs-batch-lists-floating {
+    position: fixed;
+    z-index: var(--jhs-z-page);
+    right: var(--jhs-space-lg);
+    bottom: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--jhs-space-xs);
+    box-sizing: border-box;
+    max-width: min(240px, calc(100vw - 32px));
+    min-height: var(--jhs-touch-target);
+    padding: var(--jhs-space-sm) var(--jhs-space-md);
+    border: 1px solid var(--jhs-color-primary);
+    border-radius: var(--jhs-radius-md);
+    background: var(--jhs-color-bg);
+    color: var(--jhs-color-text);
+    font: inherit;
+    font-size: var(--jhs-font-size-sm);
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+}
+
+.jhs-batch-lists-floating[hidden] {
+    display: none;
+}
+
+.jhs-batch-lists-floating:hover {
+    background: var(--jhs-color-bg-secondary);
+}
+
+.jhs-batch-lists-floating:focus-visible {
+    outline: 2px solid var(--jhs-color-primary);
+    outline-offset: 2px;
+}
+
+.jhs-batch-lists-floating-head {
+    display: flex;
+    align-items: center;
+    gap: var(--jhs-space-sm);
+    white-space: nowrap;
+}
+
+.jhs-batch-lists-floating-head strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.jhs-batch-lists-floating-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--jhs-radius-full);
+    background: var(--jhs-color-primary);
+}
+
+.jhs-batch-lists-floating.is-success .jhs-batch-lists-floating-dot {
+    background: var(--jhs-color-success);
+}
+
+.jhs-batch-lists-floating.is-warning .jhs-batch-lists-floating-dot {
+    background: var(--jhs-color-warning);
+}
+
+.jhs-batch-lists-floating.is-error .jhs-batch-lists-floating-dot {
+    background: var(--jhs-color-error);
+}
+
+.jhs-batch-lists-floating-track {
+    display: block;
+    height: 4px;
+    border-radius: var(--jhs-radius-full);
+    background: var(--jhs-color-border);
+    overflow: hidden;
+}
+
+.jhs-batch-lists-floating-track > span {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--jhs-color-primary);
+    transition: width var(--jhs-transition-normal);
+}
+
+.jhs-batch-lists-floating.is-success .jhs-batch-lists-floating-track > span {
+    background: var(--jhs-color-success);
+}
+
+.jhs-batch-lists-floating.is-warning .jhs-batch-lists-floating-track > span {
+    background: var(--jhs-color-warning);
+}
+
+.jhs-batch-lists-floating.is-error .jhs-batch-lists-floating-track > span {
+    background: var(--jhs-color-error);
+}
+
+.jhs-batch-lists-floating-progress {
+    color: var(--jhs-color-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.jhs-batch-lists-floating.is-unread {
+    background: var(--jhs-color-primary-light);
+    animation: jhs-batch-result-flash 1.6s ease-in-out infinite;
+}
+
+@keyframes jhs-batch-result-flash {
+    50% {
+        border-color: var(--jhs-color-text);
+        background: var(--jhs-color-bg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jhs-batch-lists-floating.is-unread {
+        animation: none;
+    }
+
+    .jhs-batch-lists-floating-track > span {
+        transition: none;
+    }
 }
 
 @media (width <= 768px) {
     .jhs-batch-lists-dialog {
-        padding: var(--jhs-space-lg);
+        --jhs-batch-lists-pad: var(--jhs-space-lg);
+
+        width: calc(100vw - 16px);
+        max-height: calc(100dvh - 16px);
+    }
+
+    .jhs-batch-lists-header {
+        padding: var(--jhs-space-md) var(--jhs-batch-lists-pad);
     }
 
     .jhs-batch-lists-direction label,
     .jhs-batch-lists-choice,
+    .jhs-batch-lists-dialog input[type="search"],
     .jhs-batch-lists-dialog select,
+    .jhs-batch-lists-quick button,
+    .jhs-batch-lists-error button,
     .jhs-batch-lists-recovery button,
     .jhs-batch-lists-footer button {
         min-height: var(--jhs-touch-target);
+    }
+
+    .jhs-batch-lists-choices {
+        max-height: min(36dvh, 260px);
+    }
+
+    .jhs-batch-lists-footer {
+        flex-wrap: nowrap;
+    }
+
+    .jhs-batch-lists-footer button {
+        flex: 1 1 0;
     }
 }

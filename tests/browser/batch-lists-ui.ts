@@ -24,7 +24,7 @@ openBatchListDialog(items);
 const progressCode = `
 let running = false;
 export const isBatchListExecutionRunning = async () => running;
-export const emptyBatchListProgress = () => ({ total:0,done:0,succeeded:0,failed:0,pending:0,phase:'lists',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0 });
+export const emptyBatchListProgress = () => ({ total:0,done:0,succeeded:0,failed:0,pending:0,phase:'lists',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:['demo-job'] });
 async function execute(items, lists, checked, notify, recovered=false, signal, rating) {
     running = true;
     const p = { ...emptyBatchListProgress(), total:items.length, pending:items.length, concurrency:Math.min(2,items.length), ratingTotal:rating ? items.length : 0 };
@@ -71,7 +71,16 @@ const build = await Bun.build({
     plugins: [{ name: 'batch-list-isolated-preview', setup(builder) {
         builder.onLoad({ filter: /tests[\\/]browser[\\/]batch-lists-ui\.ts$/ }, () => ({ contents: fixture, loader: 'ts', resolveDir: root }));
         builder.onLoad({ filter: /batch-lists[\\/]service\.ts$/ }, () => ({ contents: progressCode, loader: 'ts' }));
-        builder.onLoad({ filter: /batch-lists[\\/]journal\.ts$/ }, () => ({ contents: 'export const readBatchListJobs = () => []; export const isBatchListJobPending = () => false;', loader: 'ts' }));
+        builder.onLoad({ filter: /batch-lists[\\/]journal\.ts$/ }, () => ({
+            contents: 'export const readBatchListJobs = () => []; export const isBatchListJobPending = () => false; export const setBatchListJobsPaused = async () => [];',
+            loader: 'ts'
+        }));
+        builder.onLoad({ filter: /batch-lists[\\/]executor\.ts$/ }, () => ({
+            contents: `export function progressForBatchListJobs(jobs) {
+                return { total:0,done:0,succeeded:0,failed:0,pending:0,phase:'done',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:jobs.map(job => job.id) };
+            }`,
+            loader: 'ts'
+        }));
         builder.onLoad({ filter: /batch-lists[\\/]site\.ts$/ }, () => ({ contents: `export async function fetchBatchListChoices() {
             if(new URLSearchParams(location.search).get('scenario')==='load-error') throw new Error('模拟未登录：请先登录网站后重试');
             return [

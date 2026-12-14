@@ -1,31 +1,35 @@
 import type { BatchListChoice, BatchListProgress } from '@types-app/batch-lists';
 
+/** 阶段色调：文字分别表达状态，颜色只作为辅助。 */
+export type BatchProgressTone = 'running' | 'success' | 'warning' | 'error';
+
 /** 默认保持原评价；只有显式选择已读时才提供星级。 */
 function BatchRatingControls({ disabled }: { disabled: boolean }) {
     return (
-        <div className="jhs-batch-lists-rating">
-            <label className="jhs-batch-lists-rating-kind" htmlFor="jhs-batch-rating-kind">
-                视频评价（可选）
-                <select id="jhs-batch-rating-kind" disabled={disabled}>
-                    <option value="unchanged">不修改评价</option>
-                    <option value="favorite">收藏</option>
-                    <option value="watched">已读</option>
-                </select>
-            </label>
-            <label className="jhs-batch-lists-rating-score" htmlFor="jhs-batch-rating-score" hidden>
-                已读评分
-                <select id="jhs-batch-rating-score" disabled>
-                    {[0, 1, 2, 3, 4, 5].map((score) => <option value={score} key={score}>{score === 0 ? '0星（不评分）' : `${score}星`}</option>)}
-                </select>
-            </label>
-            <p className="jhs-batch-lists-rating-note">默认只修改清单；选择收藏或已读时，一次开始并同步网站评价。</p>
-        </div>
+        <section className="jhs-batch-lists-section" aria-labelledby="jhs-batch-rating-title">
+            <h3 className="jhs-batch-lists-group-title" id="jhs-batch-rating-title">评价</h3>
+            <div className="jhs-batch-lists-rating">
+                <label className="jhs-batch-lists-field jhs-batch-lists-rating-kind" htmlFor="jhs-batch-rating-kind">
+                    设为
+                    <select id="jhs-batch-rating-kind" disabled={disabled}>
+                        <option value="unchanged">不修改评价</option>
+                        <option value="favorite">收藏</option>
+                        <option value="watched">已读</option>
+                    </select>
+                </label>
+                <label className="jhs-batch-lists-field jhs-batch-lists-rating-score" htmlFor="jhs-batch-rating-score" hidden>
+                    已读评分
+                    <select id="jhs-batch-rating-score" disabled>
+                        {[0, 1, 2, 3, 4, 5].map((score) => <option value={score} key={score}>{score === 0 ? '0星（不评分）' : `${score}星`}</option>)}
+                    </select>
+                </label>
+            </div>
+        </section>
     );
 }
 
 /** 目录已按详情页配置归组；仅展示逻辑名称，不读取或展开具体成员。 */
-export function BatchListsPicker({ count, choices, loading, error, hasRecoverable = false, quickTarget = '' }: {
-    count: number;
+export function BatchListsPicker({ choices, loading, error, hasRecoverable = false, quickTarget = '' }: {
     choices: BatchListChoice[];
     loading: boolean;
     error: string;
@@ -33,39 +37,48 @@ export function BatchListsPicker({ count, choices, loading, error, hasRecoverabl
     /** 名称含「等待更新」的快捷目标；空串表示无可用清单集合。 */
     quickTarget?: string;
 }) {
+    const disabled = loading || choices.length === 0;
     return (
         <>
-            <p className="jhs-batch-lists-description">为选中的 <strong>{count}</strong> 部视频设置一个或多个清单，可同时修改评价。</p>
             {quickTarget && <div className="jhs-batch-lists-quick">
-                <button type="button" className="a-primary" data-list-act="pending">加入「{quickTarget}」并收藏</button>
-                <p className="jhs-batch-lists-note">快捷操作：按清单集合顺序加入「{quickTarget}」并同时收藏，点击后立即开始；需要选择其他清单或评价时使用下方表单。</p>
+                <div className="jhs-batch-lists-quick-main">
+                    <span className="jhs-batch-lists-quick-label">常用</span>
+                    <button type="button" className="a-primary" data-list-act="pending">加入「{quickTarget}」并收藏</button>
+                </div>
+                <p className="jhs-batch-lists-quick-note">直接执行，不使用下方设置。</p>
             </div>}
-            <BatchRatingControls disabled={loading || choices.length === 0} />
-            <fieldset className="jhs-batch-lists-direction" disabled={loading || choices.length === 0}>
-                <legend>操作</legend>
-                <label><input type="radio" name="jhs-batch-list-direction" value="add" checked /> 加入清单</label>
-                <label><input type="radio" name="jhs-batch-list-direction" value="remove" /> 移出清单</label>
+            <BatchRatingControls disabled={disabled} />
+            <fieldset className="jhs-batch-lists-section jhs-batch-lists-direction" disabled={disabled}>
+                <legend className="jhs-batch-lists-group-title">清单操作</legend>
+                <div className="jhs-batch-lists-direction-options">
+                    <label><input type="radio" name="jhs-batch-list-direction" value="add" checked /> 加入清单</label>
+                    <label><input type="radio" name="jhs-batch-list-direction" value="remove" /> 移出清单</label>
+                </div>
             </fieldset>
             <label className="jhs-batch-lists-search-label" htmlFor="jhs-batch-list-search">选择视频清单（可多选）</label>
-            <input id="jhs-batch-list-search" type="search" placeholder="搜索清单名称" autoComplete="off" disabled={loading || choices.length === 0} />
-            <div className="jhs-batch-lists-choices jhs-scrollbar" role="group" aria-label="网站视频清单" aria-busy={loading}>
-                {loading && <p role="status">正在读取网站清单…</p>}
-                {!loading && choices.length === 0 && !error && <p>网站暂无可用清单，请先在网站创建清单。</p>}
+            <input id="jhs-batch-list-search" type="search" placeholder="搜索清单名称" autoComplete="off" disabled={disabled} />
+            <p className="jhs-batch-lists-selected" data-role="selected-target" aria-live="polite">尚未选择清单</p>
+            {(loading || choices.length > 0 || !error) && <div className="jhs-batch-lists-choices jhs-scrollbar" role="group" aria-label="网站视频清单" aria-busy={loading}>
+                {loading && <p className="jhs-batch-lists-loading" role="status">正在读取网站清单…</p>}
+                {!loading && choices.length === 0 && !error && <p className="jhs-batch-lists-empty">网站暂无可用清单，请先在网站创建清单。</p>}
                 {choices.map((choice) => (
                     <label className="jhs-batch-lists-choice" key={choice.id}>
                         <input type="checkbox" name="jhs-batch-list-choice" value={choice.id} />
-                        <span>{choice.name}</span>
-                        {choice.group && <span className="jhs-batch-lists-auto-label">自动分配</span>}
+                        <span className="jhs-batch-lists-choice-name">{choice.name}</span>
+                        {choice.group && <span className="jhs-batch-lists-auto-label">
+                            {choice.members?.length ? `自动分配 · ${choice.members.length} 个清单` : '自动分配'}
+                        </span>}
                     </label>
                 ))}
                 <p data-role="no-matches" hidden>没有匹配的清单，请修改搜索词。</p>
-            </div>
-            <p className="jhs-batch-lists-selected" data-role="selected-target" aria-live="polite">尚未选择清单</p>
+            </div>}
             <p className="jhs-batch-lists-note" data-role="group-behavior" hidden />
-            {error && <p className="jhs-batch-lists-error" role="alert">{error}</p>}
-            <p className="jhs-batch-lists-note">按基础设置中的并发数处理视频；每部视频先处理评价，再处理全部所选清单。清单经网站确认后才更新本地关联，意外中断后自动核对并继续。</p>
+            {error && <div className="jhs-batch-lists-error" role="alert">
+                <p>{error}</p>
+                <button type="button" className="a-normal" data-list-act="reload">重新读取</button>
+            </div>}
             {hasRecoverable && !loading && <div className="jhs-batch-lists-recovery">
-                <p>将按原恢复记录执行全部未完成操作（含手动停止的操作），不使用当前选择。</p>
+                <p>有未完成的批量任务，将按原记录继续，不使用当前选择。</p>
                 <button type="button" className="a-normal" data-list-act="resume">继续未完成操作</button>
             </div>}
             <div className="jhs-batch-lists-footer">
@@ -81,8 +94,9 @@ export function getBatchListProgressState(progress: BatchListProgress, running: 
     const incomplete = progress.pending > 0 || progress.ratingFailed > 0 || progress.failed > 0 ||
         (progress.ratingPending ?? 0) > 0 || progress.stopped === true || Boolean(error);
     const state = running ? stopping ? '正在停止，等待当前请求确认' : '执行中'
-        : progress.stopped ? '已停止' : incomplete ? '仍有项目待完成' : '同步完成';
-    return { incomplete, state };
+        : error ? '执行未完成' : progress.stopped ? '已停止' : incomplete ? '仍有项目待完成' : '同步完成';
+    const tone: BatchProgressTone = running ? 'running' : error ? 'error' : incomplete ? 'warning' : 'success';
+    return { incomplete, state, tone };
 }
 
 /** 进度表示已处理数；成功数独立列出，失败与待完成不会充当成功。 */
@@ -92,37 +106,77 @@ export function BatchListsProgress({ progress, running, error, stopping = false 
     error: string;
     stopping?: boolean;
 }) {
-    const { incomplete, state } = getBatchListProgressState(progress, running, error, stopping);
+    const { incomplete, state, tone } = getBatchListProgressState(progress, running, error, stopping);
     const value = progress.done;
     const total = progress.total;
+    const pendingRatings = progress.ratingPending ?? 0;
+    const hint = running
+        ? stopping ? '当前请求确认后即可关闭窗口。' : '保持此页面打开；已发出的请求会先完成确认。'
+        : progress.stopped ? '未完成记录已保留，点击“继续执行”恢复。'
+            : error ? '已登记但未完成的操作会自动核对并继续。'
+                : incomplete ? '未完成记录已保留，可立即重试或等待自动继续。' : '网站确认成功的清单关联已写入本地。';
     return (
-        <div className={`jhs-batch-lists-progress${!running && incomplete ? ' is-incomplete' : ''}`} aria-busy={running}>
-            <h3 tabIndex={-1} data-role="progress-heading">{state}</h3>
-            <p className="jhs-batch-lists-current" role="status" aria-live="polite">{stopping && running ? '正在停止，等待当前请求确认' : progress.current || '正在准备执行…'}</p>
-            <label htmlFor="jhs-batch-list-progress">视频处理：{value} / {total}</label>
-            <progress id="jhs-batch-list-progress" max={Math.max(total, 1)} value={value} />
-            <dl className="jhs-batch-lists-summary">
-                <div><dt>视频确认完成</dt><dd>{progress.succeeded}</dd></div>
-                <div><dt>视频待完成</dt><dd>{progress.pending}</dd></div>
-                <div><dt>视频本轮失败</dt><dd>{progress.failed}</dd></div>
-                {(progress.superseded ?? 0) > 0 && <div><dt>后续操作已替代</dt><dd>{progress.superseded}</dd></div>}
+        <div className={`jhs-batch-lists-progress is-${tone}${!running && incomplete ? ' is-incomplete' : ''}`} aria-busy={running}>
+            <div className="jhs-batch-lists-state">
+                <h3 tabIndex={-1} data-role="progress-heading">
+                    <span className="jhs-batch-lists-state-dot" aria-hidden="true" />
+                    {state}
+                </h3>
+            </div>
+            {(running || progress.current) && <p className="jhs-batch-lists-current">
+                <span className="jhs-batch-lists-current-label">{running ? '当前' : '结果'}</span>
+                {progress.current || (stopping ? '等待当前请求确认…' : '正在准备执行…')}
+            </p>}
+            <div className="jhs-batch-lists-meter">
+                <div className="jhs-batch-lists-meter-head">
+                    <label htmlFor="jhs-batch-list-progress">视频处理</label>
+                    <span className="jhs-batch-lists-meter-value">{value} / {total}</span>
+                </div>
+                <progress id="jhs-batch-list-progress" max={Math.max(total, 1)} value={value} />
+            </div>
+            {progress.ratingTotal > 0 && <div className="jhs-batch-lists-rating-meter">
+                <div className="jhs-batch-lists-meter-head">
+                    <span>评价</span>
+                    <span className="jhs-batch-lists-meter-value">
+                        {progress.ratingDone} / {progress.ratingTotal}
+                        {progress.ratingFailed > 0 && <span className="jhs-batch-lists-meter-flag">失败 {progress.ratingFailed}</span>}
+                        {pendingRatings > 0 && <span className="jhs-batch-lists-meter-flag">待确认 {pendingRatings}</span>}
+                    </span>
+                </div>
+                <progress className="jhs-batch-lists-rating-progress" max={Math.max(progress.ratingTotal, 1)} value={progress.ratingDone} aria-label="所选视频评价处理" />
+            </div>}
+            <dl className="jhs-batch-lists-summary" aria-label="视频处理结果">
+                <div><dt>确认成功</dt><dd>{progress.succeeded}</dd></div>
+                <div><dt>待完成</dt><dd>{progress.pending}</dd></div>
+                <div><dt>其中失败</dt><dd>{progress.failed}</dd></div>
+                {(progress.superseded ?? 0) > 0 && <div><dt>已替代</dt><dd>{progress.superseded}</dd></div>}
             </dl>
-            <p className="jhs-batch-lists-note">{progress.concurrency
-                ? `按视频并发执行，最多同时处理 ${progress.concurrency} 部视频；每部依次处理评价和全部所选清单。`
-                : '按视频并发执行；每部依次处理评价和全部所选清单。'}</p>
-            {progress.ratingTotal > 0 && <p className="jhs-batch-lists-note">本次所选视频评价已处理 {progress.ratingDone} / {progress.ratingTotal}，失败 {progress.ratingFailed}；其他视频仍在后台同步。</p>}
-            {(progress.ratingPending ?? 0) > 0 && <p className="jhs-batch-lists-note">本次评价待确认 {progress.ratingPending} 项。</p>}
-            {error && <p className="jhs-batch-lists-error" role="alert">{error}</p>}
-            <p className="jhs-batch-lists-note">{running
-                ? stopping ? '已请求停止后续执行；当前请求确认后即可关闭进度窗口。' : '可停止后续执行；已发出的请求会先完成确认，请保持此页面打开。'
-                : progress.stopped ? '未完成记录已保留，不会自动继续；点击“继续执行”后恢复。'
-                : stopping && error ? '停止请求未完整完成，请查看错误原因并保留当前页面以核对结果。'
-                : error ? '请查看错误原因；已登记但未完成的操作会自动核对并继续。'
-                    : incomplete ? '未完成项目保留恢复记录，将自动校验并继续；也可以立即重试。' : '网站确认成功的清单关联已写入脚本数据。'}</p>
+            {error && <div className="jhs-batch-lists-error" role="alert"><p>{error}</p></div>}
+            <p className="jhs-batch-lists-note">{hint}</p>
             <div className="jhs-batch-lists-footer">
-                {running && <button type="button" className="a-normal" data-list-act="stop" disabled={stopping}>{stopping ? '正在停止…' : '停止执行'}</button>}
-                {!running && <button type="button" className="a-normal" data-list-act="close">关闭</button>}
+                {running && <button type="button" className="a-warning" data-list-act="stop" disabled={stopping}>{stopping ? '正在停止…' : '停止执行'}</button>}
+                {!running && incomplete && !progress.stopped && (progress.jobIds?.length ?? 0) > 0 &&
+                    <button type="button" className="a-normal" data-list-act="pause">暂停自动恢复</button>}
+                {!running && <button type="button" className={incomplete ? 'a-normal' : 'a-primary'} data-list-act="close">关闭</button>}
                 {!running && incomplete && <button type="button" className="a-primary" data-list-act="retry">{progress.stopped ? '继续执行' : '立即重试'}</button>}
+            </div>
+        </div>
+    );
+}
+
+/** 重试没有找到持久任务时使用，避免把空恢复显示成同步完成。 */
+export function BatchListsNotice({ title, message }: { title: string; message: string }) {
+    return (
+        <div className="jhs-batch-lists-progress is-warning">
+            <div className="jhs-batch-lists-state">
+                <h3>
+                    <span className="jhs-batch-lists-state-dot" aria-hidden="true" />
+                    {title}
+                </h3>
+            </div>
+            <p className="jhs-batch-lists-current">{message}</p>
+            <div className="jhs-batch-lists-footer">
+                <button type="button" className="a-primary" data-list-act="close">关闭</button>
             </div>
         </div>
     );
@@ -130,24 +184,37 @@ export function BatchListsProgress({ progress, running, error, stopping = false 
 
 export function BatchListsFloatingButton() {
     return (
-        <button type="button" className="jhs-batch-lists-floating" data-list-act="restore" hidden
+        <button type="button" className="jhs-batch-lists-floating is-running" data-list-act="restore" hidden
             aria-controls="jhs-batch-list-dialog" aria-expanded="false" title="展开批量任务进度">
-            <span>批量任务</span>
-            <strong data-role="floating-state" aria-live="polite" />
-            <span data-role="floating-progress" />
+            <span className="jhs-batch-lists-floating-head">
+                <span className="jhs-batch-lists-floating-dot" aria-hidden="true" />
+                <span>批量任务</span>
+                <strong data-role="floating-state" aria-live="polite" />
+            </span>
+            <span className="jhs-batch-lists-floating-track" aria-hidden="true"><span data-role="floating-bar" /></span>
+            <span className="jhs-batch-lists-floating-progress" data-role="floating-progress" />
         </button>
     );
 }
 
-export function BatchListsDialogShell({ title, canMinimize = false }: { title: string; canMinimize?: boolean }) {
+export function BatchListsDialogShell({ title, count, canMinimize = false }: {
+    title: string;
+    /** 当前任务涉及的视频数；恢复窗口不传，避免把历史任务说成一个新批次。 */
+    count?: number;
+    canMinimize?: boolean;
+}) {
     return (
         <>
             <div className="jhs-batch-lists-header">
-                <h2 id="jhs-batch-list-title">{title}</h2>
+                <div className="jhs-batch-lists-heading">
+                    <h2 id="jhs-batch-list-title">{title}</h2>
+                    {count !== undefined && <p className="jhs-batch-lists-context">已选 <strong>{count}</strong> 部视频</p>}
+                </div>
                 {canMinimize && <button type="button" className="a-normal" data-list-act="minimize"
                     title="收起进度，任务继续执行">最小化</button>}
             </div>
-            <div data-role="batch-list-body" />
+            <p className="jhs-batch-lists-live" data-role="batch-list-live" role="status" aria-live="polite" />
+            <div className="jhs-batch-lists-body jhs-scrollbar" data-role="batch-list-body" />
         </>
     );
 }

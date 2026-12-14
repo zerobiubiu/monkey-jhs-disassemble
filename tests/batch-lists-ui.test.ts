@@ -9,11 +9,12 @@ import { jsxToString } from '@platform/ui/jsx-to-string';
 import { isBatchListDialogOpen, openBatchListDialog, runBatchListProgress } from '@plugins/list-page/batch-lists/dialog';
 import type { BatchListChoice, BatchListItem, BatchListJob, BatchListProgress } from '@types-app/batch-lists';
 
-const mocks = vi.hoisted(() => ({ choices: vi.fn(), start: vi.fn(), recover: vi.fn(), jobs: vi.fn(), running: vi.fn() }));
+const mocks = vi.hoisted(() => ({ choices: vi.fn(), start: vi.fn(), recover: vi.fn(), pause: vi.fn(), jobs: vi.fn(), running: vi.fn() }));
 vi.mock('@plugins/list-page/batch-lists/site', () => ({ fetchBatchListChoices: mocks.choices }));
 vi.mock('@plugins/list-page/batch-lists/journal', async (importOriginal) => ({
     ...await importOriginal<typeof import('@plugins/list-page/batch-lists/journal')>(),
-    readBatchListJobs: mocks.jobs
+    readBatchListJobs: mocks.jobs,
+    setBatchListJobsPaused: mocks.pause
 }));
 vi.mock('@plugins/list-page/batch-lists/service', () => ({
     emptyBatchListProgress: () => ({ total: 0, done: 0, succeeded: 0, failed: 0, pending: 0, phase: 'lists', current: '', ratingTotal: 0, ratingDone: 0, ratingFailed: 0 }),
@@ -86,6 +87,7 @@ beforeEach(() => {
     mocks.choices.mockReset().mockResolvedValue(choices);
     mocks.start.mockReset().mockResolvedValue(done);
     mocks.recover.mockReset().mockResolvedValue(done);
+    mocks.pause.mockReset().mockResolvedValue([]);
     mocks.jobs.mockReset().mockReturnValue([]);
     mocks.running.mockReset().mockResolvedValue(false);
     vi.stubGlobal('clog', { error: vi.fn() });
@@ -105,7 +107,7 @@ describe('批量清单视图', () => {
         expect(document.querySelector<HTMLButtonElement>('[data-act="lists"]')!.disabled).toBe(true);
         expect(document.querySelectorAll('[data-act="favorite"], [data-act="watched"]')).not.toHaveLength(0);
         const name = '<img onerror="x">';
-        document.body.innerHTML = jsxToString(createElement(BatchListsPicker, { count: 2, choices: [{ ...choices[0], name }], loading: false, error: '' }));
+        document.body.innerHTML = jsxToString(createElement(BatchListsPicker, { choices: [{ ...choices[0], name }], loading: false, error: '' }));
         expect(document.querySelector('img')).toBeNull();
         expect(document.querySelector('.jhs-batch-lists-choice')!.textContent).toContain(name);
         expect(document.querySelector<HTMLInputElement>('input[value="add"]')!.checked).toBe(true);
@@ -126,8 +128,17 @@ describe('批量清单视图', () => {
         expect(document.querySelector<HTMLButtonElement>('[data-list-act="stop"]')!.disabled).toBe(true);
     });
 
+    it('没有当前项的结果不显示准备执行占位', () => {
+        const empty = { ...done, total: 0, done: 0, succeeded: 0, pending: 0, current: '' };
+        document.body.innerHTML = jsxToString(createElement(BatchListsProgress, { progress: empty, running: false, error: '存储未提交' }));
+        expect(document.querySelector('.jhs-batch-lists-current')).toBeNull();
+        expect(document.querySelector('[role="alert"]')!.textContent).toContain('存储未提交');
+        document.body.innerHTML = jsxToString(createElement(BatchListsProgress, { progress: empty, running: true, error: '' }));
+        expect(document.querySelector('.jhs-batch-lists-current')!.textContent).toContain('正在准备执行');
+    });
+
     it('未完成操作入口与开始新任务独立；加载中不提供会被迟到目录覆盖的恢复按钮', () => {
-        const props = { count: 2, choices: [], loading: false, error: '网站目录读取失败', hasRecoverable: true };
+        const props = { choices: [], loading: false, error: '网站目录读取失败', hasRecoverable: true };
         document.body.innerHTML = jsxToString(createElement(BatchListsPicker, props));
         expect(document.querySelector('[data-list-act="resume"]')).not.toBeNull();
         expect(document.querySelector<HTMLButtonElement>('[data-list-act="start"]')!.disabled).toBe(true);
@@ -176,6 +187,7 @@ describe('批量清单视图', () => {
         selectRating('watched', 5);
         click('resume');
         await flush();
+        expect(document.querySelector('.jhs-batch-lists-context')).toBeNull();
         expect(document.querySelector('[data-list-act="minimize"]')).toBeNull();
         expect(document.querySelector('.jhs-batch-lists-floating')).toBeNull();
         expect(mocks.start).toHaveBeenCalledTimes(1);
@@ -223,7 +235,7 @@ describe('批量清单视图', () => {
 
     it('逻辑组只展示聚合名称；按详情配置未合并的单项保持原名', () => {
         document.body.innerHTML = jsxToString(createElement(BatchListsPicker, {
-            count: 3, choices: [groupedChoice, { id: '11', name: '排除清单1', url: '/lists/11' }], loading: false, error: ''
+            choices: [groupedChoice, { id: '11', name: '排除清单1', url: '/lists/11' }], loading: false, error: ''
         }));
         const names = Array.from(document.querySelectorAll('.jhs-batch-lists-choice'), (row) => row.textContent);
         expect(names[0]).toContain(groupedChoice.name);
@@ -253,7 +265,7 @@ describe('批量清单视图', () => {
         expect(behavior.textContent).not.toBe(addDescription);
         click('start');
         await flush();
-        expect(mocks.start).toHaveBeenCalledWith(items, [groupedChoice], false, expect.any(Function), expect.any(AbortSignal));
+        expect(mocks.start).toHaveBeenCalledWith(items, [groupedChoice], false, expect.any(Function), expect.any(AbortSignal), undefined, expect.any(Function));
         click('close');
         await promise;
     });
@@ -285,7 +297,7 @@ describe('批量清单视图', () => {
         selectRating('watched', 5);
         click('start');
         await flush();
-        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [groupedChoice, otherGroupedChoice], true, expect.any(Function), expect.any(AbortSignal), { kind: 'watched', score: 5 });
+        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [groupedChoice, otherGroupedChoice], true, expect.any(Function), expect.any(AbortSignal), { kind: 'watched', score: 5 }, expect.any(Function));
         click('close');
         await promise;
     });
@@ -305,7 +317,7 @@ describe('批量清单视图', () => {
         document.querySelector<HTMLInputElement>('input[value="remove"]')!.click();
         click('start');
         await flush();
-        expect(mocks.start).toHaveBeenCalledWith(items, [choices[1]], false, expect.any(Function), expect.any(AbortSignal));
+        expect(mocks.start).toHaveBeenCalledWith(items, [choices[1]], false, expect.any(Function), expect.any(AbortSignal), undefined, expect.any(Function));
         click('close');
         await promise;
         expect(isBatchListDialogOpen()).toBe(false);
@@ -320,7 +332,7 @@ describe('批量清单视图', () => {
         document.querySelector<HTMLInputElement>('input[name="jhs-batch-list-choice"]')!.click();
         click('start');
         await flush();
-        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [choices[0]], true, expect.any(Function), expect.any(AbortSignal));
+        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [choices[0]], true, expect.any(Function), expect.any(AbortSignal), undefined, expect.any(Function));
         click('close');
         await promise;
     });
@@ -335,7 +347,7 @@ describe('批量清单视图', () => {
         quick.click();
         await flush();
         expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [groupedChoice], true,
-            expect.any(Function), expect.any(AbortSignal), { kind: 'favorite', score: 0 });
+            expect.any(Function), expect.any(AbortSignal), { kind: 'favorite', score: 0 }, expect.any(Function));
         click('close');
         await promise;
     });
@@ -349,6 +361,46 @@ describe('批量清单视图', () => {
         await promise;
     });
 
+    it('预写前失败的重试重新开始同一批，不用空恢复冒充成功', async () => {
+        mocks.start.mockImplementationOnce(async (_items, _choice, _desired, onProgress: (progress: BatchListProgress) => void) => {
+            onProgress({ ...done, jobIds: ['prewrite-id'], total: 1, succeeded: 0, pending: 1, phase: 'lists', current: '正在保存' });
+            throw new Error('评分读取失败');
+        });
+        const promise = openBatchListDialog(items);
+        await flush();
+        document.querySelector<HTMLInputElement>('input[name="jhs-batch-list-choice"]')!.click();
+        click('start');
+        await flush();
+        expect(document.querySelector('[role="alert"]')!.textContent).toContain('评分读取失败');
+        click('retry');
+        await flush();
+        expect(mocks.start).toHaveBeenCalledTimes(2);
+        expect(mocks.recover).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('同步完成');
+        click('close');
+        await promise;
+    });
+
+    it('手动批量窗口也占跨页位，关闭后释放', async () => {
+        const store = new Map<string, unknown>();
+        vi.stubGlobal('GM_getValue', (name: string, fallback: unknown) => store.get(name) ?? fallback);
+        vi.stubGlobal('GM_setValue', (name: string, value: unknown) => { store.set(name, value); });
+        const promise = openBatchListDialog(items);
+        await flush();
+        expect([...store.keys()].some((name) => name.includes('recovery-window'))).toBe(true);
+        click('close');
+        await promise;
+        expect([...store.values()]).toContain('null');
+    });
+
+    it('结果统计使用确认成功与其中失败口径', () => {
+        document.body.innerHTML = jsxToString(createElement(BatchListsProgress, {
+            progress: { ...done, total: 5, succeeded: 4, pending: 1, failed: 1 }, running: false, error: ''
+        }));
+        expect(document.body.textContent).toContain('确认成功');
+        expect(document.body.textContent).toContain('其中失败');
+    });
+
     it('显式收藏与聚合清单一次提交，不触发原工具栏快捷收藏', async () => {
         mocks.choices.mockResolvedValueOnce([groupedChoice]);
         const shortcuts = mountRatingShortcuts();
@@ -358,7 +410,7 @@ describe('批量清单视图', () => {
         document.querySelector<HTMLInputElement>('input[name="jhs-batch-list-choice"]')!.click();
         click('start');
         await flush();
-        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [groupedChoice], true, expect.any(Function), expect.any(AbortSignal), { kind: 'favorite', score: 0 });
+        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [groupedChoice], true, expect.any(Function), expect.any(AbortSignal), { kind: 'favorite', score: 0 }, expect.any(Function));
         expect(shortcuts).not.toHaveBeenCalled();
         click('close');
         await promise;
@@ -376,7 +428,7 @@ describe('批量清单视图', () => {
         document.querySelector<HTMLInputElement>('input[value="remove"]')!.click();
         click('start');
         await flush();
-        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [choices[0]], false, expect.any(Function), expect.any(AbortSignal), { kind: 'watched', score: 5 });
+        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [choices[0]], false, expect.any(Function), expect.any(AbortSignal), { kind: 'watched', score: 5 }, expect.any(Function));
         expect(shortcuts).not.toHaveBeenCalled();
         click('close');
         await promise;
@@ -390,7 +442,7 @@ describe('批量清单视图', () => {
         document.querySelector<HTMLInputElement>('input[name="jhs-batch-list-choice"]')!.click();
         click('start');
         await flush();
-        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [choices[0]], true, expect.any(Function), expect.any(AbortSignal));
+        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [choices[0]], true, expect.any(Function), expect.any(AbortSignal), undefined, expect.any(Function));
         click('close');
         await next;
     });
@@ -430,8 +482,9 @@ describe('批量清单视图', () => {
         let notify!: (progress: BatchListProgress) => void;
         let stopEvents = 0;
         const initial: BatchListProgress = { ...done, total: 3, done: 1, succeeded: 1, pending: 2, phase: 'lists', current: '等待当前网站响应' };
-        mocks.start.mockImplementation((_items, _choice, _desired, onProgress, signal: AbortSignal) => {
+        mocks.start.mockImplementation((_items, _choice, _desired, onProgress, signal: AbortSignal, _rating, onPersisted?: (id: string) => void) => {
             notify = onProgress;
+            onPersisted?.('job-1');
             notify(initial);
             signal.addEventListener('abort', () => { stopEvents++; });
             return new Promise<BatchListProgress>((resolve) => { finish = resolve; });
@@ -465,7 +518,7 @@ describe('批量清单视图', () => {
         expect(document.querySelector('.jhs-batch-lists-floating')).toBeNull();
         expect(nextSignal).not.toBe(signal);
         expect(nextSignal.aborted).toBe(false);
-        expect(mocks.recover).toHaveBeenCalledWith(expect.any(Function), true, nextSignal);
+        expect(mocks.recover).toHaveBeenCalledWith(expect.any(Function), true, nextSignal, new Set(['job-1']));
         click('close');
         await promise;
     });
@@ -486,13 +539,100 @@ describe('批量清单视图', () => {
         expect(mocks.start).not.toHaveBeenCalled();
     });
 
-    it('恢复异常显示失败且支持立即重试，不抛成未处理拒绝', async () => {
+    it('目录读取失败后可重新读取，不把当前选择当成任务', async () => {
+        mocks.choices.mockRejectedValueOnce(new Error('未登录')).mockResolvedValueOnce([choices[0]]);
+        const promise = openBatchListDialog(items);
+        await flush();
+        expect(document.querySelector('[role="alert"]')!.textContent).toContain('未登录');
+        const reload = document.querySelector<HTMLButtonElement>('[data-list-act="reload"]')!;
+        expect(reload).not.toBeNull();
+        reload.click();
+        expect(document.querySelector('[data-list-act="reload"]')).toBeNull();
+        await flush();
+        expect(mocks.choices).toHaveBeenCalledTimes(2);
+        expect(document.querySelector('[role="alert"]')).toBeNull();
+        expect(document.querySelector('input[name="jhs-batch-list-choice"][value="7"]')).not.toBeNull();
+        click('close');
+        await promise;
+        expect(mocks.start).not.toHaveBeenCalled();
+    });
+
+    it('恢复异常显示失败；没有任务 id 时重试只显示通知，不全局恢复', async () => {
         const promise = runBatchListProgress(async () => { throw new Error('存储未提交'); });
         await flush();
         expect(document.querySelector('[role="alert"]')!.textContent).toContain('存储未提交');
         click('retry');
         await flush();
-        expect(mocks.recover).toHaveBeenCalledWith(expect.any(Function), true, expect.any(AbortSignal));
+        expect(mocks.recover).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('没有可恢复的任务');
+        click('close');
+        await promise;
+    });
+
+    it('空恢复结果显示通知，不伪装成同步完成', async () => {
+        const work = vi.fn(async () => ({ total: 0, done: 0, succeeded: 0, failed: 0, pending: 0, phase: 'done' as const,
+            current: '', ratingTotal: 0, ratingDone: 0, ratingFailed: 0 }));
+        const promise = runBatchListProgress(work);
+        await flush();
+        expect(document.body.textContent).toContain('没有可恢复的任务');
+        expect(document.body.textContent).not.toContain('同步完成');
+        click('close');
+        await promise;
+    });
+
+    it('恢复结果的重试只带当前任务 id', async () => {
+        const work = vi.fn(async (notify: (progress: BatchListProgress) => void) => {
+            notify({ ...done, jobIds: ['job-x'], succeeded: 0, pending: 1 });
+            throw new Error('失败');
+        });
+        const promise = runBatchListProgress(work);
+        await flush();
+        click('retry');
+        await flush();
+        expect(mocks.recover).toHaveBeenCalledWith(expect.any(Function), true, expect.any(AbortSignal), new Set(['job-x']));
+        click('close');
+        await promise;
+    });
+
+    it('暂停自动恢复写入暂停并保留继续入口', async () => {
+        mocks.pause.mockResolvedValueOnce([pausedJob]);
+        const work = vi.fn(async (notify: (progress: BatchListProgress) => void) => {
+            notify({ ...done, jobIds: ['job-x'], succeeded: 0, pending: 1 });
+            throw new Error('失败');
+        });
+        const promise = runBatchListProgress(work);
+        await flush();
+        const pause = document.querySelector<HTMLButtonElement>('[data-list-act="pause"]');
+        expect(pause).not.toBeNull();
+        pause!.click();
+        await flush();
+        expect(mocks.pause).toHaveBeenCalledWith(new Set(['job-x']), true, { newIntent: true });
+        expect(document.body.textContent).toContain('已停止');
+        expect(document.querySelector('[data-list-act="retry"]')!.textContent).toContain('继续执行');
+        click('close');
+        await promise;
+    });
+
+    it('运行中重绘保留停止按钮焦点，并通过稳定 live region 播报', async () => {
+        let notify!: (progress: BatchListProgress) => void;
+        let finish!: (progress: BatchListProgress) => void;
+        mocks.start.mockImplementation((_items, _choice, _desired, onProgress: (progress: BatchListProgress) => void) => {
+            notify = onProgress;
+            onProgress({ ...done, total: 2, done: 1, succeeded: 1, pending: 1, phase: 'lists', current: '第一项' });
+            return new Promise<BatchListProgress>((resolve) => { finish = resolve; });
+        });
+        const promise = openBatchListDialog(items);
+        await flush();
+        document.querySelector<HTMLInputElement>('input[name="jhs-batch-list-choice"]')!.click();
+        click('start');
+        await flush();
+        const stop = document.querySelector<HTMLButtonElement>('[data-list-act="stop"]')!;
+        stop.focus();
+        notify({ ...done, total: 2, done: 1, succeeded: 1, pending: 1, phase: 'lists', current: '第二项' });
+        expect(document.activeElement).toBe(document.querySelector('[data-list-act="stop"]'));
+        expect(document.querySelector('[data-role="batch-list-live"]')!.textContent).toContain('第二项');
+        finish({ ...done, total: 2, done: 2, succeeded: 2, pending: 0, current: '完成' });
+        await flush();
         click('close');
         await promise;
     });
@@ -626,9 +766,9 @@ describe('批量清单视图', () => {
     });
 
     it.each([
-        ['部分失败', { ...done, succeeded: 0, failed: 1, pending: 1 }, '仍有项目待完成'],
-        ['评价待确认', { ...done, ratingPending: 1 }, '仍有项目待完成'],
-        ['手动停止', { ...done, stopped: true, pending: 1 }, '已停止']
+        ['部分失败', { ...done, jobIds: ['job-x'], succeeded: 0, failed: 1, pending: 1 }, '仍有项目待完成'],
+        ['评价待确认', { ...done, jobIds: ['job-x'], ratingPending: 1 }, '仍有项目待完成'],
+        ['手动停止', { ...done, jobIds: ['job-x'], stopped: true, pending: 1 }, '已停止']
     ] as const)('最小化的%s结算保留真实状态，展开后可以继续', async (_scenario, result, label) => {
         const task = deferredRecovery();
         click('minimize');
@@ -643,7 +783,7 @@ describe('批量清单视图', () => {
         expect(document.querySelector('[data-list-act="retry"]')).not.toBeNull();
         click('retry');
         await flush();
-        expect(mocks.recover).toHaveBeenCalledExactlyOnceWith(expect.any(Function), true, expect.any(AbortSignal));
+        expect(mocks.recover).toHaveBeenCalledExactlyOnceWith(expect.any(Function), true, expect.any(AbortSignal), new Set(['job-x']));
         expect(document.querySelector('[data-list-act="minimize"]')).not.toBeNull();
         click('close');
         await task.closed;
@@ -660,7 +800,7 @@ describe('批量清单视图', () => {
         await flush();
         const floating = document.querySelector<HTMLButtonElement>('.jhs-batch-lists-floating')!;
         expect(floating.classList.contains('is-unread')).toBe(true);
-        expect(floating.textContent).toContain('仍有项目待完成');
+        expect(floating.textContent).toContain('执行未完成');
         expect(document.activeElement).toBe(input);
         expect(document.querySelector<HTMLDialogElement>('dialog')!.open).toBe(false);
         click('restore');

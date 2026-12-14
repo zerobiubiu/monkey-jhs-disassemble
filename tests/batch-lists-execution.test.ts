@@ -1,11 +1,13 @@
 /** 执行权、运行发布和停止/继续的跨页行为；不依赖恢复调度器的实现细节。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BatchListProgress } from '@types-app/batch-lists';
 import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
 import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
-import { readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { readBatchListJobs, setBatchListJobsPaused, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 import { isBatchListExecutionRunning, recoverBatchListJobs, runAutomaticBatchListRecovery, startBatchListJob } from '@plugins/list-page/batch-lists/service';
-import { executionKey, executionLock, finishTimers, installBatchListEnvironment, item, journalKey, list, pendingJob, secondList,
-    type BatchListTestEnvironment } from './batch-lists-test-env';
+import { claimRecoveryWindow } from '@plugins/list-page/batch-lists/window-claim';
+import { executionKey, executionLock, finishTimers, installBatchListEnvironment, item, journalItem, journalKey, list, pendingJob,
+    secondList, type BatchListTestEnvironment } from './batch-lists-test-env';
 
 vi.mock('@plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
 vi.mock('@plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
@@ -93,6 +95,31 @@ describe('原子自动恢复与执行状态', () => {
         expect(applyBatchListItem).toHaveBeenCalledTimes(1);
     });
 
+    it('自动恢复在发布意图前先播报 due jobIds，发布失败仍可限定重试', async () => {
+        env.seed(pendingJob({ id: 'due-a', items: [journalItem(1)] }));
+        const original = env.gmSet.getMockImplementation()!;
+        env.gmSet.mockImplementation((key, value) => {
+            if (key.startsWith('jhs:list-intent:')) throw new Error('意图写入失败');
+            original(key, value);
+        });
+        const notified: BatchListProgress[] = [];
+        const open = vi.fn(async (work) => { await work((progress) => notified.push(progress)); });
+        await expect(runAutomaticBatchListRecovery(open)).rejects.toThrow('意图写入失败');
+        expect(notified[0]).toMatchObject({ jobIds: ['due-a'], total: 1, pending: 1 });
+    });
+
+    it('结果窗占位存在时不重复自动开窗，释放后恢复', async () => {
+        const first = claimRecoveryWindow();
+        expect(first).not.toBeNull();
+        expect(claimRecoveryWindow()).toBeNull();
+        env.seed(pendingJob());
+        const open = vi.fn();
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+        first!.release();
+        expect(claimRecoveryWindow()).not.toBeNull();
+    });
+
     it('未到期及明确暂停的任务不会自动弹窗', async () => {
         env.seed(pendingJob({ retryAt: Date.now() + 30000 }), pendingJob({ id: 'paused', paused: true }));
         const open = vi.fn();
@@ -161,6 +188,27 @@ describe('停止与持久继续', () => {
         expect(await recoverBatchListJobs(vi.fn(), true)).toMatchObject({ succeeded: 1, pending: 0 });
     });
 
+    it('较新停止只暂停对应任务，不拖停同一恢复批次中的其他任务', async () => {
+        env.getSetting.mockResolvedValue(1);
+        env.seed(
+            pendingJob({ id: 'a', items: [journalItem(1)] }),
+            pendingJob({ id: 'b', items: [journalItem(2)] })
+        );
+        let release!: () => void;
+        const held = navigator.locks.request(executionLock, { mode: 'exclusive' }, async () => {
+            await new Promise<void>((resolve) => { release = resolve; });
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        const resume = recoverBatchListJobs(vi.fn(), true);
+        await vi.advanceTimersByTimeAsync(0);
+        await setBatchListJobsPaused(new Set(['b']), true, { newIntent: true });
+        release(); await held;
+        expect(await finishTimers(resume)).toMatchObject({ succeeded: 1, pending: 0 });
+        expect(applyBatchListItem).toHaveBeenCalledOnce();
+        expect(vi.mocked(applyBatchListItem).mock.calls[0][0].videoId).toBe('v1');
+        expect(readBatchListJobs().find((job) => job.id === 'b')).toMatchObject({ paused: true });
+    });
+
     it('等待其他任务执行锁时可以即时停止，且不影响持锁任务', async () => {
         let settle!: () => void;
         vi.mocked(applyBatchListItem).mockImplementationOnce(() => new Promise<void>((resolve) => { settle = resolve; }));
@@ -201,7 +249,7 @@ describe('停止与持久继续', () => {
             if (name === journalKey && ++writes === 2) {
                 const latest = readBatchListJobs();
                 latest[0].items[0].operations[0].route = { listIds: ['L2'], createName: '清单二', createAttempted: true, uncertain: true };
-                env.persisted.set(journalKey, JSON.stringify(latest));
+                writeBatchListJobs(latest);
             }
             return task(lock);
         }));
@@ -215,7 +263,7 @@ describe('停止与持久继续', () => {
         vi.mocked(applyBatchListItem).mockImplementation(async (video) => {
             await new Promise<void>((resolve) => { settles.set(video.videoId, resolve); });
             if (video.videoId === 'v1') env.gmSet.mockImplementation((key, value) => {
-                if (key === journalKey) throw new Error('日志永久不可写');
+                if (key.includes(':v3:item:') || key.includes(':v3:job:')) throw new Error('日志永久不可写');
                 env.persisted.set(key, value);
             });
         });

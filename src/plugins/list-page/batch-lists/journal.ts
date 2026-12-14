@@ -5,8 +5,30 @@ import type { BatchListChoice, BatchListItem, BatchListJob, BatchListJournalItem
 const KEY_PREFIX = 'jhs:batch-list-journal:';
 type LegacyItem = BatchListItem & Pick<BatchListJournalItem, 'state' | 'error' | 'rating'> & { route?: BatchListRoute };
 type LegacyJob = Omit<BatchListJob, 'version' | 'lists' | 'items'> & { version: 1; list: BatchListChoice; items: LegacyItem[] };
+type JobMeta = Omit<BatchListJob, 'items'>;
+type JournalIndex = { version: 3; jobs: { id: string; itemIds: string[] }[] };
+export type BatchListPauseState = Record<string, { paused: boolean; pauseRevision: number }>;
 
 function storageKey(): string { return KEY_PREFIX + window.location.origin; }
+function indexKey(): string { return storageKey() + ':v3:index'; }
+function metaKey(id: string): string { return storageKey() + ':v3:job:' + encodeURIComponent(id); }
+function itemKey(id: string, videoId: string): string { return metaKey(id) + ':item:' + encodeURIComponent(videoId); }
+function pauseKey(): string { return storageKey() + ':v3:pause'; }
+
+function corrupt(): never {
+    throw new Error('批量清单恢复日志损坏，已停止写入以保留原始记录');
+}
+
+/** 同步 GM 存储可能静默丢弃；每次推进分片前回读，避免索引指向缺失内容。 */
+function writeVerified(key: string, value: string): void {
+    GM_setValue(key, value);
+    if (GM_getValue(key, null) !== value) throw new Error('批量清单预写日志回读不一致，已停止执行');
+}
+
+function parseStored(raw: unknown): unknown {
+    if (typeof raw !== 'string') return raw;
+    try { return JSON.parse(raw); } catch { return corrupt(); }
+}
 
 export async function withBatchListJournalLock<T>(work: () => Promise<T>): Promise<T> {
     if (typeof navigator === 'undefined' || !navigator.locks) {
@@ -15,16 +37,14 @@ export async function withBatchListJournalLock<T>(work: () => Promise<T>): Promi
     return withExclusiveLock(storageKey(), work);
 }
 
-/** 不使用内存缓存：持锁后必须看到另一个标签页刚提交的日志。旧格式仅在读取边界转换。 */
-export function readBatchListJobs(): BatchListJob[] {
+/** 旧版单键日志：只在迁移读取时使用，保留原格式校验。 */
+function readLegacyJobs(): BatchListJob[] {
     if (typeof GM_getValue !== 'function') throw new Error('无法读取批量清单恢复日志');
     const raw: unknown = GM_getValue(storageKey(), null);
     if (raw === null) return [];
-    const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const parsed = parseStored(raw);
     if (!Array.isArray(parsed) || !parsed.every((entry) => isJob(entry) || isLegacyJob(entry)) ||
-        new Set(parsed.map((entry: BatchListJob | LegacyJob) => entry.id)).size !== parsed.length) {
-        throw new Error('批量清单恢复日志损坏，已停止写入以保留原始记录');
-    }
+        new Set(parsed.map((entry: BatchListJob | LegacyJob) => entry.id)).size !== parsed.length) corrupt();
     return parsed.map((entry: BatchListJob | LegacyJob): BatchListJob => {
         if (entry.version === 2) return entry;
         const { list, items, ...job } = entry;
@@ -35,13 +55,99 @@ export function readBatchListJobs(): BatchListJob[] {
     });
 }
 
-/** 写后回读；未能可靠持久化时抛错，调用方不得继续网站请求。 */
+function readIndex(): JournalIndex | null {
+    if (typeof GM_getValue !== 'function') throw new Error('无法读取批量清单恢复日志');
+    const raw: unknown = GM_getValue(indexKey(), null);
+    if (raw === null || raw === 'null') return null;
+    const parsed = parseStored(raw);
+    if (!isIndex(parsed)) corrupt();
+    return parsed;
+}
+
+function readMeta(id: string): JobMeta {
+    const raw: unknown = GM_getValue(metaKey(id), null);
+    if (raw === null) corrupt();
+    const parsed = parseStored(raw);
+    if (!isJobMeta(parsed)) corrupt();
+    return parsed;
+}
+
+function readPauseStateFromStorage(): BatchListPauseState {
+    const raw: unknown = GM_getValue(pauseKey(), null);
+    if (raw === null || raw === 'null') return {};
+    const parsed = parseStored(raw);
+    if (!isPauseState(parsed)) corrupt();
+    return parsed;
+}
+
+export function readBatchListPauseState(): BatchListPauseState {
+    const raw: unknown = GM_getValue(pauseKey(), null);
+    if (raw !== null && raw !== 'null') return readPauseStateFromStorage();
+    const index = readIndex();
+    if (!index) {
+        return Object.fromEntries(readLegacyJobs().map((job) => [job.id, {
+            paused: job.paused ?? false, pauseRevision: job.pauseRevision ?? 0
+        }]));
+    }
+    return Object.fromEntries(index.jobs.map((entry) => {
+        const meta = readMeta(entry.id);
+        return [entry.id, { paused: meta.paused ?? false, pauseRevision: meta.pauseRevision ?? 0 }];
+    }));
+}
+
+function readShardedItem(meta: JobMeta, videoId: string): BatchListJournalItem {
+    const raw: unknown = GM_getValue(itemKey(meta.id, videoId), null);
+    if (raw === null) corrupt();
+    const parsed = parseStored(raw);
+    if (!isItem(parsed, new Set(meta.lists.map((list) => list.id)), meta.rating)) corrupt();
+    return parsed;
+}
+
+function readJobFromShards(entry: JournalIndex['jobs'][number], pause: BatchListPauseState): BatchListJob {
+    const meta = readMeta(entry.id);
+    const items = entry.itemIds.map((videoId) => readShardedItem(meta, videoId));
+    const job = { ...meta, items, ratingsComplete: items.every((item) => item.ratingsComplete) } satisfies BatchListJob;
+    if (!isJob(job)) corrupt();
+    const paused = pause[entry.id];
+    if (paused) { job.paused = paused.paused; job.pauseRevision = paused.pauseRevision; }
+    return job;
+}
+
+export function readBatchListJobs(): BatchListJob[] {
+    const index = readIndex();
+    if (!index) return readLegacyJobs();
+    const pause = readPauseStateFromStorage();
+    return index.jobs.map((entry) => readJobFromShards(entry, pause));
+}
+
+/** 热路径读取单个视频，不解析整份日志；旧格式仅在首次迁移时回退。 */
+export function readBatchListItem(jobId: string, videoId: string): BatchListJournalItem | null {
+    if (!readIndex()) {
+        const job = readLegacyJobs().find((entry) => entry.id === jobId);
+        return job?.items.find((item) => item.videoId === videoId) ?? null;
+    }
+    const meta = readMeta(jobId);
+    return readShardedItem(meta, videoId);
+}
+
 export function writeBatchListJobs(jobs: BatchListJob[]): void {
     if (typeof GM_setValue !== 'function') throw new Error('无法保存批量清单恢复日志');
     if (!jobs.every(isJob)) throw new Error('批量清单日志状态不完整，已停止写入');
+    // 先写旧版单键快照并回读：它是全量重写失败时的回退点。
     const payload = JSON.stringify(jobs);
-    GM_setValue(storageKey(), payload);
-    if (GM_getValue(storageKey(), null) !== payload) throw new Error('批量清单预写日志回读不一致，已停止执行');
+    writeVerified(storageKey(), payload);
+    // 作废旧分片索引；分片或暂停写一半时读取会回退到刚写好的单键快照。
+    writeVerified(indexKey(), 'null');
+    writeVerified(pauseKey(), JSON.stringify(Object.fromEntries(jobs.map((job) => [job.id, {
+        paused: job.paused ?? false, pauseRevision: job.pauseRevision ?? 0
+    }]))));
+    const index: JournalIndex = { version: 3, jobs: jobs.map((job) => {
+        const { items, ...meta } = job;
+        for (const item of items) writeVerified(itemKey(job.id, item.videoId), JSON.stringify(item));
+        writeVerified(metaKey(job.id), JSON.stringify(meta));
+        return { id: job.id, itemIds: items.map((item) => item.videoId) };
+    }) };
+    writeVerified(indexKey(), JSON.stringify(index));
 }
 
 export function isBatchListItemPending(item: BatchListJournalItem): boolean {
@@ -56,36 +162,48 @@ export function updateBatchListItemState(item: BatchListJournalItem): void {
     if (!isBatchListItemPending(item)) item.error = '';
 }
 
-/** 合并单视频进度；其他 worker、后续任务的替代标记和暂停指令均以最新持久状态为准。 */
+function mergeBatchListItem(previous: BatchListJournalItem, item: BatchListJournalItem): BatchListJournalItem {
+    const merged = { ...item, operations: item.operations.map((operation) => {
+        const old = previous.operations.find((entry) => entry.listId === operation.listId);
+        if (!old) throw new Error('清单恢复记录丢失，已停止执行');
+        return old.state === 'superseded' || (old.state === 'success' && operation.state === 'pending')
+            ? { ...old } : { ...operation };
+    }) };
+    if (previous.rating && ['success', 'superseded'].includes(previous.rating.phase)) merged.rating = previous.rating;
+    merged.ratingsComplete = previous.ratingsComplete || item.ratingsComplete;
+    updateBatchListItemState(merged);
+    return merged;
+}
+
+/** 合并单视频进度；只写当前任务/当前视频分片，其他 worker 与后续标签页状态以分片为准。 */
 export async function persistBatchListProgress(job: BatchListJob, items: readonly BatchListJournalItem[] = []): Promise<void> {
     await withBatchListJournalLock(async () => {
-        const current = readBatchListJobs();
-        const stored = current.find((entry) => entry.id === job.id);
-        if (!stored) throw new Error('任务恢复日志丢失，已停止执行');
-        stored.updatedAt = Math.max(stored.updatedAt, job.updatedAt);
-        stored.attempts = Math.max(stored.attempts, job.attempts);
-        stored.retryAt = Math.max(stored.retryAt, job.retryAt);
-        for (const item of items) {
-            const index = stored.items.findIndex((entry) => entry.videoId === item.videoId);
-            if (index < 0) throw new Error('视频恢复记录丢失，已停止执行');
-            const previous = stored.items[index];
-            const merged = { ...item, operations: item.operations.map((operation) => {
-                const old = previous.operations.find((entry) => entry.listId === operation.listId);
-                if (!old) throw new Error('清单恢复记录丢失，已停止执行');
-                return old.state === 'superseded' || (old.state === 'success' && operation.state === 'pending')
-                    ? { ...old } : { ...operation };
-            }) };
-            if (previous.rating && ['success', 'superseded'].includes(previous.rating.phase)) merged.rating = previous.rating;
-            merged.ratingsComplete = previous.ratingsComplete || item.ratingsComplete;
-            updateBatchListItemState(merged);
-            stored.items[index] = merged;
+        if (!readIndex()) {
+            const legacy = readLegacyJobs();
+            if (!legacy.some((entry) => entry.id === job.id)) throw new Error('任务恢复日志丢失，已停止执行');
+            writeBatchListJobs(legacy);
         }
-        stored.ratingsComplete = stored.items.every((item) => item.ratingsComplete);
-        writeBatchListJobs(current);
-        job.paused = stored.paused;
-        job.pauseRevision = stored.pauseRevision;
-        job.ratingsComplete = stored.ratingsComplete;
-        for (const item of items) syncBatchListItem(item, stored.items.find((entry) => entry.videoId === item.videoId)!);
+        const meta = readMeta(job.id);
+        const pause = readPauseStateFromStorage();
+        const paused = pause[job.id] ?? { paused: meta.paused ?? false, pauseRevision: meta.pauseRevision ?? 0 };
+        for (const item of items) {
+            const previous = readShardedItem(meta, item.videoId);
+            const merged = mergeBatchListItem(previous, item);
+            writeVerified(itemKey(job.id, item.videoId), JSON.stringify(merged));
+            syncBatchListItem(item, merged);
+        }
+        const updated: JobMeta = { ...meta,
+            updatedAt: Math.max(meta.updatedAt, job.updatedAt),
+            attempts: Math.max(meta.attempts, job.attempts),
+            retryAt: Math.max(meta.retryAt, job.retryAt),
+            paused: paused.paused,
+            pauseRevision: paused.pauseRevision,
+            ratingsComplete: meta.ratingsComplete || job.items.every((item) => item.ratingsComplete)
+        };
+        writeVerified(metaKey(job.id), JSON.stringify(updated));
+        job.paused = updated.paused;
+        job.pauseRevision = updated.pauseRevision;
+        job.ratingsComplete = updated.ratingsComplete;
     });
 }
 
@@ -176,6 +294,18 @@ function isOperation(value: unknown): value is BatchListJournalOperation {
         (operation.route === undefined || isRoute(operation.route));
 }
 
+function isItem(value: unknown, ids: Set<string>, rating: BatchRatingChoice | undefined): value is BatchListJournalItem {
+    if (!hasItemFields(value, rating)) return false;
+    const item = value as Partial<BatchListJournalItem>;
+    if (typeof item.ratingsComplete !== 'boolean' || !Array.isArray(item.operations) ||
+        item.operations.length !== ids.size || !item.operations.every(isOperation) ||
+        new Set(item.operations.map((operation) => operation.listId)).size !== ids.size ||
+        !item.operations.every((operation) => ids.has(operation.listId))) return false;
+    const state = item.operations.some((operation) => operation.state === 'pending') ? 'pending'
+        : item.operations.every((operation) => operation.state === 'superseded') ? 'superseded' : 'success';
+    return item.state === state && (!item.ratingsComplete || !rating || ['success', 'superseded'].includes(item.rating!.phase));
+}
+
 function isJob(value: unknown): value is BatchListJob {
     if (!value || typeof value !== 'object') return false;
     const job = value as Partial<BatchListJob>;
@@ -183,15 +313,38 @@ function isJob(value: unknown): value is BatchListJob {
         !job.lists.every(isBatchListChoice) || new Set(job.lists.map((list) => list.id)).size !== job.lists.length ||
         !Array.isArray(job.items) || !job.items.length) return false;
     const ids = new Set(job.lists.map((list) => list.id));
-    return new Set(job.items.map((item) => item?.videoId)).size === job.items.length && job.items.every((item) => {
-        if (!hasItemFields(item, job.rating) || typeof item.ratingsComplete !== 'boolean' || !Array.isArray(item.operations) ||
-            item.operations.length !== ids.size || !item.operations.every(isOperation) ||
-            new Set(item.operations.map((operation) => operation.listId)).size !== ids.size ||
-            !item.operations.every((operation) => ids.has(operation.listId))) return false;
-        const state = item.operations.some((operation) => operation.state === 'pending') ? 'pending'
-            : item.operations.every((operation) => operation.state === 'superseded') ? 'superseded' : 'success';
-        return item.state === state && (!item.ratingsComplete || !job.rating || ['success', 'superseded'].includes(item.rating!.phase));
-    }) && job.ratingsComplete === job.items.every((item) => item.ratingsComplete);
+    return new Set(job.items.map((item) => item?.videoId)).size === job.items.length &&
+        job.items.every((item) => isItem(item, ids, job.rating)) &&
+        job.ratingsComplete === job.items.every((item) => item.ratingsComplete);
+}
+
+function isJobMeta(value: unknown): value is JobMeta {
+    if (!value || typeof value !== 'object') return false;
+    const meta = value as Partial<JobMeta>;
+    return meta.version === 2 && hasJobFields(meta) && Array.isArray(meta.lists) && meta.lists.length > 0 &&
+        meta.lists.every(isBatchListChoice) && new Set(meta.lists.map((list) => list.id)).size === meta.lists.length;
+}
+
+function isIndex(value: unknown): value is JournalIndex {
+    if (!value || typeof value !== 'object') return false;
+    const index = value as Partial<JournalIndex>;
+    if (index.version !== 3 || !Array.isArray(index.jobs)) return false;
+    const ids = new Set<string>();
+    return index.jobs.every((entry) => entry && typeof entry.id === 'string' && !!entry.id &&
+        !ids.has(entry.id) && !!ids.add(entry.id) &&
+        Array.isArray(entry.itemIds) && entry.itemIds.length > 0 &&
+        entry.itemIds.every((id) => typeof id === 'string' && /^[\w-]+$/.test(id)) &&
+        new Set(entry.itemIds).size === entry.itemIds.length);
+}
+
+function isPauseState(value: unknown): value is BatchListPauseState {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    return Object.values(value as Record<string, unknown>).every((entry) => {
+        if (!entry || typeof entry !== 'object') return false;
+        const state = entry as { paused?: unknown; pauseRevision?: unknown };
+        return typeof state.paused === 'boolean' &&
+            Number.isSafeInteger(state.pauseRevision) && (state.pauseRevision as number) >= 0;
+    });
 }
 
 function isLegacyJob(value: unknown): value is LegacyJob {

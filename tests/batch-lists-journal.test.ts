@@ -1,7 +1,8 @@
 /** 旧版仅在迁移专用用例中出现；新格式负责逐关联完成态和逐视频评价责任。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BatchListJob } from '@types-app/batch-lists';
-import { isBatchListJobPending, persistBatchListProgress, readBatchListJobs, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { isBatchListJobPending, persistBatchListProgress, readBatchListJobs, readBatchListPauseState,
+    readBatchListItem, setBatchListJobsPaused, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 
 const origin = 'https://javdb.com';
 const key = 'jhs:batch-list-journal:' + origin;
@@ -106,6 +107,76 @@ describe('version2完整性与并发合并', () => {
         second.items[1].operations[0].state = 'success';
         await Promise.all([persistBatchListProgress(first, [first.items[0]]), persistBatchListProgress(second, [second.items[1]])]);
         expect(readBatchListJobs()[0].items.map((entry) => entry.state)).toEqual(['success', 'success']);
+    });
+
+    it('单视频写入只落当前视频分片，不重写整份旧版快照', async () => {
+        writeBatchListJobs([currentJob()]);
+        const mirror = persisted.get(key);
+        const keys: string[] = [];
+        const original = GM_setValue;
+        vi.stubGlobal('GM_setValue', (name: string, value: unknown) => { keys.push(name); original(name, value); });
+        const [job] = readBatchListJobs();
+        job.items[0].operations[0].state = 'success';
+        await persistBatchListProgress(job, [job.items[0]]);
+        expect(keys).not.toContain(key);
+        expect(keys.some((name) => name.includes(':item:'))).toBe(true);
+        expect(keys.some((name) => name.includes(':v3:job:'))).toBe(true);
+        expect(persisted.get(key)).toBe(mirror);
+        expect(readBatchListItem(job.id, 'v1')!.operations[0].state).toBe('success');
+    });
+
+    it('分片被静默丢弃时停止推进，旧快照仍可回退读取', () => {
+        const job = currentJob();
+        const original = GM_setValue;
+        let dropped = false;
+        vi.stubGlobal('GM_setValue', (name: string, value: unknown) => {
+            if (!dropped && name.includes(':item:')) { dropped = true; return; }
+            original(name, value);
+        });
+        expect(() => writeBatchListJobs([job])).toThrow('回读不一致');
+        expect(readBatchListJobs()[0].id).toBe(job.id);
+    });
+
+    it('索引失效写被静默丢弃时保留旧索引与旧分片，不进入半新半旧状态', () => {
+        writeBatchListJobs([currentJob()]);
+        const [updated] = readBatchListJobs();
+        updated.items[0].operations[0].state = 'success';
+        updated.items[0].state = 'success';
+        const original = GM_setValue;
+        let dropped = false;
+        vi.stubGlobal('GM_setValue', (name: string, value: unknown) => {
+            if (!dropped && name.endsWith(':v3:index') && value === 'null') { dropped = true; return; }
+            original(name, value);
+        });
+        expect(() => writeBatchListJobs([updated])).toThrow('回读不一致');
+        expect(readBatchListJobs()[0].items[0].operations[0].state).toBe('pending');
+    });
+
+    it('热路径分片被静默丢弃时抛出，不留下指向缺失分片的索引', async () => {
+        writeBatchListJobs([currentJob()]);
+        const original = GM_setValue;
+        let dropped = false;
+        vi.stubGlobal('GM_setValue', (name: string, value: unknown) => {
+            if (!dropped && name.includes(':item:')) { dropped = true; return; }
+            original(name, value);
+        });
+        const [job] = readBatchListJobs();
+        job.items[0].operations[0].state = 'success';
+        await expect(persistBatchListProgress(job, [job.items[0]])).rejects.toThrow('回读不一致');
+        expect(readBatchListJobs()[0].items[0].operations[0].state).toBe('pending');
+    });
+
+    it('空日志索引可写可读，不被当成损坏', async () => {
+        writeBatchListJobs([]);
+        expect(readBatchListJobs()).toEqual([]);
+        await setBatchListJobsPaused(new Set(), true);
+        expect(readBatchListJobs()).toEqual([]);
+    });
+
+    it('暂停状态独立读取，分片任务仍可恢复完整视频与关联', () => {
+        writeBatchListJobs([currentJob()]);
+        expect(readBatchListPauseState()).toEqual({ current: { paused: false, pauseRevision: 0 } });
+        expect(readBatchListItem('current', 'v2')!.videoId).toBe('v2');
     });
 
     it('旧worker不能覆盖更新的暂停修订、关联替代和另一个已登记任务', async () => {
