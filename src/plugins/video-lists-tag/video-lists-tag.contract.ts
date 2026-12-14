@@ -16,7 +16,7 @@ export { handleCheckboxChange } from '@plugins/video-lists-tag/sync/vlt-checkbox
 export { createList } from '@plugins/video-lists-tag/vlt-create-list-api';
 export { VltDb } from '@plugins/video-lists-tag/vlt-db';
 export type { InventoryRecord, ListReconcileResult, MigrationData } from '@plugins/video-lists-tag/vlt-db';
-export { extractListNameFromInput, getCheckboxCount, getCode, getListInfo, getMovieInfo, getSeries, isListPanelPending, normalizeListName, readListPanelResult } from '@plugins/video-lists-tag/vlt-helpers';
+export { AUTO_FAVORITE_KEYWORD, extractListNameFromInput, getCheckboxCount, getCode, getListInfo, getMovieInfo, getSeries, isListPanelPending, normalizeListName, readListPanelResult } from '@plugins/video-lists-tag/vlt-helpers';
 export type { ListInfo, MovieInfo } from '@plugins/video-lists-tag/vlt-helpers';
 export { enqueueAssociationTask, listAssociationKey } from '@plugins/video-lists-tag/vlt-lock-queue';
 export { enqueueServerCheckboxMutation } from '@plugins/video-lists-tag/sync/vlt-server';

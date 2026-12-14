@@ -25,9 +25,9 @@
         {
             "from": "list-page",
             "to": "video-lists-tag",
-            "count": 5,
+            "count": 6,
             "resolution": "keep-contract",
-            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（5 条边 / 1 个目标文件）。",
+            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（6 条边 / 1 个目标文件）。",
             "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
             "targets": [
                 "src/plugins/video-lists-tag/video-lists-tag.contract.ts"

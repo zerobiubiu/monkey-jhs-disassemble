@@ -24,16 +24,22 @@ function BatchRatingControls({ disabled }: { disabled: boolean }) {
 }
 
 /** 目录已按详情页配置归组；仅展示逻辑名称，不读取或展开具体成员。 */
-export function BatchListsPicker({ count, choices, loading, error, hasRecoverable = false }: {
+export function BatchListsPicker({ count, choices, loading, error, hasRecoverable = false, quickTarget = '' }: {
     count: number;
     choices: BatchListChoice[];
     loading: boolean;
     error: string;
     hasRecoverable?: boolean;
+    /** 名称含「等待更新」的快捷目标；空串表示无可用清单集合。 */
+    quickTarget?: string;
 }) {
     return (
         <>
             <p className="jhs-batch-lists-description">为选中的 <strong>{count}</strong> 部视频设置一个或多个清单，可同时修改评价。</p>
+            {quickTarget && <div className="jhs-batch-lists-quick">
+                <button type="button" className="a-primary" data-list-act="pending">加入「{quickTarget}」并收藏</button>
+                <p className="jhs-batch-lists-note">快捷操作：按清单集合顺序加入「{quickTarget}」并同时收藏，点击后立即开始；需要选择其他清单或评价时使用下方表单。</p>
+            </div>}
             <BatchRatingControls disabled={loading || choices.length === 0} />
             <fieldset className="jhs-batch-lists-direction" disabled={loading || choices.length === 0}>
                 <legend>操作</legend>

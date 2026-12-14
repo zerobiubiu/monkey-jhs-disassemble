@@ -225,6 +225,7 @@
 | [`149-load-all-phase-marks.md`](149-load-all-phase-marks.md) | 变更 / 性能诊断 | v2.18.3 | AutoPage 增加 `jhs-load-all:page-N:{fetch,parse,dedupe,layout,images,append}` 与 refresh 阶段 marks；probe 报告带 marks，用于把 160–200 卡长任务映射到具体步骤 |
 | [`150-load-all-chrome-trace.md`](150-load-all-chrome-trace.md) | 工具 / 性能诊断 | 自动录制 | 独立 CLI 自动导出 Chrome trace，标记 160/200 卡与「整理中」；含 `fetch` 重叠判读更正、沙箱与边界实测 |
 | [`151-load-all-preview-pause-and-pagination-observer.md`](151-load-all-preview-pause-and-pagination-observer.md) | 变更 / 性能修复 | v2.18.5 | 真机 120/240 卡 A/B：加载途中点同一视频，iframe commit 289→754ms、FCP 412→916ms；分页观察器只响应分页栏变更（追加卡片不再强制布局）；暂停下沉到 `loadNextPage` 共享入口（按钮 + 自动瀑布流），并发挡重入，点开 `/v/` 预览后暂停 2.5s（可见预览延长，上限 15s）；补入 `scripts/record-click-freeze-trace.mjs`；2.18.5 本地构建实跑 240 卡 FCP 916→692ms；定向 29 用例通过 |
+| [`152-batch-pending-update-quick-action.md`](152-batch-pending-update-quick-action.md) | 变更 / 快捷操作 | v2.19.0 | 批量「评价与清单」新增「加入「等待更新」并收藏」一键入口：合并组优先（同关键词多个组时精确匹配），按集合成员序号路由、满员续建；未合并时按末尾序号取实体清单；点击即固定收藏评价开始，不使用当前表单选择 |
 
 
 

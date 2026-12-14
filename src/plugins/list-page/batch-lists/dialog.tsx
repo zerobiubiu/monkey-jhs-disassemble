@@ -4,6 +4,7 @@ import type { BatchListChoice, BatchListItem, BatchListProgress, BatchRatingChoi
 import { emptyBatchListProgress, isBatchListExecutionRunning, recoverBatchListJobs, startBatchListJob } from '@plugins/list-page/batch-lists/service';
 import { fetchBatchListChoices } from '@plugins/list-page/batch-lists/site';
 import { isBatchListJobPending, readBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { findPendingUpdateChoice } from '@plugins/list-page/batch-lists/shortcuts';
 
 import { BatchListsDialogShell, BatchListsFloatingButton, BatchListsPicker, BatchListsProgress, getBatchListProgressState } from '@components/list-page/batch-lists-dialog';
 
@@ -247,7 +248,8 @@ export async function openBatchListDialog(items: BatchListItem[]): Promise<void>
         if (!choices || !view.dialog.isConnected) return;
         const hasRecoverable = await hasRecoverableJobs();
         if (!view.dialog.isConnected) return;
-        view.body.innerHTML = jsxToString(<BatchListsPicker count={items.length} choices={choices} loading={false} error="" hasRecoverable={hasRecoverable} />);
+        const quick = findPendingUpdateChoice(choices);
+        view.body.innerHTML = jsxToString(<BatchListsPicker count={items.length} choices={choices} loading={false} error="" hasRecoverable={hasRecoverable} quickTarget={quick?.name ?? ''} />);
         const search = view.body.querySelector<HTMLInputElement>('#jhs-batch-list-search')!;
         const start = view.body.querySelector<HTMLButtonElement>('[data-list-act="start"]')!;
         const rows = Array.from(view.body.querySelectorAll<HTMLElement>('.jhs-batch-lists-choice'));
@@ -285,6 +287,13 @@ export async function openBatchListDialog(items: BatchListItem[]): Promise<void>
         });
         view.dialog.addEventListener('click', (event) => {
             const action = (event.target as Element).closest<HTMLElement>('[data-list-act]')?.dataset.listAct;
+            if (action === 'pending') {
+                if (!quick) return;
+                start.disabled = true;
+                void executeInDialog(view, (notify, signal) => startBatchListJob(items, [quick], true,
+                    notify, signal, { kind: 'favorite', score: 0 }));
+                return;
+            }
             if (action !== 'start' || start.disabled) return;
             const selected = readSelectedLists(view.body, choices);
             if (selected.length === 0) return;

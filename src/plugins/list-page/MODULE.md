@@ -4,7 +4,7 @@
 > 规范依据：3.3（分层）、4.3（公开契约）、8.1（MODULE.md）、附录 A。
 
 - **合规级别**：L3（全域，见 [ADR-0001](../../../../docs/decisions/0001-full-l3-dev-frame.md)）
-- **物理规模**：21 个 TS/TSX 文件
+- **物理规模**：22 个 TS/TSX 文件
 - **公开契约**：`list-page.contract.ts`
 
 ## 1. 职责
@@ -39,6 +39,7 @@
 - `batch-lists/ratings.ts`
 - `batch-lists/recovery.ts`
 - `batch-lists/service.ts`
+- `batch-lists/shortcuts.ts`
 - `batch-lists/site.ts`
 
 ## 3. 公开契约（跨域唯一入口）
@@ -52,7 +53,7 @@
 
 **出边（本域依赖）**：
 
-- → `video-lists-tag`（5 条，处置：`keep-contract`）
+- → `video-lists-tag`（6 条，处置：`keep-contract`）
 - → `detail-page-button`（1 条，处置：`keep-contract`）
 - → `other-site`（1 条，处置：`extract-readonly`）
 - → `site-tag-filter`（1 条，处置：`extract-readonly`）

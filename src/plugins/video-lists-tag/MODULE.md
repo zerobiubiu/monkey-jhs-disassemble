@@ -74,7 +74,7 @@
 - `@plugins/video-lists-tag/vlt-create-list-api`：`createList`
 - `@plugins/video-lists-tag/vlt-db`：`VltDb`
 - `@plugins/video-lists-tag/vlt-db`：`InventoryRecord`、`ListReconcileResult`、`MigrationData`
-- `@plugins/video-lists-tag/vlt-helpers`：`extractListNameFromInput`、`getCheckboxCount`、`getCode`、`getListInfo`、`getMovieInfo`、`getSeries`、`isListPanelPending`、`normalizeListName`、`readListPanelResult`
+- `@plugins/video-lists-tag/vlt-helpers`：`AUTO_FAVORITE_KEYWORD`、`extractListNameFromInput`、`getCheckboxCount`、`getCode`、`getListInfo`、`getMovieInfo`、`getSeries`、`isListPanelPending`、`normalizeListName`、`readListPanelResult`
 - `@plugins/video-lists-tag/vlt-helpers`：`ListInfo`、`MovieInfo`
 - `@plugins/video-lists-tag/vlt-lock-queue`：`enqueueAssociationTask`、`listAssociationKey`
 - `@plugins/video-lists-tag/sync/vlt-server`：`enqueueServerCheckboxMutation`
@@ -88,7 +88,7 @@
 
 **入边（依赖本域）**：
 
-- ← `list-page`（5 条，处置：`keep-contract`）
+- ← `list-page`（6 条，处置：`keep-contract`）
 - ← `detail-page-button`（4 条，处置：`keep-contract`）
 - ← `car-status-sync`（1 条，处置：`keep-contract`）
 - ← `list-reflow`（2 条，处置：`keep-contract`）

@@ -325,6 +325,30 @@ describe('批量清单视图', () => {
         await promise;
     });
 
+    it('等待更新快捷操作直接提交该集合与收藏，不使用当前表单选择', async () => {
+        mocks.choices.mockResolvedValueOnce([choices[0], groupedChoice]);
+        const promise = openBatchListDialog(items);
+        await flush();
+        const quick = document.querySelector<HTMLButtonElement>('[data-list-act="pending"]')!;
+        expect(quick.textContent).toContain(groupedChoice.name);
+        expect(document.querySelector<HTMLButtonElement>('[data-list-act="start"]')!.disabled).toBe(true);
+        quick.click();
+        await flush();
+        expect(mocks.start).toHaveBeenCalledExactlyOnceWith(items, [groupedChoice], true,
+            expect.any(Function), expect.any(AbortSignal), { kind: 'favorite', score: 0 });
+        click('close');
+        await promise;
+    });
+
+    it('没有等待更新清单时不提供快捷操作', async () => {
+        mocks.choices.mockResolvedValueOnce([choices[0]]);
+        const promise = openBatchListDialog(items);
+        await flush();
+        expect(document.querySelector('[data-list-act="pending"]')).toBeNull();
+        click('close');
+        await promise;
+    });
+
     it('显式收藏与聚合清单一次提交，不触发原工具栏快捷收藏', async () => {
         mocks.choices.mockResolvedValueOnce([groupedChoice]);
         const shortcuts = mountRatingShortcuts();

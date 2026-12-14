@@ -143,6 +143,27 @@
     font-size: var(--jhs-font-size-sm);
 }
 
+.jhs-batch-lists-quick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--jhs-space-sm) var(--jhs-space-md);
+    margin-bottom: var(--jhs-space-lg);
+    padding: var(--jhs-space-md);
+    border: 1px solid var(--jhs-color-primary);
+    border-radius: var(--jhs-radius-md);
+    background: var(--jhs-color-bg-secondary);
+}
+
+.jhs-batch-lists-quick button {
+    margin: 0;
+}
+
+.jhs-batch-lists-quick .jhs-batch-lists-note {
+    flex-basis: 100%;
+    margin: 0;
+}
+
 .jhs-batch-lists-direction {
     display: flex;
     flex-wrap: wrap;

@@ -129,6 +129,7 @@ monkey-jhs-disassemble/
 具体路由和创建尝试先保存日志；`ratings.ts` 保留稳定评价身份及本地准备阶段，恢复不生成新意图覆盖后续评分。
 本地 `car_list` 读改写共用短锁，组合评价条件提交；评价回执交接任务日志后才释放，未完成日志不按容量淘汰。
 原快捷评价按钮保持独立后台操作；组合窗口结束刷新卡片状态和星级索引并保留勾选。
+组合窗口另提供「加入等待更新并收藏」快捷目标：`shortcuts.ts` 选择名称含该关键词的合并组（无合并组时按末尾序号取实体清单），复用同一任务预写与执行，固定以收藏评价开始，不使用当前表单选择。
 
 MissAV 跨站与原生状态扩展由 `car-status-sync/` 与 `missav-status-filter/` 协同完成：
 `CarListReaderPlugin` 挂接 `VltDb.setChangeCallback`（含 JavDB iframe）经 `jhs_vlt_lists_data` 发布紧凑清单快照；
