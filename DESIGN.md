@@ -548,9 +548,9 @@ components:
 
 本文件描述的是**增强层自身**的设计系统。宿主 JavDB 站点自身的视觉语言与 DOM 结构另存为独立参考文档，作为“并入原站”原则的事实依据：
 
-- **宿主视觉语言**：[`docs/javdb-site-style.md`](docs/javdb-site-style.md) —— Bulma 基座（`#3e8ed0` / `#00d1b2` / `#48c78e` / `#ffe08a` / `#f14668`）、字体栈（`"Helvetica Neue", "Luxi Sans", …`，基准 16px）、JavDB 自有强调色（导航底 `#0a0a0a`、导航强调 `#ff8400`、**演员链接 `#f09`**、评分徽标 `#fc8300`、星级 `#fb0`）、暗色主题 `:root[data-theme=dark]`、**扁平直角（`border-radius:0`）**、`.container` 1344px、`.movie-list` 网格与断点。
-- **宿主结构**：[`docs/javdb-site-structure.md`](docs/javdb-site-structure.md) —— 详情/列表/演员/标签/用户清单/系列/榜单/搜索页的 DOM 骨架与容器关系，含扩展注入标记清单。
-- **选择器有效性**：[`docs/21-javdb-selector-audit.md`](docs/21-javdb-selector-audit.md)。
+- **宿主视觉语言**：[`docs/reference/javdb-site-style.md`](docs/reference/javdb-site-style.md) —— Bulma 基座（`#3e8ed0` / `#00d1b2` / `#48c78e` / `#ffe08a` / `#f14668`）、字体栈（`"Helvetica Neue", "Luxi Sans", …`，基准 16px）、JavDB 自有强调色（导航底 `#0a0a0a`、导航强调 `#ff8400`、**演员链接 `#f09`**、评分徽标 `#fc8300`、星级 `#fb0`）、暗色主题 `:root[data-theme=dark]`、**扁平直角（`border-radius:0`）**、`.container` 1344px、`.movie-list` 网格与断点。
+- **宿主结构**：[`docs/reference/javdb-site-structure.md`](docs/reference/javdb-site-structure.md) —— 详情/列表/演员/标签/用户清单/系列/榜单/搜索页的 DOM 骨架与容器关系，含扩展注入标记清单。
+- **选择器有效性**：[`10-javdb-selector-audit.md`](docs/changes/02-foundation/10-javdb-selector-audit.md)。
 
-新增注入 UI 时：选挂载点看结构文档；对齐视觉看风格文档；核对选择器是否仍有效看 doc/21。
+新增注入 UI 时：选挂载点看结构文档；对齐视觉看风格文档；核对选择器是否仍有效看该选择器审计文档（现 `docs/changes/02-foundation/10-javdb-selector-audit.md`）。
 **注意**：宿主是直角扁平，本增强层用 4/6/8px 圆角是**独立一层**的选择——不要反向把宿主控件“改圆”。

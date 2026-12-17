@@ -7,9 +7,9 @@
  * 站点拆分（doc/139 Runtime V2）：
  *   - JavDB：36 个常驻插件 + 5 个 feature-flag 可插拔插件（共 41）；
  *   - MissAV：6 个专属插件；
- *   - 合计 47 个，与 docs/plugin-catalog.md、check:docs 校验口径一致。
+ *   - 合计 47 个，与 docs/reference/plugin-catalog.md、check:docs 校验口径一致。
  *
- * 增删插件必须同步：本文件 + `plugins/plugin-registry.ts` + `docs/plugin-catalog.md`，
+ * 增删插件必须同步：本文件 + `plugins/plugin-registry.ts` + `docs/reference/plugin-catalog.md`，
  * 由 `bun run check:docs` 校验漂移。
  */
 import { featureFlags } from '@platform/runtime/feature-flags';

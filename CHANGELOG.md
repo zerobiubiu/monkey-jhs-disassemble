@@ -838,7 +838,7 @@
 - **表单行**：左文右控（`minmax(130px,180px)` + `1fr`），行间细分隔线；内容区命名容器 `setting-content`，宽度 ≤560px 时切单列；控件统一 34px 高、6px 圆角
 - **键位**：收藏 `Ctrl+Q` → `Alt+Q`；评分 `Ctrl+1…5` → `Alt+2…5`（1 星默认未绑定）；反选 `Ctrl+I`、评价与清单 `Tab`、聚焦清单 `Alt+L` 沿用
 - **测试**：新增 `setting-dialog-render` 3 例（101 文件 / 1105 用例）；端到端 8 页面 / 78 项，新增侧栏分组、无 emoji、卡片分区、窄容器单列、宽屏两列、无横向溢出
-- 详见 [docs/87-settings-page-redesign.md](docs/87-settings-page-redesign.md)
+- 详见 [docs/87-settings-page-redesign.md](docs/changes/07-architecture-v2/03-settings-page-redesign.md)
 
 ---
 
@@ -981,7 +981,7 @@
 - **翻页收敛**：`KeyPageTurningPlugin` 不再自行监听方向键，只保留 `turnPage`；默认键位仍为 `ArrowLeft` / `ArrowRight`，可在设置中改绑或禁用，避免一个按键两套监听
 - **弹层保护**：设置/批量等 `.layui-layer` 弹层打开时页面动作不响应，避免误操作背景页面
 
-详见 [docs/86-shortcut-settings-panel.md](docs/86-shortcut-settings-panel.md)。
+详见 [docs/86-shortcut-settings-panel.md](docs/changes/07-architecture-v2/02-shortcut-settings-panel.md)。
 
 ---
 
@@ -998,7 +998,7 @@
 
 - **文档整理**：索引按版本分段（12–84 分 5 段）、补替代/废弃关系表与 `decisions/README.md`；新增 `check-doc-links`（链接有效性 + 编号入索引 + 分类目录 README），修复 2 条坏链
 
-详见 [docs/84-architecture-refactor-unified-spec.md](docs/84-architecture-refactor-unified-spec.md) §7。
+详见 [docs/84-architecture-refactor-unified-spec.md](docs/changes/07-architecture-v2/01-architecture-refactor-unified-spec.md) §7。
 
 ---
 
@@ -1019,7 +1019,7 @@
 - **测试**：修复 30 个存量失败（jsdom `localStorage`）；新增 6 个领域事件用例；套件 92 文件 / 1044 用例全绿
 - **文档**：新增 `docs/architecture/`（现状 + 变更模拟）、`docs/decisions/`（ADR-0001 全域 L3、ADR-0002 契约化与破环）、22 份域 `MODULE.md`
 
-详见 [docs/84-architecture-refactor-unified-spec.md](docs/84-architecture-refactor-unified-spec.md)。
+详见 [docs/84-architecture-refactor-unified-spec.md](docs/changes/07-architecture-v2/01-architecture-refactor-unified-spec.md)。
 
 ---
 

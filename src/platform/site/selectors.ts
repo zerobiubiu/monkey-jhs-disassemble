@@ -36,7 +36,7 @@ export interface SiteSelector {
  * 站点原生选择器事实表。
  *
  * 键名按「页面 → 语义」组织；值中的选择器均来自真实页面实测
- * （见 `docs/javdb-site-structure.md` 与 `docs/21-javdb-selector-audit.md`）。
+ * （见 `docs/reference/javdb-site-structure.md` 与 `docs/changes/02-foundation/10-javdb-selector-audit.md`）。
  */
 export const SITE_SELECTORS = {
     // ───── 全局骨架 ─────

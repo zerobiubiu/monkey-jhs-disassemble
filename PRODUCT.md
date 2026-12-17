@@ -39,8 +39,8 @@ IndexedDB），跨标签页与跨站的收敛由 BroadcastChannel 与意图日�
   本站清单）以番号为身份、以「以谁为准」的显式选择消解冲突。
 - **备份**：目的地由用户自备（WebDAV / Git），脚本不承担托管。
 - **配置入口**：脚本自有的设置弹层（9 个面板，侧栏切页）与悬浮快捷设置面板；改动即时生效。
-- **评判基准**：站点 DOM 属外部依赖，任何选择器改动需以 `docs/javdb-site-structure.md` /
-  `docs/javdb-site-style.md` 的取证与站点选择器注册表基线为准。
+- **评判基准**：站点 DOM 属外部依赖，任何选择器改动需以 `docs/reference/javdb-site-structure.md` /
+  `docs/reference/javdb-site-style.md` 的取证与站点选择器注册表基线为准。
 
 ## Capabilities and Constraints
 
@@ -78,9 +78,9 @@ IndexedDB），跨标签页与跨站的收敛由 BroadcastChannel 与意图日�
 ## Evidence on Hand
 
 - `archetype/jhs.user.js`：原脚本基准（JAV-JHS 3.3.6，MIT），所有「零偏差」声明的对照物。
-- `docs/javdb-site-structure.md`、`docs/javdb-site-style.md`：宿主站点结构与样式的取证记录。
-- `docs/plugin-catalog.md`：插件与核心模块的当前清单（可机器校验）。
-- `docs/*-*.md` 的「执行验证记录」：每次变更的真实命令输出（含实测数字与已知限制）。
+- `docs/reference/javdb-site-structure.md`、`docs/reference/javdb-site-style.md`：宿主站点结构与样式的取证记录。
+- `docs/reference/plugin-catalog.md`：插件与核心模块的当前清单（可机器校验）。
+- `docs/changes/**/NN-*.md` 的「执行验证记录」：每次变更的真实命令输出（含实测数字与已知限制）。
 - **不存在、也不得编造**：用户调研数据、性能基准、媒体报道、客户证言、定价或部署承诺。
 
 ## Design Principles

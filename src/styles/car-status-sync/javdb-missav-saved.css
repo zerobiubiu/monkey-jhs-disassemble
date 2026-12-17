@@ -1,7 +1,7 @@
 /**
  * JavDB 侧 MissAV 原生收藏展示与筛选栏样式。
  *
- * 视觉约束（docs/javdb-site-style.md · PRODUCT.md · 融入原站 Bulma 风格）：
+ * 视觉约束（docs/reference/javdb-site-style.md · PRODUCT.md · 融入原站 Bulma 风格）：
  * - 列表卡片徽标覆盖在封面左下角：低亮度暗色半透明磨砂圆标 + 半透明玫瑰心形，
  *   静默不抢眼，悬停柔和提亮提示可点击直达；与右下角 `.jhs-user-rating` 左右对称，
  *   覆盖在封面上天然保证高对比度，明暗主题共用一套；

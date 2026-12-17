@@ -3,7 +3,7 @@
 > 只读筛选门面（P1-3a 引入）。手工维护。
 > 规范依据：4.3（公开契约 / 只读投影独立上下文）、8.1（模块声明卡）。
 
-- **合规级别**：L3（全域，见 [ADR-0001](../decisions/0001-full-l3-dev-frame.md)）
+- **合规级别**：L3（全域，见 [全域 L3 分级决策](../decisions/full-l3-dev-frame.md)）
 - **物理规模**：1 个 TS 文件（契约）
 - **公开契约**：`filter-surface.contract.ts`
 

@@ -1,7 +1,7 @@
 /**
  * JavDB 五栏筛选栈 + 芯片共享基础样式 —— status / video-lists-tag / preload / site-tag / missav-saved。
  *
- * 严格对齐宿主 JavDB / Bulma 原站视觉基线（docs/javdb-site-style.md · PRODUCT.md）：
+ * 严格对齐宿主 JavDB / Bulma 原站视觉基线（docs/reference/javdb-site-style.md · PRODUCT.md）：
  * - 五栏放回带底板的工具表面：亮 `#f8fafc` + `1px solid #e2e8f0`，暗 `#1a1c20` + `#2a2d34`，
  *   `8px` 圆角、`padding: 2px 14px`。芯片仍用原站 Bulma `.button` 白底细框。
  *   底板 `#f8fafc` 上行标签用 `#475569`（`#7a7a7a` 只有 4.11:1）。

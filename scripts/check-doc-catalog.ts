@@ -1,5 +1,5 @@
 /**
- * check-doc-catalog.ts — docs/plugin-catalog.md 与代码的事实一致性门禁
+ * check-doc-catalog.ts — docs/reference/plugin-catalog.md 与代码的事实一致性门禁
  *
  * 独立命令：`bun run check:docs`。不接入 build / lint / test。
  *
@@ -10,13 +10,13 @@
  * 4. catalog §2 列出的单文件数（`a.ts / b.ts` 逐个计数，`storage/`、`sync/`、`util/`
  *    汇总行按该子目录实际文件数计）== `src/kernel/` + `src/platform/` 下 .ts/.tsx 文件总数
  *
- * 数据落点规则见 docs/README.md 与 ARCHITECTURE.md 的插件/模块清单：
+ * 数据落点规则见 docs/guides/writing-docs.md 与 ARCHITECTURE.md 的插件/模块清单：
  * 增删插件或核心模块时必须同步更新 catalog，本门禁负责在漂移时拦下。
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const CATALOG = "docs/plugin-catalog.md";
+const CATALOG = "docs/reference/plugin-catalog.md";
 /** 插件注册所在文件（P2 组合根提纯后从 main.tsx 移至 bootstrap/plugins.ts）。 */
 const PLUGIN_REGISTRATION = "src/bootstrap/plugins.ts";
 

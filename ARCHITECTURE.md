@@ -1,8 +1,8 @@
 # JavDB Power Tools 架构地图
 
 > 本文档描述 `monkey-jhs-disassemble`（对外名称 **JavDB Power Tools**）**当前有效**的系统架构：项目定位、目录与分层、运行时核心机制、关键业务上下文、依赖与一致性模型、构建配置与验证方式。
-> 随系统演进持续更新；历史背景与变更过程见 [`docs/README.md`](docs/README.md) 索引的 `docs/NN-*.md`，不可变决策见 [`docs/decisions/`](docs/decisions/README.md)，技术债见 [`docs/architecture/tech-debt.md`](docs/architecture/tech-debt.md)。
-> **文档分工**：本文件只写架构事实；agent 执行规则（Git、版本、验证、文档同步、代码风格、结构门禁）见 [`AGENTS.md`](AGENTS.md)；文档索引、规范与要求见 [`docs/README.md`](docs/README.md)；产品定位与视觉约束见 [`PRODUCT.md`](PRODUCT.md)、[`DESIGN.md`](DESIGN.md)。
+> 随系统演进持续更新；文档地图与分类索引见 [`docs/README.md`](docs/README.md)，历史背景与变更过程见其索引的 `docs/changes/**/NN-*.md`，不可变决策见 [`docs/decisions/`](docs/decisions/README.md)，技术债见 [`docs/architecture/tech-debt.md`](docs/architecture/tech-debt.md)。
+> **文档分工**：本文件是仓库级架构地图，只写顶层结构、分层与跨域约定；子级细节由对应子文档自管（域级见 [`docs/modules/README.md`](docs/modules/README.md)，跨域流程/机制细则见 [`docs/architecture/README.md`](docs/architecture/README.md)，清单见 [`docs/reference/README.md`](docs/reference/README.md)）。agent 执行规则见 [`AGENTS.md`](AGENTS.md)；文档体系见 [`docs/README.md`](docs/README.md)；产品与视觉见 [`PRODUCT.md`](PRODUCT.md)、[`DESIGN.md`](DESIGN.md)。
 
 ## 1. 项目概述与治理分级
 
@@ -21,9 +21,22 @@
 
 | 维度 | 取值 | 依据 |
 | :--- | :--- | :--- |
-| 规范级别 | **L3（全域）** | 用户明确决策；与规范「只在核心域投入完整战术 DDD」的偏离、理由与重审条件见 [ADR-0001](docs/decisions/0001-full-l3-dev-frame.md) |
+| 规范级别 | **L3（全域）** | 用户明确决策；与规范「只在核心域投入完整战术 DDD」的偏离、理由与重审条件见 [全域 L3 分级与本项目的一致性缺口](docs/decisions/full-l3-dev-frame.md) |
 | 边界单元 | 插件域（47 个）+ 共享基座（kernel / platform） | 见 §2、§3.3 |
 | 边界协作边 | 由 `arch/boundary-whitelist.json` 唯一登记，全部 `keep-contract` | 禁止新增未登记边 |
+
+### 1.3 层级自治原则
+
+本项目架构与文档统一按**层级自治**组织：每一级只直接呈现/管理本级内容与对子级的约定，子级内容由子级自行维护；父级不复制子级清单、规则与细则。
+
+| 层级 | 载体 | 负责内容 |
+| :--- | :--- | :--- |
+| 根级 | `ARCHITECTURE.md`（本文） | 顶层目录、分层职责、边界规则（R1–R8）、一致性模型、构建与门禁；不展开域内实现 |
+| 域/模块级 | `docs/modules/<domain>.md`、`docs/reference/plugin-catalog.md`、`docs/reference/javdb-site-*.md` | 域的职责、文件清单、公开契约、协作边；站点与模块清单事实 |
+| 细则级 | `docs/architecture/README.md` | 根文档委托的跨域流程与专项机制细则、变更场景模拟、技术债 |
+| 文档体系 | `docs/README.md` 及各级 `README.md` | 每层目录只索引本级直接内容与子目录入口；下级索引/规则由子级 README 维护 |
+
+新增或调整内容时必须放到对应层级：父级只补约定与入口链接，子级细节留在子级；不得向上堆积。
 
 ## 2. 目录结构与分层映射
 
@@ -31,63 +44,37 @@
 
 ```text
 monkey-jhs-disassemble/
-├── src/                    # 源码（tsconfig include）
-│   ├── main.tsx            # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
-│   ├── bootstrap/          # 启动装配（css / globals / viewer / logger / plugins / boot）
-│   ├── kernel/             # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-│   ├── platform/           # 平台（89 个）：storage / net / sync / runtime / ui / site / util
-│   ├── plugins/            # 47 个功能插件（23 个有内部结构的域 + 24 个单文件插件）
-│   ├── components/         # React 函数组件（139 个，jsxToString 转 HTML 字符串，按插件域分子目录）
-│   ├── constants/          # 站点与领域常量；top250.ts 榜单路径、list-page.ts 布局约定
-│   ├── resources/          # 资源（icons SVG）
-│   ├── styles/             # CSS 文件（?raw import via initCss，含 list-reflow/ 等子目录）
-│   └── types/              # 类型声明（globals.d.ts）
-├── arch/                   # 架构契约：path-aliases.ts（别名单一来源）、boundary-whitelist.json、arch-baseline.json
-├── docs/                   # 文档中心（索引、规范与要求见 docs/README.md）
+├── src/                    # 源码（tsconfig include；分层见 §2.2）
+├── arch/                   # 架构契约：path-aliases.ts、boundary-whitelist.json、arch-baseline.json
+├── docs/                   # 文档中心（顶层索引与分类见 docs/README.md）
 ├── tests/                  # Vitest 单元/接线测试；browser/ 隔离 Chrome 验收；e2e/ 仿真站点冒烟
 ├── dist/                   # 构建产物（vite build 清空重建）
 ├── AGENTS.md               # agent 执行规则
-├── ARCHITECTURE.md         # 本文档（架构地图）
+├── ARCHITECTURE.md         # 本文档（仓库级架构地图）
 ├── CHANGELOG.md            # 更新日志
 ├── PRODUCT.md              # 产品定位、品牌个性与界面设计原则
 ├── DESIGN.md               # 视觉设计系统
 └── vite.config.ts / tsconfig*.json / package.json / bun.lock
 ```
 
-### 2.2 物理结构与逻辑边界映射
+### 2.2 `src/` 分层与边界约定
 
 ```text
 src/
-├── main.tsx                 # 组合根（71 行）：只按序调用 bootstrap，不含业务逻辑
-├── bootstrap/               # 启动装配（规范 3.3.6）
-│   ├── css.ts               #   全局样式注入（占位符填充 / 滚条生成）
-│   ├── globals.ts           #   运行时全局挂载（utils / gmHttp / storageManager / …）
-│   ├── viewer.tsx           #   图片查看器
-│   ├── logger.ts            #   日志控制台 + 全局异常捕获
-│   ├── plugins.ts           #   插件注册（按站点拆分）
-│   └── boot.ts              #   启动序列（页面判定 → CSS → 迁移 → 插件执行 → 销毁钩子）
-├── kernel/                  # 共享内核（9 个）：领域原语与纯规则，**项目内出边为空**
-├── platform/                # 平台（89 个）：纯技术能力，**不得依赖业务上下文**
-│   ├── storage/             #   持久化（含 rating-cache 子目录）
-│   ├── net/                 #   HTTP / WebDAV / 备份加解密 / 同步 API
-│   ├── sync/                #   Web Locks、键控队列、意图日志、操作账本、事件 ID
-│   ├── runtime/             #   生命周期、特性开关、页面上下文、第三方库
-│   ├── ui/                  #   JSX→HTML、样式注入、toast、loading、layer、日志、诊断
-│   ├── site/                #   站点选择器注册表、挂载点、CSRF、筛选芯片
-│   └── util/                #   DOM / URL / 剪贴板 / 广播等通用工具
-├── plugins/<domain>/        # 业务上下文（限界上下文 / 边界模块）；有内部结构时按职责拆分子目录
-│   ├── <domain>.contract.ts #   公开契约入口（存在跨域依赖的域；跨域引用只允许命中契约）
-│   ├── domain/              #   领域层（仅真实存在时创建：词汇、类型、纯规则）
-│   ├── ui/ sync/ server/ …  #   按职责聚合的内部子目录
-│   └── <domain>-plugin.tsx  #   插件入口（注册到 PluginManager）
-├── components/<domain>/     # 业务视图组件（jsxToString → HTML 字符串）
-├── constants/               # 纯常量（共享内核语义）
-├── types/                   # 全局类型声明
-├── resources/               # SVG 图标等静态资源
-└── styles/                  # CSS（?raw 导入，经 injectCss 注入）
+├── main.tsx          # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
+├── bootstrap/        # 启动装配（css / globals / viewer / logger / plugins / boot）
+├── kernel/           # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
+├── platform/         # 平台（89 个）：纯技术能力，不得依赖业务上下文（明细见 docs/reference/README.md）
+├── plugins/          # 业务上下文：47 个插件（23 个有内部结构域 + 24 个单文件插件）；跨域只经 <domain>.contract.ts
+├── components/       # React 函数组件（139 个，jsxToString → HTML，按插件域分子目录）
+├── constants/        # 纯常量（站点与领域常量）
+├── types/            # 全局类型声明
+├── resources/        # SVG 图标等静态资源
+└── styles/           # CSS（?raw 导入，经 injectCss 注入）
 ```
 
-- 模块声明卡：23 个有内部结构的域见 [`docs/modules/`](docs/modules/README.md)，24 个单文件插件与共享基座清单见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)。
+- 各层/各域的文件清单、导出、协作边：域内见 [`docs/modules/README.md`](docs/modules/README.md)，共享基座与单文件插件见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)；本文不展开。
+- 插件域内部约定：存在跨域依赖的域以 `<domain>.contract.ts` 为公开契约入口（跨域引用只允许命中契约）；内部按职责拆分子目录，插件入口注册到 `PluginManager`。
 - **路径别名**（单一事实来源 `arch/path-aliases.ts`，三处同步由 `check:alias` 校验）：`@kernel` `@platform` `@plugins` `@components` `@constants` `@types-app` `@resources` `@styles`。
 
 ## 3. 运行时核心架构
@@ -128,73 +115,23 @@ src/
 
 ### 3.3 插件清单与共享基座
 
-共 **47 个功能插件**（JavDB 41 + MissAV 6）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 9。完整清单（含职责/来源脚本/flag）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)。
+共 **47 个功能插件**（JavDB 41 + MissAV 6）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 9。完整清单（含职责/来源脚本/flag）见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)。
 
-- **`src/kernel/`（9 个）**：跨上下文共享的领域原语与纯规则（番号身份、分页状态、任务队列、键控队列、清单合并规则、排序/日期/重试/异步工具）。零 IO、零框架、零 DOM，**项目内出边为空**（R8 门禁强制）。
-- **`src/platform/`（89 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`、`shoelace/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
-- `constants/` 与 `types/` 是纯数据/类型层。`bun run check:docs` 校验 catalog 与实际注册、共享基座文件数、文档链接与索引完整性。
+- **`src/kernel/`（9 个）**：共享内核（领域原语与纯规则）；零 IO/框架/DOM，**项目内出边为空**（R8 门禁强制）。
+- **`src/platform/`（89 个）**：纯技术能力；可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+- `constants/` 与 `types/` 是纯数据/类型层。模块明细见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)；`bun run check:docs` 校验 catalog 与实际注册、共享基座文件数、文档链接与索引完整性。
 
-### 3.4 关键业务上下文架构
+### 3.4 关键业务上下文架构（委托明细）
 
-#### 3.4.1 首页「每周推荐」与列表筛选
+跨域业务流程细化在 `docs/architecture/` 自管，本文只保留入口；各域职责、文件清单、公开契约与协作边见 [`docs/modules/README.md`](docs/modules/README.md)。
 
-首页「每周推荐」由 `ListPagePlugin` 在首个异步操作前初始化 `list-page/weekly-recommend.tsx`：
-原生标题到 `#recommend-container` 的连续兄弟节点移入默认收起的非模态浮层；入口仅在首页显示，
-停靠于 `.jhs-lp-batch-side` 最上方，与加载全部及选择操作用间距和细线分隔，按钮控制开关，
-销毁时按注释锚点还原。推荐复用普通卡片的状态、评分、清单标签、翻译和点击处理，主列表排序、
-翻页、批量选择和筛选统计仍保持独立；推荐预加载仅在浮层打开时调度，同番号任务与徽标共享。
-推荐卡片身份或原生番号/链接变化触发增量处理，标签与徽标更新不反复触发；标题只展示推荐名称与更新周期。
-浮层复用清单、状态/星级、预加载及站点原生标签四套筛选组件，以 `FilterScope` 分别维护挂载点、卡片范围、计数和选中状态；
-默认主页面查询排除局部范围控件，主列表与浮层均通过 `filter-scope` 隐藏标记组成多栏交集，并通过 `filter-chips` 共享左键包含/右键排除/四栏独立双击单选与栈容器空白双击清空；清单标签跨标签页实时同步永久开启并按番号合批刷新。原生「收起到下次更新」链接在浮层标题内隐藏。
-状态/星级筛选以 `car_list` 索引为权威：跨标签页或详情弹窗写入后按远程修订号重建索引并按索引补齐/清理卡片状态标签（维持单标签不变式：无记录时只清收藏/已观看/已屏蔽三类，有记录需重写时清空该卡全部 `.status-tag` 再注入优先级标签）；已包含/已排除的芯片在计数归零后保活，未选中的零计数仍清理；其他栏变化会重算预加载栏计数；`filterMovieList` 的 hide 模式显隐统一走 `reconcileFilterVisibility` 交集裁决，不得用 `show()/hide()` 覆盖筛选标记。
-
-列表页筛选栈默认顺序由 `FILTER_BAR_PRIORITY` 单点权威决定：状态（含星级）→ 视频清单 → 预加载 → 网站标签 → MissAV 收藏，主列表、推荐浮层与 MissAV 三栏统一接入 `platform/site/filter-shell` 方案 A 壳层（默认收起为单行紧凑工具条 + 维度 Popover + 已选摘要条 + 命中计数 + 一键重置 + 点击排除模式，可一键「展开全部」切回 `subgrid` 全览面板并支持芯片搜索与五栏拖放排序持久化）。
-
-#### 3.4.2 列表批量操作与恢复
-
-列表批量操作由 `list-page/lp-batch.tsx` 管理选择与委托，`lp-batch-actions.ts` 负责评价写入。列表页有选择时双击 ESC（≤400ms）清空选择；弹层/查看器打开时 ESC 优先关闭、不清空。
-`list-page/batch-lists/` 按网站适配、GM 持久日志、执行器、恢复调度与模态交互分层；
-`service.ts` 完整预写多选清单与评价，`executor.ts` 按视频调度 worker，每部依次结算评价及所有所选清单后才释放槽位。
-并发设置键 `batchOperationConcurrency` 位于基础配置，默认 2；设置与执行共用 `constants/batch-operations.ts` 的正整数归一化。
-`journal.ts` 以 v3 分片（索引 / 任务元数据 / 视频分片 / 暂停映射）保存，旧 v2 单键快照作为迁移与失败回退；
-每视频分别保存评价完成状态和各清单的状态、错误及具体路由；热路径只写当前视频分片与元数据并写后回读。
-清单先回查网站并提交本地关联才标成功，进度以评价与所有关联均完成的视频计数，部分成功恢复时不重放。
-`execution-state.ts` 以同源 Web Locks 为运行权威，GM 发布 token、任务身份与进度；不按心跳超时接管活页面。
-自动恢复必须先原子取得 `ifAvailable` 执行锁再检查到期任务并开窗；执行结算即释放锁，结果窗等待关闭不占锁；
-`window-claim.ts` 用 GM 心跳/TTL 维持恢复结果窗的跨标签页单例，自动恢复遇到占位时跳过。
-原生 `dialog` 在运行中锁定焦点；手动停止即时持久化 `paused/pauseRevision`，已发请求确认后停止后续工作。
-独立恢复进度窗口可最小化为悬浮按钮，退出模态层并放行页面 Escape，但保留任务、离页提示及窗口单例；
-结束时悬浮按钮闪烁提醒，展开后清除提醒，失败/待确认不标成功。主动设置窗口（含其继续/重试）不提供最小化。
-手动暂停不自动恢复；较早排队的继续不能清除较新停止；结果窗的重试/继续按当前 `jobIds` 限定，
-无 jobIds 时只显示通知；自动恢复在发布意图前先播报 due jobIds。选择窗「继续未完成操作」明确为全部未完成记录；
-结果窗另提供「暂停自动恢复」，先暂停再关闭才不再自动弹窗。
-每视频 `drainBatchRatings([item])` 只接管其未完成评价，其他视频独立后台同步；评价和清单分别回查网站状态。
-`setting/jhs-sync/rating-locks.ts` 统一详情快捷、自动对账、后台与补同步的按 videoId 网络锁，以及只覆盖本地准备/GM账本的短锁；自动对账拿锁后重读两端，跳过过期或已完成判断。
-原生与批量清单共用 `server/vlt-intent.ts` 的关联意图权威与 videoId 关联锁；旧恢复、自动补推和快照回写不能覆盖后续操作。
-聚合清单复用详情页 `buildMergeConfig/groupEntries`，按序号与容量分配，全满续建；组锁保护容量和创建，移出覆盖组内关联。
-具体路由和创建尝试先保存日志；`ratings.ts` 保留稳定评价身份及本地准备阶段，恢复不生成新意图覆盖后续评分。
-本地 `car_list` 读改写共用短锁，组合评价条件提交；评价回执交接任务日志后才释放，未完成日志不按容量淘汰。
-原快捷评价按钮保持独立后台操作；组合窗口结束刷新卡片状态和星级索引并保留勾选。
-组合窗口另提供「加入等待更新并收藏」快捷目标：`shortcuts.ts` 选择名称含该关键词的合并组（无合并组时按末尾序号取实体清单），复用同一任务预写与执行，固定以收藏评价开始，不使用当前表单选择。
-
-#### 3.4.3 MissAV 跨站与原生状态扩展
-
-由 `car-status-sync/` 与 `missav-status-filter/` 协同完成：
-`CarListReaderPlugin` 挂接 `VltDb.setChangeCallback`（含 JavDB iframe）经 `jhs_vlt_lists_data` 发布紧凑清单快照；
-`MissAV-CarStatus` IndexedDB（v3）新增 `vlt_cars` 与按规范小写 `slug` 主键存储的 `missav_saved`；
-`MissavStatusTagPlugin` 在 `.thumbnail.group` 底部独立渲染 `.jhs-missav-card-meta`（左侧 MissAV 原生心形徽标 + 右侧 JavDB 归属清单滚轮横向条，不覆盖封面，`MissavVideoPreviewPlugin` 放行点击），并在详情页与 iframe 预览弹窗内监听 `@click.prevent="toggleSave"` 按钮状态经同源 `BroadcastChannel` 实时刷新父页，同时支持同源 `fetch` 分页同步 `/{lang}/saved` 与浏览收藏页自动校对；
-`MissavStatusFilterPlugin` 以 `.jhs-missav-filter-stack`（`状态:` / `MissAV:` / `清单:` 三栏无框 Nord `subgrid` 交集）统一接入 `filter-chips`；收藏同步入口只在油猴菜单，筛选栏内不摆按钮。
-
-JavDB 侧由 `JavdbMissavSavedPlugin` 只读消费同一原生收藏镜像：仅在列表/首页卡片封面左下角渲染低亮度半透明心形角标（点击直达 MissAV 视频页，详情页不展示），并挂载第五栏「MissAV 收藏」筛选（`car-status-sync/javdb-saved/`），快照更新后广播给每周推荐浮层的独立筛选范围；MissAV 侧 `MissavCardGroupPlugin` 在同一网格内按番号与标题兼容性折叠多版本卡片，控件全部嵌在封面左上角叠层胶囊（主卡 `+N`/`收起`、成员 `2/3` 静默角标）并在筛选栈末尾追加无框内联开关，另提供油猴菜单入口；与状态/收藏/清单筛选共享 `platform/site/missav-grid-cell` 的 cell 级显隐裁决，收藏页不启用。状态徽标固定在封面右上角、只承载状态文案；已观看评分独立渲染在封面右下角 `.jhs-missav-user-rating`（明确分值含 0 显 `★ N`，未知评分显 `已看`），与 JavDB 侧 `.jhs-user-rating` 同一展示口径。
+- §3.4.1 首页「每周推荐」与列表筛选 → [`docs/architecture/list-and-filter-flow.md`](docs/architecture/list-and-filter-flow.md)
+- §3.4.2 列表批量操作与恢复 → [`docs/architecture/batch-lists-flow.md`](docs/architecture/batch-lists-flow.md)
+- §3.4.3 MissAV 跨站与原生状态扩展 → [`docs/architecture/missav-cross-site-flow.md`](docs/architecture/missav-cross-site-flow.md)
 
 ### 3.5 组件体系 `src/components/`
 
-所有组件都是 **React 函数组件**，返回 JSX，经 `jsxToString()` 转 HTML 字符串后
-供插件 `.append()` / `.html()` / `layer.open content` 消费。不使用 react-dom/server。
-
-设置中心采用 Shoelace 组件体系：`platform/ui/shoelace/setup.ts` 以顶层静态 import 按需注册 8 个组件（switch / input / select / option / textarea / button / badge / tooltip），
-官方亮/暗主题的 `:root` / `:host` 选择器在构建期收窄到 `.jhs-settings-shell`，品牌主色与浮层层级经变量覆写；
-设置弹层为 220px 图标侧栏 + 独立滚动主区 + 脏态指示底栏，颜色全部走语义变量。
+所有组件都是 **React 函数组件**，返回 JSX，经 `jsxToString()` 转 HTML 字符串后供插件 `.append()` / `.html()` / `layer.open content` 消费；不使用 react-dom/server。设置中心 Shoelace 组件与技术基线见 [`docs/architecture/setting-dialog.md`](docs/architecture/setting-dialog.md)。
 
 ### 3.6 样式体系 `src/styles/`
 
@@ -212,29 +149,13 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 
 ### 3.8 设置弹窗架构（SettingPlugin）
 
-**修改设置面板前必须理解**：
-
-`SettingDialog`（`src/components/setting/setting-dialog.tsx`）返回完整设置弹窗 HTML：外层 flex 容器 =
-固定 196px 分组侧栏（`.side-menu-item[data-panel=...]`）+ 内容区（`.content-panel`）。现有侧栏项：
-
-侧栏按三组排列（无 emoji 卡片式按钮）：
-- **数据与配置**：backup-panel（数据备份）· base-panel（基础配置）· filter-panel（屏蔽配置）· domain-panel（外部网站）
-- **内容与工具**：cache-panel（缓存管理）· vlt-panel（清单管理器）· preload-panel（预加载配置）· shortcut-panel（快捷键）
-- **同步与诊断**：fav-sync-panel（收藏同步）· missav-panel（MissAV 同步）· op-sync-panel（操作同步）· diagnostics-panel（插件诊断）
-
-面板统一视觉标准（与快捷键页一致）：分区为白底卡片（1px 边框 + 6px 圆角），表单行左文右控（`minmax(130px,180px) + 1fr`），内容区经命名容器 `setting-content` 在宽度 ≤560px 时切单列；控件 34px 高、6px 圆角；面板独立滚动。
-
-- **快捷键页**：由 `@constants/shortcuts` 动作目录驱动。布局为顶部固定工具栏（总开关 + 实时摘要 + 范围筛选 + 全部恢复默认）+ 独立滚动主体（全局 / 列表页 / 详情页与批量浮条 / 详情页专属四组，评分 1–5 星合并为矩阵）；状态纯逻辑在 `platform/ui/shortcut-panel-state.ts`，DOM 同步与键帽渲染在 `plugins/setting/shortcut-panel-dom.ts`，录制与面板事件在 `plugins/setting/shortcut-recorder.ts`。键位槽是「视觉键帽层 + 透明覆盖 `.shortcut-input`」，真实值与 `data-shortcut-recording`（esc-layer 依赖）保持不变；保存写入 `setting.shortcutEnabled` / `setting.shortcutBindings`，保存后立即 `ShortcutPlugin.refreshConfig()`。工具栏「修复冲突」按目录顺序保留每组第一个动作，其余分配避开已用键与浏览器保留键的 `Alt+Shift+*` 推荐键，修复只改面板值、保存后生效。分发器监听在 `window` 捕获阶段并在命中时 `stopImmediatePropagation`，页面内优先于 document 级内容脚本；浏览器级扩展命令（chrome.commands）不进入页面事件流，无法被页面拦截。
-
-- **打开**：`SettingPlugin.openSettingDialog(panel, cb)` → `layer.open({ content: jsxToString(<SettingDialog/>) })` → success 回调中 `loadForm()` + `bindClick()`
-- **面板切换**：`bindClick()` 绑定 `.side-menu-item` click：切 active、显隐 `.content-panel`；cache-panel 隐藏 saveBtn 显示 clean-all；vlt-panel 与 diagnostics-panel 均隐藏 saveBtn + 隐藏 clean-all；其他面板显示 saveBtn + 隐藏 clean-all
-- **新增面板**：① `SettingDialog` 加侧栏项 + 面板内容 ② `bindClick()` 处理特殊按钮显隐 ③ 绑定新面板内按钮事件 ④ **不要**用 MutationObserver 监听弹窗出现再 DOM 注入（绕路）
+设置弹窗结构、侧栏面板、快捷键页、打开/切换/新增面板约定与 Shoelace 基线见 [`docs/architecture/setting-dialog.md`](docs/architecture/setting-dialog.md)；本文件不展开。
 
 ## 4. 架构约束与一致性模型
 
 ### 4.1 上下文地图与依赖规则（R1–R8）
 
-上下文按协作关系分三类（完整职责/文件清单见 [`plugin-catalog.md`](docs/plugin-catalog.md)）：
+上下文按协作关系分三类（完整职责/文件清单见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)）：
 
 | 类别 | 域 | 说明 |
 | :--- | :--- | :--- |
@@ -338,7 +259,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 | `bun run check:structure` | §10/§11 文件行数与目录扁平度棘轮（`scripts/check-structure.ts`） |
 | `bun run check:arch` | R1–R8 + 跨域白名单双向校验 + 运行时环检测 + 引用深度（`scripts/check-arch.ts` + `.dependency-cruiser.mjs`） |
 | `bun run check:alias` | `arch/path-aliases.ts` ↔ `tsconfig.app.json` 双向校验 + 目标目录存在性 |
-| `bun run check:docs` | ① catalog ↔ 注册数、`src/kernel` + `src/platform` 文件数、计数陈述；② 文档相对链接有效、编号文档已入索引、分类目录有 README |
+| `bun run check:docs` | ① catalog ↔ 注册数、`src/kernel` + `src/platform` 文件数、计数陈述；② 文档相对链接有效、目录树/索引完整、编号按层级归位（changes 主题目录 01–14 与各目录内文档序号唯一连续，其它目录纯语义名） |
 | `bun run check:selectors` | 裸站点选择器棘轮（基线 `scripts/site-selector-baseline.json`） |
 | `bun run check:version` | `package.json` version 与 `vite.config.ts` `userscript.version` 漂移即 FAIL |
 | `bun run verify:restore:browser` | 真实恢复验收（已有 Chrome/Chromium，可用 `JHS_TEST_BROWSER` 指定路径，独立临时配置） |
@@ -364,9 +285,9 @@ git show <删除提交>^:archetype/videoListsTag.user.js # 取回某个集成脚
 
 ### 6.2 模块与文档入口
 
-- 插件与共享基座完整清单：[`docs/plugin-catalog.md`](docs/plugin-catalog.md)
+- 文档总入口：[`docs/README.md`](docs/README.md)
+- 架构细则与治理台账：[`docs/architecture/README.md`](docs/architecture/README.md)
+- 插件与共享基座清单：[`docs/reference/README.md`](docs/reference/README.md)
 - 有内部结构的插件域声明卡：[`docs/modules/README.md`](docs/modules/README.md)
 - 架构决策记录：[`docs/decisions/README.md`](docs/decisions/README.md)
-- 变更场景模拟：[`docs/architecture/change-simulations.md`](docs/architecture/change-simulations.md)
-- 宿主站点参考：[`docs/javdb-site-style.md`](docs/javdb-site-style.md)、[`docs/javdb-site-structure.md`](docs/javdb-site-structure.md)
 - 产品设计上下文：[`PRODUCT.md`](PRODUCT.md)、[`DESIGN.md`](DESIGN.md)

@@ -11,7 +11,7 @@
         "  - 登记的 target 不在允许集合内 → FAIL（防止整体放行）",
         "",
         "当前状态（v2.0.1）：24 条边 / 15 对，全部 keep-contract。",
-        "历史裁决过程见 docs/decisions/0002-contract-and-cycle.md。"
+        "历史裁决过程见 docs/decisions/contract-and-cycle.md。"
     ],
     "framework": {
         "about": "插件框架三件套不是业务上下文，所有插件域均可依赖（基类 / 注册表 / 管理器）。",

@@ -10,7 +10,7 @@
 ## ✨ 功能总览
 
 脚本在 **JavDB** 与 **MissAV** 两个站点运行，覆盖列表页、详情页、演员页、清单页等场景，
-完整插件清单以[可校验的目录](./docs/plugin-catalog.md)为准。
+完整插件清单与文档入口见 [`docs/README.md`](./docs/README.md)。
 
 | 分类 | 核心能力 |
 |------|----------|
@@ -85,73 +85,18 @@ bun run build    # = tsc -b && vite build
 
 | 站点 | 域名 | 插件数 |
 |------|------|--------|
-| JavDB | `javdb.com` | 39 个 |
-| MissAV | `missav.ws` / `missav.live` / `missav.ai` | 5 个（状态与清单/原生收藏标签、快速复制、瀑布流、三栏多维筛选栈、iframe 视频预览） |
+| JavDB | `javdb.com` | 41 个 |
+| MissAV | `missav.ws` / `missav.live` / `missav.ai` | 6 个（状态与清单/原生收藏标签、快速复制、瀑布流、三栏多维筛选栈、iframe 视频预览） |
 
 ## 🔧 技术架构
 
-- **构建工具**：Vite 8 + vite-plugin-monkey 8
-- **语言**：TypeScript 6（strict 模式，全量去 `@ts-nocheck`）
-- **UI 框架**：React 19（jsxToString 渲染 HTML 字符串，不依赖 react-dom）
-- **CSS 处理**：lightningcss（errorRecovery 容错 IE hack）
-- **包管理**：Bun
-- **代码质量**：ESLint、Stylelint、Vitest；测试数与结果以本次 `bun run test` 输出为准。
-- **第三方库**：jQuery / Tabulator / layer.js / Toastify / localforage / Viewer.js / blueimp-md5 —— 7 库 CDN `@require` 外部引入（`externalGlobals` 自动生成，URL 与原始脚本一致），库 CSS 仍打包
-
-### 插件系统
-
-所有功能以 `BasePlugin` 子类形式注册到 `PluginManager`，统一调度：
-
-- `initCss()` — 返回 CSS 字符串，构建时注入
-- `handle()` — 主逻辑，页面加载后并发执行（按 `pageTypes` 过滤）
-- `getBean(name)` — 跨插件类型安全调用（`PluginMap` 映射）
-- `destroy()` — 销毁钩子（`TaskSupervisor` 统一定时器/Observer/事件监听器生命周期）
-
-### 跨站同步架构
-
-```
-javdb 端                              GM 存储                     missav 端
-─────────                             ────────                    ─────────
-saveCar → callback                    jhs_car_status_delta        GM_addValueChangeListener
-  → pushDelta                         = journal 数组               → consumeDeltaJournal
-  → nextRevision (Web Lock)           [{action,items,ts,rev}]       → applyDelta
-  → appendDeltaJournal                                             → withSyncRevision (门控+回滚)
-                                                                   → upsertLocalCars → IDB
-页面加载 needsSync                     jhs_car_status_data          页面加载
-  → syncFullCarStatus                 = 列存+gzip 快照              → consumeFull
-  → publishSnapshot (修订号保护)       {data,count,revision,        → replaceLocalCars (对账)
-  → journal 裁剪                       mode,ready}                  → processAll → renderBadges
-```
-
-### 共享基础设施
-
-`src/platform/sync/` 提供跨站同步与清单同步共用的并发控制原语：
-
-- `withExclusiveLock` — Web Locks 统一包装（降级直接执行）
-- `KeyedQueue` — 键控串行队列（同 key 串行，异 key 并发，自清理防泄漏）
-- `sync-intent-journal` — 意图日志（崩溃恢复）
+技术栈、目录分层、插件系统、跨站同步与共享基础设施的完整说明见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)；各插件域职责、文件清单与契约见 [`docs/README.md`](./docs/README.md) 索引的分类目录。本文件只保留使用说明与功能概览。
 
 ## 📝 开发
 
 ### 目录结构
 
-```
-src/
-├── main.tsx              # 组合根：只按序调用 bootstrap（约 70 行）
-├── bootstrap/            # 启动装配（CSS / 全局挂载 / 查看器 / 日志 / 插件注册 / 启动序列）
-├── kernel/               # 共享内核：领域原语与纯规则（出边为空）
-├── platform/             # 平台：storage / net / sync / runtime / ui / site / util
-├── plugins/              # 业务上下文；每个有跨域消费者的域有 <domain>.contract.ts
-├── components/           # 按插件域组织的 React 函数组件
-├── constants/            # 常量
-├── resources/            # 资源（icons SVG）
-├── styles/               # 插件样式与设计令牌
-└── types/                # 类型声明
-```
-
-架构说明与依赖规则见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)。
-
-插件与核心模块完整清单见 [`docs/plugin-catalog.md`](./docs/plugin-catalog.md)。
+仓库与 `src/` 分层目录见 [`ARCHITECTURE.md`](./ARCHITECTURE.md) §2。
 
 ### 测试
 
@@ -161,8 +106,7 @@ bun run test             # 运行 Vitest 套件
 
 ### 文档
 
-开发文档见 [`docs/`](./docs/)（文档中心），索引、规范与要求见 [`docs/README.md`](./docs/README.md)。
-文档体系：01–11 为上游 242 份档案的阶段文档；12–84 为逐次变更记录（编号不可重排，索引按版本分段）；架构现状见根目录 `ARCHITECTURE.md`，ADR 与架构治理台账分列 `docs/decisions/` 与 `docs/architecture/`。已执行文档不可回改。
+开发文档入口：[`docs/README.md`](./docs/README.md)（按分类目录树组织，各分类与子目录由本目录 `README.md` 管理；写作规范、流程与门禁按该入口指引）。架构现状见 [`ARCHITECTURE.md`](./ARCHITECTURE.md)。已执行变更文档不可回改。
 
 ## 📝 更新日志
 

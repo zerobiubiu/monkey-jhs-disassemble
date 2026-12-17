@@ -84,7 +84,7 @@ $$\text{必要变更占比} = \frac{\text{必要变更单元数量}}{\text{实�
 | **目标职责** | 新边界模块（新插件域） |
 | **定位路径** | 新增 `src/plugins/<new-domain>/` + `<new-domain>.contract.ts` + `bootstrap/plugins.ts` 注册 |
 | **必要修改** | 3 处：域实现、契约入口、注册；两侧文档计数 |
-| **关联修改** | 2 处：`plugin-registry.ts`（类型映射）、`docs/plugin-catalog.md`（清单与计数） |
+| **关联修改** | 2 处：`plugin-registry.ts`（类型映射）、`docs/reference/plugin-catalog.md`（清单与计数） |
 | **附带修改** | 0 处（不改既有域的内部实现） |
 | **阅读范围** | 现有同类域作为范式 + `BasePlugin` 契约 |
 | **测试范围** | 新域单测 + `check:arch`（新增跨域边若未登记会 FAIL，强制显式决策） |

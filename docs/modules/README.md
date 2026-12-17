@@ -3,10 +3,10 @@
 > **文档类型**：架构（模块级声明）
 > **文档状态**：✅ 当前
 > **来源**：v2.0.0 架构重构引入的域声明卡；2026-12-14 起从 `src/plugins/<domain>/MODULE.md` 迁入 `docs/modules/<domain>.md`
-> **相关文档**：[`../../ARCHITECTURE.md`](../../ARCHITECTURE.md)、[`../decisions/0001-full-l3-dev-frame.md`](../decisions/0001-full-l3-dev-frame.md)、[`../plugin-catalog.md`](../plugin-catalog.md)
+> **相关文档**：[`../../ARCHITECTURE.md`](../../ARCHITECTURE.md)、[`../decisions/README.md`](../decisions/README.md)、[`../reference/README.md`](../reference/README.md)
 
-本目录收口 23 个**有内部结构**的插件域的文件清单、公开契约、实际协作边与相关测试。
-24 个单文件插件的声明见 [`../plugin-catalog.md`](../plugin-catalog.md)；代码目录不再放 `.md`。
+本目录是 `ARCHITECTURE.md` §1.3「层级自治」的**域级细节自管层**：收口 23 个**有内部结构**的插件域的文件清单、公开契约、实际协作边与相关测试；根级文档不复制这些细节。
+24 个单文件插件的声明见 [`../reference/README.md`](../reference/README.md)（`plugin-catalog.md`）；代码目录不再放 `.md`。
 
 ## 索引
 
@@ -45,5 +45,5 @@
 ## 维护约定
 
 - 新增/修改域的文件清单、契约导出、协作边或测试时，同步更新对应声明卡。
-- 历史变更文档保留旧路径（`src/plugins/<domain>/MODULE.md`）作为当时事实；当前路径以本索引与 [`0003-module-declarations-in-docs.md`](../decisions/0003-module-declarations-in-docs.md) 为准，迁移记录见 [`../155-module-docs-migration.md`](../155-module-docs-migration.md)。
+- 历史变更文档保留旧路径（`src/plugins/<domain>/MODULE.md`）作为当时事实；当前路径以本索引与 [`../decisions/README.md`](../decisions/README.md)（`module-declarations-in-docs.md`）为准，迁移记录见 [`../changes/README.md`](../changes/README.md)（`13-docs-governance/01-module-docs-migration.md`）。
 - 代码目录（含 `src/plugins/<domain>/`）不得新增 `.md`；项目文档统一放 `docs/`。

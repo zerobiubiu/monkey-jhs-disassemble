@@ -8,7 +8,7 @@
  * - `plugins/setting/shortcut-recorder.ts`：录制态回填默认值。
  *
  * 修改动作集合时同步本文件、`shortcut-actions.ts` 与
- * `docs/86-shortcut-settings-panel.md`。
+ * `docs/changes/07-architecture-v2/02-shortcut-settings-panel.md`。
  */
 
 /** 快捷键生效范围。 */
@@ -41,7 +41,7 @@ export const SHORTCUT_SCOPE_LABELS: Record<ShortcutScope, string> = {
  *
  * 默认键位取常用组合；部分组合（`Ctrl+1`…`Ctrl+5` 在 Chrome/Edge 切换标签页、
  * `Ctrl+Q` 在部分浏览器退出）可能被浏览器优先处理，风险与改绑入口见
- * 管理页与 `docs/86-shortcut-settings-panel.md`。
+ * 管理页与 `docs/changes/07-architecture-v2/02-shortcut-settings-panel.md`。
  * 用户可在设置中逐项改绑或清空（清空 = 该动作不响应）。
  */
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
