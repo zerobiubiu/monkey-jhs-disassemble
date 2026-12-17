@@ -140,6 +140,28 @@ describe('原站榜单与脚本增强榜单', () => {
     });
 });
 
+describe('增强 Top250 清理原生页面 DOM', () => {
+    it('hookPage 移除原生 .box 与结果列表，已拍快照卡片内部结构保持完整', () => {
+        document.body.innerHTML = `<section class="section"><div class="container">
+            <h2 class="section-title">進階檢索</h2>
+            <div class="box"><form></form></div>
+            <div class="movie-list" id="native-list">
+                <div class="item" id="native-item"><a class="box" href="/v/AAA-001">
+                    <div class="video-title"><strong>AAA-001</strong> Title</div>
+                </a></div>
+            </div>
+        </div></section>`;
+        const nativeItem = document.getElementById('native-item')!;
+        new Top250Plugin().hookPage(1);
+
+        expect(document.querySelector('.section .container > .box')).toBeNull();
+        expect(document.getElementById('native-list')).toBeNull();
+        expect(document.querySelectorAll('.movie-list')).toHaveLength(1);
+        // 快照元素虽已脱离文档，但卡片内部 a.box 与番号仍在，异步过滤可正常解析
+        expect(nativeItem.querySelector('a.box .video-title strong')?.textContent).toBe('AAA-001');
+    });
+});
+
 describe('增强榜单的分页链接', () => {
     it.each([1, 3, 5])('第 %i 页保留筛选、只替换一个 page，首末页无越界链接', (page) => {
         history.replaceState(null, '', '/search_advanced?handleTop=1&handleType=year&type_value=2024&has_cnsub=1&page=2&page=4');

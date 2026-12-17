@@ -55,7 +55,8 @@ export const BACKUP_GM_KEYS: readonly string[] = [
 
 /**
  * 不备份的键（文档备忘，勿加入上面列表）：
- * - jhs_review_ts / jhs_review_sign / jhs_jdsignature：API 签名短缓存
+ * - jhs_app_device：App API 设备凭据（本机凭证 ID，换机后应重新登记）
+ * - jhs_review_ts / jhs_review_sign / jhs_jdsignature：旧版 API 签名短缓存（已废弃）
  * - jdb:want-watched-sync / jhsrd:last-sync-digest / jdb:last-sync 等：跨标签广播
  * - GM credentialId / lastAutoBackupDate：本机凭证与备份日戳（auto-backup 模块）
  * - clog UI expand/filter：控制台 UI 状态

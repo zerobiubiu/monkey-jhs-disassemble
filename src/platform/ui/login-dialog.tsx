@@ -1,33 +1,52 @@
 /**
- * LoginDialog —— JavDB 登录弹窗（React 函数组件，JSX）。
+ * LoginDialog —— JavDB 移动端登录弹窗（React 函数组件，JSX）。
  *
  * 提取自 src/plugins/top250-plugin.ts 的 openLoginDialog（L322-323，
  * 原 archetype/jhs.user.js L4666 的 layer.open content）：
- * 用户名 / 密码输入框 + 登录按钮，用于调用 /v1/sessions 移动端接口
- * 换取 app 令牌（jhs_appAuthorization）后刷新进入 Top250 榜单。
+ * 用户名 / 密码 / 图形验证码输入框 + 获取验证码按钮 + 验证码图片 + 登录按钮。
  *
- * 保留原 HTML 结构、id（username/password/loginBtn）、内联 style（对象化，
- * 值原样保留）。jsxToString 忽略 on* 事件属性，故原 onfocus/onblur/
- * onmouseover/onmouseout 内联 JS 不迁移（DOM 结构与 id/类名/style 零偏差）。
- * 视觉装饰（输入框 focus/blur 切 borderColor/background、#loginBtn
- * mouseover/mouseout 切 background）由 `top250-plugin.tsx` 的 openLoginDialog
- * `success` 回调用 jQuery `.on(...)` 等价补回（详见 doc/23）。事件绑定
- * （#loginBtn 点击 / 输入校验 / 提交流程）仍由 success 回调持有，组件只负责静态结构。
+ * 2026-12 上游 App API 登录接口要求图形验证码（/v1/auth/captcha → captcha_key + image，
+ * /v1/sessions 提交 username/password/captcha_key/captcha），缺少验证码会直接返回
+ * UpgradeRequired；故在原 username/password/loginBtn 基础上新增 captcha/captchaRefresh/
+ * captchaImg 三个元素，原结构、id 与内联 style 保持不变。
  *
- * 渲染方式：本组件返回 JSX（React 元素）。供 openLoginDialog 中
- * layer.open({ content }) 消费时，需先用 `jsxToString`（来自
- * ../core/jsx-to-string，轻量 JSX→HTML 字符串渲染器，不引入
- * react-dom/server）转为 HTML 字符串：
- *   `layer.open({ content: jsxToString(<LoginDialog />), ... })`
+ * jsxToString 忽略 on* 事件属性，视觉装饰（输入框 focus/blur 切 borderColor/background、
+ * #loginBtn mouseover/mouseout 切 background）与事件绑定（获取/刷新验证码、登录提交）
+ * 由 `@platform/net/app-auth` 的 success 回调持有，组件只负责静态结构。
  *
- * 统一规定（doc/16-jsx-to-string.md）：HTML→组件转换返回 JSX，经轻量
- * `jsxToString` 渲染为 HTML 字符串（仅类型依赖 react，零运行时依赖，不引入
- * react-dom/server）。属性值不做转义。本表单无动态值，故无 props。
+ * 渲染方式：本组件返回 JSX（React 元素），经 jsxToString 转为 HTML 字符串供
+ * `layer.open({ content })` 消费。
  */
+
+/** 输入框共用内联样式。 */
+const inputStyle = {
+    width: '100%',
+    padding: '12px 15px',
+    border: '1px solid #e0e0e0',
+    borderRadius: '4px',
+    boxSizing: 'border-box' as const,
+    transition: 'all 0.3s',
+    fontSize: '14px',
+    background: '#f9f9f9',
+    color: '#333'
+};
+
+/** 验证码「获取/刷新」按钮内联样式。 */
+const captchaRefreshStyle = {
+    flex: '0 0 auto',
+    padding: '0 12px',
+    border: '1px solid #e0e0e0',
+    borderRadius: '4px',
+    background: '#f9f9f9',
+    color: '#4a8bfc',
+    fontSize: '13px',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap' as const
+};
 
 /**
  * 渲染 JavDB 登录弹窗的 JSX。
- * @returns 登录表单 JSX（用户名输入框 + 密码输入框 + 登录按钮），
+ * @returns 登录表单 JSX（用户名 + 密码 + 验证码输入 + 登录按钮），
  *          经 jsxToString 转 HTML 字符串后供 layer.open({ content }) 消费。
  */
 export function LoginDialog() {
@@ -43,17 +62,7 @@ export function LoginDialog() {
                     type="text"
                     id="username"
                     name="username"
-                    style={{
-                        width: '100%',
-                        padding: '12px 15px',
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '4px',
-                        boxSizing: 'border-box',
-                        transition: 'all 0.3s',
-                        fontSize: '14px',
-                        background: '#f9f9f9',
-                        color: '#333'
-                    }}
+                    style={inputStyle}
                     placeholder="用户名 | 邮箱"
                 />
             </div>
@@ -63,20 +72,40 @@ export function LoginDialog() {
                     type="password"
                     id="password"
                     name="password"
-                    style={{
-                        width: '100%',
-                        padding: '12px 15px',
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '4px',
-                        boxSizing: 'border-box',
-                        transition: 'all 0.3s',
-                        fontSize: '14px',
-                        background: '#f9f9f9',
-                        color: '#333'
-                    }}
+                    style={inputStyle}
                     placeholder="密码"
                 />
             </div>
+
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '15px' }}>
+                <input
+                    type="text"
+                    id="captcha"
+                    name="captcha"
+                    style={{ ...inputStyle, flex: '1 1 auto', minWidth: 0 }}
+                    placeholder="验证码"
+                    autoComplete="off"
+                />
+                <button type="button" id="captchaRefresh" style={captchaRefreshStyle}>
+                    获取验证码
+                </button>
+            </div>
+
+            <img
+                id="captchaImg"
+                alt="验证码"
+                style={{
+                    display: 'none',
+                    width: '100%',
+                    height: '48px',
+                    objectFit: 'contain',
+                    marginBottom: '15px',
+                    border: '1px solid #e0e0e0',
+                    borderRadius: '4px',
+                    background: '#fff',
+                    cursor: 'pointer'
+                }}
+            />
 
             <button
                 id="loginBtn"

@@ -35,7 +35,7 @@ monkey-jhs-disassemble/
 │   ├── main.tsx            # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
 │   ├── bootstrap/          # 启动装配（css / globals / viewer / logger / plugins / boot）
 │   ├── kernel/             # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-│   ├── platform/           # 平台（88 个）：storage / net / sync / runtime / ui / site / util
+│   ├── platform/           # 平台（89 个）：storage / net / sync / runtime / ui / site / util
 │   ├── plugins/            # 47 个功能插件（23 个有内部结构的域 + 24 个单文件插件）
 │   ├── components/         # React 函数组件（139 个，jsxToString 转 HTML 字符串，按插件域分子目录）
 │   ├── constants/          # 站点与领域常量；top250.ts 榜单路径、list-page.ts 布局约定
@@ -67,7 +67,7 @@ src/
 │   ├── plugins.ts           #   插件注册（按站点拆分）
 │   └── boot.ts              #   启动序列（页面判定 → CSS → 迁移 → 插件执行 → 销毁钩子）
 ├── kernel/                  # 共享内核（9 个）：领域原语与纯规则，**项目内出边为空**
-├── platform/                # 平台（88 个）：纯技术能力，**不得依赖业务上下文**
+├── platform/                # 平台（89 个）：纯技术能力，**不得依赖业务上下文**
 │   ├── storage/             #   持久化（含 rating-cache 子目录）
 │   ├── net/                 #   HTTP / WebDAV / 备份加解密 / 同步 API
 │   ├── sync/                #   Web Locks、键控队列、意图日志、操作账本、事件 ID
@@ -131,7 +131,7 @@ src/
 共 **47 个功能插件**（JavDB 41 + MissAV 6）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 9。完整清单（含职责/来源脚本/flag）见 [`docs/plugin-catalog.md`](docs/plugin-catalog.md)。
 
 - **`src/kernel/`（9 个）**：跨上下文共享的领域原语与纯规则（番号身份、分页状态、任务队列、键控队列、清单合并规则、排序/日期/重试/异步工具）。零 IO、零框架、零 DOM，**项目内出边为空**（R8 门禁强制）。
-- **`src/platform/`（88 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`、`shoelace/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+- **`src/platform/`（89 个）**：纯技术能力，按子目录聚合 —— `storage/`（含 `rating-cache/`）、`net/`、`sync/`、`runtime/`、`ui/`（含 `log/`、`diagnostics/`、`shoelace/`）、`site/`、`util/`。可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
 - `constants/` 与 `types/` 是纯数据/类型层。`bun run check:docs` 校验 catalog 与实际注册、共享基座文件数、文档链接与索引完整性。
 
 ### 3.4 关键业务上下文架构

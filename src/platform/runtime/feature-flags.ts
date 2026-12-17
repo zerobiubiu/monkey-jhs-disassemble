@@ -22,8 +22,6 @@
  */
 export interface FeatureFlags {
     // —— 行为优化（批次 A）——
-    /** 升级签名 300s 缓存窗口（constants/api.ts 签名复用判定）。 */
-    upgradeSignature300s: boolean;
     /** 番号匹配忽略大小写（storage-manager / 列表 / 想看已看 等多处）。 */
     caseInsensitiveCarNum: boolean;
     /** 自动翻页是否改写地址栏 history（doc/121 后运行时代码已不读取，保留默认值以维持覆盖键契约）。 */
@@ -65,7 +63,6 @@ export interface FeatureFlags {
 
 export const featureFlags: FeatureFlags = {
     // —— 行为优化（批次 A）——
-    upgradeSignature300s: true,
     caseInsensitiveCarNum: true,
     autoPageReplaceState: true,
     wantWatchBatchImport: true,

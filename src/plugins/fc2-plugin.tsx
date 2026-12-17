@@ -12,7 +12,7 @@
  * 123av 弹窗暂不可用，其余功能正常）。
  *
  * 依赖映射（未删减版单字母 → 项目模块）：
- *   o→currentHref  V→fetchMovieDetail  U→API_BASE  O→reBuildSignature
+ *   o→currentHref  V→fetchMovieDetail（移动端请求由 appGet 统一签名）
  *   d→FILTER_ACTION  h→FAVORITE_ACTION  g→HAS_DOWN_ACTION  p→HAS_WATCH_ACTION
  *   f→BLOCK_COLOR  m→BLOCK_TEXT  w→FAVORITE_COLOR  v→FAVORITE_TEXT
  *   x→HAS_DOWN_COLOR  y→HAS_DOWN_TEXT  k→WATCHED_TEXT  S→WATCHED_COLOR
@@ -27,14 +27,12 @@ import {
 } from '@constants/status';
 import {
     fetchMovieDetail,
-    API_BASE,
-    reBuildSignature,
     isAppAuthErrorMessage,
-    clearAppAuthToken,
-    withAppAuth
+    clearAppAuthToken
 } from '@constants/api';
 
 import { openAppLoginDialog } from '@platform/net/app-auth';
+import { appGet } from '@platform/net/javdb-app-api';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -322,10 +320,14 @@ export class Fc2Plugin extends BasePlugin {
      */
     handleMagnets(movieId: string | number): void {
         (async () => {
-            const url = `${API_BASE}/v1/movies/${movieId}/magnets`;
-            // 磁力接口同属移动端 API：必须与详情/评论一样携带 app 令牌（复检 r3 P2）
-            const headers = withAppAuth({ jdSignature: await reBuildSignature() });
-            return ((await gmHttp.get(url, undefined, headers)) as { data: { magnets: Fc2MagnetData[] } }).data.magnets;
+            // 磁力接口同属移动端 API：与详情/评论共用 X-JD v2 签名与 app 令牌
+            const response = await appGet<{ magnets: Fc2MagnetData[] }>(
+                `/api/v1/movies/${movieId}/magnets`
+            );
+            if (!response.data) {
+                throw new Error(response.message || '获取磁力信息失败');
+            }
+            return response.data.magnets;
         })()
             .then((magnets: Fc2MagnetData[]) => {
                 let magnetsHtml = '';

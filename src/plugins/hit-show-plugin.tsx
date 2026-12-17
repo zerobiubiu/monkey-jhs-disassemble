@@ -19,8 +19,15 @@
  * 保留 finally 关闭 loading 覆盖层、try 内拉取数据的原始控制流；内联 CSS/HTML 已提取为
  * 组件（HitShowToolBar / HitShowMovieItem / HitShowScore / RankingContainers）。
  */
-import { fetchPlaybackRanking, fetchMovieDetail, type RankingMovie } from '@constants/api';
+import {
+    fetchPlaybackRanking,
+    fetchMovieDetail,
+    clearAppAuthToken,
+    isAppAuthErrorMessage,
+    type RankingMovie
+} from '@constants/api';
 
+import { openAppLoginDialog } from '@platform/net/app-auth';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import { withLoading } from '@kernel/util-async';
@@ -76,6 +83,7 @@ export class HitShowPlugin extends BasePlugin {
      * （最多重试 3 次）并渲染列表与评分。对应原 L4359-4390。
      * 仅当 URL 含 handlePlayback=1 时执行；无参数，返回 Promise<void>，
      * 拉取失败仅 clog.error 不向上抛出；finally 在成功或末次尝试后关闭 loading 覆盖层。
+     * 接口返回登录态错误时清除旧令牌并弹出移动端登录框，不再重复重试。
      */
     async handlePlayback(): Promise<void> {
         if (!window.location.href.includes('handlePlayback=1')) {
@@ -96,6 +104,15 @@ export class HitShowPlugin extends BasePlugin {
                     this.loadScore(movies);
                     success = true;
                 } catch (error) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    if (isAppAuthErrorMessage(message)) {
+                        clearAppAuthToken();
+                        openAppLoginDialog({
+                            notice: '热播榜依赖移动端接口，请先完成登录',
+                            onSuccess: () => window.location.reload()
+                        });
+                        break;
+                    }
                     if (attempt < 3) {
                         clog.error(`获取热播数据失败 (第 ${attempt} 次重试)`, error);
                         await new Promise<void>((resolve) => setTimeout(resolve, 1000));

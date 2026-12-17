@@ -20,10 +20,10 @@
  * 原构造函数 i(this,"field",val)（Object.defineProperty，[[Define]] 语义）改为
  * class 字段（useDefineForClassFields:true，语义一致）：
  *   has_cnsub → hasCnsub，$contentBox → contentBox，movies → movies。
- * 原 q / U / O 改由 ../constants/api 引入（fetchTopMovies / API_BASE / reBuildSignature）；
+ * 原 q 请求函数改由 ../constants/api 引入（fetchTopMovies，内部走 X-JD v2 客户端）；
  * 原顶层常量 me（"jhs_appAuthorization"）现由 constants/api 的 APP_AUTH_KEY /
  * getAppAuthToken / clearAppAuthToken 单点提供；登录弹窗本体已抽取到
- * core/app-auth（doc/80），与 FC2 弹窗共用。
+ * @platform/net/app-auth（doc/80、doc/157），与 FC2 弹窗共用。
  * $ / loading / layer / show / clog / gmHttp 已由 ../types/globals.d.ts
  * 声明为 any；jQuery .each 回调依赖 this 指向触发元素，按 fold-category-plugin
  * 既有约定以 (this: any) 显式标注，规避 noImplicitThis。
@@ -35,8 +35,8 @@ import { fetchTopMovies, getAppAuthToken, clearAppAuthToken, type RankingMovie }
 import { TOP250_HOST_PATH, top250Href } from '@constants/top250';
 
 import { openAppLoginDialog } from '@platform/net/app-auth';
-import { jsxToString } from '@platform/ui/jsx-to-string';
 import { siteSelector } from '@platform/site/selectors';
+import { jsxToString } from '@platform/ui/jsx-to-string';
 import { withLoading } from '@kernel/util-async';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -82,7 +82,12 @@ export class Top250Plugin extends BasePlugin {
     hookPage(page: number): void {
         $('h2.section-title').contents().first().replaceWith('Top250');
         $('.empty-message').remove();
-        $('.section .container .box').remove();
+        // 只移除站点内容的直接子级 .box（检索表单/内容盒），绝不能匹配卡片内部的 a.box：
+        // 原选择器 `.section .container .box` 会拆空原生卡片的标题 DOM；而列表过滤在插件并发
+        // 启动时已同步拍下原生卡片快照，异步解析时每张拆空卡片都会抛错并弹「提取番号信息失败」。
+        $('.section .container > .box').remove();
+        // 移除站点原生结果列表（注册表 list 选择器），避免下方 .html() 同时渲染原生与新增两个列表。
+        $(siteSelector('list')).remove();
         $('#sort-toggle-btn').remove();
         this.contentBox.append(jsxToString(<RankingContainers />));
         this.contentBox.append(
@@ -124,10 +129,10 @@ export class Top250Plugin extends BasePlugin {
                 try {
                     const response = await fetchTopMovies(handleType, typeValue, page, 50);
                     const successFlag = response.success;
-                    const message = response.message;
+                    const message = response.message || '加载失败';
                     const action = response.action;
                     if (successFlag === 1) {
-                        const movies = response.data.movies;
+                        const movies = response.data?.movies ?? [];
                         if (movies.length === 0) {
                             show.error('无数据');
                             return;

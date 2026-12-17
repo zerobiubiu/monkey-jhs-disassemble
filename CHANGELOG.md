@@ -9,6 +9,52 @@
 
 ---
 
+## v2.19.6
+
+**修复超时错误被当业务信封与 Top250 打开时一串「提取番号信息失败」toast**
+
+- 超时/网络 Error 被误判为业务信封：`isAppResponse` 原以 `'message' in value` 判定，`Error` 自带 `message` 被当作响应信封返回 → 不再重试，Top250 把 `请求超时: URL` 原文当业务 message 渲染并结束重试。改为只认 `success` / `action` 且排除 `Error`；超时按 `httpRetryCount` 重新签名重试后抛出
+- Top250 刚打开时弹出一堆「提取番号信息失败」：`hookPage` 的 `.section .container .box` 选择器把站点原生卡片里的 `a.box`（标题 DOM）一并移除，而列表过滤在插件并发启动时已同步拍下原生卡片快照，异步解析每张拆空卡片都调用 `failWithToast` → 一次弹出 N 个错误；同时原生与新增两个 `.movie-list` 会被重复渲染
+- 修复：`hookPage` 改为只移除直接子级 `.section .container > .box` 并在渲染前移除原生 `.movie-list`；`filterMovieList` 跳过已脱离文档的旧快照卡片（不解析、不计统计）
+- 测试：新增 3 条回归断言（detached 卡片跳过、Error 不被当信封并重试 3 次、hookPage 保留快照卡片内部结构且只剩一个 `.movie-list`）；变更记录 `docs/160-timeout-envelope-and-top250-toast-flood.md`
+
+---
+
+## v2.19.5
+
+**核查全部移动端接口；热播榜补充登录态处理**
+
+- 实测全部 App API（真实 GmHttp + 真实 jdforrepam.com）：评论区、相关清单、startup、图形验证码 `success=1`；`/v4/movies`、`/magnets`、`/rankings/playback`、`/movies/top` 均通过新协议校验并返回 `JWTVerificationError`（无令牌为「请登录帐号」，无效令牌为「帐号不存在」），需 app 登录态（与 FC2/Top250 既有设计一致）
+- 热播榜（`/api/v1/rankings/playback`）在无登录态时原先静默重试 3 次后空白；改为识别登录态错误 → 清除旧令牌 → 弹出移动端登录弹窗（验证码登录），不再重复重试
+- `isAppAuthErrorMessage` 兼容新版「帐号不存在 / 账号不存在」，失效账号令牌同样进入登录提示
+- 热播榜登录态处理新增 1 条回归用例；变更记录 `docs/159-app-api-endpoint-audit-and-hit-show-auth.md`
+
+---
+
+## v2.19.4
+
+**修复 X-JD v2 请求被服务端判为无效签名（评论/相关清单仍加载失败）**
+
+- 根因：调用 `gmHttp.gmRequest(method, url, undefined, ...)` 时，参数默认值 `data = {}` 把 `undefined` 接成空对象，`data || undefined` 保留该对象；Tampermonkey 将其作为请求体/参数发出（`[object Object]`），与签名时按空串计算的 `sha256(body)` 不一致，服务端返回 `InvalidSignature` / `InvalidAppKey`（「无效的签名」）
+- 修复：`javdb-app-api.ts` 的 `sendOnce` 显式传 `body ?? null`，使 `requestData` 归为 `undefined`；GET 与设备登记不再带多余 body
+- 测试：协议测试断言 `gmRequest` 第三参数为 `null`（GET 与设备登记）；真实 `GmHttp` + `GM_xmlhttpRequest` 模拟器 + 真实接口联调评论 / 相关清单 / 验证码均 `success=1`
+- 变更记录 `docs/158-gmrequest-null-body-fix.md`
+
+---
+
+## v2.19.3
+
+**修复评论区/相关清单加载失败：适配 JavDB App API X-JD v2 协议**
+
+- 根因：上游 `jdforrepam.com/api` 要求 X-JD v2 签名与设备登记，旧 `jdSignature` 请求一律返回 `UpgradeRequired`（「請更新 App 到最新版本後再試」），评论区与相关清单因此加载失败
+- 新增 `src/platform/net/javdb-app-api.ts`：`POST /api/v2/devices` 设备登记（凭据存本机 `jhs_app_device`）、公共参数与 HMAC-SHA256 请求签名（每次重试重新生成 nonce）、`DeviceExpired` 清除设备并重新登记重试
+- `constants/api.ts` 的评论、详情、相关清单、热播、Top250 与 FC2 磁力请求全部迁移到新客户端；`fetchMovieDetail` 等错误路径抛出服务器 message
+- 移动端登录改为图形验证码流程：`POST /api/v1/auth/captcha` 获取验证码 → `/v1/sessions` 提交 `captcha_key` + `captcha`；登录弹窗新增验证码输入、验证码图片与刷新按钮
+- 清理旧 `jdSignature` 签名代码与 `upgradeSignature300s` 开关；`isAppAuthErrorMessage` 兼容「請登錄帳號」
+- 测试：`tests/fc2-app-auth.test.ts` 改为 X-JD v2 协议契约（签名验证、设备复用、DeviceExpired 重登记、验证码结构）；变更记录 `docs/157-javdb-app-api-xjd-v2.md`
+
+---
+
 ## v2.19.2
 
 **批量「评价与清单」执行/恢复链加固**

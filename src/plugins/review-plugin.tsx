@@ -130,7 +130,7 @@ export class ReviewPlugin extends BasePlugin {
      * 拉取并渲染第一页评论，按结果展示加载更多/重试/无评论等状态。对应原 L7167-7236。
      *
      * @param movieId 影片 ID
-     * @returns 无返回值；签名过期等异常会被 catch 并提示，不会向外抛出
+     * @returns 无返回值；异常会被 catch 并记录日志，不会向外抛出
      */
     async fetchAndDisplayReviews(movieId: string): Promise<void> {
         const container = $('#reviewsContainer');
@@ -141,9 +141,6 @@ export class ReviewPlugin extends BasePlugin {
         try {
             reviews = await fetchMovieReviews(movieId, 1, limit);
         } catch (err: unknown) {
-            if (String(err).includes('簽名已過期')) {
-                show.error('生成签名失败, 请检查系统时间及时区是否正确!');
-            }
             clog.error('获取评论失败:', err);
         } finally {
             $('#reviewsLoading').remove();

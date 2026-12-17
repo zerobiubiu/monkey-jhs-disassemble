@@ -185,6 +185,9 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
         utils.time('处理页面耗时');
     }
     const processItem = async (itemEl: HTMLElement): Promise<void> => {
+        // 已被其它插件移除的旧快照卡片（如增强 Top250 重构页面）不再处理：
+        // findCarNumAndHref 对失效卡片会逐张弹错误 toast，且旧卡片不应计入当前页统计。
+        if (!itemEl.isConnected) return;
         const $item = $(itemEl);
         const { carNum, title } = plugin.findCarNumAndHref($item);
         const {

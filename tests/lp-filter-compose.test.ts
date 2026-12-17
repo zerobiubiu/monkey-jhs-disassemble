@@ -90,6 +90,23 @@ describe('filterMovieList 与筛选栏显隐交集', () => {
         expect(document.getElementById('V-3')!.style.display).toBe('');
     });
 
+    it('已脱离文档的旧快照卡片不参与过滤，也不解析番号', async () => {
+        document.body.innerHTML = `<section><div><div class="movie-list">${card('V-7')}</div></div></section>`;
+        const items = Array.from(document.querySelectorAll<HTMLElement>('.item'));
+        document.body.innerHTML = '';
+        const findCarNumAndHref = vi.fn(() => {
+            throw new Error('不应解析已脱离文档的卡片');
+        });
+        const plugin = {
+            findCarNumAndHref,
+            translate: async (): Promise<void> => {}
+        } as unknown as ListPagePlugin;
+
+        await filterMovieList(plugin, items, true);
+
+        expect(findCarNumAndHref).not.toHaveBeenCalled();
+    });
+
     it('无筛选标记时基础过滤正常恢复显示', async () => {
         document.body.innerHTML = `<section><div><div class="movie-list">
             ${card('V-1', 'data-hide="yes" style="display:none" data-movieShowType="hide"')}

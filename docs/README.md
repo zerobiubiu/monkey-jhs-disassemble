@@ -230,6 +230,10 @@
 | [`154-batch-execution-hardening.md`](154-batch-execution-hardening.md) | 变更 / 执行与恢复 | v2.19.2 | 批量执行/恢复链加固：预写前失败重跑原 start、空恢复不再假成功；手动/恢复窗跨页占位；结果重试按 jobIds 限定；新增「暂停自动恢复」；混合 pauseRevision 不再拖停；journal v3 分片（索引/meta/item/暂停）与写后回读、单键快照回退；统计口径与稳定 live region |
 | [`155-module-docs-migration.md`](155-module-docs-migration.md) | 变更 / 文档治理 | 无程序版本变更 | 全局规范改为文档集中 docs；23 个域声明卡从 `src/plugins/<domain>/MODULE.md` 迁入 `docs/modules/`；修正断链与索引，历史文档保留旧路径，后继 ADR-0003 |
 | [`156-architecture-vs-agents-docs.md`](156-architecture-vs-agents-docs.md) | 变更 / 文档治理 | 无程序版本变更 | 拆分根目录 `AGENTS.md` 与 `ARCHITECTURE.md` 职责：前者只留 agent 执行规则，后者承载架构事实；`docs/architecture/README.md` 缩为分类索引，同步当前引用与计数 |
+| [`157-javdb-app-api-xjd-v2.md`](157-javdb-app-api-xjd-v2.md) | 变更 / API 协议 | v2.19.3 | 上游 App API 切换 X-JD v2 签名与设备登记导致评论区/相关清单 `UpgradeRequired`；新增 `platform/net/javdb-app-api`（设备登记、HMAC 签名、一次性 nonce、DeviceExpired 重登记）、迁移全部端点与 FC2 磁力、登录改为验证码流程、删除旧 jdSignature 签名代码 |
+| [`158-gmrequest-null-body-fix.md`](158-gmrequest-null-body-fix.md) | 变更 / 修复 | v2.19.4 | 修复 `gmHttp.gmRequest` 默认参数将 `undefined` 转为 `{}` 导致真实浏览器请求体与签名不一致（`InvalidSignature`）的缺陷；显式传 `null` 并补协议断言与真实 `GmHttp` 联调 |
+| [`159-app-api-endpoint-audit-and-hit-show-auth.md`](159-app-api-endpoint-audit-and-hit-show-auth.md) | 变更 / 接口核查 | v2.19.5 | 实测全部 App API 端点：公开端点 `success=1`、需登录端点通过协议校验返回 `JWTVerificationError`；热播榜补充登录态处理（清令牌 + 弹验证码登录框 + 停止无效重试）；登录态文案兼容「帐号不存在」 |
+| [`160-timeout-envelope-and-top250-toast-flood.md`](160-timeout-envelope-and-top250-toast-flood.md) | 变更 / 修复 | v2.19.6 | 修复 `isAppResponse` 把超时 `Error` 当业务信封导致不重试并把超时原文渲染进 Top250；修复 Top250 `hookPage` 用 `.box` 选择器拆空站点原生卡片、并发过滤旧快照逐张弹「提取番号信息失败」并重复渲染两个 `.movie-list` |
 
 
 

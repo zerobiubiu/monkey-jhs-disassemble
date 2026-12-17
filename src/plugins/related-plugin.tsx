@@ -110,7 +110,7 @@ export class RelatedPlugin extends BasePlugin {
      * 拉取并渲染第一页相关清单，按结果展示加载更多/重试/无清单等状态。
      *
      * @param movieId 影片 ID
-     * @returns 无返回值；签名过期等异常会被 catch 并提示，不会向外抛出
+     * @returns 无返回值；异常会被 catch 并记录日志，不会向外抛出
      */
     async fetchAndDisplayRelateds(movieId: string): Promise<void> {
         const container = $('#relatedContainer');
@@ -121,9 +121,6 @@ export class RelatedPlugin extends BasePlugin {
         try {
             list = await K(movieId, 1, limit);
         } catch (err: unknown) {
-            if (String(err).includes('簽名已過期')) {
-                show.error('生成签名失败, 请检查系统时间及时区是否正确!');
-            }
             clog.error('获取清单失败:', err);
         } finally {
             $('#relatedLoading').remove();

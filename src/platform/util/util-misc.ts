@@ -1,6 +1,6 @@
 /**
  * 杂项工具（提取自 CommonUtil）。
- * 依赖全局 md5、clog。
+ * 依赖全局 clog。
  */
 
 /** time 计时器条目（原 time 内 Map value） */
@@ -76,24 +76,6 @@ export function deepFreeze<T extends object>(obj: T): T {
         }
     }
     return Object.freeze(obj);
-}
-
-/**
- * 重建并返回站点签名（原 reBuildSignature，内联自模块级函数 O() L1082-1093）。
- * 20 秒内复用 localStorage 缓存的签名，过期则基于时间戳与 md5 重新生成。
- * @returns 签名字符串（缓存未命中时可能为 null）
- */
-export function reBuildSignature(): string | null {
-    const tsKey = 'jhs_review_ts';
-    const signKey = 'jhs_review_sign';
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (nowSec - (Number(localStorage.getItem(tsKey)) || 0) <= 20) {
-        return localStorage.getItem(signKey);
-    }
-    const sign = `${nowSec}.lpw6vgqzsp.${md5(`${nowSec}71cf27bb3c0bcdf207b64abecddc970098c7421ee7203b9cdae54478478a199e7d5a6e1a57691123c1a931c057842fb73ba3b3c83bcd69c17ccf174081e3d8aa`)}`;
-    localStorage.setItem(tsKey, String(nowSec));
-    localStorage.setItem(signKey, sign);
-    return sign;
 }
 
 /**

@@ -20,7 +20,7 @@ import type { AddCookieOptions } from '@platform/util/util-cookie';
 import { genericSort } from '@kernel/util-sort';
 import type { SortConfig } from '@kernel/util-sort';
 import { getUrlParam, isUrl, setHrefParam } from '@platform/util/util-url';
-import { copyObj, deepFreeze, isMobile, reBuildSignature, simpleId, sleep, time } from '@platform/util/util-misc';
+import { copyObj, deepFreeze, isMobile, simpleId, sleep, time } from '@platform/util/util-misc';
 import type { TimerEntry } from '@platform/util/util-misc';
 
 import {
@@ -284,10 +284,6 @@ export class CommonUtil {
 
     deepFreeze<T extends object>(obj: T): T {
         return deepFreeze(obj);
-    }
-
-    reBuildSignature(): string | null {
-        return reBuildSignature();
     }
 
     time(label: string = 'default', unit: string = 's', precision: number = 2): string | undefined {
