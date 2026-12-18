@@ -88,7 +88,7 @@
 
 ## 2. 共享基座 `src/kernel/` + `src/platform/`
 
-共 **98 个文件**：`kernel/`（共享内核）9 + `platform/`（平台）89。
+共 **101 个文件**：`kernel/`（共享内核）9 + `platform/`（平台）92。
 
 **为什么二分（规范 3.3.5）**：
 - `kernel/` 只放跨上下文共享的**领域原语与纯规则**（番号身份 / 分页状态 / 纯工具函数），零 IO、零框架、零 DOM，对项目内任何上层出边为空。
@@ -110,11 +110,11 @@
 | util-retry.ts | 重试工具 |
 | util-async.ts | 异步工具（withLoading / sleep 等） |
 
-### 2.2 平台 `src/platform/`（89 个，按子目录聚合）
+### 2.2 平台 `src/platform/`（92 个，按子目录聚合）
 
 | 文件 | 职责 |
 |------|------|
-| storage/ | 16 个文件：storage-manager（IndexedDB JAV-JHS/appData 单例与缓存清理）、storage-revision（跨标签页修订号 + BroadcastChannel）、car-list-ops（car_list CRUD + 共享短写锁 + 变更回调）、blacklist-ops、blacklist-car-list-ops、cache-invalidation（按 data/settings 分流失效，doc/39）、keyword-ops、favorite-actress-ops、external-visit-ops（按番号单条记录 + 站点分列）、backup-restore（全键写入/深比较/回读补偿）、backup-extra-storage（GM/localStorage 白名单与恢复校验）、persistent-data-backend（JAV-JHS-PersistentData 的事务后端）、persistent-data-store（大型缓存独立 IndexedDB + 回读校验）、persistent-data-migration（localStorage → 持久数据迁移）、storage-migrations（版本化迁移）、auto-backup（凭证 ID + 增量滚动文件名） |
+| storage/ | 21 个文件：storage-manager（IndexedDB JAV-JHS/appData 单例与缓存清理）、storage-revision（跨标签页修订号 + BroadcastChannel）、car-list-ops（car_list CRUD + 共享短写锁 + 变更回调）、car-list-store（car_list 分桶/legacy 读写与原始 IDB 批量读）、blacklist-ops、blacklist-car-list-ops、cache-invalidation（按 data/settings 分流失效，doc/39）、keyword-ops、favorite-actress-ops、external-visit-ops（按番号单条记录 + 站点分列）、backup-restore（全键写入/深比较/回读补偿）、backup-extra-storage（GM/localStorage 白名单与恢复校验）、persistent-data-backend（JAV-JHS-PersistentData 的事务后端）、persistent-data-store（大型缓存独立 IndexedDB 门面：单例与旧 localStorage 兼容读写）、persistent-data-store-core（PersistentDataStore 类与 namespace 常量）、persistent-data-migration（localStorage → 持久数据迁移）、storage-migrations（版本化迁移）、auto-backup（凭证 ID + 增量滚动文件名）、rating-cache/（评分缓存 3 文件） |
 | net/ | 8 个文件：gm-http（GM_xmlhttpRequest 封装：GET/POST/分块下载/重试）、webdav（客户端）、webdav-crypto（AES-GCM 凭证加解密）、backup-crypto（备份口令派生与明文/V1/V2 统一解码）、util-fetch-html（同源 fetch 规避 Cloudflare 403）、gfriends（GFriends 数据）、app-auth（移动端 API 登录共享入口；/v1/auth/captcha 图形验证码 + /v1/sessions 表单登录，供 Top250 与 FC2 复用，doc/80、doc/157）、javdb-app-api（JavDB App API X-JD v2 客户端：设备登记、请求签名、DeviceExpired 重登记重试，doc/157） |
 | sync/ | 3 个文件：sync-lock（withExclusiveLock，Web Locks 包装、不可用时降级直接执行）、sync-intent-journal（意图日志，崩溃后恢复消费）、index（barrel） |
 | runtime/ | 5 个文件：task-supervisor（AbortSignal 统一生命周期管理）、feature-flags（升级特性开关，localStorage 可覆盖）、page-context（集中式页面类型检测 + pageContext 单例）、libs（第三方库 CDN @require externalGlobals + 挂全局 + 库 CSS）、jquery-global（jquery 副作用模块，先于 layer 挂 window.jQuery） |

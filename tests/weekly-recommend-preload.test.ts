@@ -5,15 +5,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
 import { OtherSitePlugin } from '@plugins/other-site-plugin';
-import { cancelPreloadTask, enqueuePreloadTask, preloadListPage, syncAllBadges, updatePreloadStatus } from '@plugins/other-site/osp-preload';
+import { cancelPreloadTask, enqueuePreloadTask, preloadListPage, syncAllBadges } from '@plugins/other-site/osp-preload';
+import { updatePreloadStatus } from '@plugins/other-site/osp-preload-badge';
 import { findPreloadItemsByCarNum } from '@plugins/other-site/osp-preload-items';
 import { observePreloadLists } from '@plugins/other-site/osp-preload-observer';
 import { createStorage } from './helpers/storage-stub';
 
-const state = vi.hoisted(() => ({ cache: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({
+    cache: {} as Record<string, unknown>,
+    cacheReadCalls: 0
+}));
 vi.mock('@platform/runtime/page-context', () => ({ pageContext: { isHomePage: true } }));
 vi.mock('@platform/storage/persistent-data-store', () => ({
-    readPersistentMap: () => state.cache,
+    readPersistentEntry: async (_namespace: string, entryKey: string) => state.cache[entryKey],
+    readPersistentEntries: async (
+        _namespace: string,
+        entryKeys: readonly string[]
+    ): Promise<Record<string, unknown>> => {
+        state.cacheReadCalls++;
+        const out: Record<string, unknown> = {};
+        for (const key of entryKeys) {
+            if (key in state.cache) out[key] = state.cache[key];
+        }
+        return out;
+    },
     writePersistentEntry: (
         _namespace: string,
         _key: string,
@@ -21,9 +36,6 @@ vi.mock('@platform/storage/persistent-data-store', () => ({
         value: unknown
     ) => {
         state.cache = { ...state.cache, [entryKey]: value };
-    },
-    replacePersistentMap: (_namespace: string, _key: string, next: Record<string, unknown>) => {
-        state.cache = next;
     }
 }));
 
@@ -72,6 +84,7 @@ function visible(panel: HTMLElement, open: boolean): void {
 
 beforeEach(() => {
     state.cache = {};
+    state.cacheReadCalls = 0;
     getSetting.mockReset().mockImplementation(async (_key, fallback) => fallback);
     getCarList.mockReset().mockResolvedValue([]);
     http.mockReset().mockImplementation(async (url) => response(new URL(url).searchParams.get('q')!));
@@ -93,6 +106,15 @@ afterEach(() => {
 });
 
 describe('每周推荐按需预加载', () => {
+    it('首页徽标同步与预加载复用同一批缓存读取，不重复访问存储', async () => {
+        fixture(card('MAIN'));
+        const instance = plugin();
+        await instance.handle();
+        await vi.waitFor(() => expect(http).toHaveBeenCalledTimes(1));
+        await instance.preloadQueue.waitAllFinished();
+        expect(state.cacheReadCalls).toBe(1);
+    });
+
     it('推荐默认隐藏时只请求主列表，唯一推荐不创建预加载徽标', async () => {
         fixture();
         const instance = plugin();

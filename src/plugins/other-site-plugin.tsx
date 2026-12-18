@@ -214,13 +214,17 @@ export class OtherSitePlugin extends BasePlugin {
                 const hasVisibleRecommendation = Array.from(document.querySelectorAll(siteSelector('weeklyRecommendItem')))
                     .some((item) => item.matches(siteSelector('preloadItem')));
                 if (!hasVisibleRecommendation) return;
-                syncAllBadges(this);
+                void syncAllBadges(this).catch((error: unknown) => {
+                    clog.error('同步推荐预加载徽标失败:', error);
+                });
                 preloadListPage(this).catch((error: unknown) => clog.error('推荐预加载失败:', error));
             };
             this.supervisor.addEventListener(document, WEEKLY_RECOMMEND_VISIBILITY_EVENT, preloadRecommendation);
             this.supervisor.addEventListener(document, WEEKLY_RECOMMEND_ITEMS_EVENT, preloadRecommendation);
             // 立即为所有 item 创建徽标（已缓存→成功匹配，未缓存→排队中），消除空窗
-            syncAllBadges(this);
+            await syncAllBadges(this).catch((error: unknown) => {
+                clog.error('同步预加载徽标失败:', error);
+            });
             preloadListPage(this).then();
             startPreloadObserver(this);
             initFilterBar(this);
@@ -234,7 +238,9 @@ export class OtherSitePlugin extends BasePlugin {
     refreshAfterBulkLoad(): void {
         if (!this.preloadFilterReady) return;
         clearTimeout(this.preloadDebounce);
-        syncAllBadges(this);
+        void syncAllBadges(this).catch((error: unknown) => {
+            clog.error('同步预加载徽标失败:', error);
+        });
         preloadListPage(this).then();
     }
 

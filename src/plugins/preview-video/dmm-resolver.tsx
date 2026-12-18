@@ -9,7 +9,7 @@
 import { VIDEO_QUALITY_LIST } from '@constants/video-quality';
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
-import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
+import { readPersistentEntry, writePersistentEntry } from '@platform/storage/persistent-data-store';
 
 import { SiteResultTag } from '@components/other-site/site-result-tag';
 
@@ -64,11 +64,19 @@ class DmmPreviewVideoResolver {
      *
      * @returns 缓存命中返回画质 → URL 映射；未命中返回 null。
      */
-    _checkCache(): QualityVideoMap | null {
-        const cache = readPersistentMap<QualityVideoMap>('dmmVideo', DMM_VIDEO_CACHE_KEY);
-        if (cache[this.carNum]) {
-            clog.debug('缓存中存在预览视频信息', cache[this.carNum]);
-            return cache[this.carNum];
+    async _checkCache(): Promise<QualityVideoMap | null> {
+        try {
+            const cached = await readPersistentEntry<QualityVideoMap>(
+                'dmmVideo',
+                this.carNum,
+                DMM_VIDEO_CACHE_KEY
+            );
+            if (cached) {
+                clog.debug('缓存中存在预览视频信息', cached);
+                return cached;
+            }
+        } catch (error: unknown) {
+            clog.warn('读取预览视频缓存失败:', error);
         }
         return null;
     }
@@ -79,8 +87,6 @@ class DmmPreviewVideoResolver {
      * @param videoMap 画质 → URL 映射。
      */
     _updateCache(videoMap: QualityVideoMap): void {
-        const cache = readPersistentMap<QualityVideoMap>('dmmVideo', DMM_VIDEO_CACHE_KEY);
-        cache[this.carNum] = videoMap;
         clog.debug('成功解析出预览视频并已缓存:', videoMap);
         writePersistentEntry('dmmVideo', DMM_VIDEO_CACHE_KEY, this.carNum, videoMap);
     }
@@ -172,20 +178,10 @@ class DmmPreviewVideoResolver {
                     $fanzaBtn.attr('href', siteUrl);
                     $fanzaBtn.css('backgroundColor', '#7bc73b');
                 }
-                const otherSiteCache = readPersistentMap<{ type: string; url: string }>(
-                    'otherSiteDmm',
-                    DMM_OTHER_SITE_KEY
-                );
-                otherSiteCache[this.carNum] = {
+                writePersistentEntry('otherSiteDmm', DMM_OTHER_SITE_KEY, this.carNum, {
                     type: linkType,
                     url: siteUrl
-                };
-                writePersistentEntry(
-                    'otherSiteDmm',
-                    DMM_OTHER_SITE_KEY,
-                    this.carNum,
-                    otherSiteCache[this.carNum]
-                );
+                });
                 return matched;
             }
             clog.debug(
@@ -277,7 +273,7 @@ class DmmPreviewVideoResolver {
      * @returns 画质 → URL 映射；无结果或失败返回 null。
      */
     async fetchVideo(): Promise<QualityVideoMap | null> {
-        const cached = this._checkCache();
+        const cached = await this._checkCache();
         if (cached) {
             return cached;
         }

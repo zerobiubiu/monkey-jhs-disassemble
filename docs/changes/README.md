@@ -2,7 +2,7 @@
 
 > **分类**：不可变变更档案（阶段文档 + 逐次变更记录）
 > **编号规则（按层级自主维护）**：
-> - **`changes/` 层**：14 个主题目录命名 `01-stage` … `14-app-api`，目录序号在本层唯一、从 `01` 连续递增（`changes/` 自己的一套序号）。
+> - **`changes/` 层**：15 个主题目录命名 `01-stage` … `15-storage-io-perf`，目录序号在本层唯一、从 `01` 连续递增（`changes/` 自己的一套序号）。
 > - **主题目录层**：每个主题目录内的文档各自独立编号 `01-`、`02-`…，从 `01` 连续递增，**各目录互不相干、不跨目录累计**；编号不重排、不复用。
 > - **`changes/` 之外**：所有文档不使用数字序号，纯语义化文件名（如 `writing-docs.md`、`why-cards-freeze-after-load-all.md`）。
 > - 历史文档、源码注释、测试与 `CHANGELOG.md` 中的 `doc/NN`（原 `01`–`161` 全局编号）仍可作为历史引用，对照表见 [`legacy-number-index.md`](legacy-number-index.md)。
@@ -14,7 +14,7 @@
 | 目录 | 目录序号 | 本目录文档序号 | 篇数 | 主题 | 覆盖版本 |
 | :--- | :--- | :--- | ---: | :--- | :--- |
 | [`01-stage/README.md`](01-stage/README.md) | 01 | 01–11 | 11 | 阶段综述（上游 doc/01–242 融合） | 上游整合期 |
-| [`02-foundation/README.md`](02-foundation/README.md) | 02 | 01–14 | 14 | 存储迁移、站点选择器与筛选基础 | v1.46.3–v1.46.17 |
+| [`02-foundation/README.md`](02-foundation/README.md) | 02 | 01–16 | 16 | 存储迁移、站点选择器与筛选基础 | v1.46.3–v1.46.17；v2.19.7、v2.19.9 |
 | [`03-preload-batch/README.md`](03-preload-batch/README.md) | 03 | 01–13 | 13 | 预加载、列表批量操作与操作同步记录 | v1.46.18–v1.47.0 |
 | [`04-refactor-cleanup/README.md`](04-refactor-cleanup/README.md) | 04 | 01–14 | 14 | 缓存失效、诊断探针、死代码清理与挂载/筛选顺序 | v1.47.1–v1.48.5 |
 | [`05-audit-backup-recommend/README.md`](05-audit-backup-recommend/README.md) | 05 | 01–18 | 18 | 设计审计、备份恢复、每周推荐、批量清单与 Top250 | v1.48.5–v1.50.0 |
@@ -27,6 +27,7 @@
 | [`12-batch-lists/README.md`](12-batch-lists/README.md) | 12 | 01–03 | 3 | 批量「评价与清单」窗口与执行加固 | v2.19.0–v2.19.2 |
 | [`13-docs-governance/README.md`](13-docs-governance/README.md) | 13 | 01–06 | 6 | 文档治理与规范演进 | 无程序版本变更 |
 | [`14-app-api/README.md`](14-app-api/README.md) | 14 | 01–04 | 4 | JavDB App API X-JD v2 与 Top250/热播修复 | v2.19.3–v2.19.6 |
+| [`15-storage-io-perf/README.md`](15-storage-io-perf/README.md) | 15 | 01–04 | 4 | 存储 IO 与跨站同步性能优化 | v2.19.8、v2.20.0、v2.20.1、v2.20.2 |
 
 本目录其它文档：
 

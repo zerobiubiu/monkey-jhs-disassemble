@@ -204,45 +204,103 @@ export function bumpListRevision(meta: VltMeta, listId: string): void {
     meta.listRevisions[listId] = (meta.listRevisions[listId] || 0) + 1;
 }
 
-/**
- * 在单个 IndexedDB transaction 中读取四个逻辑对象，并可同步修改后一次性写回。
- * readwrite transaction 会被 IndexedDB 按 object store 串行化，避免跨标签页覆盖。
- */
-export async function withState<T>(
+/** VLT 四个逻辑键的字段名（与 IndexedDB key 映射）。 */
+export type VltStateField = 'movies' | 'inventory' | 'movieInventory' | 'meta';
+
+const VLT_FIELD_KEYS: Record<VltStateField, string> = {
+    movies: KEYS.MOVIES,
+    inventory: KEYS.INVENTORY,
+    movieInventory: KEYS.MOVIE_INVENTORY,
+    meta: KEYS.META
+};
+
+const ALL_VLT_FIELDS: readonly VltStateField[] = [
+    'movies',
+    'inventory',
+    'movieInventory',
+    'meta'
+];
+
+export interface WithStateOptions {
+    /** 需要从 IDB 读取的字段；缺省全部四个。 */
+    read?: readonly VltStateField[];
+    /**
+     * 需要写回的字段；缺省与 read 相同（read 也缺省时为全部四个）。
+     * 传函数时在 callback 执行后求值，用于只在确有改动时写回（空数组表示不写）。
+     */
+    write?: readonly VltStateField[] | ((state: VltState) => readonly VltStateField[]);
+}
+
+function buildState(fields: readonly VltStateField[], values: unknown[]): VltState {
+    const state = {} as VltState;
+    // 未在 options.read 中请求的字段默认设抛错 getter：回调误读会被立即拦截，
+    // 避免静默拿到空对象后把 {}/空 meta 写回覆盖真实数据；显式赋值（如 importData）
+    // 可通过 setter 变为普通数据属性。
+    for (const field of ALL_VLT_FIELDS) {
+        Object.defineProperty(state, field, {
+            configurable: true,
+            enumerable: true,
+            get(): never {
+                throw new Error(
+                    `VLT 字段未加载：${field}（请在 withState read 选项中声明）`
+                );
+            },
+            set(value: unknown): void {
+                Object.defineProperty(state, field, {
+                    configurable: true,
+                    enumerable: true,
+                    writable: true,
+                    value
+                });
+            }
+        });
+    }
+    const assignField = <K extends VltStateField>(field: K, raw: unknown): void => {
+        if (field === 'movies') {
+            state.movies = (raw as Record<string, MovieRecord> | undefined) || {};
+        } else if (field === 'inventory') {
+            state.inventory = (raw as Record<string, InventoryRecord> | undefined) || {};
+        } else if (field === 'movieInventory') {
+            state.movieInventory = (raw as Record<string, boolean> | undefined) || {};
+        } else {
+            state.meta = normalizeMeta(raw as Partial<VltMeta> | undefined);
+        }
+    };
+    fields.forEach((field, index) => assignField(field, values[index]));
+    return state;
+}
+
+async function runWithState<T>(
     mode: IDBTransactionMode,
-    callback: (state: VltState) => T
+    callback: (state: VltState) => T,
+    options?: WithStateOptions
 ): Promise<T> {
+    const readFields = options?.read ?? ALL_VLT_FIELDS;
+    const writeOption = options?.write ?? options?.read ?? ALL_VLT_FIELDS;
     const db = await openDb();
     const transaction = db.transaction(STORE_NAME, mode);
     const done = transactionDone(transaction);
     const store = transaction.objectStore(STORE_NAME);
 
     try {
-        const [moviesValue, inventoryValue, movieInventoryValue, metaValue] = await Promise.all([
-            requestResult(store.get(KEYS.MOVIES)),
-            requestResult(store.get(KEYS.INVENTORY)),
-            requestResult(store.get(KEYS.MOVIE_INVENTORY)),
-            requestResult(store.get(KEYS.META))
-        ]);
-
-        const state: VltState = {
-            movies: (moviesValue as Record<string, MovieRecord> | undefined) || {},
-            inventory: (inventoryValue as Record<string, InventoryRecord> | undefined) || {},
-            movieInventory:
-                (movieInventoryValue as Record<string, boolean> | undefined) || {},
-            meta: normalizeMeta(metaValue as Partial<VltMeta> | undefined)
-        };
+        const values = await Promise.all(
+            readFields.map((field) => requestResult(store.get(VLT_FIELD_KEYS[field])))
+        );
+        const state = buildState(readFields, values);
         const result = callback(state);
 
+        let wrote = false;
         if (mode === 'readwrite') {
-            store.put(state.movies, KEYS.MOVIES);
-            store.put(state.inventory, KEYS.INVENTORY);
-            store.put(state.movieInventory, KEYS.MOVIE_INVENTORY);
-            store.put(state.meta, KEYS.META);
+            const writeFields =
+                typeof writeOption === 'function' ? writeOption(state) : writeOption;
+            for (const field of writeFields) {
+                store.put(state[field], VLT_FIELD_KEYS[field]);
+                wrote = true;
+            }
         }
 
         await done;
-        if (mode === 'readwrite' && vltChangeCallback) {
+        if (wrote && vltChangeCallback) {
             try {
                 vltChangeCallback();
             } catch {
@@ -259,6 +317,19 @@ export async function withState<T>(
     } finally {
         db.close();
     }
+}
+
+/**
+ * 在单个 IndexedDB transaction 中读取指定逻辑对象，并可同步修改后按需写回。
+ * readwrite transaction 会被 IndexedDB 按 object store 串行化，避免跨标签页覆盖。
+ * 缺省读写全部四个键（含 movies 大表）；热路径应显式收窄 read/write，避免搬运 2.7MB。
+ */
+export async function withState<T>(
+    mode: IDBTransactionMode,
+    callback: (state: VltState) => T,
+    options?: WithStateOptions
+): Promise<T> {
+    return runWithState(mode, callback, options);
 }
 
 export function validateSnapshot(snapshot: ListReconcileSnapshot): void {
@@ -375,30 +446,34 @@ export async function queryMoviesLists(designations: string[]): Promise<
         }[]
     >
 > {
-    return withState('readonly', (state) => {
-        const result: Record<
-            string,
-            {
-                name: string;
-                url: string | null;
-                style: { name: string; bg: string; text: string } | null;
-            }[]
-        > = {};
-        for (const designation of designations) result[designation] = [];
+    return withState(
+        'readonly',
+        (state) => {
+            const result: Record<
+                string,
+                {
+                    name: string;
+                    url: string | null;
+                    style: { name: string; bg: string; text: string } | null;
+                }[]
+            > = {};
+            for (const designation of designations) result[designation] = [];
 
-        for (const key of Object.keys(state.movieInventory)) {
-            if (!state.movieInventory[key]) continue;
-            const separator = key.indexOf('::');
-            if (separator < 0) continue;
-            const designation = key.slice(0, separator);
-            if (result[designation] === undefined) continue;
-            const listId = key.slice(separator + 2);
-            const list = state.inventory[listId];
-            if (!list) continue;
-            result[designation].push({ name: list.name, url: list.url, style: list.style });
-        }
-        return result;
-    });
+            for (const key of Object.keys(state.movieInventory)) {
+                if (!state.movieInventory[key]) continue;
+                const separator = key.indexOf('::');
+                if (separator < 0) continue;
+                const designation = key.slice(0, separator);
+                if (result[designation] === undefined) continue;
+                const listId = key.slice(separator + 2);
+                const list = state.inventory[listId];
+                if (!list) continue;
+                result[designation].push({ name: list.name, url: list.url, style: list.style });
+            }
+            return result;
+        },
+        { read: ['inventory', 'movieInventory'] }
+    );
 }
 
 /** 检查影片/清单/关联是否存在。 */
@@ -406,16 +481,20 @@ export async function check(
     designation: string,
     listId: string
 ): Promise<{ movie: boolean; inventory: boolean; movieInventory: boolean }> {
-    return withState('readonly', (state) => ({
-        movie: !!state.movies[designation],
-        inventory: !!state.inventory[listId],
-        movieInventory: !!state.movieInventory[`${designation}::${listId}`]
-    }));
+    return withState(
+        'readonly',
+        (state) => ({
+            movie: !!state.movies[designation],
+            inventory: !!state.inventory[listId],
+            movieInventory: !!state.movieInventory[`${designation}::${listId}`]
+        }),
+        { read: ['movies', 'inventory', 'movieInventory'] }
+    );
 }
 
 /** 获取全部清单。 */
 export async function getAllInventory(): Promise<Record<string, InventoryRecord>> {
-    return withState('readonly', (state) => state.inventory);
+    return withState('readonly', (state) => state.inventory, { read: ['inventory'] });
 }
 
 /** 读取清单元数据与关联关系只读快照（供跨站同步发布侧消费）。 */
@@ -423,35 +502,56 @@ export async function readListSnapshot(): Promise<{
     inventory: Record<string, InventoryRecord>;
     movieInventory: Record<string, boolean>;
 }> {
-    return withState('readonly', (state) => ({
-        inventory: state.inventory,
-        movieInventory: state.movieInventory
-    }));
+    // 只读 inventory + movieInventory（跳过 2.7MB 的 vlt_movies 与 meta）。
+    return withState(
+        'readonly',
+        (state) => ({
+            inventory: state.inventory,
+            movieInventory: state.movieInventory
+        }),
+        { read: ['inventory', 'movieInventory'] }
+    );
 }
 
 /** 删除清单和其全部关联；不删除影片记录。 */
 export async function deleteList(listId: string): Promise<{ inventory: boolean; associations: number }> {
-    return withState('readwrite', (state) => {
-        const inventoryDeleted = !!state.inventory[listId];
-        delete state.inventory[listId];
-        const suffix = `::${listId}`;
-        let associations = 0;
-        for (const key of Object.keys(state.movieInventory)) {
-            if (!key.endsWith(suffix)) continue;
-            delete state.movieInventory[key];
-            associations++;
+    // 不读取/重写 movies 大表，仅触碰 inventory / movieInventory / meta。
+    return withState(
+        'readwrite',
+        (state) => {
+            const inventoryDeleted = !!state.inventory[listId];
+            delete state.inventory[listId];
+            const suffix = `::${listId}`;
+            let associations = 0;
+            for (const key of Object.keys(state.movieInventory)) {
+                if (!key.endsWith(suffix)) continue;
+                delete state.movieInventory[key];
+                associations++;
+            }
+            bumpListRevision(state.meta, listId);
+            return { inventory: inventoryDeleted, associations };
+        },
+        {
+            read: ['inventory', 'movieInventory', 'meta'],
+            write: ['inventory', 'movieInventory', 'meta']
         }
-        bumpListRevision(state.meta, listId);
-        return { inventory: inventoryDeleted, associations };
-    });
+    );
 }
 
 /** 重命名清单，不改变关联。 */
 export async function renameList(listId: string, newName: string): Promise<boolean> {
-    return withState('readwrite', (state) => {
-        if (!state.inventory[listId]) return false;
-        state.inventory[listId].name = newName;
-        bumpListRevision(state.meta, listId);
-        return true;
-    });
+    // 仅读/写 inventory + meta，跳过 movies 与 movieInventory。
+    return withState(
+        'readwrite',
+        (state) => {
+            if (!state.inventory[listId]) return false;
+            state.inventory[listId].name = newName;
+            bumpListRevision(state.meta, listId);
+            return true;
+        },
+        {
+            read: ['inventory', 'meta'],
+            write: ['inventory', 'meta']
+        }
+    );
 }

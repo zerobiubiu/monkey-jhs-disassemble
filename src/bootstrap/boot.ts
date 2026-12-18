@@ -18,7 +18,10 @@
  */
 import { invalidateCachesFor } from '@platform/storage/cache-invalidation';
 import { storageRevision } from '@platform/storage/storage-revision';
-import { persistentDataStore } from '@platform/storage/persistent-data-store';
+import {
+    LAZY_PERSISTENT_NAMESPACES,
+    persistentDataStore
+} from '@platform/storage/persistent-data-store';
 import { migratePersistentData } from '@platform/storage/persistent-data-migration';
 import { initPageContext } from '@platform/runtime/page-context';
 import { registerDiagnosticsMenu } from '@platform/ui/diagnostics/plugin-diagnostics';
@@ -48,7 +51,9 @@ export async function runBootSequence(pluginManager: PluginManager): Promise<voi
                 window.clog.error('存储迁移失败，继续启动其余插件', error);
             }
             try {
-                await persistentDataStore.initialize();
+                await persistentDataStore.initialize({
+                    lazyNamespaces: LAZY_PERSISTENT_NAMESPACES
+                });
                 await migratePersistentData(persistentDataStore);
             } catch (error: unknown) {
                 let migrationPhase: string | undefined;

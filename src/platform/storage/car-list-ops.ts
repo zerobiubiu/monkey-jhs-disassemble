@@ -14,6 +14,20 @@ import { featureFlags } from '@platform/runtime/feature-flags';
 import { storageRevision } from '@platform/storage/storage-revision';
 import { withExclusiveLock } from '@platform/sync/sync-lock';
 import { failWithToast } from '@platform/ui/toast';
+import {
+    buildCarListBucketEntries,
+    carListBucketIndex,
+    carListEntriesToRecords,
+    commitCarListChunkUpdates,
+    openCarListForWrite,
+    persistLegacyOrConvert,
+    readCarListAll,
+    readCarListBucket,
+    readCarListBucketEntries,
+    readCarListChunks,
+    type CarListBucketEntry,
+    type CarListWriteOpen
+} from '@platform/storage/car-list-store';
 import type { StorageManager } from '@platform/storage/storage-manager';
 
 /** 番号记录（carList / blacklistCarList 通用） */
@@ -70,9 +84,9 @@ const HAS_DOWN_STATUS = 'hasDown';
 /** 六个读改写入口及组合评价守卫共用，覆盖完整的读取、判定与提交。 */
 const CAR_LIST_WRITE_LOCK = 'jhs:car-list-write';
 
-/** 写入必须读取 IndexedDB 当前快照，不使用实例内可能过期的列表缓存。 */
-async function readFreshCarList(sm: StorageManager): Promise<CarRecord[]> {
-    return (await sm.forage.getItem(sm.car_list_key)) || [];
+/** 将完整列表写入存储：未超阈值保持旧单键，超过阈值迁移为分桶。 */
+async function persistFullCarList(sm: StorageManager, records: CarRecord[]): Promise<void> {
+    await persistLegacyOrConvert(sm.forage, records);
 }
 
 /**
@@ -171,11 +185,11 @@ export function saveSingleCar(input: CarSaveInput, list: CarRecord[]): void {
 export async function getCarList(sm: StorageManager): Promise<CarRecord[]> {
     if (featureFlags.storageCacheDeepCopy) {
         if (!sm.cacheCarList) {
-            sm.cacheCarList = (await sm.forage.getItem(sm.car_list_key)) || [];
+            sm.cacheCarList = await readCarListAll(sm.forage);
         }
         return (sm.cacheCarList ?? []).slice();
     }
-    return (await sm.forage.getItem(sm.car_list_key)) || [];
+    return readCarListAll(sm.forage);
 }
 
 /**
@@ -189,10 +203,22 @@ export async function getCarList(sm: StorageManager): Promise<CarRecord[]> {
  * @returns 命中记录（副本）或 undefined
  */
 export async function getCar(sm: StorageManager, carNum: string): Promise<CarRecord | undefined> {
-    const list =
-        featureFlags.storageCacheDeepCopy && sm.cacheCarList
-            ? sm.cacheCarList
-            : await getCarList(sm);
+    if (!(featureFlags.storageCacheDeepCopy && sm.cacheCarList)) {
+        const opened = await openCarListForWrite(sm.forage);
+        if (opened.mode === 'chunk') {
+            const bucket = await readCarListBucket(sm.forage, carListBucketIndex(carNum));
+            const found = bucket.find((car) =>
+                carNumEquals(car.carNum, carNum, featureFlags.caseInsensitiveCarNum)
+            );
+            return found ? { ...found } : undefined;
+        }
+        if (featureFlags.storageCacheDeepCopy) sm.cacheCarList = opened.records;
+        const found = opened.records.find((car) =>
+            carNumEquals(car.carNum, carNum, featureFlags.caseInsensitiveCarNum)
+        );
+        return found ? { ...found } : undefined;
+    }
+    const list = sm.cacheCarList as CarRecord[];
     const found = list.find((car) =>
         carNumEquals(car.carNum, carNum, featureFlags.caseInsensitiveCarNum)
     );
@@ -209,9 +235,31 @@ export async function saveCar(sm: StorageManager, input: CarSaveInput): Promise<
 }
 
 async function saveCarUnlocked(sm: StorageManager, input: CarSaveInput): Promise<void> {
-    const list = await readFreshCarList(sm);
+    const opened = await openCarListForWrite(sm.forage);
+    if (opened.mode === 'chunk') {
+        const bucketIndex = carListBucketIndex(input.carNum);
+        const existing = await readCarListBucketEntries(sm.forage, opened.meta, bucketIndex);
+        const records = carListEntriesToRecords(existing);
+        saveSingleCar(input, records);
+        const built = buildCarListBucketEntries(records, existing, opened.meta.nextSeq);
+        await commitCarListChunkUpdates(
+            sm.forage,
+            opened.meta,
+            [{ bucket: bucketIndex, entries: built.entries }],
+            built.nextSeq
+        );
+        sm.cacheCarList = null;
+        storageRevision.increment();
+        await sm.removeNewVideoList([input.carNum]);
+        const car = records.find((c) =>
+            carNumEquals(c.carNum, input.carNum, featureFlags.caseInsensitiveCarNum)
+        );
+        if (car) sm.emitCarListChange({ action: 'upsert', upserts: [car] });
+        return;
+    }
+    const list = opened.records;
     saveSingleCar(input, list);
-    await sm.forage.setItem(sm.car_list_key, list);
+    await persistFullCarList(sm, list);
     storageRevision.increment();
     sm.cacheCarList = list;
     await sm.removeNewVideoList([input.carNum]);
@@ -229,21 +277,24 @@ export async function updateCarInfo(sm: StorageManager, input: CarSaveInput): Pr
     return withExclusiveLock(CAR_LIST_WRITE_LOCK, () => updateCarInfoUnlocked(sm, input));
 }
 
-async function updateCarInfoUnlocked(sm: StorageManager, input: CarSaveInput): Promise<void> {
-    const { carNum, url, actionType, remark } = input;
-    let { names } = input;
+function normalizeUpdateCarInfoInput(input: CarSaveInput): CarSaveInput {
+    const { carNum, url } = input;
     if (!carNum) {
         failWithToast('番号为空!');
     }
     if (!url) {
         failWithToast('url为空!');
     }
-    if (names) {
-        names = names.trim();
-    }
-    const list = await readFreshCarList(sm);
+    const names = input.names ? input.names.trim() : input.names;
+    return { ...input, names };
+}
+
+function applyCarInfoUpdate(input: CarSaveInput, list: CarRecord[]): CarRecord {
+    const { carNum, url, actionType, remark, names } = input;
     // 番号匹配跟随 caseInsensitiveCarNum（与 saveSingleCar/getCar 同口径，doc/47）
-    const car = list.find((item) => carNumEquals(item.carNum, carNum, featureFlags.caseInsensitiveCarNum));
+    const car = list.find((item) =>
+        carNumEquals(item.carNum, carNum, featureFlags.caseInsensitiveCarNum)
+    );
     if (!car) {
         const msg = '数据不存在: ' + carNum;
         failWithToast(msg);
@@ -275,7 +326,32 @@ async function updateCarInfoUnlocked(sm: StorageManager, input: CarSaveInput): P
             failWithToast(msg);
         }
     }
-    await sm.forage.setItem(sm.car_list_key, list);
+    return car;
+}
+
+async function updateCarInfoUnlocked(sm: StorageManager, input: CarSaveInput): Promise<void> {
+    const normalized = normalizeUpdateCarInfoInput(input);
+    const opened = await openCarListForWrite(sm.forage);
+    if (opened.mode === 'chunk') {
+        const bucketIndex = carListBucketIndex(normalized.carNum);
+        const existing = await readCarListBucketEntries(sm.forage, opened.meta, bucketIndex);
+        const records = carListEntriesToRecords(existing);
+        const car = applyCarInfoUpdate(normalized, records);
+        const built = buildCarListBucketEntries(records, existing, opened.meta.nextSeq);
+        await commitCarListChunkUpdates(
+            sm.forage,
+            opened.meta,
+            [{ bucket: bucketIndex, entries: built.entries }],
+            built.nextSeq
+        );
+        sm.cacheCarList = null;
+        storageRevision.increment();
+        sm.emitCarListChange({ action: 'upsert', upserts: [car] });
+        return;
+    }
+    const list = opened.records;
+    const car = applyCarInfoUpdate(normalized, list);
+    await persistFullCarList(sm, list);
     storageRevision.increment();
     sm.cacheCarList = list;
     // 增量通知：推送被更新的单条记录
@@ -304,23 +380,93 @@ export async function saveCarListGuarded(
     guard: (records: readonly CarRecord[]) => boolean
 ): Promise<boolean> {
     return withExclusiveLock(CAR_LIST_WRITE_LOCK, async () => {
-        const list = await readFreshCarList(sm);
+        const opened = await openCarListForWrite(sm.forage);
+        const list =
+            opened.mode === 'chunk'
+                ? await readCarListChunks(sm.forage, opened.meta)
+                : opened.records;
         if (!guard(list)) return false;
-        if (inputs.length > 0) await saveCarListUnlocked(sm, inputs, list);
+        if (inputs.length > 0) await saveCarListUnlocked(sm, inputs, list, opened);
         return true;
     });
 }
 
-async function saveCarListUnlocked(sm: StorageManager, inputs: CarSaveInput[], snapshot?: CarRecord[]): Promise<void> {
-    const list = snapshot ?? await readFreshCarList(sm);
+async function saveCarListUnlocked(
+    sm: StorageManager,
+    inputs: CarSaveInput[],
+    snapshot?: CarRecord[],
+    openedState?: CarListWriteOpen
+): Promise<void> {
+    const caseInsensitive = featureFlags.caseInsensitiveCarNum;
+    const opened = openedState ?? await openCarListForWrite(sm.forage);
+    if (opened.mode === 'chunk') {
+        // 阶段 1（纯内存）：按桶读取旧条目，按 inputs 原始顺序全部应用 saveSingleCar；
+        // 任一校验抛错时不写任何桶/manifest。新记录的 seq 按输入顺序统一分配。
+        const bucketState = new Map<
+            number,
+            { existing: CarListBucketEntry[]; records: CarRecord[] }
+        >();
+        for (const item of inputs) {
+            const bucketIndex = carListBucketIndex(item.carNum);
+            if (bucketState.has(bucketIndex)) continue;
+            const existing = await readCarListBucketEntries(
+                sm.forage,
+                opened.meta,
+                bucketIndex
+            );
+            bucketState.set(bucketIndex, {
+                existing,
+                records: carListEntriesToRecords(existing)
+            });
+        }
+        const assignedSeqs = new Map<CarRecord, number>();
+        let nextSeq = opened.meta.nextSeq;
+        for (const item of inputs) {
+            const state = bucketState.get(carListBucketIndex(item.carNum));
+            if (!state) continue;
+            const beforeLength = state.records.length;
+            saveSingleCar(item, state.records);
+            if (state.records.length > beforeLength) {
+                const created = state.records[state.records.length - 1];
+                assignedSeqs.set(created, nextSeq);
+                nextSeq++;
+            }
+        }
+        const updates: Array<{ bucket: number; entries: CarListBucketEntry[]; records: CarRecord[] }> =
+            [];
+        for (const [bucket, state] of bucketState) {
+            const built = buildCarListBucketEntries(
+                state.records,
+                state.existing,
+                nextSeq,
+                assignedSeqs
+            );
+            updates.push({ bucket, entries: built.entries, records: state.records });
+        }
+        // 阶段 2（落盘）：所有受影响桶写新 generation，再原子切 manifest。
+        await commitCarListChunkUpdates(
+            sm.forage,
+            opened.meta,
+            updates.map((update) => ({ bucket: update.bucket, entries: update.entries })),
+            nextSeq
+        );
+        sm.cacheCarList = null;
+        storageRevision.increment();
+        const numSet = new Set(inputs.map((i) => carNumKey(i.carNum, caseInsensitive)));
+        const upserts = updates
+            .flatMap((update) => update.records)
+            .filter((c) => numSet.has(carNumKey(c.carNum, caseInsensitive)));
+        if (upserts.length > 0) sm.emitCarListChange({ action: 'upsert', upserts });
+        return;
+    }
+    const list = snapshot ?? opened.records;
     for (const item of inputs) {
         saveSingleCar(item, list);
     }
-    await sm.forage.setItem(sm.car_list_key, list);
+    await persistFullCarList(sm, list);
     storageRevision.increment();
     sm.cacheCarList = list;
     // 增量通知：推送所有被修改的记录
-    const caseInsensitive = featureFlags.caseInsensitiveCarNum;
     const numSet = new Set(inputs.map((i) => carNumKey(i.carNum, caseInsensitive)));
     const upserts = list.filter((c) => numSet.has(carNumKey(c.carNum, caseInsensitive)));
     if (upserts.length > 0) sm.emitCarListChange({ action: 'upsert', upserts });
@@ -336,7 +482,31 @@ export async function removeCar(sm: StorageManager, carNum: string): Promise<boo
 }
 
 async function removeCarUnlocked(sm: StorageManager, carNum: string): Promise<boolean> {
-    const list = await readFreshCarList(sm);
+    const opened = await openCarListForWrite(sm.forage);
+    if (opened.mode === 'chunk') {
+        const bucketIndex = carListBucketIndex(carNum);
+        const existing = await readCarListBucketEntries(sm.forage, opened.meta, bucketIndex);
+        const records = carListEntriesToRecords(existing);
+        const filtered = records.filter((item) =>
+            !carNumEquals(item.carNum, carNum, featureFlags.caseInsensitiveCarNum)
+        );
+        if (filtered.length === records.length) {
+            show.error(`${carNum} 不存在`);
+            return false;
+        }
+        const built = buildCarListBucketEntries(filtered, existing, opened.meta.nextSeq);
+        await commitCarListChunkUpdates(
+            sm.forage,
+            opened.meta,
+            [{ bucket: bucketIndex, entries: built.entries }],
+            built.nextSeq
+        );
+        sm.cacheCarList = null;
+        storageRevision.increment();
+        sm.emitCarListChange({ action: 'delete', deletes: [carNum] });
+        return true;
+    }
+    const list = opened.records;
     const beforeLen = list.length;
     // 番号匹配跟随 caseInsensitiveCarNum（与 saveSingleCar/getCar 同口径，doc/47）
     const filtered = list.filter((item) => !carNumEquals(item.carNum, carNum, featureFlags.caseInsensitiveCarNum));
@@ -344,7 +514,7 @@ async function removeCarUnlocked(sm: StorageManager, carNum: string): Promise<bo
         show.error(`${carNum} 不存在`);
         return false;
     } else {
-        await sm.forage.setItem(sm.car_list_key, filtered);
+        await persistFullCarList(sm, filtered);
         storageRevision.increment();
         sm.cacheCarList = filtered;
         // 增量通知：推送被删除的番号
@@ -374,7 +544,50 @@ async function clearCarWatchStatusUnlocked(sm: StorageManager, carNums: string[]
     const caseInsensitive = featureFlags.caseInsensitiveCarNum;
     // 与存储侧同口径（不 trim）：空白差异按不同番号处理，避免键空间不对称（doc/81 P2-5）
     const target = new Set(carNums.map((n) => carNumKey(n, caseInsensitive)));
-    const list = await readFreshCarList(sm);
+    const opened = await openCarListForWrite(sm.forage);
+    if (opened.mode === 'chunk') {
+        const touchedBuckets = new Set<number>();
+        for (const carNum of carNums) touchedBuckets.add(carListBucketIndex(carNum));
+        const updates: Array<{ bucket: number; entries: CarListBucketEntry[] }> = [];
+        const changed: CarRecord[] = [];
+        for (const bucketIndex of touchedBuckets) {
+            const existing = await readCarListBucketEntries(
+                sm.forage,
+                opened.meta,
+                bucketIndex
+            );
+            const records = carListEntriesToRecords(existing);
+            let bucketChanged = false;
+            for (const car of records) {
+                const key = carNumKey(car.carNum, caseInsensitive);
+                if (!target.has(key) || car.status !== HAS_WATCH_ACTION) continue;
+                car.status = '';
+                car.updateDate = utils.getNowStr();
+                changed.push(car);
+                bucketChanged = true;
+            }
+            if (bucketChanged) {
+                const built = buildCarListBucketEntries(
+                    records,
+                    existing,
+                    opened.meta.nextSeq
+                );
+                updates.push({ bucket: bucketIndex, entries: built.entries });
+            }
+        }
+        if (changed.length === 0) return 0;
+        await commitCarListChunkUpdates(
+            sm.forage,
+            opened.meta,
+            updates,
+            opened.meta.nextSeq
+        );
+        sm.cacheCarList = null;
+        storageRevision.increment();
+        sm.emitCarListChange({ action: 'upsert', upserts: changed });
+        return changed.length;
+    }
+    const list = opened.records;
     const changed: CarRecord[] = [];
     for (const car of list) {
         const key = carNumKey(car.carNum, caseInsensitive);
@@ -388,7 +601,7 @@ async function clearCarWatchStatusUnlocked(sm: StorageManager, carNums: string[]
     if (changed.length === 0) {
         return 0;
     }
-    await sm.forage.setItem(sm.car_list_key, list);
+    await persistFullCarList(sm, list);
     storageRevision.increment();
     sm.cacheCarList = list;
     sm.emitCarListChange({ action: 'upsert', upserts: changed });
@@ -405,15 +618,52 @@ export async function batchRemoveCars(sm: StorageManager, carNums: string[]): Pr
 }
 
 async function batchRemoveCarsUnlocked(sm: StorageManager, carNums: string[]): Promise<boolean | number> {
-    const list = await readFreshCarList(sm);
-    const beforeLen = list.length;
     // 番号匹配跟随 caseInsensitiveCarNum（与 saveSingleCar/getCar 同口径，doc/47）
     const caseInsensitive = featureFlags.caseInsensitiveCarNum;
     const numSet = new Set(carNums.map((n) => carNumKey(n, caseInsensitive)));
+    const opened = await openCarListForWrite(sm.forage);
+    if (opened.mode === 'chunk') {
+        const touchedBuckets = new Set<number>();
+        for (const carNum of carNums) touchedBuckets.add(carListBucketIndex(carNum));
+        const updates: Array<{ bucket: number; entries: CarListBucketEntry[] }> = [];
+        let removed = 0;
+        for (const bucketIndex of touchedBuckets) {
+            const existing = await readCarListBucketEntries(
+                sm.forage,
+                opened.meta,
+                bucketIndex
+            );
+            const records = carListEntriesToRecords(existing);
+            const filtered = records.filter(
+                (item) => !numSet.has(carNumKey(item.carNum, caseInsensitive))
+            );
+            if (filtered.length === records.length) continue;
+            removed += records.length - filtered.length;
+            const built = buildCarListBucketEntries(
+                filtered,
+                existing,
+                opened.meta.nextSeq
+            );
+            updates.push({ bucket: bucketIndex, entries: built.entries });
+        }
+        if (removed === 0) return false;
+        await commitCarListChunkUpdates(
+            sm.forage,
+            opened.meta,
+            updates,
+            opened.meta.nextSeq
+        );
+        sm.cacheCarList = null;
+        storageRevision.increment();
+        sm.emitCarListChange({ action: 'delete', deletes: carNums });
+        return removed;
+    }
+    const list = opened.records;
+    const beforeLen = list.length;
     const filtered = list.filter((item) => !numSet.has(carNumKey(item.carNum, caseInsensitive)));
     const removed = beforeLen - filtered.length;
     if (removed === 0) return false;
-    await sm.forage.setItem(sm.car_list_key, filtered);
+    await persistFullCarList(sm, filtered);
     storageRevision.increment();
     sm.cacheCarList = filtered;
     // 增量通知：推送被删除的番号

@@ -7,11 +7,12 @@
  */
 import { AsyncTaskQueue } from '@kernel/async-task-queue';
 import { jsxToString } from '@platform/ui/jsx-to-string';
-import { readPersistentMap, replacePersistentMap } from '@platform/storage/persistent-data-store';
+import { readPersistentEntry, writePersistentEntry } from '@platform/storage/persistent-data-store';
 
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { isCacheEntryValid } from '@plugins/other-site/domain/osp-helpers';
 import type { SiteConfig, SiteResult } from '@plugins/other-site/domain/osp-types';
+import { rememberOtherSiteCacheEntry } from '@plugins/other-site/osp-preload-cache';
 
 import { SiteResultTag } from '@components/other-site/site-result-tag';
 
@@ -36,9 +37,11 @@ export async function probeSite(
     }
     if (siteConfig.noHandle && siteConfig.noHandle === true) {
         const dmmStorageKey = 'jhs_other_site_dmm';
-        const dmmCache: Record<string, unknown> =
-            readPersistentMap<unknown>('otherSiteDmm', dmmStorageKey);
-        const dmmCachedResult = dmmCache[carNum] as { type?: string; url?: string };
+        const dmmCachedResult = await readPersistentEntry<{ type?: string; url?: string }>(
+            'otherSiteDmm',
+            carNum,
+            dmmStorageKey
+        );
         if (dmmCachedResult) {
             if (dmmCachedResult.type === 'single') {
                 buttonEl.attr('href', dmmCachedResult.url);
@@ -58,10 +61,13 @@ export async function probeSite(
                 return;
             }
             const storageKey = 'jhs_other_site';
-            const cache: Record<string, unknown> = readPersistentMap<unknown>('otherSite', storageKey);
             const cacheKey = carNum + '_' + siteConfig.id.replace('Btn', '');
-            const cachedResult = cache[cacheKey] as { type?: string; url?: string };
-            if (isCacheEntryValid(cachedResult, plugin.preloadCacheTTLDays)) {
+            const cachedResult = await readPersistentEntry<{ type?: string; url?: string }>(
+                'otherSite',
+                cacheKey,
+                storageKey
+            );
+            if (cachedResult && isCacheEntryValid(cachedResult, plugin.preloadCacheTTLDays)) {
                 if (cachedResult.type === 'single') {
                     buttonEl.attr('href', cachedResult.url);
                     buttonEl.css('backgroundColor', plugin.okBackgroundColor);
@@ -128,9 +134,9 @@ export async function probeSite(
             }
             if (resultData) {
                 new AsyncTaskQueue().addTask(() => {
-                    const cache: Record<string, unknown> = readPersistentMap<unknown>('otherSite', storageKey);
-                    cache[cacheKey] = { ...resultData, ts: Date.now() };
-                    replacePersistentMap('otherSite', storageKey, cache);
+                    const entry = { ...resultData, ts: Date.now() };
+                    rememberOtherSiteCacheEntry(plugin, cacheKey, entry);
+                    writePersistentEntry('otherSite', storageKey, cacheKey, entry);
                 });
             }
             if (tagHtml) {

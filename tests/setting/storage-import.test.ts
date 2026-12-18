@@ -23,7 +23,7 @@ class Store implements BackupRestoreStore {
 }
 
 const backup = {
-    __jhs_schema_version: 6,
+    __jhs_schema_version: 7,
     __meta: { backupTime: 'test' },
     car_list: [{ carNum: 'NEW-001', score: 5 }],
     blacklist: [{ starId: 'actor-1' }],

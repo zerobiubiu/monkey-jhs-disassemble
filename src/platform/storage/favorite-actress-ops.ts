@@ -207,26 +207,44 @@ export async function updateFavoriteActress(sm: StorageManager, item: FavoriteAc
 
 /** 从收藏演员的新作品列表中移除指定番号。 @param carNums 待移除番号列表 */
 export async function removeNewVideoList(sm: StorageManager, carNums: string[]): Promise<void> {
-    const actressList = await getFavoriteActressList(sm);
-    let changed = false;
-    const updated = actressList.map((actress) => {
-        if (!actress.newVideoList || !Array.isArray(actress.newVideoList)) {
-            return actress;
+    if (!carNums.length) return;
+    // 热路径只读一次快照，不深拷贝整表：未命中时不做对象分配，命中时才替换对应演员记录。
+    // 有缓存直接复用缓存引用（只读遍历），无缓存读取后写入缓存，避免后续保存重复读 590KB。
+    let actressList: FavoriteActress[];
+    if (featureFlags.storageCacheDeepCopy) {
+        if (!sm.cacheFavoriteActressList) {
+            sm.cacheFavoriteActressList =
+                ((await sm.forage.getItem(sm.favorite_actresses_key)) as FavoriteActress[] | null) || [];
         }
+        actressList = sm.cacheFavoriteActressList ?? [];
+    } else {
+        actressList =
+            ((await sm.forage.getItem(sm.favorite_actresses_key)) as FavoriteActress[] | null) || [];
+    }
+
+    const target = new Set(carNums);
+    let changed = false;
+    let updated: FavoriteActress[] = actressList;
+    for (let index = 0; index < actressList.length; index++) {
+        const actress = actressList[index];
+        if (!actress.newVideoList || !Array.isArray(actress.newVideoList)) continue;
         const filtered = actress.newVideoList.filter((carNum) => {
-            const matched = carNums.includes(carNum);
+            const matched = target.has(carNum);
             if (matched) {
                 clog.log('移除关联女优新作品', actress.name, carNum);
-                changed = true;
             }
             return !matched;
         });
-        return { ...actress, newVideoList: filtered };
-    });
-    if (changed) {
-        await sm.forage.setItem(sm.favorite_actresses_key, updated);
-        sm.cacheFavoriteActressList = updated;
-        // 新作品列表变更同样属于数据写入：递增修订号让其他标签页失效缓存
-        storageRevision.increment();
+        if (filtered.length === actress.newVideoList.length) continue;
+        if (!changed) {
+            updated = actressList.slice();
+            changed = true;
+        }
+        updated[index] = { ...actress, newVideoList: filtered };
     }
+    if (!changed) return;
+    await sm.forage.setItem(sm.favorite_actresses_key, updated);
+    sm.cacheFavoriteActressList = updated;
+    // 新作品列表变更同样属于数据写入：递增修订号让其他标签页失效缓存
+    storageRevision.increment();
 }

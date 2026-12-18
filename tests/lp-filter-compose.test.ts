@@ -5,7 +5,7 @@
  * 否则列表重过滤（瀑布流/分页/跨页刷新）会把已筛选掉的卡片重新显示出来。
  */
 import $ from 'jquery';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { FAVORITE_ACTION } from '@constants/status';
 import { filterMovieList } from '@plugins/list-page/lp-filter';
@@ -16,6 +16,17 @@ function card(id: string, attrs = ''): string {
         <div class="video-title"><strong>${id}</strong></div>
         <div class="tags has-addons"></div>
     </a></div>`;
+}
+
+interface FilterTestGlobals {
+    storageManager: {
+        getCarList: Mock;
+        getTitleFilterKeyword: Mock;
+        getBlacklist: Mock;
+        getBlacklistCarList: Mock;
+        getSetting: Mock;
+    };
+    clog: { log: Mock; warn: Mock; error: Mock; debug: Mock };
 }
 
 beforeEach(() => {
@@ -130,5 +141,42 @@ describe('filterMovieList 与筛选栏显隐交集', () => {
 
         expect(document.getElementById('V-1')!.style.display).toBe('');
         expect(document.getElementById('V-1')!.hasAttribute('data-hide')).toBe(false);
+    });
+
+    it('演员黑名单演员表缺失：按非男演员降级过滤，不输出 console.error', async () => {
+        const g = globalThis as unknown as FilterTestGlobals;
+        g.storageManager.getBlacklist.mockResolvedValue([]);
+        g.storageManager.getBlacklistCarList.mockResolvedValue([
+            { carNum: 'ROE-504', names: '木戸薫', starId: 'neA3w' }
+        ]);
+        g.storageManager.getSetting.mockResolvedValue({
+            showFilterItem: 'yes',
+            showFilterActorItem: 'no',
+            showFilterKeywordItem: 'yes',
+            showFavoriteItem: 'yes',
+            showHasWatchItem: 'yes',
+            showAllItem: 'no',
+            tagPosition: 'rightTop',
+            movieShowType: 'hide'
+        });
+        document.body.innerHTML = `<section><div><div class="movie-list">${card('ROE-504')}</div></div></section>`;
+        const plugin = {
+            findCarNumAndHref: ($item: JQuery) => ({
+                carNum: ($item.find('.video-title strong').text() || '').trim(),
+                title: '',
+                aHref: '',
+                url: ''
+            }),
+            translate: async (): Promise<void> => {}
+        } as unknown as ListPagePlugin;
+
+        await filterMovieList(
+            plugin,
+            Array.from(document.querySelectorAll<HTMLElement>('.item')),
+            false
+        );
+
+        expect(document.getElementById('ROE-504')!.getAttribute('data-hide')).toBe('yes');
+        expect(g.clog.error).not.toHaveBeenCalled();
     });
 });

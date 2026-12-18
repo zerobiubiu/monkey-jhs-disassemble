@@ -20,6 +20,7 @@ import { isJavdbSite } from '@constants/site';
 
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import {
+    isPersistentNamespaceLoaded,
     persistentDataStore,
     readPersistentMap,
     writePersistentEntry
@@ -252,6 +253,8 @@ export class VisitHistoryPlugin extends BasePlugin {
     }
 
     private readHistory(): Record<string, number> {
+        // 懒加载：首次 hover 前 namespace 可能尚未回读，由 refreshHistory 负责加载并回调重绘。
+        if (!isPersistentNamespaceLoaded('visitHistory')) return {};
         return readPersistentMap<number>('visitHistory', VISIT_HISTORY_STORAGE_KEY);
     }
 

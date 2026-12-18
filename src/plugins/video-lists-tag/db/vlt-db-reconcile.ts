@@ -30,35 +30,44 @@ export async function getListReconcileState(
     listId: string,
     designation?: string
 ): Promise<ListReconcileState> {
-    return withState('readonly', (state) => ({
-        inventory: state.inventory[listId] || null,
-        actualCount: associationDesignations(state.movieInventory, listId).length,
-        hasDesignation:
-            designation === undefined
-                ? null
-                : !!state.movieInventory[`${designation}::${listId}`],
-        guard: {
-            epoch: state.meta.epoch,
-            revision: state.meta.listRevisions[listId] || 0,
-            fingerprint: listFingerprint(state.movieInventory, listId)
-        }
-    }));
+    // 清单对账守卫只需 inventory / movieInventory / meta，不读 vlt_movies。
+    return withState(
+        'readonly',
+        (state) => ({
+            inventory: state.inventory[listId] || null,
+            actualCount: associationDesignations(state.movieInventory, listId).length,
+            hasDesignation:
+                designation === undefined
+                    ? null
+                    : !!state.movieInventory[`${designation}::${listId}`],
+            guard: {
+                epoch: state.meta.epoch,
+                revision: state.meta.listRevisions[listId] || 0,
+                fingerprint: listFingerprint(state.movieInventory, listId)
+            }
+        }),
+        { read: ['inventory', 'movieInventory', 'meta'] }
+    );
 }
 
 /** 返回每个已登记清单的真实关联数（不信任 inventory.count）。 */
 export async function getListAssociationCounts(): Promise<Record<string, number>> {
-    return withState('readonly', (state) => {
-        const counts: Record<string, number> = {};
-        for (const listId of Object.keys(state.inventory)) counts[listId] = 0;
-        for (const key of Object.keys(state.movieInventory)) {
-            if (!state.movieInventory[key]) continue;
-            const separator = key.indexOf('::');
-            if (separator < 0) continue;
-            const listId = key.slice(separator + 2);
-            counts[listId] = (counts[listId] || 0) + 1;
-        }
-        return counts;
-    });
+    return withState(
+        'readonly',
+        (state) => {
+            const counts: Record<string, number> = {};
+            for (const listId of Object.keys(state.inventory)) counts[listId] = 0;
+            for (const key of Object.keys(state.movieInventory)) {
+                if (!state.movieInventory[key]) continue;
+                const separator = key.indexOf('::');
+                if (separator < 0) continue;
+                const listId = key.slice(separator + 2);
+                counts[listId] = (counts[listId] || 0) + 1;
+            }
+            return counts;
+        },
+        { read: ['inventory', 'movieInventory'] }
+    );
 }
 
 /** 本地清单成员（番号 + 影片 ID，供校准前识别组内旧关联）。 */
@@ -70,14 +79,17 @@ export interface ListMemberEntry {
 
 /** 读取某清单当前的本地关联成员。 */
 export async function getListMemberEntries(listId: string): Promise<ListMemberEntry[]> {
-    return withState('readonly', (state) =>
-        associationDesignations(state.movieInventory, listId).map((designation) => {
-            const href = state.movies[designation]?.href ?? '';
-            return {
-                designation,
-                videoId: href.match(/\/v\/([^/?#]+)/)?.[1] ?? null
-            };
-        })
+    return withState(
+        'readonly',
+        (state) =>
+            associationDesignations(state.movieInventory, listId).map((designation) => {
+                const href = state.movies[designation]?.href ?? '';
+                return {
+                    designation,
+                    videoId: href.match(/\/v\/([^/?#]+)/)?.[1] ?? null
+                };
+            }),
+        { read: ['movies', 'movieInventory'] }
     );
 }
 

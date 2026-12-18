@@ -11,7 +11,7 @@ import { isJavdbSite } from '@constants/site';
 import { YES } from '@constants/status';
 
 import { translateText } from '@platform/util/util-translate';
-import { writePersistentEntry } from '@platform/storage/persistent-data-store';
+import { readPersistentEntry, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import { siteSelector } from '@platform/site/selectors';
 
 import type { ListPagePlugin } from '@plugins/list-page-plugin';
@@ -41,7 +41,20 @@ export async function translate(
             .trim();
         carNum = $item.find('.video-title strong').text().trim();
     }
-    const cached = plugin.cache[carNum];
+    let cached = plugin.cache[carNum];
+    if (!cached && carNum && !plugin.translationChecked.has(carNum)) {
+        plugin.translationChecked.add(carNum);
+        let stored: string | undefined;
+        try {
+            stored = await readPersistentEntry<string>('translate', carNum, 'jhs_translate');
+        } catch (error: unknown) {
+            clog.warn('读取翻译缓存失败:', error);
+        }
+        if (stored) {
+            cached = stored;
+            plugin.cache[carNum] = stored;
+        }
+    }
     if (cached) {
         // 每轮 filterMovieList 都会调用本函数：标题已是译文时跳过重写，
         // 避免 40 张卡每轮各产生一条 childList mutation 并扇出到 body 观察者。

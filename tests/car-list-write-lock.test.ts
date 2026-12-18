@@ -8,6 +8,7 @@ import { storageRevision } from '@platform/storage/storage-revision';
 import { saveCarListGuarded, type CarRecord } from '@platform/storage/car-list-ops';
 
 const CAR_LIST_KEY = 'car_list';
+const CAR_LIST_META_KEY = 'car_list__meta';
 const WRITE_LOCK = 'jhs:car-list-write';
 const NOW = '2026-11-02 12:00:00';
 
@@ -147,7 +148,7 @@ describe('car_list 六个公开读改写入口共用写锁', () => {
             expect(rows.find((row) => row.carNum === 'A')).toBeUndefined();
             expect(callback).toHaveBeenCalledWith(expect.objectContaining({ action: 'delete', deletes: ['A'] }));
         }
-        expect(forage.reads).toEqual([CAR_LIST_KEY]);
+        expect(forage.reads).toEqual([CAR_LIST_META_KEY, CAR_LIST_KEY]);
     });
 });
 
@@ -202,7 +203,7 @@ describe('saveCarListGuarded 的原子判定与提交', () => {
             createDate: '2026-01-01 00:00:00', publishTime: '2025-12-01', updateDate: NOW
         });
         expect(rows[1]).toEqual(car('B', 3));
-        expect(forage.reads).toEqual([CAR_LIST_KEY]);
+        expect(forage.reads).toEqual([CAR_LIST_META_KEY, CAR_LIST_KEY]);
         expect(forage.writes).toEqual([CAR_LIST_KEY]);
         expect(callback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'upsert', upserts: [rows[0]] }));
         expect(sm.cacheCarList).toEqual(rows);
@@ -220,7 +221,7 @@ describe('saveCarListGuarded 的原子判定与提交', () => {
         });
         expect(await saveCarListGuarded(sm, [], guard)).toBe(accepted);
         expect(guard).toHaveBeenCalledTimes(1);
-        expect(forage.reads).toEqual([CAR_LIST_KEY]);
+        expect(forage.reads).toEqual([CAR_LIST_META_KEY, CAR_LIST_KEY]);
         expect(forage.writes).toHaveLength(0);
         expect(callback).not.toHaveBeenCalled();
         expect(storageRevision.current).toBe(revision);

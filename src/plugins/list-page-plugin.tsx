@@ -38,7 +38,6 @@ import { currentHref, isJavdbSite, isSearchOrUserPage } from '@constants/site';
 import { NO, YES } from '@constants/status';
 
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
-import { readPersistentMap } from '@platform/storage/persistent-data-store';
 import { siteSelector } from '@platform/site/selectors';
 import { getActressNames } from '@platform/site/actress-links';
 import { isVideoListContext, type PageType } from '@platform/runtime/page-context';
@@ -101,6 +100,8 @@ export class ListPagePlugin extends BasePlugin {
 
     /** 翻译缓存（IndexedDB persistentDataStore，番号→译文）。 */
     cache: Record<string, string> = {};
+    /** 本页已向后端单键查过的番号（避免未翻译卡片每轮重复查库）。 */
+    translationChecked = new Set<string>();
 
     /** 翻译写入队列，串行化持久数据写入。 */
     writeQueue: Promise<void> = Promise.resolve();
@@ -138,7 +139,8 @@ export class ListPagePlugin extends BasePlugin {
     /** 列表页主处理。对应原 L8301-8339。 */
     async handle(): Promise<void> {
         this.weeklyRecommend.init();
-        this.cache = readPersistentMap<string>('translate', 'jhs_translate');
+        this.cache = {};
+        this.translationChecked.clear();
         // 持久化通道引用：匿名创建后无法关闭，destroy 前会一直接收跨标签消息（doc/81 P2-1）
         this.refreshChannel = new BroadcastChannel('channel-refresh');
         this.refreshChannel.addEventListener(

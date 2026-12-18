@@ -23,9 +23,13 @@ saveCar → callback                    jhs_car_status_delta        GM_addValueC
   → pushDelta                         = journal 数组               → consumeDeltaJournal
   → nextRevision (Web Lock)           [{action,items,ts,rev}]       → applyDelta
   → appendDeltaJournal                                             → withSyncRevision (门控+回滚)
-                                                                   → upsertLocalCars → IDB
-页面加载 needsSync                     jhs_car_status_data          页面加载
+  → 超过阈值立即全量快照                                             → upsertLocalCars → IDB
+页面加载 仅 schema 升级 / 24h 兜底      jhs_car_status_data          页面加载
   → syncFullCarStatus                 = 列存+gzip 快照              → consumeFull
   → publishSnapshot (修订号保护)       {data,count,revision,        → replaceLocalCars (对账)
   → journal 裁剪                       mode,ready}                  → processAll → renderBadges
 ```
+
+- 发布侧小键：`jhs_car_status_schema`、`jhs_car_status_snapshot_rev`、`jhs_vlt_lists_snapshot_rev`、`jhs_vlt_lists_last_sync`。页面加载与发布门控只读这些 KB 级小键；升级前旧库缺小键时由 `migrateLegacySnapshotMetaKeys` / `migrateLegacyVltMetaKeys` 首次自动从旧整包迁移补写（小键已有值不覆盖，旧整包键保留不删除）。
+- 增量 journal 是实时通道：页面加载只在 schema 升级或超过 24h 兜底时调度全量；单次增删 >500 条或 journal 计数 >256 条时立即触发全量快照，手动「全量同步」菜单保持原样。
+- VLT 清单快照发布在构建紧凑快照后按规范化顺序（清单按 id、关联键排序）计算内容指纹并写入小键 `jhs_vlt_lists_content_hash`；非强制发布内容未变时跳过修订号分配、gzip 与整包 GM 写入并刷新 `jhs_vlt_lists_last_sync`（手动同步 `force: true` 仍强制重发）。VLT IndexedDB 热路径按字段读写：`readListSnapshot`/对账守卫不读取 2.7MB `vlt_movies`，删除/重命名清单不搬运 `vlt_movies`，未加载字段读取会显式报错。

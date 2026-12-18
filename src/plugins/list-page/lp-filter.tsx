@@ -146,12 +146,13 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
             item
         ) => {
             const role = blacklistRoleMap.get(item.starId);
-            if (!role) {
-                clog.error('黑名单数据源丢失演员信息', item);
-                return acc;
-            }
+            // 演员表缺失（如历史迁移已清空 blacklist）时按既有非男演员分支降级归类，
+            // 保证黑名单过滤与标签继续生效，不再逐条 console.error 刷屏。
             const targetMap =
                 role === ACTOR ? acc.actorCarNumToNameMap : acc.actressCarNumToNameMap;
+            if (!role) {
+                clog.debug('黑名单演员信息缺失，已降级为非男演员黑名单过滤', item);
+            }
             if (!targetMap.has(item.carNum)) {
                 targetMap.set(item.carNum, item.names);
             }

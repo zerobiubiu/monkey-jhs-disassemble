@@ -25,6 +25,12 @@ export const GM_KEY_VLT_SYNC_REVISION = 'jhs_vlt_lists_revision';
 /** GM 存储键：JavDB 清单上次成功发布时间戳。 */
 export const GM_KEY_VLT_SYNC_LAST_TS = 'jhs_vlt_lists_last_sync';
 
+/** GM 存储键：已发布清单快照的修订号（小键，避免发布前回读整包快照）。 */
+export const GM_KEY_VLT_SYNC_SNAPSHOT_REV = 'jhs_vlt_lists_snapshot_rev';
+
+/** GM 存储键：已发布快照的内容指纹（小键，内容未变时跳过 gzip 与整包写入）。 */
+export const GM_KEY_VLT_SYNC_CONTENT_HASH = 'jhs_vlt_lists_content_hash';
+
 /** JavDB 端发布互斥锁名。 */
 const JAVDB_VLT_PUBLISH_LOCK = 'jhs-javdb-vlt-sync-publisher';
 
@@ -84,6 +90,41 @@ export interface PublishVltResult {
     listCount: number;
     movieCount: number;
     revision: number | null;
+    /** 内容与上次已发布快照一致，本次跳过压缩与 GM 写入。 */
+    unchanged?: boolean;
+}
+
+export interface PublishVltOptions {
+    /** true=显式手动同步：即使内容未变化也重新压缩发布并分配新修订号。 */
+    force?: boolean;
+}
+
+/**
+ * 快照内容指纹：先规范化顺序（lists 按 id 排序并重映射 byCarNum 下标，
+ * byCarNum 键排序）再计算长度 + 双 32 位哈希，避免对象插入顺序变化导致同内容误判已变。
+ */
+function vltSnapshotFingerprint(snapshot: MissavVltSnapshot): string {
+    const sortedLists = snapshot.lists
+        .map((list, oldIndex) => ({ list, oldIndex }))
+        .sort((left, right) => left.list.id.localeCompare(right.list.id));
+    const indexRemap = new Map<number, number>();
+    sortedLists.forEach((entry, newIndex) => indexRemap.set(entry.oldIndex, newIndex));
+    const lists = sortedLists.map((entry) => entry.list);
+    const byCarNum: Record<string, number[]> = {};
+    for (const carNum of Object.keys(snapshot.byCarNum).sort()) {
+        byCarNum[carNum] = snapshot.byCarNum[carNum]
+            .map((oldIndex) => indexRemap.get(oldIndex) ?? oldIndex)
+            .sort((left, right) => left - right);
+    }
+    const json = JSON.stringify({ lists, byCarNum });
+    let h1 = 2166136261;
+    let h2 = 5381;
+    for (let index = 0; index < json.length; index++) {
+        const code = json.charCodeAt(index);
+        h1 = Math.imul(h1 ^ code, 16777619);
+        h2 = (Math.imul(h2, 33) ^ code) >>> 0;
+    }
+    return `${json.length}:${(h1 >>> 0).toString(16)}:${h2.toString(16)}`;
 }
 
 /** 当前标签页内的清单修订号逻辑时钟。 */
@@ -270,6 +311,30 @@ export function validateVltSnapshot(
     return { ok: true, snapshot: { lists, byCarNum } };
 }
 
+/**
+ * 升级自动迁移：旧版只有整包 VLT 快照、没有小键时，一次补写修订号与时间戳小键。
+ * 幂等且保留旧整包键（不删除）。
+ */
+export function migrateLegacyVltMetaKeys(now: number = Date.now()): void {
+    const storedRev = GM_getValue(GM_KEY_VLT_SYNC_SNAPSHOT_REV, undefined);
+    const hasRev = typeof storedRev === 'number' && Number.isFinite(storedRev) && storedRev >= 0;
+    const storedTs = GM_getValue(GM_KEY_VLT_SYNC_LAST_TS, 0);
+    const hasTs = typeof storedTs === 'number' && storedTs > 0;
+    if (hasRev && hasTs) return;
+
+    const legacy = GM_getValue(GM_KEY_VLT_SYNC_DATA, undefined) as
+        | Partial<MissavVltSyncPayload>
+        | undefined;
+    if (!legacy || typeof legacy !== 'object') return;
+    if (!hasRev && typeof legacy.revision === 'number' && Number.isFinite(legacy.revision) && legacy.revision >= 0) {
+        GM_setValue(GM_KEY_VLT_SYNC_SNAPSHOT_REV, legacy.revision);
+    }
+    if (!hasTs) {
+        const ts = typeof legacy.ts === 'number' && Number.isFinite(legacy.ts) ? legacy.ts : now;
+        GM_setValue(GM_KEY_VLT_SYNC_LAST_TS, ts);
+    }
+}
+
 /** 分配下一个清单跨站同步单调修订号。 */
 async function allocateVltRevision(): Promise<number> {
     return withExclusiveLock(JAVDB_VLT_PUBLISH_LOCK, async () => {
@@ -297,12 +362,36 @@ export async function publishVltSnapshot(
     readSnapshot: () => Promise<{
         inventory: Record<string, InventoryRecord>;
         movieInventory: Record<string, boolean>;
-    }>
+    }>,
+    options: PublishVltOptions = {}
 ): Promise<PublishVltResult> {
     const { inventory, movieInventory } = await readSnapshot();
     const snapshot = buildVltSnapshot(inventory, movieInventory);
     const listCount = snapshot.lists.length;
     const movieCount = Object.keys(snapshot.byCarNum).length;
+    const fingerprint = vltSnapshotFingerprint(snapshot);
+
+    // 内容去重：与上次已发布快照一致时跳过分配修订号、gzip 与整包 GM 写入。
+    if (!options.force) {
+        const storedRev = GM_getValue(GM_KEY_VLT_SYNC_SNAPSHOT_REV, undefined);
+        const storedHash = GM_getValue(GM_KEY_VLT_SYNC_CONTENT_HASH, undefined);
+        if (
+            storedHash === fingerprint &&
+            typeof storedRev === 'number' &&
+            Number.isFinite(storedRev) &&
+            storedRev >= 0
+        ) {
+            // 刷新上次同步时间戳，避免 24h 兜底门控因未变化跳过而每次页面加载重复调度。
+            GM_setValue(GM_KEY_VLT_SYNC_LAST_TS, Date.now());
+            return {
+                ok: true,
+                unchanged: true,
+                listCount,
+                movieCount,
+                revision: storedRev
+            };
+        }
+    }
 
     const revision = await allocateVltRevision();
     const base64 = await gzipToBase64(snapshot);
@@ -319,17 +408,49 @@ export async function publishVltSnapshot(
         ready: true
     };
 
-    const published = await withExclusiveLock(JAVDB_VLT_PUBLISH_LOCK, async () => {
-        const current = GM_getValue(GM_KEY_VLT_SYNC_DATA) as Partial<MissavVltSyncPayload> | undefined;
-        const currentRev = typeof current?.revision === 'number' ? current.revision : -1;
-        if (currentRev >= revision) return false;
+    const outcome = await withExclusiveLock(JAVDB_VLT_PUBLISH_LOCK, async () => {
+        let currentRev: number;
+        const storedRev = GM_getValue(GM_KEY_VLT_SYNC_SNAPSHOT_REV, undefined);
+        if (typeof storedRev === 'number' && Number.isFinite(storedRev) && storedRev >= 0) {
+            currentRev = storedRev;
+        } else {
+            // 兼容升级前未写小键的旧快照：仅首次回退读一次整包。
+            const current = GM_getValue(GM_KEY_VLT_SYNC_DATA, undefined) as
+                | Partial<MissavVltSyncPayload>
+                | undefined;
+            currentRev = typeof current?.revision === 'number' ? current.revision : -1;
+            if (Number.isFinite(currentRev) && currentRev >= 0) {
+                GM_setValue(GM_KEY_VLT_SYNC_SNAPSHOT_REV, currentRev);
+            }
+        }
+        // 压缩期间其他标签页可能已发布相同内容：非强制时仍不重复写入整包。
+        if (
+            !options.force &&
+            currentRev >= 0 &&
+            GM_getValue(GM_KEY_VLT_SYNC_CONTENT_HASH, undefined) === fingerprint
+        ) {
+            GM_setValue(GM_KEY_VLT_SYNC_LAST_TS, Date.now());
+            return { kind: 'unchanged' as const, revision: currentRev };
+        }
+        if (currentRev >= revision) return { kind: 'superseded' as const };
         GM_setValue(GM_KEY_VLT_SYNC_DATA, payload);
+        GM_setValue(GM_KEY_VLT_SYNC_SNAPSHOT_REV, revision);
         GM_setValue(GM_KEY_VLT_SYNC_LAST_TS, Date.now());
-        return true;
+        GM_setValue(GM_KEY_VLT_SYNC_CONTENT_HASH, fingerprint);
+        return { kind: 'published' as const };
     });
 
-    if (!published) {
+    if (outcome.kind === 'superseded') {
         return { ok: false, reason: 'superseded', listCount, movieCount, revision };
+    }
+    if (outcome.kind === 'unchanged') {
+        return {
+            ok: true,
+            unchanged: true,
+            listCount,
+            movieCount,
+            revision: outcome.revision
+        };
     }
     return { ok: true, listCount, movieCount, revision };
 }

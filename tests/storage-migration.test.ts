@@ -3,14 +3,17 @@
  * StorageManager 版本化迁移回归测试 —— 保护 doc/135/162 schema 版本化迁移。
  *
  * 第一组（runMigrations 集成契约）：
- * 1. 幂等性：version=6 时零步骤执行，数据不变。
- * 2. 版本门控：version=3 时仅执行步骤 4-6，跳过 1-3。
- * 3. 全量 0→6：旧键数据迁移到新键，旧键删除，version 升至 6。
+ * 1. 幂等性：version=7 时零步骤执行，数据不变。
+ * 2. 版本门控：version=3 时仅执行步骤 4-7，跳过 1-3。
+ * 3. 全量 0→7：旧键数据迁移到新键，旧键删除，version 升至 7。
  * 4. 迁移后缓存失效：getBlacklistCarList 返回迁移后的数据（非旧冻结缓存）。
  * 5. 失败重试：步骤抛错时版本号不前进，下次启动重试。
  * 第二组（附件重点分析路径的正向回归，doc/163）：
  * 6. clean_no_url_blacklist 跨清单过滤 + recordTime→createTime + 冗余字段删除。
  * 7. async_merge_other 废弃设置键与 downPath115 删除、有效键保留。
+ * 8. clean_no_url_blacklist 兼容现行 names 格式，不清空演员表。
+ * 9. merge_blacklist 兼容 names/actress 回填 starId，未命中不误标 changed。
+ * 10. repair_orphan_blacklist 为孤儿番号自动补建演员条目并回填 starId。
  *
  * 使用手写 in-memory fake forage（Map 后端），无需 fake-indexeddb 依赖。
  * environment: jsdom（文件级 pragma）—— constants/site.ts 模块加载期读
@@ -106,6 +109,7 @@ function restoreGlobals(): void {
 // The module (storage-manager) references clog/utils at CALL time (inside methods), not at load time.
 // So static import is fine — the globals just need to exist when runMigrations() executes.
 
+import { merge_blacklist } from '@platform/storage/storage-migrations';
 import { StorageManager } from '@platform/storage/storage-manager';
 
 const SCHEMA_KEY = '__jhs_schema_version';
@@ -123,18 +127,18 @@ describe('StorageManager.runMigrations', () => {
         restoreGlobals();
     });
 
-    it('幂等性：version=6 时零步骤执行', async () => {
-        forage.seed(SCHEMA_KEY, 6);
+    it('幂等性：version=7 时零步骤执行', async () => {
+        forage.seed(SCHEMA_KEY, 7);
         forage.seed('car_list', [{ carNum: 'ABC-123', names: ['X'], status: 1 }]);
         const sm = new StorageManager(forage);
         await sm.runMigrations();
-        expect(await forage.getItem(SCHEMA_KEY)).toBe(6);
+        expect(await forage.getItem(SCHEMA_KEY)).toBe(7);
         // car_list 未被触碰
         const cars = await forage.getItem('car_list');
         expect(cars).toEqual([{ carNum: 'ABC-123', names: ['X'], status: 1 }]);
     });
 
-    it('版本门控：version=3 时仅执行步骤 4-6', async () => {
+    it('版本门控：version=3 时仅执行步骤 4-7', async () => {
         forage.seed(SCHEMA_KEY, 3);
         // 步骤 4 的输入：blacklist 含旧字段 isActor
         forage.seed('blacklist', [
@@ -151,7 +155,7 @@ describe('StorageManager.runMigrations', () => {
         const sm = new StorageManager(forage);
         await sm.runMigrations();
 
-        expect(await forage.getItem(SCHEMA_KEY)).toBe(6);
+        expect(await forage.getItem(SCHEMA_KEY)).toBe(7);
 
         // 步骤 4：isActor → role
         const bl = (await forage.getItem('blacklist')) as Array<Record<string, unknown>>;
@@ -176,7 +180,7 @@ describe('StorageManager.runMigrations', () => {
         expect(blCars[0].actress).toBeUndefined();
     });
 
-    it('全量 0→6：旧键迁移 + 旧键删除', async () => {
+    it('全量 0→7：旧键迁移 + 旧键删除', async () => {
         // 无 version 键 → 默认 0
         // 步骤 1 的旧键
         forage.seed('filter_actor_actress_info_list', [{ name: 'Carol', url: 'https://javdb.com/actors/DEF' }]);
@@ -188,7 +192,7 @@ describe('StorageManager.runMigrations', () => {
         const sm = new StorageManager(forage);
         await sm.runMigrations();
 
-        expect(await forage.getItem(SCHEMA_KEY)).toBe(6);
+        expect(await forage.getItem(SCHEMA_KEY)).toBe(7);
 
         // 旧键已删除
         expect(forage.has('filter_actor_actress_info_list')).toBe(false);
@@ -209,7 +213,7 @@ describe('StorageManager.runMigrations', () => {
         expect(blCars[0].names).toBe('Carol');
     });
 
-    it('缺少两个 blacklist 旧键时也完成 1→6 迁移（doc/81 P1-01）', async () => {
+    it('缺少两个 blacklist 旧键时也完成 1→7 迁移（doc/81 P1-01）', async () => {
         // 步骤 1 读取两个旧清单键；旧实现的 `(getItem(...) as Promise<T>) || []`
         // 作用在 Promise 上恒真，缺键时 await 得到 null → .length 抛错，版本卡在 1。
         forage.seed(SCHEMA_KEY, 1);
@@ -218,7 +222,62 @@ describe('StorageManager.runMigrations', () => {
         const sm = new StorageManager(forage);
         await sm.runMigrations();
 
-        expect(await forage.getItem(SCHEMA_KEY)).toBe(6);
+        expect(await forage.getItem(SCHEMA_KEY)).toBe(7);
+    });
+
+    it('repair_orphan_blacklist：为孤儿黑名单番号自动补建演员条目并回填 starId', async () => {
+        forage.seed(SCHEMA_KEY, 6);
+        forage.seed('blacklist', [
+            {
+                starId: 'K4WN6',
+                name: '椿琴葉',
+                role: 'actress',
+                url: 'https://javdb.com/actors/K4WN6'
+            }
+        ]);
+        forage.seed('blacklist_car_list', [
+            { carNum: 'JUR-771', names: '椿琴葉', starId: 'K4WN6' },
+            { carNum: 'KEEP-2', names: '椿琴葉' },
+            {
+                carNum: 'ROE-504',
+                names: '木戸薫',
+                starId: 'neA3w',
+                createDate: '2026-06-22 22:48:13'
+            },
+            {
+                carNum: 'ROE-511',
+                names: '木戸薫',
+                starId: 'neA3w',
+                createDate: '2026-06-22 22:48:13'
+            },
+            { carNum: 'TAG-1', names: '虚拟演员-高清', starId: 'no-高清' }
+        ]);
+
+        const sm = new StorageManager(forage);
+        await sm.runMigrations();
+
+        expect(await forage.getItem(SCHEMA_KEY)).toBe(7);
+        const bl = (await forage.getItem('blacklist')) as Array<Record<string, unknown>>;
+        const cars = (await forage.getItem('blacklist_car_list')) as Array<
+            Record<string, unknown>
+        >;
+        expect(bl.filter((x) => x.starId === 'K4WN6')).toHaveLength(1);
+        expect(bl).toHaveLength(3);
+        expect(bl.find((x) => x.starId === 'neA3w')).toMatchObject({
+            starId: 'neA3w',
+            name: '木戸薫',
+            role: 'actress',
+            allName: ['木戸薫'],
+            movieType: 'censored',
+            url: 'https://javdb.com/actors/neA3w',
+            createTime: '2026-06-22 22:48:13'
+        });
+        expect(bl.find((x) => x.starId === 'no-高清')).toMatchObject({
+            role: '虚拟演员',
+            allName: ['虚拟演员'],
+            movieType: '高清'
+        });
+        expect(cars.find((x) => x.carNum === 'KEEP-2')?.starId).toBe('K4WN6');
     });
 
     it('迁移后缓存失效：getBlacklistCarList 返回迁移后数据', async () => {
@@ -305,6 +364,65 @@ describe('StorageManager 迁移步骤行为（附件分析路径的正向回归�
         expect(bl[0].createTime).toBe(1000);
         expect('key' in bl[0]).toBe(false);
         expect('recordTime' in bl[0]).toBe(false);
+    });
+
+    it('clean_no_url_blacklist：names 新格式番号不被误清空演员表', async () => {
+        forage.seed('blacklist', [
+            {
+                starId: 'K4WN6',
+                name: '椿琴葉',
+                role: 'actress',
+                url: 'https://javdb.com/actors/K4WN6'
+            },
+            {
+                starId: 'neA3w',
+                name: '木戸薫',
+                role: 'actress',
+                url: 'https://javdb.com/actors/neA3w'
+            }
+        ]);
+        forage.seed('blacklist_car_list', [
+            { carNum: 'JUR-771', names: '椿琴葉', starId: 'K4WN6' },
+            { carNum: 'ROE-504', names: '木戸薫', starId: 'neA3w' }
+        ]);
+
+        const sm = new StorageManager(forage);
+        await sm.clean_no_url_blacklist();
+
+        const bl = (await forage.getItem('blacklist')) as Array<Record<string, unknown>>;
+        const cars = (await forage.getItem('blacklist_car_list')) as Array<
+            Record<string, unknown>
+        >;
+        expect(bl.map((x) => x.name)).toEqual(['椿琴葉', '木戸薫']);
+        expect(cars.map((x) => x.carNum)).toEqual(['JUR-771', 'ROE-504']);
+    });
+
+    it('merge_blacklist：names 新格式按演员名回填 starId，未命中不写回', async () => {
+        forage.seed('blacklist', [
+            {
+                starId: 'neA3w',
+                name: '木戸薫',
+                role: 'actress',
+                allName: ['木戸薫'],
+                movieType: 'censored',
+                url: 'https://javdb.com/actors/neA3w'
+            }
+        ]);
+        forage.seed('blacklist_car_list', [
+            { carNum: 'ROE-504', names: '木戸薫' },
+            { carNum: 'LEG-1', actress: '木戸薫' },
+            { carNum: 'ROE-999', names: '无匹配' }
+        ]);
+
+        const sm = new StorageManager(forage);
+        await merge_blacklist(sm);
+
+        const cars = (await forage.getItem('blacklist_car_list')) as Array<
+            Record<string, unknown>
+        >;
+        expect(cars[0].starId).toBe('neA3w');
+        expect(cars[1].starId).toBe('neA3w');
+        expect(cars[2].starId).toBeUndefined();
     });
 
     it('async_merge_other：删除废弃设置键与 downPath115，保留有效键', async () => {

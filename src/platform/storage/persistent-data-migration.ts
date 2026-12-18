@@ -190,10 +190,12 @@ function verifyEntries(store: PersistentDataStore, entries: PendingEntry[]): voi
     for (const namespace of namespaces) {
         const actual = store.getNamespace(namespace);
         const expectedEntries = [...expected.values()].filter((entry) => entry.namespace === namespace);
-        if (Object.keys(actual).length !== expectedEntries.length) {
-            throw new Error(`持久数据校验失败：${namespace} 记录数量不一致`);
-        }
+        // 只校验本次迁移条目全部回读一致：允许目标 namespace 已有更早迁移/新写入的记录，
+        // 避免升级重试（cleanup-pending）或部分迁移后因额外记录误判失败并停用持久存储。
         for (const entry of expectedEntries) {
+            if (!Object.prototype.hasOwnProperty.call(actual, entry.entryKey)) {
+                throw new Error(`持久数据校验失败：缺少 ${namespace}/${entry.entryKey}`);
+            }
             if (stableJson(actual[entry.entryKey]) !== stableJson(entry.value)) {
                 throw new Error(`持久数据校验失败：${namespace}/${entry.entryKey}`);
             }
@@ -234,6 +236,10 @@ export async function migratePersistentData(
     await store.setMeta(buildState('copying', sourceKeys));
     // 一次 IndexedDB 事务写入全部迁移记录，避免逐条事务让启动阶段长时间阻塞。
     await store.setMany(entries);
+    // 懒加载模式下迁移涉及的 namespace 需先加载，校验才能读到完整镜像。
+    for (const namespace of new Set(entries.map((entry) => entry.namespace))) {
+        await store.ensureNamespaceLoaded(namespace);
+    }
     verifyEntries(store, entries);
     await store.setMeta(buildState('verified', sourceKeys));
     store.activate();

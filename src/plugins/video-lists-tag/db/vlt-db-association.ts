@@ -139,5 +139,33 @@ export async function applyServerAssociations(
     changes: readonly ServerAssociationChange[]
 ): Promise<ServerAssociationApplyResult> {
     if (changes.length === 0) return { applied: [], skipped: 0 };
-    return withState('readwrite', (state) => applyServerAssociationsToState(state, changes));
+    // 纯移除不需要读取/写回 2.7MB 的 movies；有新增时才加载以补建缺失影片记录。
+    const needsMovies = changes.some((change) => change.checked);
+    let appliedCount = 0;
+    let moviesChanged = false;
+    return withState(
+        'readwrite',
+        (state) => {
+            const movieCountBefore = needsMovies ? Object.keys(state.movies).length : 0;
+            const result = applyServerAssociationsToState(state, changes);
+            appliedCount = result.applied.length;
+            moviesChanged =
+                needsMovies && Object.keys(state.movies).length !== movieCountBefore;
+            return result;
+        },
+        {
+            read: needsMovies
+                ? ['movies', 'inventory', 'movieInventory', 'meta']
+                : ['inventory', 'movieInventory', 'meta'],
+            write: () => {
+                if (moviesChanged) {
+                    return appliedCount > 0
+                        ? ['movies', 'inventory', 'movieInventory', 'meta']
+                        : ['movies'];
+                }
+                if (appliedCount === 0) return [];
+                return ['inventory', 'movieInventory', 'meta'];
+            }
+        }
+    );
 }

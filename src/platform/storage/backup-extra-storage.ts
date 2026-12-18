@@ -77,8 +77,12 @@ export function collectLocalStorageBackup(): Record<string, string> {
 }
 
 /** 采集已迁移的 IndexedDB namespace，旧版未完成迁移时返回 undefined。 */
-export function collectPersistentDataBackup(): Record<string, Record<string, unknown>> | undefined {
+export async function collectPersistentDataBackup(): Promise<
+    Record<string, Record<string, unknown>> | undefined
+> {
     if (!persistentDataStore.isInitialized || !persistentDataStore.isActive) return undefined;
+    // 懒加载模式下导出前必须补齐全部 namespace，否则备份会漏掉未加载的缓存。
+    await persistentDataStore.ensureAllNamespacesLoaded();
     return persistentDataStore.exportNamespaces(PERSISTENT_DATA_NAMESPACES);
 }
 

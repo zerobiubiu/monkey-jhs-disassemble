@@ -1,10 +1,10 @@
 /**
  * 数据结构迁移（提取自 StorageManager）。
  *
- * 包含版本化迁移入口 runMigrations 及 6 个迁移步骤：merge_table_name /
+ * 包含版本化迁移入口 runMigrations 及 7 个迁移步骤：merge_table_name /
  * clean_no_url_blacklist / async_merge_other / merge_blacklist /
- * merge_favoriteActress / merge_tow_car_list_table。所有函数以
- * StorageManager 实例为首参。
+ * merge_favoriteActress / merge_tow_car_list_table / repair_orphan_blacklist。
+ * 所有函数以 StorageManager 实例为首参。
  */
 
 import { ACTOR, ACTRESS, CENSORED } from '@constants/site';
@@ -16,11 +16,11 @@ import type { BlacklistItem } from '@platform/storage/blacklist-ops';
 import type { FavoriteActress } from '@platform/storage/favorite-actress-ops';
 
 /** 当前数据结构版本号。每次新增迁移步骤时递增。 */
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 export const SCHEMA_VERSION_KEY = '__jhs_schema_version';
 
 /**
- * 版本化数据迁移入口（替代原 6 个独立迁移调用）。
+ * 版本化数据迁移入口（替代原 6 个独立迁移调用，v7 新增黑名单自动修复）。
  * 首次升级执行全部迁移；后续启动仅读取版本号（~1ms）。
  * 使用 navigator.locks 防止多标签页并发迁移。
  * 每步成功后才写入版本号；失败保留当前版本，下次启动重试。
@@ -37,7 +37,8 @@ export async function runMigrations(sm: StorageManager): Promise<void> {
             { target: 3, fn: () => async_merge_other(sm) },
             { target: 4, fn: () => merge_blacklist(sm) },
             { target: 5, fn: () => merge_favoriteActress(sm) },
-            { target: 6, fn: () => merge_tow_car_list_table(sm) }
+            { target: 6, fn: () => merge_tow_car_list_table(sm) },
+            { target: 7, fn: () => repair_orphan_blacklist(sm) }
         ];
 
         for (const step of steps) {
@@ -134,10 +135,14 @@ export async function clean_no_url_blacklist(sm: StorageManager): Promise<void> 
         await sm.forage.setItem(sm.blacklist_car_list_key, filteredCars);
         sm.cache_filter_actor_actress_car_list = null;
     }
-    const actressSet: Set<string | undefined> = new Set(
-        filteredCars.map((item) => item.actress)
+    // 兼容旧字段 actress 与现行字段 names：target 2 早于 target 6 的 actress→names
+    // 重命名，若只取 actress，已使用 names 的番号会得到空引用集合，导致 blacklist 被清空。
+    const referencedActorNames: Set<string | undefined> = new Set(
+        filteredCars.map((item) => item.actress || item.names)
     );
-    let cleanedBlacklist = blacklist.filter((item) => actressSet.has(item.name));
+    let cleanedBlacklist = blacklist.filter((item) =>
+        referencedActorNames.has(item.name)
+    );
     cleanedBlacklist = cleanedBlacklist.map((item) => {
         const cleaned: BlacklistItem = { ...item };
         delete cleaned.key;
@@ -255,9 +260,15 @@ export async function merge_blacklist(sm: StorageManager): Promise<void> {
     changed = false;
     const mergedCars = carList.map((item) => {
         if (!item.starId) {
-            const match = list.find((entry) => entry.name === item.actress);
-            if (match) item.starId = match.starId;
-            changed = true;
+            // 兼容旧字段 actress 与现行字段 names；仅命中时回填并标记写入。
+            const actorName = item.actress || item.names;
+            const match = actorName
+                ? list.find((entry) => entry.name === actorName)
+                : undefined;
+            if (match?.starId) {
+                item.starId = match.starId;
+                changed = true;
+            }
         }
         if (item.type) {
             delete item.type;
@@ -325,5 +336,84 @@ export async function merge_tow_car_list_table(sm: StorageManager): Promise<void
         clog.debug('更正 carList 数据结构 actress->names');
         await sm.forage.setItem(sm.car_list_key, mergedCars);
         sm.cacheCarList = null;
+    }
+}
+
+/**
+ * 黑名单自动修复（v7）：为 `blacklist` 中缺失的 `blacklist_car_list` 演员补建条目，
+ * 并按演员名回填缺失的 `starId`；不删除、不覆盖现有演员条目。
+ *
+ * 角色无法从番号记录恢复时默认按女演员（ACTRESS）处理，标签演员（`no-` 前缀）按
+ * 「虚拟演员」约定恢复；`role` 属于展示/筛选分类，不影响黑名单命中判定。
+ */
+export async function repair_orphan_blacklist(sm: StorageManager): Promise<void> {
+    const [blacklistRaw, carsRaw] = await Promise.all([
+        sm.forage.getItem(sm.blacklist_key) as Promise<BlacklistItem[] | null>,
+        sm.forage.getItem(sm.blacklist_car_list_key) as Promise<CarRecord[] | null>
+    ]);
+    const blacklist = blacklistRaw || [];
+    const cars = carsRaw || [];
+    if (!blacklist.length && !cars.length) return;
+
+    const existingById = new Map<string, BlacklistItem>();
+    const existingByName = new Map<string, BlacklistItem>();
+    for (const item of blacklist) {
+        if (item.starId) existingById.set(item.starId, item);
+        if (item.name) existingByName.set(item.name, item);
+    }
+
+    const orphanGroups = new Map<string, { names: string[]; createTime?: string }>();
+    let carsChanged = false;
+    for (const car of cars) {
+        const actorName = (car.actress || car.names || '').trim();
+        let starId = typeof car.starId === 'string' ? car.starId.trim() : '';
+        if (!starId && actorName) {
+            const match = existingByName.get(actorName);
+            if (match?.starId) {
+                car.starId = match.starId;
+                starId = match.starId;
+                carsChanged = true;
+            }
+        }
+        if (!starId || existingById.has(starId)) continue;
+        let group = orphanGroups.get(starId);
+        if (!group) {
+            group = { names: [], createTime: undefined };
+            orphanGroups.set(starId, group);
+        }
+        if (actorName && !group.names.includes(actorName)) group.names.push(actorName);
+        if (!group.createTime && typeof car.createDate === 'string' && car.createDate) {
+            group.createTime = car.createDate;
+        }
+    }
+
+    const added: BlacklistItem[] = [];
+    for (const [starId, group] of orphanGroups) {
+        const isTagActor = starId.startsWith('no-');
+        const tagName = isTagActor ? starId.slice(3) : '';
+        const name = group.names[0] || (isTagActor ? `虚拟演员-${tagName}` : '');
+        if (!name) continue;
+        const item: BlacklistItem = {
+            starId,
+            name,
+            allName: isTagActor ? ['虚拟演员'] : [name],
+            role: isTagActor ? '虚拟演员' : ACTRESS,
+            movieType: isTagActor ? tagName || CENSORED : CENSORED,
+            url: isTagActor
+                ? `https://javdb.com/tags?tag=${encodeURIComponent(tagName)}`
+                : `https://javdb.com/actors/${encodeURIComponent(starId)}`
+        };
+        if (group.createTime) item.createTime = group.createTime;
+        added.push(item);
+        existingById.set(starId, item);
+    }
+
+    if (carsChanged) {
+        await sm.forage.setItem(sm.blacklist_car_list_key, cars);
+        sm.cache_filter_actor_actress_car_list = null;
+    }
+    if (added.length > 0) {
+        await sm.forage.setItem(sm.blacklist_key, [...blacklist, ...added]);
+        clog.debug('补全黑名单演员信息', added.length);
     }
 }

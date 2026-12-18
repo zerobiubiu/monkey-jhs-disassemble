@@ -47,6 +47,8 @@ Object.assign(globalThis, {
 const assert = (condition: unknown, message: string) => { if (!condition) throw new Error(message); };
 
 try {
+    // 以下动态导入必须在顶部全局桩（localforage/GM_*/show 等）安装后再求值；
+    // 模块初始化期会读取这些全局，改为静态 import 会在桩就绪前执行而失败。
     const { StorageManager } = await import('@platform/storage/storage-manager');
     const { openFileListDialog } = await import('@plugins/setting/webdav-operations');
     const { importData } = await import('@plugins/setting/data-import-export');
@@ -56,6 +58,7 @@ try {
     const { persistentDataStore } = await import('@platform/storage/persistent-data-store');
     const { IndexedDbBackend } = await import('@platform/storage/persistent-data-backend');
     const { GM_KEY_BACKUP_PASSWORD } = await import('@plugins/setting/domain/setting-keys');
+    const { CURRENT_SCHEMA_VERSION } = await import('@platform/storage/storage-migrations');
     const getGm = globalThis.GM_getValue;
     Object.assign(globalThis, { GM_getValue: (key: string, fallback: unknown) =>
         key === GM_KEY_BACKUP_PASSWORD ? 'probe-password' : getGm(key, fallback) });
@@ -78,12 +81,12 @@ try {
     for (const scenario of cases) {
         main.setItem = originalSet;
         await main.clear();
-        const old = { __jhs_schema_version: 6, car_list: [{ carNum: 'OLD-001' }], setting: { old: true } };
+        const old = { __jhs_schema_version: CURRENT_SCHEMA_VERSION, car_list: [{ carNum: 'OLD-001' }], setting: { old: true } };
         for (const [key, value] of Object.entries(old)) await main.setItem(key, value);
         localStorage.clear(); gm.clear(); reports.length = 0; errors.length = 0; reloads = 0;
         confirmAction = undefined; reportAction = undefined; loseGm = !!scenario.loseGm;
         const payload: Record<string, unknown> = {
-            __jhs_schema_version: 6, __meta: { backupTime: 'probe' },
+            __jhs_schema_version: CURRENT_SCHEMA_VERSION, __meta: { backupTime: 'probe' },
             car_list: [{ carNum: 'NEW-001', score: 5, status: '已读' }],
             blacklist: [{ starId: 'actor-1' }], favorite_actresses: [{ starId: 'favorite-1' }],
             setting: { restored: true },

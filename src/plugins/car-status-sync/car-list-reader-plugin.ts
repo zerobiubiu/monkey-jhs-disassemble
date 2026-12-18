@@ -24,9 +24,11 @@ import { BasePlugin } from '@plugins/base-plugin';
 import { VltDb } from '@plugins/video-lists-tag/video-lists-tag.contract';
 import {
     CAR_STATUS_DELTA_MAX_ITEMS,
+    CAR_STATUS_SNAPSHOT_VERSION,
     GM_KEY_CAR_STATUS_DATA,
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
+    GM_KEY_CAR_STATUS_SCHEMA,
     LOG_PREFIX_JHS,
     type CarStatusDeltaItem,
     type CarStatusDeltaPayload
@@ -34,15 +36,17 @@ import {
 import {
     allocateRevision,
     appendDeltaJournal,
-    isSnapshotSchemaStale,
+    DAILY_SYNC_INTERVAL,
+    migrateLegacySnapshotMetaKeys,
     publishFullSnapshot,
-    resolvePublishScore
+    resolvePublishScore,
+    shouldScheduleFullSync
 } from '@plugins/car-status-sync/car-status-publish';
 import { normalizeUrl } from '@plugins/car-status-sync/car-status-columnar';
 import { createLogger } from '@plugins/car-status-sync/car-status-logger';
 import {
-    GM_KEY_VLT_SYNC_DATA,
     GM_KEY_VLT_SYNC_LAST_TS,
+    migrateLegacyVltMetaKeys,
     publishVltSnapshot
 } from '@plugins/car-status-sync/vlt-sync-protocol';
 
@@ -54,8 +58,6 @@ const GM_KEY_CAR_LIST_REV = 'jhs_car_list_rev';
 const GM_KEY_SYNCED_REV = 'jhs_car_status_synced_rev';
 /** 上次全量同步时间戳。 */
 const GM_KEY_LAST_SYNC_TIME = 'jhs_car_status_last_sync';
-/** 每日兜底同步间隔（24 小时）。 */
-const DAILY_SYNC_INTERVAL = 24 * 60 * 60 * 1000;
 
 export class CarListReaderPlugin extends BasePlugin {
     getName(): string {
@@ -138,33 +140,37 @@ export class CarListReaderPlugin extends BasePlugin {
             });
         } catch { /* ignore */ }
 
-        // 版本门控全量同步：仅在数据变更或每日兜底时执行（doc/138）
-        const currentRev: number = GM_getValue(GM_KEY_CAR_LIST_REV, 0);
-        const syncedRev: number = GM_getValue(GM_KEY_SYNCED_REV, -1);
+        // 版本门控全量同步：页面加载只承担 schema 升级与每日兜底；
+        // 增量由 journal 实时发布，超过阈值会立即触发全量（doc/138）。
+        // 升级自动迁移：旧库缺小键时从旧整包一次性补写 schema/修订号小键（旧整包保留）。
+        migrateLegacySnapshotMetaKeys();
+        const cachedSchema = GM_getValue(GM_KEY_CAR_STATUS_SCHEMA, undefined);
+        const schemaUpgradeNeeded =
+            typeof cachedSchema === 'number' &&
+            Number.isFinite(cachedSchema) &&
+            cachedSchema < CAR_STATUS_SNAPSHOT_VERSION;
         const lastSyncTime: number = GM_getValue(GM_KEY_LAST_SYNC_TIME, 0);
-        // 老用户升级：已有快照若为旧协议（缺失 schemaVersion 按 v1），强制重发一次全量，
-        // 使已读评分无需手动同步即可推到 MissAV。
-        const schemaUpgradeNeeded = isSnapshotSchemaStale(GM_getValue(GM_KEY_CAR_STATUS_DATA));
         if (schemaUpgradeNeeded) {
             logInfo('已读评分协议升级，自动重发全量快照');
         }
-        const needsSync =
-            schemaUpgradeNeeded ||
-            currentRev !== syncedRev ||
-            Date.now() - lastSyncTime > DAILY_SYNC_INTERVAL;
+        const needsSync = shouldScheduleFullSync(schemaUpgradeNeeded, lastSyncTime);
         if (needsSync) {
-            logInfo('全量同步已调度', `rev=${currentRev}, synced=${syncedRev}`);
+            logInfo('全量同步已调度', schemaUpgradeNeeded ? 'schema 升级' : '每日兜底');
             setTimeout(() => {
                 void this.syncFullCarStatus();
             }, 2000);
         } else {
-            logInfo('跳过全量同步', `数据未变更 (rev=${currentRev})，上次同步 ${new Date(lastSyncTime).toLocaleString()}`);
+            logInfo(
+                '跳过全量同步',
+                `24h 兜底未到，增量由 journal 实时同步；上次全量 ${new Date(lastSyncTime).toLocaleString()}`
+            );
         }
 
         // 清单跨站快照兜底：首次尚未发布或超过 24 小时时自动同步一次
-        const hasVltPayload = !!GM_getValue(GM_KEY_VLT_SYNC_DATA);
+        // 升级自动迁移旧 VLT 快照的修订号/时间戳小键（旧整包保留），之后只读小键。
+        migrateLegacyVltMetaKeys();
         const lastVltSync: number = GM_getValue(GM_KEY_VLT_SYNC_LAST_TS, 0);
-        if (!hasVltPayload || Date.now() - lastVltSync > DAILY_SYNC_INTERVAL) {
+        if (!(lastVltSync > 0) || Date.now() - lastVltSync > DAILY_SYNC_INTERVAL) {
             setTimeout(() => {
                 void this.syncVltLists();
             }, 2500);
@@ -195,6 +201,13 @@ export class CarListReaderPlugin extends BasePlugin {
             if (!result.ok) {
                 logWarn('清单同步未完成', `原因=${result.reason}`, `revision=${result.revision}`);
                 return false;
+            }
+            if (result.unchanged) {
+                logOk(
+                    '清单内容未变化，跳过发布',
+                    `清单=${result.listCount}，影片=${result.movieCount}，revision=${result.revision}`
+                );
+                return true;
             }
             logOk(
                 '清单同步完成',

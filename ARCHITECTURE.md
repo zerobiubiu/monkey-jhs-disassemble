@@ -64,7 +64,7 @@ src/
 ├── main.tsx          # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
 ├── bootstrap/        # 启动装配（css / globals / viewer / logger / plugins / boot）
 ├── kernel/           # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-├── platform/         # 平台（89 个）：纯技术能力，不得依赖业务上下文（明细见 docs/reference/README.md）
+├── platform/         # 平台（92 个）：纯技术能力，不得依赖业务上下文（明细见 docs/reference/README.md）
 ├── plugins/          # 业务上下文：47 个插件（23 个有内部结构域 + 24 个单文件插件）；跨域只经 <domain>.contract.ts
 ├── components/       # React 函数组件（139 个，jsxToString → HTML，按插件域分子目录）
 ├── constants/        # 纯常量（站点与领域常量）
@@ -118,7 +118,7 @@ src/
 共 **47 个功能插件**（JavDB 41 + MissAV 6）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 9。完整清单（含职责/来源脚本/flag）见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)。
 
 - **`src/kernel/`（9 个）**：共享内核（领域原语与纯规则）；零 IO/框架/DOM，**项目内出边为空**（R8 门禁强制）。
-- **`src/platform/`（89 个）**：纯技术能力；可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+- **`src/platform/`（92 个）**：纯技术能力；可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
 - `constants/` 与 `types/` 是纯数据/类型层。模块明细见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)；`bun run check:docs` 校验 catalog 与实际注册、共享基座文件数、文档链接与索引完整性。
 
 ### 3.4 关键业务上下文架构（委托明细）
@@ -221,7 +221,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 
 - `entry: 'src/main.tsx'`；`userscript`：name/namespace/version/match/include/grant/connect/run-at
 - 版本权威：`vite.config.ts` 的 `userscript.version` 是唯一版本来源，`package.json` 的 `version` 仅作镜像；`bun run check:version` 校验两者一致（递增规则见 `AGENTS.md` §4）
-- `grant`：GM_xmlhttpRequest/GM_openInTab/GM_setValue/GM_getValue/GM_addValueChangeListener/GM_registerMenuCommand/GM_info/unsafeWindow
+- `grant`：GM_xmlhttpRequest/GM_openInTab/GM_setValue/GM_getValue/GM_deleteValue/GM_addValueChangeListener/GM_registerMenuCommand/GM_info/unsafeWindow
 - `@require`：7 库 CDN 引入（build.externalGlobals 自动生成，URL 与原始脚本一致）；parallel_GM_xmlhttpRequest URL 失效不引入
 - `css.lightningcss.errorRecovery: true`（layer.css IE hack 容错）；`build.minify` 未显式设置：vite-plugin-monkey 会把 Vite 默认值覆盖为 `false`（产物保持未压缩），需要压缩时必须显式设 `minify: true`/`'oxc'`（terser 可选已回退）
 - 路径别名与 `arch/path-aliases.ts` 共享，保证 vite/vitest/tsconfig 三处一致

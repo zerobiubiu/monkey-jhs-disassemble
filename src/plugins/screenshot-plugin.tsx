@@ -3,7 +3,7 @@
  */
 import { featureFlags } from '@platform/runtime/feature-flags';
 import { jsxToString } from '@platform/ui/jsx-to-string';
-import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
+import { readPersistentEntry, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import type { PageType } from '@platform/runtime/page-context';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -46,10 +46,18 @@ export class ScreenShotPlugin extends BasePlugin {
     }
 
     async getScreenshot(carNum: string): Promise<string | null> {
-        const cacheData = readPersistentMap<string>('screenShot', 'jhs_screenShot');
-        if (cacheData[carNum]) {
-            clog.debug('缓存中存在缩略图:', carNum, cacheData[carNum]);
-            return cacheData[carNum];
+        try {
+            const cached = await readPersistentEntry<string>(
+                'screenShot',
+                carNum,
+                'jhs_screenShot'
+            );
+            if (cached) {
+                clog.debug('缓存中存在缩略图:', carNum, cached);
+                return cached;
+            }
+        } catch (error: unknown) {
+            clog.warn('读取截图缓存失败:', error);
         }
         let imgUrl: string | null = null;
         try {
@@ -66,7 +74,6 @@ export class ScreenShotPlugin extends BasePlugin {
         if (httpsIndex !== -1) {
             imgUrl = imgUrl.substring(httpsIndex);
         }
-        cacheData[carNum] = imgUrl;
         clog.log('缩略图获取成功:', imgUrl);
         writePersistentEntry('screenShot', 'jhs_screenShot', carNum, imgUrl);
         return imgUrl;

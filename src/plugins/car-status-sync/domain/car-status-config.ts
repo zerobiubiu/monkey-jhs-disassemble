@@ -91,6 +91,12 @@ export const GM_KEY_CAR_STATUS_DELTA = 'jhs_car_status_delta';
 /** GM 存储键：JavDB 端跨标签页共享的修订号分配器。 */
 export const GM_KEY_CAR_STATUS_REVISION = 'jhs_car_status_revision';
 
+/** GM 存储键：已发布全量快照的协议版本（小键，避免每页读取整包快照检查 schema）。 */
+export const GM_KEY_CAR_STATUS_SCHEMA = 'jhs_car_status_schema';
+
+/** GM 存储键：已发布全量快照的修订号（小键，避免发布前回读整包快照）。 */
+export const GM_KEY_CAR_STATUS_SNAPSHOT_REV = 'jhs_car_status_snapshot_rev';
+
 /** 增量日志记录项超过此数量时按番号压缩。 */
 export const CAR_STATUS_DELTA_COMPACT_THRESHOLD = 256;
 

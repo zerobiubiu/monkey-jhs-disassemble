@@ -2,14 +2,14 @@
  * 列表页预加载编排 —— 从 other-site-plugin.tsx 拆出的方法组。
  *
  * 包含：预加载队列遍历（preloadListPage）、去重包装（preloadSite）、
- * 实际请求-解析-写缓存（doPreloadSite）、状态徽标渲染（updatePreloadStatus）、
- * 深度跟踪徽标同步（syncAllBadges）、可预加载站点筛选（getPreloadableSites）、
- * 瀑布流 observer（startPreloadObserver）。
+ * 实际请求-解析-写缓存（doPreloadSite）、深度跟踪徽标同步（syncAllBadges）、
+ * 可预加载站点筛选（getPreloadableSites）、瀑布流 observer（startPreloadObserver）。
+ *
+ * 状态徽标渲染见 `osp-preload-badge.ts`；当前页缓存批量读取见 `osp-preload-cache.ts`。
  */
 import { FAVORITE_ACTION, HAS_WATCH_ACTION, YES } from '@constants/status';
 
-import { jsxToString } from '@platform/ui/jsx-to-string';
-import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
+import { writePersistentEntry } from '@platform/storage/persistent-data-store';
 import { siteSelector } from '@platform/site/selectors';
 import { yieldToMain } from '@platform/util/util-misc';
 
@@ -19,16 +19,17 @@ import { refreshFilterBar } from '@plugins/other-site/osp-filter-bar';
 import { getItemPreloadStatus, isCacheEntryValid } from '@plugins/other-site/domain/osp-helpers';
 import { orderItemsByPreloadPriority } from '@plugins/other-site/domain/osp-preload-order';
 import type { SiteConfig, SiteResult } from '@plugins/other-site/domain/osp-types';
+import { updatePreloadStatus } from '@plugins/other-site/osp-preload-badge';
+import {
+    buildOtherSiteCacheKey,
+    collectVisiblePreloadItems,
+    OTHER_SITE_PRELOAD_CACHE_KEY,
+    readOtherSitePreloadCache,
+    rememberOtherSiteCacheEntry
+} from '@plugins/other-site/osp-preload-cache';
 import { refreshPreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
 import { findPreloadItemsByCarNum, findRelatedPreloadItems } from '@plugins/other-site/osp-preload-items';
 import { observePreloadLists, syncPreloadBadges } from '@plugins/other-site/osp-preload-observer';
-
-import {
-    PRELOAD_STATUS_MAP,
-    PreloadStatusBar,
-    PreloadStatusBadge
-} from '@components/misc/preload-status-badge';
-import type { PreloadStatus } from '@components/misc/preload-status-badge';
 
 /** 预加载日志前缀。 */
 export const PRELOAD_LOG = '[OtherSite 预加载]';
@@ -68,11 +69,7 @@ export async function preloadListPage(plugin: OtherSitePlugin): Promise<void> {
         return;
     }
 
-    // 统计缓存情况
-    const storageKey = 'jhs_other_site';
-    const cache: Record<string, unknown> = readPersistentMap<unknown>('otherSite', storageKey);
     let cachedCount = 0;
-    let skippedHiddenCount = 0;
     let preloadCount = 0;
 
     // 带状态标签（已读/已收藏）的卡片**降为最低优先级**：排在队列末尾（需求 doc/25）。
@@ -102,52 +99,54 @@ export async function preloadListPage(plugin: OtherSitePlugin): Promise<void> {
         console.log(`${PRELOAD_LOG} 预加载优先级：带状态标签（已读/已收藏）的卡片已排到队尾`);
     }
 
-    const processItem = (itemEl: HTMLElement): void => {
-        // 设置/评分读取期间可能关掉推荐面板；排队前按当前可见范围重新判定。
-        if (!itemEl.isConnected || !itemEl.matches(siteSelector('preloadItem'))) return;
-        const $item = $(itemEl);
-        // 跳过被 jhs 屏蔽的卡片
-        if ($item.attr('data-hide') === YES) {
-            skippedHiddenCount++;
-            return;
-        }
+    const cacheSiteIds = plugin.siteConfigs
+        .filter((siteConfig) => enabledSiteIds.includes(siteConfig.id) && !siteConfig.initUrl)
+        .map((siteConfig) => siteConfig.id);
+    const { items, cacheKeys, skippedHiddenCount } = collectVisiblePreloadItems(
+        orderedItems,
+        listPagePlugin,
+        cacheSiteIds
+    );
 
-        let carNum: string;
-        try {
-            carNum = listPagePlugin.findCarNumAndHref($item).carNum;
-        } catch {
-            return; // 提取番号失败，跳过
-        }
-        if (!carNum) return;
+    let cache: Record<string, unknown>;
+    try {
+        // 只按可见卡片 × 启用站点批量单键读取，避免首页/列表页全量加载 otherSite namespace。
+        cache = await readOtherSitePreloadCache(plugin, cacheKeys);
+    } catch (error: unknown) {
+        clog.warn('加载外站预加载缓存失败:', error);
+        return;
+    }
 
-        // 遍历启用的站点，无缓存的入队预加载
-        for (const siteConfig of plugin.siteConfigs) {
-            if (!enabledSiteIds.includes(siteConfig.id)) continue;
-            if (siteConfig.condition && siteConfig.condition(siteConfig.sourceCarNum) === false)
-                continue;
-            // 本轮已被 Cloudflare 拦截的站点跳过
-            if (plugin.blockedSiteIds.has(siteConfig.id)) continue;
-            // 有 initUrl 的站点（如 SupJav）直接显示黄色，不需要预加载
-            if (siteConfig.initUrl) continue;
+    for (let index = 0; index < items.length; index += PRELOAD_CHUNK_SIZE) {
+        const chunk = items.slice(index, index + PRELOAD_CHUNK_SIZE);
+        for (const { itemEl, carNum } of chunk) {
+            // 让出主线程期间可能关掉推荐面板或卡片被移除，入队前复核可见范围。
+            if (!itemEl.isConnected || !itemEl.matches(siteSelector('preloadItem'))) continue;
+            const $item = $(itemEl);
+            if ($item.attr('data-hide') === YES) continue;
+            // 遍历启用的站点，无缓存的入队预加载
+            for (const siteConfig of plugin.siteConfigs) {
+                if (!enabledSiteIds.includes(siteConfig.id)) continue;
+                if (siteConfig.condition && siteConfig.condition(siteConfig.sourceCarNum) === false)
+                    continue;
+                // 本轮已被 Cloudflare 拦截的站点跳过
+                if (plugin.blockedSiteIds.has(siteConfig.id)) continue;
+                // 有 initUrl 的站点（如 SupJav）直接显示黄色，不需要预加载
+                if (siteConfig.initUrl) continue;
 
-            const cacheKey = carNum + '_' + siteConfig.id.replace('Btn', '');
-            // 已缓存且在有效期内则跳过
-            if (isCacheEntryValid(cache[cacheKey], plugin.preloadCacheTTLDays)) {
-                cachedCount++;
-                continue;
+                const cacheKey = buildOtherSiteCacheKey(carNum, siteConfig.id);
+                // 已缓存且在有效期内则跳过
+                if (isCacheEntryValid(cache[cacheKey], plugin.preloadCacheTTLDays)) {
+                    cachedCount++;
+                    continue;
+                }
+
+                // 入队串行限流预加载（标记排队中 → 入队；面板/徽标实时反映队列状态）
+                enqueuePreloadTask(plugin, carNum, siteConfig, itemEl);
+                preloadCount++;
             }
-
-            // 入队串行限流预加载（标记排队中 → 入队；面板/徽标实时反映队列状态）
-            enqueuePreloadTask(plugin, carNum, siteConfig, itemEl);
-            preloadCount++;
         }
-    };
-
-    for (let index = 0; index < orderedItems.length; index += PRELOAD_CHUNK_SIZE) {
-        for (const itemEl of orderedItems.slice(index, index + PRELOAD_CHUNK_SIZE)) {
-            processItem(itemEl);
-        }
-        if (index + PRELOAD_CHUNK_SIZE < orderedItems.length) await yieldToMain();
+        if (index + PRELOAD_CHUNK_SIZE < items.length) await yieldToMain();
     }
 
     console.log(
@@ -188,8 +187,7 @@ export function enqueuePreloadTask(
         return key;
     }
     plugin.preloadTasks.upsert(key, carNum, siteConfig.id, siteConfig.id.replace('Btn', ''));
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object
-    const $item: any = itemEl ? $(itemEl) : null;
+    const $item: JQuery<HTMLElement> | null = itemEl ? $(itemEl) : null;
     if ($item) updatePreloadStatus(plugin, $item, siteConfig.id, 'queued');
     refreshPreloadQueuePanel(plugin);
 
@@ -307,8 +305,7 @@ async function preloadSite(
     plugin: OtherSitePlugin,
     carNum: string,
     siteConfig: SiteConfig,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object
-    $item: any
+    $item: JQuery<HTMLElement> | null
 ): Promise<void> {
     const dedupeKey = `${carNum}_${siteConfig.id}`;
     const existing = plugin.inflightPreloads.get(dedupeKey);
@@ -340,8 +337,7 @@ async function doPreloadSite(
     plugin: OtherSitePlugin,
     carNum: string,
     siteConfig: SiteConfig,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object
-    $item: any
+    $item: JQuery<HTMLElement> | null
 ): Promise<void> {
     try {
         const baseUrl = await siteConfig.getBaseUrl();
@@ -389,14 +385,12 @@ async function doPreloadSite(
 
         if (resultData) {
             updatePreloadStatus(plugin, $item, siteConfig.id, 'success');
-            const storageKey = 'jhs_other_site';
-            const cacheKey = carNum + '_' + siteConfig.id.replace('Btn', '');
+            const cacheKey = buildOtherSiteCacheKey(carNum, siteConfig.id);
+            const entry = { ...resultData, ts: Date.now() };
             // 增量写单条：此前是「读出整个 namespace → 改一条 → 整表替换」，
             // 命中越多写入成本越高；单条写入与缓存规模无关。
-            writePersistentEntry('otherSite', storageKey, cacheKey, {
-                ...resultData,
-                ts: Date.now()
-            });
+            rememberOtherSiteCacheEntry(plugin, cacheKey, entry);
+            writePersistentEntry('otherSite', OTHER_SITE_PRELOAD_CACHE_KEY, cacheKey, entry);
             console.log(
                 `${PRELOAD_LOG} ✓ ${carNum} ${siteConfig.id.replace('Btn', '')} ${resultData.type === 'single' ? '命中' : '多结果'}`
             );
@@ -434,124 +428,20 @@ async function doPreloadSite(
     }
 }
 
-/**
- * 更新（或创建）某 .item 内某站点的预加载状态徽标，实时反映预加载进度。
- *
- * 状态条 `.jhs-preload-status-bar` 注入到 `.video-title` 之后（.item > a.box 内），
- * 与 VideoListsTag 的 `.jhs-vlt-tags-display`（.meta afterend）位置不冲突。
- * 每站点一个 `.jhs-preload-status` 徽标，按 `data-site-id` 定位。
- *
- * 已存在徽标 → jQuery 直接改 `.jhs-ps-badge` 的 class 与 text（不重建 DOM，
- * 避免布局抖动；class 全量覆盖以切换状态色，`::before` 脉冲点随 class 增减）；
- * 不存在 → 经 jsxToString 注入 PreloadStatusBar/PreloadStatusBadge 初始 HTML。
- *
- * 幂等：重复调用同一状态不产生多余 DOM；observer 回调重入也安全
- * （类名前缀 jhs-preload-status-* 不匹配任何现有 observer 谓词）。
- *
- * @param $item .item 的 jQuery 对象。
- * @param siteId 站点 id（如 "missAvBtn"）。
- * @param status 预加载状态（queued / requesting / success / failed）。
- */
-export function updatePreloadStatus(
-    plugin: OtherSitePlugin,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object
-    $item: any,
-    siteId: string,
-    status: PreloadStatus
-): void {
-    const items = findRelatedPreloadItems(plugin, $item as JQuery<HTMLElement>);
-    items?.each((_index: number, element: HTMLElement) => {
-        renderPreloadStatus(plugin, $(element), siteId, status);
-    });
-}
-
-/**
- * 卡片元素 → 站点 id → 徽标节点。
- *
- * 同一任务会经历排队/请求/成功三次状态更新，第二次起直接改缓存节点的
- * class 与文本，不再逐层 jQuery 查询；节点被 cancel/clear 移除后
- * `isConnected` 为 false，自动回退到重建路径。
- */
-const badgeRefs = new WeakMap<Element, Map<string, HTMLElement>>();
-
-/** 写入徽标状态：只改 class 与既有文本节点，避免制造 childList mutation。 */
-function applyBadgeStatus(badgeEl: HTMLElement, status: PreloadStatus): void {
-    const { cls, text } = PRELOAD_STATUS_MAP[status];
-    const nextClass = `jhs-ps-badge ${cls}`;
-    if (badgeEl.className !== nextClass) badgeEl.className = nextClass;
-    const textNode = badgeEl.firstChild;
-    if (textNode && textNode.nodeType === Node.TEXT_NODE) {
-        if (textNode.nodeValue !== text) textNode.nodeValue = text;
-    } else {
-        badgeEl.textContent = text;
-    }
-}
-
-/** 同一个任务可供主列表与推荐共享，每张展示卡片独立保留徽标节点。 */
-function renderPreloadStatus(
-    plugin: OtherSitePlugin, $item: JQuery<HTMLElement>, siteId: string, status: PreloadStatus
-): void {
-    if (!plugin.preloadStatusEnabled) return;
-    const itemEl = $item[0] as HTMLElement | undefined;
-    const cached = itemEl ? badgeRefs.get(itemEl)?.get(siteId) : undefined;
-    if (cached?.isConnected) {
-        applyBadgeStatus(cached, status);
-        refreshFilterBar(plugin);
-        return;
-    }
-    const $videoTitle = $item.find('.video-title').first();
-    if ($videoTitle.length === 0) return;
-    if ($item.find('.jhs-preload-status-bar').length === 0) {
-        $videoTitle.after(jsxToString(<PreloadStatusBar />));
-    }
-    const $bar = $item.find('.jhs-preload-status-bar');
-    const $badge = $bar.find(`[data-site-id="${siteId}"]`);
-    if ($badge.length === 0) {
-        $bar.append(
-            jsxToString(
-                <PreloadStatusBadge
-                    siteId={siteId}
-                    siteName={siteId.replace('Btn', '')}
-                    status={status}
-                />
-            )
-        );
-        const created = $bar.find(`[data-site-id="${siteId}"] .jhs-ps-badge`).get(0) as HTMLElement | undefined;
-        if (created && itemEl) {
-            let refs = badgeRefs.get(itemEl);
-            if (!refs) {
-                refs = new Map();
-                badgeRefs.set(itemEl, refs);
-            }
-            refs.set(siteId, created);
-        }
-        return;
-    }
-    // 只改 class 与既有文本节点的 nodeValue：整体替换文本会生成 childList
-    // mutation，被页面级 observer 当成「新增内容」反复扫描；characterData
-    // 不在它们的观察范围内，视觉结果完全一致。
-    const badgeEl = $badge.find('.jhs-ps-badge').get(0) as HTMLElement | undefined;
-    if (badgeEl) {
-        applyBadgeStatus(badgeEl, status);
-        if (itemEl) {
-            let refs = badgeRefs.get(itemEl);
-            if (!refs) {
-                refs = new Map();
-                badgeRefs.set(itemEl, refs);
-            }
-            refs.set(siteId, badgeEl);
-        }
-    }
-    // 实时刷新筛选栏计数（防抖合并频繁的状态变更）
-    refreshFilterBar(plugin);
-}
-
 /** 为当前可预加载卡片补齐徽标，展示层实现独立于网络编排。 */
-export function syncAllBadges(plugin: OtherSitePlugin): void {
-    syncPreloadBadges(plugin, updatePreloadStatus);
+export function syncAllBadges(plugin: OtherSitePlugin): Promise<void> {
+    return syncPreloadBadges(plugin, updatePreloadStatus);
 }
 
 /** 保持既有单参数 API，观察器通过回调接入编排，避免模块运行时循环依赖。 */
 export function startPreloadObserver(plugin: OtherSitePlugin): void {
-    observePreloadLists(plugin, () => syncAllBadges(plugin), () => preloadListPage(plugin));
+    observePreloadLists(
+        plugin,
+        () => {
+            void syncAllBadges(plugin).catch((error: unknown) => {
+                clog.warn('同步预加载徽标失败:', error);
+            });
+        },
+        () => preloadListPage(plugin)
+    );
 }

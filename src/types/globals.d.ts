@@ -88,6 +88,7 @@ declare const GM_xmlhttpRequest: (details: GMXmlHttpRequestDetails) => { abort: 
 declare const GM_openInTab: (url: string, options?: boolean | { active?: boolean; insert?: boolean; setParent?: boolean }) => { close: () => void };
 declare const GM_setValue: (key: string, value: string | number | boolean | object) => void;
 declare const GM_getValue: <T = any>(key: string, defaultValue?: T) => T;
+declare const GM_deleteValue: (key: string) => void;
 declare const GM_addValueChangeListener: (key: string, callback: (name: string, oldValue: any, newValue: any, remote: boolean) => void) => number;
 declare const GM_registerMenuCommand: (name: string, callback: () => void, accessKey?: string) => number;
 declare const GM_info: { script: { version: string; [key: string]: unknown }; [key: string]: unknown };

@@ -7,7 +7,7 @@ import { YES } from '@constants/status';
 import { featureFlags } from '@platform/runtime/feature-flags';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import type { PageType } from '@platform/runtime/page-context';
-import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
+import { readPersistentEntry, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import { translateText } from '@platform/util/util-translate';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -73,10 +73,17 @@ export class TranslatePlugin extends BasePlugin {
                 carNum = '';
             }
         }
-        const cache: Record<string, string> = readPersistentMap<string>('translate', 'jhs_translate');
-        if (carNum && cache[carNum]) {
+        let cached: string | undefined;
+        if (carNum) {
+            try {
+                cached = await readPersistentEntry<string>('translate', carNum, 'jhs_translate');
+            } catch (error: unknown) {
+                clog.warn('读取翻译缓存失败:', error);
+            }
+        }
+        if (carNum && cached) {
             $loadingElement.html(
-                showCarNum ? carNum + '&nbsp;&nbsp;&nbsp;' + cache[carNum] : cache[carNum]
+                showCarNum ? carNum + '&nbsp;&nbsp;&nbsp;' + cached : cached
             );
             return;
         }
@@ -88,7 +95,6 @@ export class TranslatePlugin extends BasePlugin {
                     : translatedText
             );
             if (carNum) {
-                cache[carNum] = translatedText;
                 writePersistentEntry('translate', 'jhs_translate', carNum, translatedText);
             }
         } catch (error: unknown) {

@@ -24,6 +24,8 @@ import {
     GM_KEY_CAR_STATUS_DATA,
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
+    GM_KEY_CAR_STATUS_SCHEMA,
+    GM_KEY_CAR_STATUS_SNAPSHOT_REV,
     normalizeCarStatusScore,
     type CarStatusDeltaPayload,
     type CarStatusPayload
@@ -46,6 +48,22 @@ const GM_KEY_CAR_LIST_REV = 'jhs_car_list_rev';
 const GM_KEY_SYNCED_REV = 'jhs_car_status_synced_rev';
 /** 上次全量同步时间戳。 */
 const GM_KEY_LAST_SYNC_TIME = 'jhs_car_status_last_sync';
+
+/** 全量快照每日兜底同步间隔（24 小时）。 */
+export const DAILY_SYNC_INTERVAL = 24 * 60 * 60 * 1000;
+
+/**
+ * 页面加载时是否需要调度全量快照。
+ * 增量由 journal 实时发布、超阈值会立即触发全量；页面加载只承担 schema 升级与每日兜底，
+ * 不再因任意增量修订号变化就在下一次页面加载整包重发（2MB+ GM 写 + gzip/base64）。
+ */
+export function shouldScheduleFullSync(
+    schemaUpgradeNeeded: boolean,
+    lastSyncTime: number,
+    now: number = Date.now()
+): boolean {
+    return schemaUpgradeNeeded || now - lastSyncTime > DAILY_SYNC_INTERVAL;
+}
 
 /** 当前 javdb 标签页内的单调修订号逻辑时钟。 */
 let lastIssuedRevision = 0;
@@ -106,13 +124,52 @@ async function attachWatchScores(carList: CarRecord[]): Promise<CarRecord[]> {
     return enriched;
 }
 
+/** 从快照载荷提取 schemaVersion；非对象返回 null，缺失按旧协议 v1。 */
+export function readSnapshotSchemaVersion(existing: unknown): number | null {
+    if (existing === null || typeof existing !== 'object' || Array.isArray(existing)) return null;
+    const schemaVersion = 'schemaVersion' in existing ? existing.schemaVersion : undefined;
+    return typeof schemaVersion === 'number' && Number.isFinite(schemaVersion) ? schemaVersion : 1;
+}
+
 /** 已有全量快照是否来自旧协议（缺失 schemaVersion 按 v1），需要升级后重发一次。 */
 export function isSnapshotSchemaStale(existing: unknown): boolean {
-    if (existing === null || typeof existing !== 'object' || Array.isArray(existing)) return false;
-    const schemaVersion = 'schemaVersion' in existing ? existing.schemaVersion : undefined;
-    const version =
-        typeof schemaVersion === 'number' && Number.isFinite(schemaVersion) ? schemaVersion : 1;
+    const version = readSnapshotSchemaVersion(existing);
+    if (version === null) return false;
     return version < CAR_STATUS_SNAPSHOT_VERSION;
+}
+
+/** 从快照载荷读取 revision（缺省回退 ts）；非法或缺失返回 -1。 */
+function readLegacySnapshotRevision(existing: unknown): number {
+    if (existing === null || typeof existing !== 'object' || Array.isArray(existing)) return -1;
+    const revision = 'revision' in existing ? existing.revision : undefined;
+    const ts = 'ts' in existing ? existing.ts : undefined;
+    const value = revision ?? ts;
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : -1;
+}
+
+/**
+ * 升级自动迁移：旧版只有整包快照、没有小键时，从旧快照一次补写 schema 与修订号小键。
+ * 幂等且保留旧整包键（不删除）；后续页面加载与发布门控只读小键。
+ */
+export function migrateLegacySnapshotMetaKeys(): void {
+    const schemaRaw = GM_getValue(GM_KEY_CAR_STATUS_SCHEMA, undefined);
+    const revRaw = GM_getValue(GM_KEY_CAR_STATUS_SNAPSHOT_REV, undefined);
+    const hasSchema = typeof schemaRaw === 'number' && Number.isFinite(schemaRaw);
+    const hasRev = typeof revRaw === 'number' && Number.isFinite(revRaw);
+    if (hasSchema && hasRev) return;
+
+    const legacy = GM_getValue(GM_KEY_CAR_STATUS_DATA, undefined);
+    if (!hasSchema) {
+        const version = readSnapshotSchemaVersion(legacy);
+        GM_setValue(
+            GM_KEY_CAR_STATUS_SCHEMA,
+            version === null ? CAR_STATUS_SNAPSHOT_VERSION : version
+        );
+    }
+    if (!hasRev) {
+        const revision = readLegacySnapshotRevision(legacy);
+        if (revision >= 0) GM_setValue(GM_KEY_CAR_STATUS_SNAPSHOT_REV, revision);
+    }
 }
 
 /** 全量发布未成功的原因（供调用方给出准确提示）。 */
@@ -165,14 +222,38 @@ export async function appendDeltaJournal(payload: CarStatusDeltaPayload): Promis
  */
 export async function publishSnapshot(payload: CarStatusPayload): Promise<boolean> {
     return withExclusiveLock(JAVDB_SYNC_LOCK_NAME, async () => {
-        const current = GM_getValue(GM_KEY_CAR_STATUS_DATA) as CarStatusPayload | undefined;
-        const currentRevision = current ? getPayloadRevision(current) : -1;
-        if (currentRevision >= getPayloadRevision(payload)) {
+        const payloadRevision = getPayloadRevision(payload);
+        let currentRevision = -1;
+        const storedRevision = GM_getValue(GM_KEY_CAR_STATUS_SNAPSHOT_REV, undefined);
+        if (typeof storedRevision === 'number' && Number.isFinite(storedRevision)) {
+            currentRevision = storedRevision;
+        } else {
+            // 兼容升级前未写小键的旧快照：仅在首次发布回退读一次整包并记下修订号，
+            // 后续发布（含拒绝覆盖）都不再读取 MB 级 GM 快照。
+            const current = GM_getValue(GM_KEY_CAR_STATUS_DATA, undefined) as
+                | CarStatusPayload
+                | undefined;
+            if (current) {
+                currentRevision = getPayloadRevision(current);
+                if (Number.isFinite(currentRevision) && currentRevision >= 0) {
+                    GM_setValue(GM_KEY_CAR_STATUS_SNAPSHOT_REV, currentRevision);
+                }
+            }
+        }
+        if (currentRevision >= payloadRevision) {
             return false;
         }
         GM_setValue(GM_KEY_CAR_STATUS_DATA, payload);
+        GM_setValue(GM_KEY_CAR_STATUS_SNAPSHOT_REV, payloadRevision);
+        const schemaVersion = payload.schemaVersion;
+        GM_setValue(
+            GM_KEY_CAR_STATUS_SCHEMA,
+            typeof schemaVersion === 'number' && Number.isFinite(schemaVersion)
+                ? schemaVersion
+                : 1
+        );
         const journal = readDeltaJournal(GM_getValue(GM_KEY_CAR_STATUS_DELTA));
-        const retained = journal.filter((delta) => getPayloadRevision(delta) >= getPayloadRevision(payload));
+        const retained = journal.filter((delta) => getPayloadRevision(delta) >= payloadRevision);
         if (retained.length !== journal.length) {
             GM_setValue(GM_KEY_CAR_STATUS_DELTA, sortDeltaJournal(retained));
         }

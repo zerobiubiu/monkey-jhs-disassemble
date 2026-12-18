@@ -14,6 +14,7 @@ import type { PluginManager } from '@plugins/plugin-manager';
 
 import { DiagnosticsTable } from '@platform/ui/diagnostics/diagnostics-table';
 import { DiagnosticsWrapper } from '@platform/ui/diagnostics/diagnostics-wrapper';
+import { collectStorageIoDiagnostics } from '@platform/ui/diagnostics/storage-io-diagnostics';
 
 /** 渲染诊断表格 HTML（供 layer.open / 设置面板复用）。 */
 export function renderDiagnosticsHtml(pluginManager: PluginManager): string {
@@ -200,6 +201,27 @@ export function registerDiagnosticsMenu(pluginManager: PluginManager): void {
                 show.ok('诊断结果已复制到剪贴板（全文见日志面板）');
             } catch {
                 show.error('复制失败，请从日志面板查看结果');
+            }
+        })();
+    });
+
+    // ===== 存储 IO 诊断（WS-E）：沙箱内测量 GM / car_list / PersistentData / 临时 IDB 写基准 =====
+    GM_registerMenuCommand('🧪 存储 IO 诊断（GM / car_list / PersistentData）', () => {
+        void (async () => {
+            try {
+                const report = await collectStorageIoDiagnostics(storageManager.forage);
+                const text = JSON.stringify(report, null, 2);
+                console.log('[JHS 存储 IO 诊断]', text);
+                try {
+                    await navigator.clipboard.writeText(text);
+                    show.ok('存储 IO 诊断已输出到控制台并复制到剪贴板');
+                } catch {
+                    show.ok('存储 IO 诊断已输出到控制台（剪贴板不可用）');
+                }
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                clog.error('存储 IO 诊断失败:', error);
+                show.error(`存储 IO 诊断失败：${message}`);
             }
         })();
     });

@@ -24,6 +24,10 @@ export interface PersistentDataBackend {
     loadRecords(): Promise<PersistentDataRecord[]>;
     /** 可选：按 namespace 索引读取，避免全库扫描（大库回读用）。 */
     loadNamespaceRecords?(namespace: string): Promise<PersistentDataRecord[]>;
+    /** 可选：按主键读取单条记录（懒加载 namespace 的单键读取用）。 */
+    getRecord?(id: string): Promise<PersistentDataRecord | null>;
+    /** 可选：按一组主键批量读取（懒加载 namespace 的多键读取用）。 */
+    getRecords?(ids: readonly string[]): Promise<PersistentDataRecord[]>;
     putRecords(records: PersistentDataRecord[]): Promise<void>;
     putRecord(record: PersistentDataRecord): Promise<void>;
     deleteRecord(id: string): Promise<void>;
@@ -82,6 +86,38 @@ export class IndexedDbBackend implements PersistentDataBackend {
                 .getAll(namespace);
             request.onsuccess = () => resolve(request.result as PersistentDataRecord[]);
             request.onerror = () => reject(request.error ?? new Error('按命名空间读取持久数据失败'));
+        });
+    }
+
+    async getRecord(id: string): Promise<PersistentDataRecord | null> {
+        const db = await this.open();
+        return await new Promise<PersistentDataRecord | null>((resolve, reject) => {
+            const tx = db.transaction(PERSISTENT_DATA_RECORD_STORE, 'readonly');
+            const request = tx.objectStore(PERSISTENT_DATA_RECORD_STORE).get(id);
+            request.onsuccess = () =>
+                resolve((request.result as PersistentDataRecord | undefined) ?? null);
+            request.onerror = () => reject(request.error ?? new Error('读取持久数据记录失败'));
+        });
+    }
+
+    async getRecords(ids: readonly string[]): Promise<PersistentDataRecord[]> {
+        if (ids.length === 0) return [];
+        const db = await this.open();
+        return await new Promise<PersistentDataRecord[]>((resolve, reject) => {
+            const tx = db.transaction(PERSISTENT_DATA_RECORD_STORE, 'readonly');
+            const store = tx.objectStore(PERSISTENT_DATA_RECORD_STORE);
+            const records: PersistentDataRecord[] = [];
+            for (const id of ids) {
+                const request = store.get(id);
+                request.onsuccess = () => {
+                    if (request.result) records.push(request.result as PersistentDataRecord);
+                };
+                request.onerror = () =>
+                    reject(request.error ?? new Error('读取持久数据记录失败'));
+            }
+            tx.oncomplete = () => resolve(records);
+            tx.onerror = () => reject(tx.error ?? new Error('读取持久数据记录失败'));
+            tx.onabort = () => reject(tx.error ?? new Error('读取持久数据事务中止'));
         });
     }
 

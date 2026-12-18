@@ -54,6 +54,7 @@ import {
 import {
     getCacheStats,
     formatSize,
+    prepareCacheStats,
     refreshCacheStats,
     refreshAllCacheStats,
     refreshPreloadCacheStats
@@ -277,6 +278,9 @@ export class SettingPlugin extends BasePlugin {
     ): Promise<void> {
         // Shoelace 组件注册必须在 layer 注入 HTML 之前完成（自定义元素升级）。
         await ensureShoelaceComponents();
+        await prepareCacheStats().catch((error: unknown) => {
+            clog.warn('加载缓存统计失败:', error);
+        });
         const cacheItemsHtml = this.cacheItems
             .map((item) => {
                 const stats = getCacheStats(item.key);

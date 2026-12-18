@@ -4,7 +4,7 @@
 > 规范依据：3.3（分层）、4.3（公开契约）、8.1（模块声明卡）、附录 A。
 
 - **合规级别**：L3（全域，见 [全域 L3 分级决策](../decisions/full-l3-dev-frame.md)）
-- **物理规模**：13 个 TS/TSX 文件
+- **物理规模**：15 个 TS/TSX 文件
 - **公开契约**：`other-site.contract.ts`
 
 ## 1. 职责
@@ -18,6 +18,8 @@
 
 - `osp-enabled-sites.ts`
 - `osp-filter-bar.ts`
+- `osp-preload-badge.tsx`
+- `osp-preload-cache.ts`
 - `osp-preload-items.ts`
 - `osp-preload-observer.ts`
 - `osp-preload-panel.tsx`

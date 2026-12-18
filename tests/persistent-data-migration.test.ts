@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+    LAZY_PERSISTENT_NAMESPACES,
     PersistentDataStore,
     type PersistentDataBackend,
     type PersistentDataMeta,
@@ -16,6 +17,17 @@ class FakeBackend implements PersistentDataBackend {
 
     async loadRecords(): Promise<PersistentDataRecord[]> {
         return [...this.records.values()];
+    }
+
+    async loadNamespaceRecords(namespace: string): Promise<PersistentDataRecord[]> {
+        return [...this.records.values()]
+            .filter((record) => record.namespace === namespace)
+            .map((record) => structuredClone(record));
+    }
+
+    async getRecord(id: string): Promise<PersistentDataRecord | null> {
+        const record = this.records.get(id);
+        return record ? structuredClone(record) : null;
     }
 
     async putRecords(records: PersistentDataRecord[]): Promise<void> {
@@ -132,6 +144,36 @@ describe('migratePersistentData', () => {
 
         await expect(migratePersistentData(store, legacy)).rejects.toThrow('不是对象');
         expect(legacy.has('jhs:sync_session_v1')).toBe(true);
+    });
+
+    it('lazy 初始化下自动迁移旧 localStorage，并保留目标库已有记录', async () => {
+        const backend = new FakeBackend();
+        backend.records.set('translate\u0000OLD-001', {
+            id: 'translate\u0000OLD-001',
+            namespace: 'translate',
+            entryKey: 'OLD-001',
+            value: '已有标题'
+        });
+        const store = new PersistentDataStore(backend);
+        await store.initialize({ lazyNamespaces: LAZY_PERSISTENT_NAMESPACES });
+        expect(store.isNamespaceLoaded('translate')).toBe(false);
+        const legacy = new FakeLegacyStorage();
+        legacy.seed('jhs_translate', { 'ABC-001': '标题' });
+        legacy.seed('jhs:sync_session_v1', { phase: 'execute', queueDone: 2 });
+
+        const result = await migratePersistentData(store, legacy);
+
+        expect(result.phase).toBe('complete');
+        expect(store.isActive).toBe(true);
+        expect(store.isNamespaceLoaded('translate')).toBe(true);
+        expect(store.get('translate', 'ABC-001')).toBe('标题');
+        expect(store.get('translate', 'OLD-001')).toBe('已有标题');
+        expect(store.get('syncSession', 'current')).toEqual({
+            phase: 'execute',
+            queueDone: 2
+        });
+        expect(legacy.has('jhs_translate')).toBe(false);
+        expect(legacy.has('jhs:sync_session_v1')).toBe(false);
     });
 
     it('keeps legacy keys when destination writes fail', async () => {

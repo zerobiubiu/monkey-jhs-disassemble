@@ -31,6 +31,12 @@ import { storageRevision } from '@platform/storage/storage-revision';
 import { withExclusiveLock } from '@platform/sync/sync-lock';
 import { generateEventId } from '@platform/sync/event-id';
 import { restoreBackupEntries } from '@platform/storage/backup-restore';
+import {
+    CAR_LIST_CHUNK_META_KEY,
+    clearCarListChunkStorage,
+    isCarListChunkKey,
+    readCarListAll
+} from '@platform/storage/car-list-store';
 import type { CarListChangeEvent, CarRecord, CarSaveInput } from '@platform/storage/car-list-ops';
 import {
     batchRemoveCars,
@@ -407,6 +413,11 @@ export class StorageManager {
         await withExclusiveLock('jhs-backup-import', async () => {
             try {
                 await restoreBackupEntries(this.forage, data);
+                // 备份始终使用逻辑键 car_list：恢复成功后清理旧分桶，避免 manifest
+                // 仍指向导入前的旧桶；清理顺序为先删 manifest，使读取立即回退到新 legacy 键。
+                if (Object.prototype.hasOwnProperty.call(data, this.car_list_key)) {
+                    await clearCarListChunkStorage(this.forage);
+                }
             } finally {
                 // 补偿失败也不能继续使用导入前的缓存伪装成恢复成功。
                 this.cacheCarList = null;
@@ -429,6 +440,15 @@ export class StorageManager {
         await this.forage.iterate((value: unknown, key: string) => {
             data[key] = value;
         });
+        // 分桶模式导出为逻辑键 car_list（聚合全部桶并剔除内部 manifest/桶键），
+        // 保持旧备份格式与导入/跨版本兼容。
+        if (Object.prototype.hasOwnProperty.call(data, CAR_LIST_CHUNK_META_KEY)) {
+            const records = await readCarListAll(this.forage);
+            for (const key of Object.keys(data)) {
+                if (isCarListChunkKey(key)) delete data[key];
+            }
+            data[this.car_list_key] = records;
+        }
         if (Object.keys(data).length === 0) {
             throw new Error('没有可导出的数据');
         }

@@ -36,7 +36,7 @@
 | 架构治理论证、技术债 | `docs/architecture/` | 按现有命名 | `docs/architecture/README.md` |
 | 文档写作/流程规范 | `docs/guides/` | 按现有命名 | `docs/guides/README.md` |
 
-**主题目录选择**：`docs/changes/` 下现有 14 个主题目录（`01-stage` … `14-app-api`，见 [`docs/changes/README.md`](../changes/README.md) §1）。优先放入最贴近的主题目录；确实都不合适时，在 `docs/changes/` 下新建 `NN-主题名/`（取当前最大目录序号 + 1），同时建 `README.md` 并更新 `docs/changes/README.md` §1 与本文件 §1。
+**主题目录选择**：`docs/changes/` 下现有 15 个主题目录（`01-stage` … `15-storage-io-perf`，见 [`docs/changes/README.md`](../changes/README.md) §1）。优先放入最贴近的主题目录；确实都不合适时，在 `docs/changes/` 下新建 `NN-主题名/`（取当前最大目录序号 + 1），同时建 `README.md` 并更新 `docs/changes/README.md` §1 与本文件 §1。
 
 ## 3. 命名与编号（按层级自主维护）
 

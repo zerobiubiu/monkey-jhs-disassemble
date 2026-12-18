@@ -14,6 +14,7 @@
 | [`setting-dialog.md`](setting-dialog.md) | 架构细则（专项机制） | 设置弹窗布局与侧栏面板、快捷键页、打开/切换/新增面板约定与 Shoelace 基线 |
 | [`change-simulations.md`](change-simulations.md) | 架构（验证） | 规范 7.1 六类变更场景模拟（规则/用例/技术/数据结构/UI/新功能）与必要变更占比 |
 | [`tech-debt.md`](tech-debt.md) | 架构（债务） | 技术债登记：位置、风险、移除条件与负责人（唯一登记处） |
+| [`storage-io-optimization-plan.md`](storage-io-optimization-plan.md) | 架构（规划 · 已执行） | 存储 IO 与启动性能优化分阶段方案及 v2.20.0 实施结果：PersistentData 懒加载、translate 按需、car_list 分桶、VLT/GM 残余与测量 |
 
 ## 2. 阅读顺序
 

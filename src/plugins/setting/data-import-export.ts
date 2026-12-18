@@ -63,7 +63,7 @@ export async function buildBackupPayload(
         backupTime: utils.getNowStr('_', '_')
     };
     exportData.__localStorage = collectLocalStorageBackup();
-    const persistentData = collectPersistentDataBackup();
+    const persistentData = await collectPersistentDataBackup();
     if (persistentData) exportData.__persistentData = persistentData;
     exportData.__gmStorage = collectGmStorageBackup();
     return exportData;
@@ -245,7 +245,7 @@ export async function handleMissavSync(): Promise<void> {
     try {
         const [result, vltResult] = await Promise.all([
             publishFullSnapshot(() => storageManager.getCarList()),
-            publishVltSnapshot(() => VltDb.readListSnapshot())
+            publishVltSnapshot(() => VltDb.readListSnapshot(), { force: true })
         ]);
         if (!result.ok) {
             const reason = result.reason ? MISSAV_SYNC_FAILURE_TEXT[result.reason] : '同步失败';

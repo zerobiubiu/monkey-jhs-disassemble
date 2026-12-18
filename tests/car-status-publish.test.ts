@@ -18,6 +18,8 @@ import {
     GM_KEY_CAR_STATUS_DATA,
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
+    GM_KEY_CAR_STATUS_SCHEMA,
+    GM_KEY_CAR_STATUS_SNAPSHOT_REV,
     type CarStatusPayload
 } from '@plugins/car-status-sync/domain/car-status-config';
 import {
@@ -30,8 +32,12 @@ import {
     __resetPublisherForTest,
     allocateRevision,
     appendDeltaJournal,
+    DAILY_SYNC_INTERVAL,
     isSnapshotSchemaStale,
-    publishFullSnapshot
+    migrateLegacySnapshotMetaKeys,
+    publishFullSnapshot,
+    readSnapshotSchemaVersion,
+    shouldScheduleFullSync
 } from '@plugins/car-status-sync/car-status-publish';
 
 /** GM 存储替身（GM_getValue / GM_setValue）。 */
@@ -105,6 +111,8 @@ describe('publishFullSnapshot：协议完整载荷（面板与自动同步同一
         expect(payload.schemaVersion).toBe(3);
         expect(typeof payload.data).toBe('string');
         expect((payload.data as string).length).toBeGreaterThan(0);
+        expect(gm.get(GM_KEY_CAR_STATUS_SCHEMA)).toBe(CAR_STATUS_SNAPSHOT_VERSION);
+        expect(gm.get(GM_KEY_CAR_STATUS_SNAPSHOT_REV)).toBe(result.revision);
     });
 
     it('同步维护修订号与同步指针（SYNCED_REV / LAST_SYNC_TIME）', async () => {
@@ -169,6 +177,16 @@ describe('publishFullSnapshot：协议完整载荷（面板与自动同步同一
 
         expect(result.ok).toBe(true);
         expect(gm.get(GM_KEY_CAR_STATUS_DELTA)).toEqual([]);
+    });
+
+    it('小键记录更高快照修订号时拒绝旧发布，且不需要读取整包数据', async () => {
+        gm.set(GM_KEY_CAR_STATUS_SNAPSHOT_REV, Date.now() + 10_000_000);
+
+        const result = await publishFullSnapshot(getList([record('DEF-2')]));
+
+        expect(result.ok).toBe(false);
+        expect(result.reason).toBe('superseded');
+        expect(gm.has(GM_KEY_CAR_STATUS_DATA)).toBe(false);
     });
 });
 
@@ -347,6 +365,55 @@ describe('发布侧评分：显式值优先与 RatingCache 只读回退', () => 
         expect(result.ok).toBe(true);
         const store = await decodePublished();
         expect(store.hasWatch.scores).toEqual([0, 3]);
+    });
+});
+
+describe('快照小键辅助：schemaVersion 读取与全量调度', () => {
+    it('readSnapshotSchemaVersion 兼容缺失 schemaVersion（按 v1）', () => {
+        expect(readSnapshotSchemaVersion({ data: 'x' })).toBe(1);
+        expect(readSnapshotSchemaVersion({ schemaVersion: 3 })).toBe(3);
+        expect(readSnapshotSchemaVersion(null)).toBeNull();
+    });
+
+    it('shouldScheduleFullSync 只在 schema 升级或超过 24h 兜底时调度', () => {
+        const now = 2_000_000_000_000;
+        expect(shouldScheduleFullSync(false, now - 1000, now)).toBe(false);
+        expect(shouldScheduleFullSync(false, now - DAILY_SYNC_INTERVAL, now)).toBe(false);
+        expect(shouldScheduleFullSync(false, now - DAILY_SYNC_INTERVAL - 1, now)).toBe(true);
+        expect(shouldScheduleFullSync(true, now, now)).toBe(true);
+    });
+});
+
+describe('migrateLegacySnapshotMetaKeys：旧版整包快照自动迁移小键', () => {
+    it('小键缺失时从旧整包回填 schema 与修订号，旧整包保留', () => {
+        const legacy = {
+            data: 'x',
+            count: 1,
+            hwm: '2026-01-01T00:00:00.000Z',
+            ts: 100,
+            revision: 200,
+            mode: 'snapshot',
+            ready: true,
+            schemaVersion: 2
+        };
+        gm.set(GM_KEY_CAR_STATUS_DATA, legacy);
+
+        migrateLegacySnapshotMetaKeys();
+
+        expect(gm.get(GM_KEY_CAR_STATUS_SCHEMA)).toBe(2);
+        expect(gm.get(GM_KEY_CAR_STATUS_SNAPSHOT_REV)).toBe(200);
+        expect(gm.get(GM_KEY_CAR_STATUS_DATA)).toBe(legacy);
+    });
+
+    it('已有小键时不覆盖旧值', () => {
+        gm.set(GM_KEY_CAR_STATUS_SCHEMA, 3);
+        gm.set(GM_KEY_CAR_STATUS_SNAPSHOT_REV, 50);
+        gm.set(GM_KEY_CAR_STATUS_DATA, { schemaVersion: 1, revision: 999, ts: 999 });
+
+        migrateLegacySnapshotMetaKeys();
+
+        expect(gm.get(GM_KEY_CAR_STATUS_SCHEMA)).toBe(3);
+        expect(gm.get(GM_KEY_CAR_STATUS_SNAPSHOT_REV)).toBe(50);
     });
 });
 

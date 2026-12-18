@@ -9,6 +9,8 @@ import { createElement } from 'react';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import {
     clearPersistentNamespace,
+    isPersistentNamespaceLoaded,
+    persistentDataStore,
     readPersistentMap,
     type PersistentNamespace
 } from '@platform/storage/persistent-data-store';
@@ -32,12 +34,22 @@ const CACHE_NAMESPACE_BY_KEY: Partial<Record<string, PersistentNamespace>> = {
     jhs_visit_history: 'visitHistory'
 };
 
+/** 打开缓存统计前确保全部持久数据 namespace 已加载（懒加载缓存）。 */
+export async function prepareCacheStats(): Promise<void> {
+    if (persistentDataStore.isActive && persistentDataStore.isInitialized) {
+        await persistentDataStore.ensureAllNamespacesLoaded();
+    }
+}
+
 function readCacheValue(key: string): Record<string, unknown> | null {
     if (key === 'jdb:rating_cache_v2' && Object.keys(RatingCache._data).length > 0) {
         return RatingCache._data as Record<string, unknown>;
     }
     const namespace = CACHE_NAMESPACE_BY_KEY[key];
-    if (namespace) return readPersistentMap<unknown>(namespace, key);
+    if (namespace) {
+        if (!isPersistentNamespaceLoaded(namespace)) return null;
+        return readPersistentMap<unknown>(namespace, key);
+    }
     try {
         const raw = localStorage.getItem(key);
         if (!raw) return null;

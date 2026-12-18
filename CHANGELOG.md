@@ -9,6 +9,84 @@
 
 ---
 
+## v2.20.2
+
+**优化首页/列表页 otherSite 预加载缓存：批量主键单事务读取，不再全量加载**
+
+- 实机 v2.20.1 诊断显示首页 `/` 的 `otherSite` 仍 `loadedInStore=true`、12,844 条 / 0.99MB 读取 71.3ms：`syncPreloadBadges` 与 `preloadListPage` 为当前可见卡片检查缓存时调用 `ensurePersistentNamespaceLoaded('otherSite')` + `readPersistentMap('otherSite')`，为几十个 cache key 加载整个 namespace
+- 新增持久数据批量主键读取：`PersistentDataBackend.getRecords?(ids)`（`IndexedDbBackend` 单 readonly 事务批量 `get`）；`PersistentDataStore.readEntries(namespace, entryKeys)` 去重、本页内存值优先、lazy namespace 按主键读取不加载整表，后端接口缺失时回退逐键 `getRecord` 或整表加载；导出 `readPersistentEntries`（localStorage 兼容路径只解析一次）
+- `osp-preload-observer.ts` 的 `syncPreloadBadges` 与 `osp-preload.tsx` 的 `preloadListPage` 改为先收集当前可见卡片 × 启用站点 cache key、经共享 `osp-preload-cache.ts` 批量单键读取后再渲染徽标/分片入队；移除 `otherSite` 全量加载与整表缓存读取
+- 页面缓存复用：每插件实例 `WeakMap` 正/负缓存 + 串行读取队列，首页徽标同步与预加载/变更触发复用同一批结果（测试断言典型首页只访问存储 1 次）；并发调用合并排队；预加载/探测成功写入后 `rememberOtherSiteCacheEntry` 同步更新缓存；写入仍为单条 `writePersistentEntry`，不改变存储格式、TTL、预加载顺序与徽标/筛选行为
+- 按 `AGENTS.md` §10.1 拆分超 500 行文件：`osp-preload.tsx` 585→447，抽出 `osp-preload-cache.ts`（135）与 `osp-preload-badge.tsx`（123，改用选择器注册表 `listTitle`）；`persistent-data-store.ts` 720→292，抽出 `persistent-data-store-core.ts`（448，存储类与 namespace 常量）；同步更新模块清单/目录文档与 `docs/modules/other-site.md`
+- 测试：新增 4 条（`readEntries` 批量主键读取、本页未落盘写入优先、无批量/单键后端回退整表 3 条 + 首页缓存读取复用 1 条，`weekly-recommend-preload` 更新持久化替身并统计调用次数）；全量 `140 files / 1549 tests` 通过（`Duration 10.96s`），定向 3 files / 28 tests 通过（`Duration 1.39s`），构建 `646 modules`、`2,249.82 kB / gzip 554.08 kB`（built in 926ms），`tsc`/`lint`/`lint:css`/结构与架构/别名/选择器/版本文档全部门禁通过；版本 v2.20.2
+- 真机诊断（2026-12-18，`path=/`，v2.20.2 dev，仅确认整表未加载）：`persistent.namespaces.otherSite.loadedInStore=false`（此前 true，说明未整表加载，但不能排除批量读取异常被 catch 后提前返回）；`translate`/`dmmVideo`/`otherSiteDmm`/`screenShot` 均 false；eager 合计 29.3ms；诊断自身直接扫 IDB 的 `otherSite.readMs=63.7ms` 属测量行为非启动加载；`visitHistory=true`（52.3ms）来自 `VisitHistoryPlugin.refreshHistory()` 独立触发，与本次改动无关；`carList` raw 72.7ms/parse 0/order 1.4ms 正常波动；首页徽标/预加载队列与控制台无「加载外站预加载缓存失败」警告待确认
+- 变更记录 `docs/changes/15-storage-io-perf/04-other-site-home-batch-single-key-read.md`
+
+---
+
+## v2.20.1
+
+**修复分桶 car_list 全量读取回退：单事务原始 IDB 批量读取、线性顺序恢复与诊断增强**
+
+- 实机 v2.20.0 诊断确认：PersistentData 懒加载 eager 读取约 30.1ms（旧全表 436–592.7ms），单键查询 0.1ms；GM 小键 0ms、1MB 读 0.4ms；但分桶 `carList.readMs` 为 161.7ms（旧单键 31.5–54.3ms），全表冷读回退
+- 优化 `readCarListChunks`：浏览器环境优先在单个 readonly 事务中批量读取全部活跃 generation 桶键（原始 IndexedDB `JAV-JHS/appData`，失败自动回退 localforage）；复用 module 级 IDB 连接避免每次重开；去掉 `objectStoreNames.contains` 预检改为直接发起事务并记录错误；`parseBucketEntries` 合法数据零重建；`orderBucketEntries` 利用唯一整数 `seq` 线性落位还原原顺序（异常回退排序）；不改变分桶格式与数据迁移
+- 诊断增强：输出 `path`、`carList.rawRead`（attempted/usedFallback/keys/openMs/readMs/fallbackMs/containsAppData/error + 阶段耗时 parseMs/orderMs/attempts/metaReadMs/chunksMs/totalReadMs）、`carList.meta`（revision/nextSeq/bucketCount/nonEmptyBuckets）、`carList.bucketSample`；`writeBench` 改用真实桶量级样本（约 2,700 条/桶），GM 大 JSON 样本仍限 500 条
+- 三连测阶段耗时定位（`path=/`）：`attempts=1`、`metaReadMs=0.8–1.1ms`、`rawRead.readMs=45.5/63.8/93.9ms`、`usedFallback=false`，但 **`parseMs=90.9/146.5/160.2ms`、`orderMs=30.0/51.6/52.5ms`** 占主导（沙箱内逐条访问 86k 包装对象属性与 GC 压力，page console 同循环仅 1/3ms）；`totalReadMs=167.3/262.9/307.8ms`
+- 优化：`parseBucketEntries` 读取热路径只判断数组不再逐条校验 86k 条目（异常回退安全排序分支）；`orderBucketEntries` 快路径每条目仅读一次 `entry.seq`/`entry.record` 并用定长数组输出，减少沙箱属性访问
+- 最终真机单次复测（刷新页面后一次）：`carList.readMs=49.3ms`（旧版单键 31.5–54.3ms 区间内；修复前 161.5–307.8ms），`rawRead.readMs=47.9ms`、`parseMs=0.1ms`、`orderMs=0.6ms`、`metaReadMs=0.7ms`、`attempts=1`、`bucketSample=4.1ms`、`stringifyMs=30.5ms`；86,440 条，`meta.revision=6/nextSeq=86440/nonEmptyBuckets=32`；`PersistentData` eager 合计 35.8ms、`singleKeyGetMs=0ms`、GM 小键 0ms / 1MB 读 0ms / 600KB 写 3.9ms、`writeBench` 2,714 条 put 4.2ms/get 1.4ms
+- 测试：新增单事务原始 IDB 批量读取、连接复用、rawRead 调试状态与顺序恢复用例；全量 `140 files / 1545 tests` 通过（`Duration 19.67s`），构建 `2,244.57 kB / gzip 553.10 kB`，全部门禁通过；版本 v2.20.1
+- 实测结论：分桶全表读回归已修复并回到旧版单键区间（49.3ms）；`parseMs/orderMs` 优化生效（0.1/0.6ms）；仍建议后续用 Performance trace 测一次真实单条保存点击耗时
+- 变更记录 `docs/changes/15-storage-io-perf/03-car-list-full-read-raw-idb.md`
+
+---
+
+## v2.20.0
+
+**存储 IO 性能优化：PersistentData 懒加载、car_list 分桶存储、VLT 按字段读写与发布去重、热路径清理与脚本内诊断**
+
+- **WS-A PersistentData 懒加载**：启动只加载 7 个关键小 namespace + 因同步读写 API 暂保留 eager 的 `externalVisit`（0.64MB）；`translate`/`dmmVideo`/`otherSite`/`otherSiteDmm`/`visitHistory`/`screenShot` 6 个大缓存改为按需单键/namespace 读取，未加载 lazy namespace 的同步全表读取显式失败避免静默空对象覆盖；localStorage 旧数据迁移前先复制回读校验、通过后才删源键，校验仅要求本次迁移条目存在且一致（兼容目标库已有记录与 cleanup-pending 重试）；备份导出/导入校验/缓存统计与 10 余处插件调用点已适配
+- **WS-B car_list 分桶存储**：≤1000 条保持单键 `car_list` 原子写入兼容旧数据；超过阈值首次保存自动迁移为 32 个按番号哈希分桶 + manifest（`version:2`、`revision`、`nextSeq`、各桶 generation；条目带 `seq` 还原原顺序）；写路径先写新 generation 桶再单键原子切 manifest，失败保留旧快照可重试；manifest 切换后的旧桶/旧 legacy 删除为 best-effort（清理失败不使已提交保存/迁移被误判失败），单条保存/更新/删除/清已读只读写目标桶，批量操作内存全量校验后再写桶并统一按输入顺序分配 `seq`；写后失效整表缓存；`getCar` 未建缓存时单桶直读；备份导出聚合逻辑 `car_list`，导入自动清理旧分桶（仅 manifest 删除失败上抛，旧桶清理 best-effort）
+- **WS-C VLT 减 IO**：`withState` 支持按字段读写且未加载字段以抛错 getter 快速失败，`readListSnapshot`/对账守卫/计数不再搬运 2.7MB `vlt_movies`，`deleteList`/`renameList`/`applyServerAssociations`/`importData` 只读写必要字段；VLT 发布对规范化后的紧凑快照计算内容指纹小键 `jhs_vlt_lists_content_hash`，内容未变跳过修订号分配与 gzip/整包写入并刷新 `jhs_vlt_lists_last_sync`，手动同步 `force` 仍重发；GM delta journal 协议保持不变待现场实测
+- **WS-D 热路径**：`removeNewVideoList` 不再每次深拷贝 `favorite_actresses` 整表，无命中不写库；`filterMovieList` 维持单次 `getCarList()` 缓存读取
+- **WS-E 诊断**：GM 菜单新增「🧪 存储 IO 诊断（GM / car_list / PersistentData）」，串行测量 GM 小键/大键读取、临时键 `GM_setValue`/回读/`GM_deleteValue` 写基准（新增 `GM_deleteValue` grant）、car_list 读取/序列化、PersistentData 各 namespace、主键单键命中/miss 读取与临时 IDB 写入基准并复制 JSON
+- 测试：新增 `car-list-chunk-store`（13 条，含删除拒绝 best-effort）、`vlt-with-state-fields`（10 条）、VLT 发布去重/规范化/时间戳用例、lazy localStorage 迁移保留已有记录用例；全量 `140 files / 1544 tests` 通过，构建与全部门禁通过；版本 v2.20.0
+- 变更记录 `docs/changes/15-storage-io-perf/02-persistent-lazy-car-list-chunk-vlt-io.md`
+
+---
+
+## v2.19.9
+
+**升级自动迁移旧版数据：孤儿黑名单演员自动补建，旧版 GM 快照元数据自动迁移小键**
+
+- `CURRENT_SCHEMA_VERSION` 6→7：新增 `repair_orphan_blacklist` 迁移，`blacklist` 缺失但 `blacklist_car_list` 带 `starId`/`names` 时自动补建演员条目（普通演员默认女演员并补 `/actors/<starId>` URL；`no-` 标签演员按虚拟演员恢复），同时按演员名回填缺失 `starId`；只增不删、不覆盖已有条目，v6 老库升级/导入时自动执行一次
+- GM 快照小键升级自动迁移：`migrateLegacySnapshotMetaKeys` 从旧 `jhs_car_status_data` 一次性补写 `jhs_car_status_schema` / `jhs_car_status_snapshot_rev`；`migrateLegacyVltMetaKeys` 从旧 `jhs_vlt_lists_data` 一次性补写 `jhs_vlt_lists_snapshot_rev` / `jhs_vlt_lists_last_sync`；旧整包键保留不删除，小键已有值不覆盖
+- 测试：新增 schema v7 孤儿修复与旧快照小键迁移（含幂等不覆盖）回归；变更记录 `docs/changes/02-foundation/16-upgrade-auto-migration-legacy-data.md`
+
+---
+
+## v2.19.8
+
+**降低跨站同步与启动期 GM 存储 IO：小键替代 MB 级快照读取，全量发布不再每次变更后重发**
+
+- 页面加载不再为检查 `schemaVersion` 读取整份 `jhs_car_status_data`（约 2.27MB base64）：新增小键 `jhs_car_status_schema`；旧库无小键时仅首次回退读整包并写回小键
+- 全量发布前门控改用小键 `jhs_car_status_snapshot_rev`（旧库首次回退读整包）；VLT 快照发布改用 `jhs_vlt_lists_snapshot_rev`，`hasVltPayload` 改用 `jhs_vlt_lists_last_sync` 时间戳，不再为判存在读取整包快照
+- 消除「任意增量变更 → 下次页面加载必发整包」：`needsSync` 改为仅 schema 升级或 24h 兜底触发全量；增量仍由 journal 实时发布，变更 >500 条或 journal >256 条时立即触发全量，手动「全量同步」菜单不变
+- 测试：新增 VLT 小键发布用例与快照小键/调度用例；全量测试与构建通过
+- 变更记录 `docs/changes/15-storage-io-perf/01-gm-snapshot-small-keys-and-io-scheduling.md`
+
+---
+
+## v2.19.7
+
+**修复黑名单迁移误清空演员表引发的「黑名单数据源丢失演员信息」报错**
+
+- 根因：v1.22.0 版本化迁移 target 2 的 `clean_no_url_blacklist` 只按旧字段 `actress` 计算引用集合；番号记录已是现行 `names` 格式时集合为空，`blacklist` 演员表被过滤成 `[]`，而 `blacklist_car_list` 全部保留，列表过滤按 `starId` 查不到 `role` 后逐条输出 `console.error`
+- 修复 `clean_no_url_blacklist` 兼容 `actress`/`names` 引用字段；`merge_blacklist` 的 `starId` 回填同样兼容 `names`，且仅在命中时标记写入（不再对未命中记录无意义写回）
+- `lp-filter` 在演员表缺失时按既有非男演员黑名单分支降级过滤/打标（过滤与标签继续生效），日志降为 `clog.debug`，不再输出 console error；已丢失的演员元数据建议从旧备份或演员页重新加入恢复
+- 测试：新增 3 条回归用例（现代 `names` 格式迁移不清空演员表、`merge_blacklist` 兼容两种字段、孤儿黑名单记录降级过滤且无 console.error）；变更记录 `docs/changes/02-foundation/15-blacklist-migration-names-and-orphan-fallback.md`
+
+---
+
 ## v2.19.6
 
 **修复超时错误被当业务信封与 Top250 打开时一串「提取番号信息失败」toast**

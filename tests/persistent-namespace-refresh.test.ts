@@ -9,7 +9,10 @@ import type {
     PersistentDataMeta,
     PersistentDataRecord
 } from '@platform/storage/persistent-data-backend';
-import { PersistentDataStore } from '@platform/storage/persistent-data-store';
+import {
+    LAZY_PERSISTENT_NAMESPACES,
+    PersistentDataStore
+} from '@platform/storage/persistent-data-store';
 
 const NAMESPACE = 'visitHistory';
 
@@ -101,6 +104,95 @@ describe('refreshNamespace', () => {
         expect(store.get('translate', 'ABC-001')).toBe('译文');
     });
 });
+describe('readEntries 批量单键读取', () => {
+    it('懒加载 namespace 只按主键批量读取，不加载整个 namespace', async () => {
+        class BatchBackend extends MemoryBackend {
+            getRecordsCalls = 0;
+
+            override async loadNamespaceRecords(namespace: string): Promise<PersistentDataRecord[]> {
+                if (namespace === 'otherSite') throw new Error('不应加载整个 namespace');
+                return super.loadNamespaceRecords(namespace);
+            }
+
+            async getRecords(ids: readonly string[]): Promise<PersistentDataRecord[]> {
+                this.getRecordsCalls++;
+                return ids
+                    .map((id) => this.records.get(id))
+                    .filter((item): item is PersistentDataRecord => item !== undefined);
+            }
+        }
+        const backend = new BatchBackend();
+        backend.records.set('otherSite\u0000A_test', {
+            id: 'otherSite\u0000A_test',
+            namespace: 'otherSite',
+            entryKey: 'A_test',
+            value: { type: 'single', url: 'https://a.test' }
+        });
+        backend.records.set('otherSite\u0000B_test', {
+            id: 'otherSite\u0000B_test',
+            namespace: 'otherSite',
+            entryKey: 'B_test',
+            value: { type: 'multiple', url: 'https://b.test' }
+        });
+        const store = new PersistentDataStore(backend);
+        await store.initialize({ lazyNamespaces: LAZY_PERSISTENT_NAMESPACES });
+        store.activate();
+
+        const entries = await store.readEntries<{ type: string; url: string }>('otherSite', [
+            'A_test',
+            'B_test',
+            'missing_test'
+        ]);
+
+        expect(entries).toEqual({
+            A_test: { type: 'single', url: 'https://a.test' },
+            B_test: { type: 'multiple', url: 'https://b.test' }
+        });
+        expect(store.isNamespaceLoaded('otherSite')).toBe(false);
+        expect(backend.getRecordsCalls).toBe(1);
+    });
+
+    it('本页尚未落盘的写入优先于后端旧值', async () => {
+        const backend = new MemoryBackend();
+        backend.records.set('otherSite\u0000A_test', {
+            id: 'otherSite\u0000A_test',
+            namespace: 'otherSite',
+            entryKey: 'A_test',
+            value: '旧值'
+        });
+        const store = new PersistentDataStore(backend);
+        await store.initialize({ lazyNamespaces: LAZY_PERSISTENT_NAMESPACES });
+        store.activate();
+        const pending = store.set('otherSite', 'A_test', '新值');
+
+        const entries = await store.readEntries<string>('otherSite', ['A_test']);
+        await pending;
+
+        expect(entries).toEqual({ A_test: '新值' });
+        expect(store.isNamespaceLoaded('otherSite')).toBe(false);
+    });
+
+    it('后端无批量/单键方法时回退加载整个 namespace', async () => {
+        const backend = new MemoryBackend();
+        backend.records.set('otherSite\u0000A_test', {
+            id: 'otherSite\u0000A_test',
+            namespace: 'otherSite',
+            entryKey: 'A_test',
+            value: '回退值'
+        });
+        const store = new PersistentDataStore(backend);
+        await store.initialize({ lazyNamespaces: LAZY_PERSISTENT_NAMESPACES });
+        store.activate();
+        backend.namespaceReads = 0;
+
+        const entries = await store.readEntries<string>('otherSite', ['A_test']);
+
+        expect(entries).toEqual({ A_test: '回退值' });
+        expect(store.isNamespaceLoaded('otherSite')).toBe(true);
+        expect(backend.namespaceReads).toBe(1);
+    });
+});
+
 describe('refreshNamespace 使用 namespace 索引', () => {
     it('后端支持按 namespace 读取时不再全库扫描', async () => {
         const backend = new MemoryBackend();
