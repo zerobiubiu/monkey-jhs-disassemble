@@ -348,7 +348,9 @@ export function renderListPanel(plugin: DetailPageButtonPlugin): void {
     const nativeContainer = listContainer as HTMLElement;
     const pagesStatus = nativeContainer.dataset.jhsPagesStatus;
     if (!pagesStatus || pagesStatus === 'loading') {
-        plugin._showListPanelLoading(panel);
+        // 正常首次进入：容器已有原生首屏条目，直接进入 streaming 渲染，不闪骨架；
+        // 仅当旧容器分页任务仍在途时先显示骨架，等其结束后再为新容器启动流式加载。
+        if (plugin._listPanelPaginationPromise) plugin._showListPanelLoading(panel);
         plugin._loadAllListPages(panel, nativeContainer);
         return;
     }
@@ -366,7 +368,7 @@ export function renderListPanel(plugin: DetailPageButtonPlugin): void {
         .filter((entry): entry is DetailListEntry => entry !== null);
 
     itemsContainer.replaceChildren(...buildListPanelRows(plugin, entries));
-    itemsContainer.setAttribute('aria-busy', 'false');
+    itemsContainer.setAttribute('aria-busy', pagesStatus === 'streaming' ? 'true' : 'false');
     plugin._clearListPanelLoadTimeout();
     plugin._listPanelIniting = false;
     const search = panel.querySelector('.jhs-list-panel__search') as HTMLInputElement | null;
@@ -446,7 +448,13 @@ export function applyListPanelView(panel: DetailListPanelElement): void {
     }
 
     if (clearButton) clearButton.hidden = query.length === 0;
-    const coverageSuffix = panel.dataset.listCoverage === 'partial' ? ' · 部分清单' : '';
+    const coverage = panel.dataset.listCoverage;
+    const coverageSuffix =
+        coverage === 'partial'
+            ? ' · 部分清单'
+            : coverage === 'streaming'
+              ? ' · 正在读取…'
+              : '';
     const summaryText = query
         ? `已加入 ${selectedCount} · 显示 ${visibleCount}/${items.length}${coverageSuffix}`
         : `已加入 ${selectedCount} / ${items.length}${coverageSuffix}`;
@@ -455,9 +463,15 @@ export function applyListPanelView(panel: DetailListPanelElement): void {
     empty.hidden = visibleCount > 0;
     empty.textContent =
         items.length === 0
-            ? '还没有自建清单，可在下方创建。'
+            ? coverage === 'streaming'
+                ? '正在读取清单…'
+                : '还没有自建清单，可在下方创建。'
             : `没有找到"${searchInput.value.trim()}"`;
 }
 
 export { createListPanelEntry, showListPanelLoading, showListPanelError } from '@plugins/detail-page-button/dpb-list-panel-render';
-export { loadAllListPages, fetchAllListPageEntries } from '@plugins/detail-page-button/dpb-list-panel-fetch';
+export {
+    loadAllListPages,
+    fetchAllListPageEntries,
+    type ListPanelPageCallback
+} from '@plugins/detail-page-button/dpb-list-panel-fetch';

@@ -73,7 +73,11 @@ import {
     loadAllListPages as _loadAllListPages,
     fetchAllListPageEntries as _fetchAllListPageEntries,
 } from '@plugins/detail-page-button/dpb-list-panel';
-import type { DetailListPanelElement, DetailListEntry } from '@plugins/detail-page-button/dpb-list-panel';
+import type {
+    DetailListPanelElement,
+    DetailListEntry,
+    ListPanelPageCallback
+} from '@plugins/detail-page-button/dpb-list-panel';
 import {
     isListContainerLoaded as _isListContainerLoaded,
     startListPanelLoadTimeout as _startListPanelLoadTimeout,
@@ -300,7 +304,7 @@ export class DetailPageButtonPlugin extends BasePlugin {
     _startListPanelLoadTimeout(panel: DetailListPanelElement): void { _startListPanelLoadTimeout(this, panel); }
     _clearListPanelLoadTimeout(): void { _clearListPanelLoadTimeout(this); }
     _loadAllListPages(panel: DetailListPanelElement, container: HTMLElement): void { _loadAllListPages(this, panel, container); }
-    async _fetchAllListPageEntries(videoId: string): Promise<Element[]> { return _fetchAllListPageEntries(videoId); }
+    async _fetchAllListPageEntries(videoId: string, onPage?: ListPanelPageCallback): Promise<Element[]> { return _fetchAllListPageEntries(videoId, onPage); }
     _showListPanelNotice(panel: DetailListPanelElement, message: string): void { _showListPanelNotice(this, panel, message); }
     _clearListPanelNotice(panel: DetailListPanelElement): void { _clearListPanelNotice(panel); }
 

@@ -1,8 +1,8 @@
 # 变更档案 · 预加载与加载全部性能
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：11（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`15`（本目录自主维护，共 15 篇）
-> **主题**：预加载热路径与「加载全部」性能治理（v2.13.16–v2.18.5）
+> **目录序号**：11（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`16`（本目录自主维护，共 16 篇）
+> **主题**：预加载热路径与「加载全部」性能治理（v2.13.16–v2.20.3）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -24,6 +24,7 @@
 | [`13-load-all-phase-marks.md`](13-load-all-phase-marks.md) | 变更 / 性能诊断 | v2.18.3 | AutoPage 增加 `jhs-load-all:page-N:{fetch,parse,dedupe,layout,images,append}` 与 refresh 阶段 marks；probe 报告带 marks，用于把 160–200 卡长任务映射到具体步骤 |
 | [`14-load-all-chrome-trace.md`](14-load-all-chrome-trace.md) | 工具 / 性能诊断 | 自动录制 | 独立 CLI 自动导出 Chrome trace，标记 160/200 卡与「整理中」；含 `fetch` 重叠判读更正、沙箱与边界实测 |
 | [`15-load-all-preview-pause-and-pagination-observer.md`](15-load-all-preview-pause-and-pagination-observer.md) | 变更 / 性能修复 | v2.18.5 | 真机 120/240 卡 A/B：加载途中点同一视频，iframe commit 289→754ms、FCP 412→916ms；分页观察器只响应分页栏变更（追加卡片不再强制布局）；暂停下沉到 `loadNextPage` 共享入口（按钮 + 自动瀑布流），并发挡重入，点开 `/v/` 预览后暂停 2.5s（可见预览延长，上限 15s）；补入 `scripts/record-click-freeze-trace.mjs`；2.18.5 本地构建实跑 240 卡 FCP 916→692ms；定向 29 用例通过 |
+| [`16-list-panel-stream-pages.md`](16-list-panel-stream-pages.md) | 变更 / 修复 | v2.20.3 | 详情页「加入清单」面板改为流式分页：`fetchAllListPageEntries` 逐页回调、`loadAllListPages` 每页去重追加并重绘，`streaming` 状态显示「正在读取…」，完成后 `complete`、失败保留已载入页为 `partial`、容器替换丢弃旧分页；新增 5 条 jsdom 用例，无头 Chromium 路由夹具实测中间态与完成态 |
 
 ## 替代与废弃说明
 

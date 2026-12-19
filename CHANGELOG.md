@@ -9,6 +9,19 @@
 
 ---
 
+## v2.20.3
+
+**详情页「加入清单」面板改为流式分页显示**
+
+- 背景：`loadAllListPages` 先调用 `fetchAllListPageEntries` 聚合 `/users/simple_lists` 全部分页，完成后才一次性追加到隐藏 modal 并整块重绘面板；聚合期间只显示骨架，清单多时要等全部分页抓完才能看到/操作首屏条目
+- `fetchAllListPageEntries(videoId, onPage?)`：每页解析后立即回调 `onPage(entries, page)`，返回 `false` 可提前停止后续分页请求；`detail-page-button-plugin` 委托透传该参数
+- `loadAllListPages` 改为流式：开始即置 `jhsPagesStatus='streaming'` 并重绘（原生 ajax 已载入的首屏条目立即显示）；每页到达按 `data-list-id` 去重后立即 `importNode` 追加到原生容器并触发面板重绘；全部完成后置 `complete`，中途失败保留已载入页并置 `partial` + 原有提示；`_listPanelPaginationGeneration`/容器引用校验确保站点替换容器后旧分页停止追加；失败日志改 `clog.warn`
+- 展示层：`applyListPanelView` 在 `streaming` 时汇总追加 ` · 正在读取…`、空态显示「正在读取清单…」；`renderListPanel` 在 `streaming` 时保持 `aria-busy=true`；`data-list-coverage` 仅 `complete` 时为 `complete`，新建清单按钮仍等全部载入后才可用
+- 测试：新增 `tests/dpb-list-panel-stream.test.ts`（5 条：逐页追加与完成态、重复 listId 去重、中途失败保留已载入页、容器替换丢弃旧分页、`onPage` 提前停止与 streaming 汇总文案）；全量 `141 files / 1554 tests` 通过，构建 `646 modules`、`2,250.17 kB / gzip 554.17 kB`，`lint`/`lint:css`/结构与架构/别名/选择器门禁通过；无头 Chromium 路由夹具实测中间态 `streaming` + `aria-busy=true` +「已加入 0 / 3 · 正在读取…」，完成后 `complete` + 条目去重补全；版本 v2.20.3
+- 变更记录 `docs/changes/11-load-all-perf/16-list-panel-stream-pages.md`
+
+---
+
 ## v2.20.2
 
 **优化首页/列表页 otherSite 预加载缓存：批量主键单事务读取，不再全量加载**
