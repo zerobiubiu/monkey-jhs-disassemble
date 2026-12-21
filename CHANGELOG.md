@@ -9,6 +9,104 @@
 
 ---
 
+## v2.20.11
+
+**卡片底部信息行精修：评分 12px 左对齐 + 轻量双行徽章 + 固定 88px 时间列**
+
+- 背景：左侧两行仍有首行缩进/间距松散问题；右侧双行徽章上下全粗、过高过重，左右视觉高度失衡
+- `src/styles/list-page/lp-card.css`：Row 3 基准高度收紧至 `minmax(44px, auto)`；`.score` 改为 12px/400/行高 1.2，`.value` 两行间距 2px；对 `.value`、`.score-stars` 及其子元素强制 `margin-left/padding-left/text-indent: 0`；右侧 `.meta` 固定列宽 `88px`（全宽度不收缩），`padding: 0 4px 8px`，字号 12px，flex 双居中
+- `src/plugins/list-page/lp-publish-date.ts`：`trimScoreWhitespace` 对评分文本首尾去空白（含 NBSP），保留星级节点，幂等
+- `src/styles/list-page/lp-publish-date.css`：徽章减重——`padding: 3px 8px`、圆角 6px、行距 1px、行高 1.15；上行 11px/600 + 5px 色点（间距 4px），下行 10px/400 等宽数字且降低色度/提高明度；浅底 `L 97% C 0.03`、描边 `L 84% C 0.07 / 65%`（暗色 `L 34% C 0.06 / 45%`、描边 `L 68% C 0.09 / 55%`）；窄卡仅收紧评分字号，时间列保持 88px
+- 验证：定向 8 文件 70 用例通过；`bun run build` 648 modules / 2,261.92 kB（gzip 556.69 kB），`@version 2.20.11`；ESLint/Stylelint/结构/架构/选择器/版本/文档门禁通过；Chromium dev-sandbox 实测：评分文字与星级左缘偏差 0px、leading=0；桌面徽章 73.6×33.1、信息行高 44px、水平中轴偏差 0.01px；全宽度时间列均 88px；亮/暗主题最低对比度 7.05/6.02 与 10.03/8.41
+- 变更记录 `docs/changes/10-card-redesign/31-card-bottom-row-refinement.md`
+
+---
+
+## v2.20.10
+
+**修复评分文字前导空白导致与星级左缘不齐**
+
+- 背景：真实站点 `.score > .value` 的文本节点以 `&nbsp; ` 开头，v2.20.9 的 Range 测量包含前导空白；可见首字实际比星级行右缩进约 5px，不符合「严格居左」
+- `src/plugins/list-page/lp-publish-date.ts`：新增 `trimScoreLeadingWhitespace`，在 `updatePublishDate` 处理每张卡片时清理 `.score > .value` 文本节点前导空白（`/^[\s\u00a0]+/`），保留 `.score-stars` 与评分文本；幂等，对过去/未来/无效日期卡片统一生效
+- 测试：`tests/lp-publish-date-tone.test.ts` 新增评分前导 NBSP/空白清理回归；定向 8 文件 70 用例通过
+- 验证：`bun run build` 648 modules / 2,261.95 kB（gzip 556.67 kB），`@version 2.20.10`；ESLint/Stylelint/结构/架构/选择器/版本/文档门禁通过；Chromium dev-sandbox 真实星级结构（`.score-stars` + `&nbsp; `）实测：文本节点 `leading=0`，可见文字 Range 左缘与星级左缘偏差 `0px`（1440 单行 / 680 两行 / 590 三行，各行均对齐，无溢出）
+- 变更记录 `docs/changes/10-card-redesign/30-score-leading-space-alignment.md`
+
+---
+
+## v2.20.9
+
+**卡片底部信息行重排：左评分双行 + 右时间双行徽章居中**
+
+- 背景：右侧单行日期胶囊过宽，压缩左侧评分导致「分值与评价人数」被截断；过去日期纯文本与未来徽章高度/中轴不一致
+- `src/styles/list-page/lp-card.css`：Row 3 固定基准高度 `minmax(46px, auto)`；左侧 `.score` 改为两行居左（`.value` 纵向 flex，星级行 + 分值人数行间距 2px），去掉 `overflow: hidden` / 省略号，允许窄卡完整换行；右侧 `.meta` 固定列宽 100px（窄卡 96/86/80px）并 `flex` 水平垂直居中，禁止被压缩；底部保留 8px 内边距与分割线
+- `src/plugins/list-page/lp-publish-date.ts` + `src/styles/list-page/lp-publish-date.css`：未来日期徽章改为 6px 小圆角双行结构，上行 12px 色点（6px）+ 倒计时，下行 11px 等宽数字完整日期并压低明度；沿用 OKLCH 9 天逐日渐变、浅底与 1px 细描边；过去/无效日期保持纯文本默认灰蓝并在同一中轴居中；倒计时仍由 CSS `attr()` 渲染，`.meta.textContent` 仍为原始日期；兼容旧版单行徽标迁移，防重复包裹/多层嵌套
+- 响应式：`<220px` 评分 11px / 时间列 96px；`<190px` 评分 10.5px / 时间列 86px；`<160px` 时间列 80px 且星级可换行，评分文本绝不截断
+- 测试：`tests/lp-publish-date-tone.test.ts` 新增旧版徽标迁移与多层嵌套断言，定向 8 文件 69 用例通过；`bun run build` 648 modules / 2,261.43 kB（gzip 556.52 kB），`@version 2.20.9`；ESLint/Stylelint/结构/架构/选择器/版本/文档门禁通过；Chromium dev-sandbox 实测：桌面 1440 评分单行无截断、徽章 79.9×34.6、列宽 100、水平中轴偏差 0、信息行高统一 46px；768–680 评分自动 2 行且无省略号；590 极窄卡星级换行不越界；明暗主题最低文字对比度 8.48/8.08，倒计时 6.27/9.57
+- 变更记录 `docs/changes/10-card-redesign/29-card-bottom-row-two-line-layout.md`
+
+---
+
+## v2.20.8
+
+**修复首页列表晚于 document-idle 挂载时发布日期高亮不生效**
+
+- 背景：`initPublishDates` 此前只遍历初始化时已有的 `.movie-list`；JavDB 首页列表若晚于 `document-idle` 出现，不会绑定观察器，新日期高亮在次日零点前都不显示
+- `src/plugins/list-page/lp-publish-date.ts`：初始化时若已有主列表则逐个绑定；无列表时用 `TaskSupervisor` 在 `document.body` 上临时观察 `childList + subtree`，发现 `.movie-list`（直接添加或位于新增包裹容器内）后立即处理存量卡片、绑定列表级新增卡片观察器，并断开临时挂载观察器；`destroy` 时由 supervisor 统一清理
+- 测试：`tests/lp-publish-date-tone.test.ts` 新增 2 条回归（空页初始化→挂载带卡列表→追加新卡、晚到列表位于新增包裹容器内）；定向 8 文件 68 用例通过
+- 验证：`bun run build` 648 modules / 2,258.63 kB（gzip 556.30 kB），产物 `@version 2.20.8`；lint / stylelint / 结构 / 架构 / 选择器 / 版本 / 文档门禁通过；Chromium dev-sandbox 延迟挂载夹具实测：初始 0 卡，700ms 后挂载 8 卡即显示 7 枚胶囊（过去日期保持默认），再追加 +7 天卡片即时显示 `tone=7` 与 `+7天`，控制台无错误
+- 变更记录 `docs/changes/10-card-redesign/28-card-publish-date-async-list.md`
+
+---
+
+## v2.20.7
+
+**视频流发布日期增加逐日色点和倒计时**
+
+- 今天及未来的日期改为单行浅底胶囊，左侧色点从今天的绿、4 天后的黄，逐日过渡到 8 天后的红。8 天及以后颜色不再变化，右侧仍显示实际天数，如「+30天」。
+- 过去及无效日期保留原样。首页、列表和每周推荐支持明暗主题；翻页新卡即时显示，跨过本地零点自动更新。日期原文不变，不影响按时间排序。
+- [变更记录](docs/changes/10-card-redesign/27-card-publish-date-countdown.md)
+
+---
+
+## v2.20.6
+
+**发布日期色阶改为加大加粗深色文字（移除胶囊徽标）**
+
+- 背景：v2.20.5 的胶囊徽标被用户反馈设计过度，要求不加胶囊，改用字体变大加粗、颜色更重更显眼
+- `src/styles/list-page/lp-publish-date.css`：删除全部 `::before` 胶囊/浅底/描边/`color-mix` 规则；未来日期（带 `data-jhs-publish-tone`）改为 `font-size: 13px`、`font-weight: 700`、`line-height: 1.25`（16.25px，维持 Row 3 高度）；过去/无效日期仍默认灰 11.5px/400
+- 色阶加重：亮色 OKLCH 锚点绿 `45% 0.17 150deg` → 黄 `52% 0.17 88deg` → 红 `48% 0.23 27deg`（对白底对比度 5.51–6.83:1）；暗色绿 `84% 0.18 150deg` → 黄 `88% 0.17 92deg` → 红 `76% 0.21 27deg`（对深色卡片 6.04–11.42:1）；9 档仍逐日过渡
+- 测试：定向 10 文件 72 用例通过；`bun run build` 648 modules / 2,255.94 kB（gzip 555.55 kB）；`lint`/`lint:css`/结构/架构/选择器/文档/版本门禁通过；Chromium dev-sandbox 实测 2026-12-19 明暗主题：未来日期 13px/700、无伪元素背景、`.meta` 高 24.25px（过去 24.09px）；追加预加载条后 `.meta` 高 16.25px 不破版；版本 v2.20.6
+- 变更记录 `docs/changes/10-card-redesign/26-card-publish-date-bold-text.md`
+
+---
+
+## v2.20.5
+
+**发布日期色阶可读性增强：胶囊徽标与色板调校**
+
+- 背景：v2.20.4 仅修改日期文字颜色，用户反馈文字不够显眼、难以区分色阶
+- 新增 `src/styles/list-page/lp-publish-date.css`：未来日期（带 `data-jhs-publish-tone`）改为 11px/700 加粗 + 同色胶囊徽标（`::before` 绝对定位，18% 同色浅底 + 1.5px 60% 同色内描边 + 999px 圆角、高 16px）；绝对定位不改变 Row 3 布局与底部分割线，兼容带/不带 `.jhs-preload-status-bar` 的卡片；过去/无效日期保持默认灰普通字
+- 色板重调：亮色 OKLCH 亮度锚点 `46% → 50% → 47%`、暗色 `80% → 86% → 74%`，18% 同色胶囊底色下文字对比度最低亮 4.59:1 / 暗 4.64:1（≥ WCAG AA 4.5:1）；9 档仍逐日过渡
+- 按 v2.20.4 变更文档的大文件预案，将日期色阶与胶囊规则从 `lp-card.css` 拆出并由 `ListPagePlugin.initCss()` 注入；`lp-card.css` 781 → 708 行
+- 测试：定向 10 文件 72 用例通过；`bun run build` 648 modules / 2,256.34 kB（gzip 555.59 kB）；`lint`/`lint:css`/结构/架构/选择器/文档/版本门禁通过；Chromium dev-sandbox 实测 2026-12-19 明暗主题：未来日期胶囊背景/描边/加粗生效、过去日期保持默认灰、追加预加载条后胶囊仍为 16px 不破版；版本 v2.20.5
+- 变更记录 `docs/changes/10-card-redesign/25-card-publish-date-pill-style.md`
+
+---
+
+## v2.20.4
+
+**视频流卡片发布日期色阶**
+
+- 背景：JavDB 视频流卡片 `.item > a.box > .meta` 日期均为默认灰色，无法区分今天、临近发布与较远未来作品
+- 新增 `src/plugins/list-page/lp-publish-date.ts`：解析 `YYYY-MM-DD`（兼容可选 `HH:mm[:ss]`），按本地日历日计算偏移并映射 `data-jhs-publish-tone` 色阶 0–8：今天 `0`（绿）、第 5 天 `4`（黄）、第 9 天及以后 `8`（红），偏移 1–3 绿→黄逐日过渡、5–7 黄→红逐日过渡；过去与无效日期不设属性，保持原默认灰色
+- `src/styles/list-page/lp-card.css`：为 `data-jhs-publish-tone` 0–8 声明 OKLCH 逐日色值（亮/暗主题两套色板，对比度 ≥ 4.7:1），作用于主列表与每周推荐容器卡片
+- 接入：`filterMovieList` 入口统一应用（覆盖首屏、瀑布流/加载全部刷新、推荐卡片）；`ListPagePlugin.handle` 启动首屏刷新并用 `TaskSupervisor` 注册本地次日零点重算定时器（跨天自动更新，destroy 清理）
+- 测试：新增 `tests/lp-publish-date-tone.test.ts`（6 条：偏移映射与钳制、跨年/非法日期、属性写入与清除、主列表与推荐容器刷新）；定向 10 文件 72 用例通过；`bun run build` 647 modules / 2,255.13 kB（gzip 555.19 kB）；`lint`/`lint:css`/结构/架构/选择器/文档/版本门禁通过；Chromium dev-sandbox 实测 2026-12-19 偏移 -1～9：过去保持默认灰、偏移 0–8 九个计算色两两不同、偏移 9 与 8 同为红色，暗色主题切换后色值同步切换；版本 v2.20.4
+- 变更记录 `docs/changes/10-card-redesign/24-card-publish-date-tone.md`
+
+---
+
 ## v2.20.3
 
 **详情页「加入清单」面板改为流式分页显示**

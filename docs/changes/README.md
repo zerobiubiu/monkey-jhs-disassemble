@@ -22,7 +22,7 @@
 | [`07-architecture-v2/README.md`](07-architecture-v2/README.md) | 07 | 01–06 | 6 | v2.0 架构重构、快捷键、设置页与运行时性能 | v2.0.0–v2.7.4 |
 | [`08-ui-redesign/README.md`](08-ui-redesign/README.md) | 08 | 01–08 | 8 | 跨站收藏、Shoelace 设置中心与筛选栈视觉 | v2.8.0–v2.9.6 |
 | [`09-filter-shell/README.md`](09-filter-shell/README.md) | 09 | 01–15 | 15 | 筛选壳层重设计与双站同步 | v2.10.0–v2.10.14 |
-| [`10-card-redesign/README.md`](10-card-redesign/README.md) | 10 | 01–23 | 23 | 视频流卡片重设计与悬停交互 | v2.11.0–v2.13.15 |
+| [`10-card-redesign/README.md`](10-card-redesign/README.md) | 10 | 01–31 | 31 | 视频流卡片重设计与悬停交互 | v2.11.0–v2.13.15；v2.20.4–v2.20.11 |
 | [`11-load-all-perf/README.md`](11-load-all-perf/README.md) | 11 | 01–16 | 16 | 预加载热路径与「加载全部」性能治理 | v2.13.16–v2.20.3 |
 | [`12-batch-lists/README.md`](12-batch-lists/README.md) | 12 | 01–03 | 3 | 批量「评价与清单」窗口与执行加固 | v2.19.0–v2.19.2 |
 | [`13-docs-governance/README.md`](13-docs-governance/README.md) | 13 | 01–06 | 6 | 文档治理与规范演进 | 无程序版本变更 |

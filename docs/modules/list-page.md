@@ -4,7 +4,7 @@
 > 规范依据：3.3（分层）、4.3（公开契约）、8.1（模块声明卡）、附录 A。
 
 - **合规级别**：L3（全域，见 [全域 L3 分级决策](../decisions/full-l3-dev-frame.md)）
-- **物理规模**：23 个 TS/TSX 文件
+- **物理规模**：24 个 TS/TSX 文件
 - **公开契约**：`list-page.contract.ts`
 
 ## 1. 职责
@@ -24,6 +24,7 @@
 - `lp-dom.ts`
 - `lp-filter.tsx`
 - `lp-jump-page.tsx`
+- `lp-publish-date.ts`
 - `lp-translate.ts`
 - `weekly-recommend-filters.ts`
 - `weekly-recommend.tsx`
@@ -74,4 +75,5 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 
 ## 6. 相关测试
 
-无命名匹配的专项测试（覆盖率以 `bun run test` 全量结果为准）。
+- `tests/lp-publish-date-tone.test.ts`：发布日期色阶与实际倒计时、双行徽章结构与旧版单行徽标迁移、评分文本前导空白清理、日期原文保留、主列表追加与重排、推荐卡片、本地跨日更新、首页列表晚到挂载及销毁。
+- 其余覆盖率以 `bun run test` 全量结果为准。

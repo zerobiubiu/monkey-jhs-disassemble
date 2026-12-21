@@ -1,8 +1,8 @@
 # 变更档案 · 视频流卡片重设计
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：10（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`23`（本目录自主维护，共 23 篇）
-> **主题**：视频流卡片重设计与悬停交互（v2.11.0–v2.13.15）
+> **目录序号**：10（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`31`（本目录自主维护，共 31 篇）
+> **主题**：视频流卡片重设计与悬停交互（v2.11.0–v2.13.15；v2.20.4–v2.20.11）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -32,6 +32,14 @@
 | [`21-javdb-card-cover-status-and-inline-tags.md`](21-javdb-card-cover-status-and-inline-tags.md) | 变更 | v2.13.13 | JavDB 卡片移除封面右上角圆点并替换为视频状态胶囊（保留封面浮起隐藏动画），原番号右侧承接 JavDB 标签、MissAV 收藏状态与无标签占位，底部收敛为纯视频归属清单轨 |
 | [`22-javdb-card-status-zindex-and-checkbox-fix.md`](22-javdb-card-status-zindex-and-checkbox-fix.md) | 变更 | v2.13.14 | 修复封面状态标签被浮起封面瞬间遮挡看不到过渡动画（`z-index: 61 !important`）以及 `.tags.has-addons` 拦截包含块导致批量勾选框错位到标签上的问题 |
 | [`23-javdb-card-soft-batch-selection-ring.md`](23-javdb-card-soft-batch-selection-ring.md) | 变更 | v2.13.15 | 柔和化卡片批量选中外框与阴影，消除连续选中时粗外环溢入间隙干扰相邻卡片的问题 |
+| [`24-card-publish-date-tone.md`](24-card-publish-date-tone.md) | 变更 / UI | v2.20.4 | 视频流卡片发布日期按本地日历日着色：今天绿、第 5 天黄、第 9 天及以后红，中间日逐日 OKLCH 过渡；过去日期保持默认灰，亮/暗主题双套色板，跨天自动重算（样式由 25 增强） |
+| [`25-card-publish-date-pill-style.md`](25-card-publish-date-pill-style.md) | 变更 / UI | v2.20.5 | 发布日期色阶可读性增强：未来日期改为加粗胶囊徽标（同色 18% 浅底 + 1.5px 描边），重调亮/暗 OKLCH 色板保证胶囊底色对比度 ≥ 4.5:1；样式拆分至 `lp-publish-date.css`（胶囊方案由 26 移除） |
+| [`26-card-publish-date-bold-text.md`](26-card-publish-date-bold-text.md) | 变更 / UI | v2.20.6 | 移除胶囊徽标，改为纯文字方案：未来日期 13px/700 加大加粗并采用更深高饱和 OKLCH 色阶（亮色对比度 ≥ 5.5:1、暗色 ≥ 6.0:1），行高收窄维持 Row 3 高度 |
+| [`27-card-publish-date-countdown.md`](27-card-publish-date-countdown.md) | 变更 / UI | v2.20.7 | 替代 26：日期浅底胶囊、OKLCH 逐日色点和独立的实际天数倒计时，兼容明暗主题和动态追加 |
+| [`28-card-publish-date-async-list.md`](28-card-publish-date-async-list.md) | 变更 / 修复 | v2.20.8 | 修复首页列表晚于 document-idle 挂载时日期高亮不生效：无列表时临时观察 body，挂载后立即处理存量卡片并接入增量监听 |
+| [`29-card-bottom-row-two-line-layout.md`](29-card-bottom-row-two-line-layout.md) | 变更 / UI | v2.20.9 | 卡片底部信息行重排：左评分双行居左不截断、右时间固定列宽居中；日期改为双行小圆角徽章（色点+倒计时上行、完整日期下行），过去日期纯文本同轴居中，统一信息行高度 |
+| [`30-score-leading-space-alignment.md`](30-score-leading-space-alignment.md) | 变更 / 修复 | v2.20.10 | 修复真实站点评分文本前导 `&nbsp; ` 导致第二行首字比星级右缩进：移除 `.score > .value` 文本节点前导空白，可见文字左缘与星级严格对齐 |
+| [`31-card-bottom-row-refinement.md`](31-card-bottom-row-refinement.md) | 变更 / UI | v2.20.11 | 底部信息行精修：评分 12px 常规字重、清除左缩进并首尾去空白；徽章减重（11px SemiBold 倒计时 + 10px Normal 日期、5px 色点、柔和描边/浅底、高度约 33px）；右侧固定列宽 88px 严格居中 |
 
 ## 维护约定
 

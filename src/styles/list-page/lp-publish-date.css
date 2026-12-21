@@ -1,0 +1,105 @@
+/* 右侧时间区：固定列宽 88px + 居中容器由 lp-card.css 提供；此处绘制轻量双行徽章。 */
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone] {
+    --jhs-date-green: oklch(62% 0.19 145deg);
+    --jhs-date-yellow: oklch(80% 0.17 90deg);
+    --jhs-date-red: oklch(58% 0.22 25deg);
+}
+
+/* 两段各四等分，沿短色相弧同时插值 L、C、H，不提前舍入。 */
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='0'] { --jhs-date-main: var(--jhs-date-green); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='1'] { --jhs-date-main: color-mix(in oklch, var(--jhs-date-green), var(--jhs-date-yellow) 25%); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='2'] { --jhs-date-main: color-mix(in oklch, var(--jhs-date-green), var(--jhs-date-yellow) 50%); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='3'] { --jhs-date-main: color-mix(in oklch, var(--jhs-date-green), var(--jhs-date-yellow) 75%); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='4'] { --jhs-date-main: var(--jhs-date-yellow); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='5'] { --jhs-date-main: color-mix(in oklch, var(--jhs-date-yellow), var(--jhs-date-red) 25%); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='6'] { --jhs-date-main: color-mix(in oklch, var(--jhs-date-yellow), var(--jhs-date-red) 50%); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='7'] { --jhs-date-main: color-mix(in oklch, var(--jhs-date-yellow), var(--jhs-date-red) 75%); }
+:is(.movie-list, #recommend-container) .item > a > .meta[data-jhs-publish-tone='8'] { --jhs-date-main: var(--jhs-date-red); }
+
+.jhs-publish-date {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    padding: 3px 8px;
+    border: 1px solid oklch(from var(--jhs-date-main) 84% 0.07 h / 65%);
+    border-radius: 6px;
+    background-color: oklch(from var(--jhs-date-main) 97% 0.03 h);
+    white-space: nowrap;
+}
+
+.jhs-publish-date__countdown {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: oklch(from var(--jhs-date-main) 43% calc(c * 0.72) h);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.jhs-publish-date__countdown::before {
+    content: '';
+    flex: none;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: var(--jhs-date-main);
+}
+
+.jhs-publish-date__countdown::after {
+    content: attr(data-jhs-countdown);
+}
+
+.jhs-publish-date__date {
+    display: block;
+    color: oklch(from var(--jhs-date-main) 47% calc(c * 0.55) h);
+    font-size: 10px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+}
+
+:root[data-theme='dark'] .jhs-publish-date {
+    border-color: oklch(from var(--jhs-date-main) 68% 0.09 h / 55%);
+    background-color: oklch(from var(--jhs-date-main) 34% 0.06 h / 45%);
+}
+
+:root[data-theme='dark'] .jhs-publish-date__countdown {
+    color: oklch(from var(--jhs-date-main) 88% 0.09 h);
+}
+
+:root[data-theme='dark'] .jhs-publish-date__date {
+    color: oklch(from var(--jhs-date-main) 82% 0.07 h);
+}
+
+/* 窄卡：评分字号轻微收紧，右侧时间列宽保持 88px 不收缩。 */
+@container jhs-date-card (width < 220px) {
+    :is(.movie-list, #recommend-container) .item > a > .score {
+        padding: 0 4px 8px 8px;
+        font-size: 11px;
+    }
+}
+
+@container jhs-date-card (width < 190px) {
+    :is(.movie-list, #recommend-container) .item > a > .score {
+        padding: 0 2px 8px 6px;
+        font-size: 10.5px;
+    }
+}
+
+@container jhs-date-card (width < 160px) {
+    :is(.movie-list, #recommend-container) .item > a > .score {
+        padding: 0 1px 8px 5px;
+    }
+
+    :is(.movie-list, #recommend-container) .item > a > .score .score-stars {
+        flex-wrap: wrap;
+        max-width: 100%;
+        row-gap: 1px;
+    }
+}

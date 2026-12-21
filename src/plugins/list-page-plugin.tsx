@@ -55,6 +55,7 @@ import {
     injectCoverHoverZones as _injectCoverHoverZones
 } from '@plugins/list-page/lp-dom';
 import { addJumpPageControl as _addJumpPageControl } from '@plugins/list-page/lp-jump-page';
+import { applyPublishDateTone, initPublishDates } from '@plugins/list-page/lp-publish-date';
 import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
 import {
     destroyBatchToolbar as _destroyBatchToolbar,
@@ -64,6 +65,7 @@ import {
 
 import lpBatchCssRaw from '@styles/list-page/lp-batch.css?raw';
 import lpCardCssRaw from '@styles/list-page/lp-card.css?raw';
+import lpPublishDateCssRaw from '@styles/list-page/lp-publish-date.css?raw';
 import ratingBarCssRaw from '@styles/rating-bar.css?raw';
 import weeklyRecommendCssRaw from '@styles/list-page/weekly-recommend.css?raw';
 
@@ -133,7 +135,7 @@ export class ListPagePlugin extends BasePlugin {
     async initCss(): Promise<string> {
         // rating-bar.css：批量操作条与详情页快捷评分条**同构**（星 / 收藏 / 已读 / 拉黑
         // 复用同一套类名与样式契约），列表页也需注入；lp-batch.css 负责容器与选择栏。
-        return `${ratingBarCssRaw}\n${lpBatchCssRaw}\n${lpCardCssRaw}\n${weeklyRecommendCssRaw}`;
+        return `${ratingBarCssRaw}\n${lpBatchCssRaw}\n${lpCardCssRaw}\n${lpPublishDateCssRaw}\n${weeklyRecommendCssRaw}`;
     }
 
     /** 列表页主处理。对应原 L8301-8339。 */
@@ -141,6 +143,7 @@ export class ListPagePlugin extends BasePlugin {
         this.weeklyRecommend.init();
         this.cache = {};
         this.translationChecked.clear();
+        initPublishDates(this.supervisor);
         // 持久化通道引用：匿名创建后无法关闭，destroy 前会一直接收跨标签消息（doc/81 P2-1）
         this.refreshChannel = new BroadcastChannel('channel-refresh');
         this.refreshChannel.addEventListener(
@@ -360,6 +363,7 @@ export class ListPagePlugin extends BasePlugin {
                 $(items).find('a').attr('target', '_blank');
                 _injectCopyCarNumButtons(items);
                 _injectCoverHoverZones(items);
+                applyPublishDateTone(items);
                 await _filterMovieList(this, items, false);
             }
         }).catch((error: unknown) => clog.error('刷新推荐卡片失败:', error));
