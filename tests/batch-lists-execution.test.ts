@@ -1,12 +1,12 @@
-/** 执行权、运行发布和停止/继续的跨页行为；不依赖恢复调度器的实现细节。 */
+/** 执行权、完成回执和停止/继续的跨页行为。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BatchListProgress } from '@types-app/batch-lists';
 import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
 import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
-import { readBatchListJobs, setBatchListJobsPaused, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { discardBatchListJobs, readBatchListJobs, setBatchListJobsPaused, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 import { isBatchListExecutionRunning, recoverBatchListJobs, runAutomaticBatchListRecovery, startBatchListJob } from '@plugins/list-page/batch-lists/service';
-import { claimRecoveryWindow } from '@plugins/list-page/batch-lists/window-claim';
-import { executionKey, executionLock, finishTimers, installBatchListEnvironment, item, journalItem, journalKey, list, pendingJob,
+import { withBatchListOwner } from '@plugins/list-page/batch-lists/window-claim';
+import { executionLock, finishTimers, installBatchListEnvironment, item, journalItem, journalKey, list, origin, pendingJob,
     secondList, type BatchListTestEnvironment } from './batch-lists-test-env';
 
 vi.mock('@plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
@@ -20,11 +20,12 @@ describe('原子自动恢复与执行状态', () => {
     it('活页面执行时新页面不打开恢复窗、不排队重放，不按运行时长接管', async () => {
         let settle!: () => void;
         vi.mocked(applyBatchListItem).mockImplementationOnce(() => new Promise<void>((resolve) => { settle = resolve; }));
-        const running = startBatchListJob([item(1)], [list], true, vi.fn());
+        const notify = vi.fn();
+        const running = startBatchListJob([item(1)], [list], true, notify);
         await vi.advanceTimersByTimeAsync(0);
         expect(await isBatchListExecutionRunning()).toBe(true);
-        const state = JSON.parse(env.persisted.get(executionKey) as string);
-        expect(state).toMatchObject({ token: expect.any(String), jobIds: [readBatchListJobs()[0].id], progress: { total: 1, pending: 1 } });
+        expect(notify).toHaveBeenLastCalledWith(expect.objectContaining({ total: 1, pending: 1, phase: 'lists' }));
+        expect(env.gmSet.mock.calls.some(([key]) => key.startsWith('jhs:batch-list-running:'))).toBe(false);
         vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
         const open = vi.fn();
         expect(await runAutomaticBatchListRecovery(open)).toBe(false);
@@ -52,7 +53,7 @@ describe('原子自动恢复与执行状态', () => {
 
     it('旧GM运行标记不会阻止真正中断恢复，持锁读取最新due且UI只打开一次', async () => {
         env.seed(pendingJob());
-        env.persisted.set(executionKey, JSON.stringify({ token: 'dead-tab', jobIds: ['persisted-job'], progress: {} }));
+        env.persisted.set('jhs:batch-list-running:' + origin, JSON.stringify({ token: 'dead-tab', jobIds: ['persisted-job'], progress: {} }));
         let settle!: () => void;
         vi.mocked(applyBatchListItem).mockImplementationOnce(() => new Promise<void>((resolve) => { settle = resolve; }));
         const open = vi.fn(async (work) => {
@@ -84,15 +85,107 @@ describe('原子自动恢复与执行状态', () => {
         close(); expect(await automatic).toBe(true);
     });
 
-    it('刚预写尚未排队时不会作为到期任务自动弹窗', async () => {
+    it('预写后尚未排队，即使超过旧心跳和退避期限也不把任务交给新页', async () => {
         const automatic: Promise<boolean>[] = [];
         const open = vi.fn();
-        await startBatchListJob([item(1)], [list], true, () => {
-            if (env.persisted.has(journalKey) && automatic.length === 0) automatic.push(runAutomaticBatchListRecovery(open));
+        await startBatchListJob([item(1)], [list], true, vi.fn(), undefined, undefined, () => {
+            vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+            automatic.push(runAutomaticBatchListRecovery(open));
         });
         expect(await Promise.all(automatic)).toEqual([false]);
         expect(open).not.toHaveBeenCalled();
         expect(applyBatchListItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('预写后原页意外退出，两个新页面只有一个能接手，成功后不再弹窗', async () => {
+        await expect(startBatchListJob([item(1)], [list], true, vi.fn(), undefined, undefined, () => {
+            throw new Error('原页已退出');
+        })).rejects.toThrow('原页已退出');
+        expect(applyBatchListItem).not.toHaveBeenCalled();
+        const open = vi.fn(async (work) => { await work(vi.fn()); });
+        expect(await Promise.all([runAutomaticBatchListRecovery(open), runAutomaticBatchListRecovery(open)])).toEqual([true, false]);
+        vi.setSystemTime(Date.now() + 600000);
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+        expect(open).toHaveBeenCalledOnce();
+        expect(applyBatchListItem).toHaveBeenCalledOnce();
+    });
+
+    it.each(['旧单键回退', '整页 GM 仍为执行前快照'])('成功后不重复恢复：%s', async (scenario) => {
+        let before!: Map<string, unknown>;
+        const result = await startBatchListJob([item(1)], [list], true, vi.fn(), undefined, { kind: 'favorite', score: 0 },
+            () => { before = new Map(env.persisted); });
+        expect(result).toMatchObject({ pending: 0, succeeded: 1 });
+        if (scenario === '旧单键回退') {
+            env.persisted.set(journalKey + ':v3:index', 'null');
+            Reflect.deleteProperty(window, 'localStorage');
+        } else {
+            env.persisted.clear();
+            before.forEach((value, key) => env.persisted.set(key, value));
+        }
+        vi.setSystemTime(Date.now() + 600000);
+        const open = vi.fn();
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+        expect(readBatchListJobs('pending')).toEqual([]);
+        expect(await recoverBatchListJobs(vi.fn(), true)).toMatchObject({ total: 0 });
+        expect(drainBatchRatings).toHaveBeenCalledOnce();
+        expect(applyBatchListItem).toHaveBeenCalledOnce();
+    });
+
+    it('结算标记丢写时仍报告完成并保留同源回执，不从预写快照重放', async () => {
+        const key = journalKey + ':v3:pending';
+        const write = env.gmSet.getMockImplementation()!;
+        env.gmSet.mockImplementation((name, value) => {
+            if (name === key && Object.values(JSON.parse(String(value))).includes(false)) return;
+            write(name, value);
+        });
+        const notify = vi.fn();
+        const result = await startBatchListJob([item(1)], [list], true, notify, undefined, { kind: 'favorite', score: 0 });
+        expect(result).toMatchObject({ phase: 'done', succeeded: 1, pending: 0, failed: 0, current: expect.stringContaining('待办标记未保存') });
+        expect(notify).toHaveBeenLastCalledWith(result);
+        expect(readBatchListJobs()[0].items[0]).toMatchObject({ ratingsComplete: true, state: 'success' });
+        expect(JSON.parse(String(env.persisted.get(key)))[result.jobIds![0]]).toBe(true);
+        env.persisted.set(journalKey + ':v3:index', 'null');
+        vi.setSystemTime(Date.now() + 600000);
+        const open = vi.fn();
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+        expect(readBatchListJobs('pending')).toEqual([]);
+        expect(applyBatchListItem).toHaveBeenCalledOnce();
+        expect(drainBatchRatings).toHaveBeenCalledOnce();
+    });
+
+    it('放弃持续失败的任务后，其他待办仍会自动恢复', async () => {
+        env.seed(
+            pendingJob({ id: 'bad' }),
+            pendingJob({ id: 'good', retryAt: Date.now() + 30000, items: [journalItem(2)] })
+        );
+        vi.mocked(applyBatchListItem).mockRejectedValueOnce(new Error('永久失败'));
+        const open = vi.fn(async (work) => { await work(vi.fn()); });
+        expect(await runAutomaticBatchListRecovery(open)).toBe(true);
+        expect(readBatchListJobs('pending').map((job) => job.id)).toEqual(['bad', 'good']);
+        expect(await discardBatchListJobs(new Set(['bad']))).toHaveLength(1);
+        expect(readBatchListJobs('pending').map((job) => job.id)).toEqual(['good']);
+        vi.setSystemTime(Date.now() + 60000);
+        expect(await runAutomaticBatchListRecovery(open)).toBe(true);
+        expect(vi.mocked(applyBatchListItem).mock.calls.map(([video]) => video.videoId)).toEqual(['v1', 'v2']);
+        expect(readBatchListJobs('pending')).toEqual([]);
+    });
+
+    it('长任务从结算后退避，到期仅恢复失败批次，成功批次不重放', async () => {
+        env.seed(pendingJob({ id: 'a' }), pendingJob({ id: 'b', items: [journalItem(2)] }));
+        vi.mocked(applyBatchListItem).mockImplementationOnce(async () => {
+            vi.setSystemTime(Date.now() + 600000);
+            throw new Error('清单未确认');
+        });
+        const open = vi.fn(async (work) => { await work(vi.fn()); });
+        expect(await runAutomaticBatchListRecovery(open)).toBe(true);
+        expect(readBatchListJobs('pending').map((job) => job.id)).toEqual(['a']);
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+        vi.setSystemTime(Date.now() + 60000);
+        expect(await runAutomaticBatchListRecovery(open)).toBe(true);
+        expect(vi.mocked(applyBatchListItem).mock.calls.map(([video]) => video.videoId)).toEqual(['v1', 'v2', 'v1']);
+        expect(readBatchListJobs('pending')).toEqual([]);
     });
 
     it('自动恢复在发布意图前先播报 due jobIds，发布失败仍可限定重试', async () => {
@@ -108,16 +201,24 @@ describe('原子自动恢复与执行状态', () => {
         expect(notified[0]).toMatchObject({ jobIds: ['due-a'], total: 1, pending: 1 });
     });
 
-    it('结果窗占位存在时不重复自动开窗，释放后恢复', async () => {
-        const first = claimRecoveryWindow();
-        expect(first).not.toBeNull();
-        expect(claimRecoveryWindow()).toBeNull();
+    it('两个手动窗口独立占位，后台冻结一天也要等最后一个窗口退出才能接管', async () => {
         env.seed(pendingJob());
-        const open = vi.fn();
+        const a = Promise.withResolvers<void>();
+        const b = Promise.withResolvers<void>();
+        const first = withBatchListOwner(() => a.promise);
+        const second = withBatchListOwner(() => b.promise);
+        await vi.advanceTimersByTimeAsync(0);
+        vi.setSystemTime(Date.now() + 86400000);
+        const open = vi.fn(async (work) => { await work(vi.fn()); });
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+        a.resolve();
+        await first;
         expect(await runAutomaticBatchListRecovery(open)).toBe(false);
         expect(open).not.toHaveBeenCalled();
-        first!.release();
-        expect(claimRecoveryWindow()).not.toBeNull();
+        b.resolve();
+        await second;
+        expect(await runAutomaticBatchListRecovery(open)).toBe(true);
+        expect(applyBatchListItem).toHaveBeenCalledOnce();
     });
 
     it('未到期及明确暂停的任务不会自动弹窗', async () => {
@@ -207,6 +308,23 @@ describe('停止与持久继续', () => {
         expect(applyBatchListItem).toHaveBeenCalledOnce();
         expect(vi.mocked(applyBatchListItem).mock.calls[0][0].videoId).toBe('v1');
         expect(readBatchListJobs().find((job) => job.id === 'b')).toMatchObject({ paused: true });
+    });
+
+    it('取消另一页排队的继续操作，不暂停原页仍在执行的批次', async () => {
+        const inFlight = Promise.withResolvers<void>();
+        vi.mocked(applyBatchListItem).mockImplementationOnce(() => inFlight.promise);
+        env.getSetting.mockResolvedValue(1);
+        const first = startBatchListJob([item(1), item(2)], [list], true, vi.fn());
+        await vi.advanceTimersByTimeAsync(0);
+        const controller = new AbortController();
+        const waiting = recoverBatchListJobs(vi.fn(), true, controller.signal);
+        await vi.advanceTimersByTimeAsync(0);
+        controller.abort();
+        expect(await waiting).toMatchObject({ stopped: true });
+        expect(readBatchListJobs()[0].paused).not.toBe(true);
+        inFlight.resolve();
+        expect(await finishTimers(first)).toMatchObject({ succeeded: 2, pending: 0 });
+        expect(applyBatchListItem).toHaveBeenCalledTimes(2);
     });
 
     it('等待其他任务执行锁时可以即时停止，且不影响持锁任务', async () => {

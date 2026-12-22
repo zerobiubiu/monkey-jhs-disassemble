@@ -4,9 +4,9 @@ import type { BatchListChoice, BatchListItem, BatchListProgress, BatchRatingChoi
 import { emptyBatchListProgress, isBatchListExecutionRunning, recoverBatchListJobs, startBatchListJob } from '@plugins/list-page/batch-lists/service';
 import { progressForBatchListJobs } from '@plugins/list-page/batch-lists/executor';
 import { fetchBatchListChoices } from '@plugins/list-page/batch-lists/site';
-import { isBatchListJobPending, readBatchListJobs, setBatchListJobsPaused } from '@plugins/list-page/batch-lists/journal';
+import { discardBatchListJobs, readBatchListJobs, setBatchListJobsPaused } from '@plugins/list-page/batch-lists/journal';
 import { findPendingUpdateChoice } from '@plugins/list-page/batch-lists/shortcuts';
-import { claimRecoveryWindow } from '@plugins/list-page/batch-lists/window-claim';
+import { withBatchListOwner } from '@plugins/list-page/batch-lists/window-claim';
 
 import { BatchListsDialogShell, BatchListsFloatingButton, BatchListsNotice, BatchListsPicker, BatchListsProgress,
     getBatchListProgressState } from '@components/list-page/batch-lists-dialog';
@@ -48,7 +48,7 @@ export function isBatchListDialogOpen(): boolean {
 async function hasRecoverableJobs(): Promise<boolean> {
     try {
         if (await isBatchListExecutionRunning()) return false;
-        return readBatchListJobs().some(isBatchListJobPending);
+        return readBatchListJobs('pending').length > 0;
     } catch (error: unknown) {
         clog.error('[批量清单] 无法读取未完成操作', error);
         return false;
@@ -217,8 +217,13 @@ function createDialog(title: string, canMinimize = false, count?: number): Batch
     activeDialog = dialog;
     restoreActiveDialog = restore;
     dialog.showModal();
+    // 与真正关闭绑定；最小化触发的原生 close 不会释放占位。
+    const released = navigator.locks ? withBatchListOwner(() => closed).catch((error) => {
+        clog.error('[批量清单] 窗口占位失败', error);
+        return closed;
+    }) : closed;
     return {
-        dialog, body, live, closed, close,
+        dialog, body, live, closed: released, close,
         isMinimized: (): boolean => minimized,
         getProgress: (): BatchListProgress => lastProgress,
         renderResult,
@@ -304,35 +309,53 @@ async function pauseBatchDialog(view: BatchDialogView): Promise<void> {
     }
 }
 
+/** 放弃当前结果中的未完成任务；只撤销这些任务的恢复资格，其他任务仍可自动恢复。 */
+async function discardBatchDialog(view: BatchDialogView): Promise<void> {
+    const progress = view.getProgress();
+    const ids = progress.pendingJobIds ?? progress.jobIds ?? [];
+    if (!ids.length) {
+        view.renderNotice('没有可放弃的任务', '这次执行没有写入可放弃的持久任务。');
+        return;
+    }
+    const button = view.body.querySelector<HTMLButtonElement>('[data-list-act="discard"]');
+    if (button) button.disabled = true;
+    try {
+        const fresh = await discardBatchListJobs(new Set(ids));
+        if (!view.dialog.isConnected) return;
+        if (!fresh.length) {
+            view.renderNotice('没有可放弃的任务', '未找到可放弃的持久任务，可能已在其他标签页完成。');
+            return;
+        }
+        view.renderNotice('已放弃未完成任务', '这些任务不再自动恢复，其他任务仍会继续自动恢复。');
+    } catch (error: unknown) {
+        view.renderResult(progress, '放弃失败：' + (error instanceof Error ? error.message : String(error)));
+    }
+}
+
 /** 独立恢复窗口允许收起；主动设置窗口的权限始终保持不变。 */
 export async function runBatchListProgress(
     work: (notify: (progress: BatchListProgress) => void, signal?: AbortSignal) => Promise<BatchListProgress>,
     title = '恢复批量清单操作'
 ): Promise<void> {
     if (isBatchListDialogOpen()) return activePromise ?? Promise.resolve();
-    const claim = claimRecoveryWindow();
-    if (!claim) return Promise.resolve();
-    try {
-        const view = createDialog(title, true);
-        activePromise = view.closed;
-        view.dialog.addEventListener('click', (event) => {
-            const action = (event.target as Element).closest<HTMLElement>('[data-list-act]')?.dataset.listAct;
-            if (action === 'close') view.close();
-            if (action === 'pause') void pauseBatchDialog(view);
-            if (action === 'retry') {
-                const ids = view.getProgress().jobIds ?? [];
-                if (!ids.length) {
-                    view.renderNotice('没有可恢复的任务', '这次恢复没有登记到具体任务，已保留原记录。');
-                    return;
-                }
-                void executeInDialog(view, (notify, signal) => recoverBatchListJobs(notify, true, signal, new Set(ids)));
+    const view = createDialog(title, true);
+    activePromise = view.closed;
+    view.dialog.addEventListener('click', (event) => {
+        const action = (event.target as Element).closest<HTMLElement>('[data-list-act]')?.dataset.listAct;
+        if (action === 'close') view.close();
+        if (action === 'pause') void pauseBatchDialog(view);
+        if (action === 'discard') void discardBatchDialog(view);
+        if (action === 'retry') {
+            const ids = view.getProgress().jobIds ?? [];
+            if (!ids.length) {
+                view.renderNotice('没有可恢复的任务', '这次恢复没有登记到具体任务，已保留原记录。');
+                return;
             }
-        });
-        await executeInDialog(view, work);
-        await view.closed;
-    } finally {
-        claim.release();
-    }
+            void executeInDialog(view, (notify, signal) => recoverBatchListJobs(notify, true, signal, new Set(ids)));
+        }
+    });
+    await executeInDialog(view, work);
+    await view.closed;
 }
 
 /** 目录加载完成前没有可提交的目标；首次读取与重新读取共用同一流程。 */
@@ -384,20 +407,6 @@ export async function openBatchListDialog(items: BatchListItem[]): Promise<void>
         restoreActiveDialog?.();
         return activePromise ?? Promise.resolve();
     }
-    const claim = claimRecoveryWindow();
-    try {
-        await openBatchListDialogView(items);
-    } finally {
-        claim?.release();
-    }
-}
-
-/** 手动选择/结果窗也占跨页位；已被恢复窗占用时只允许手动打开，不覆盖对方。 */
-async function openBatchListDialogView(items: BatchListItem[]): Promise<void> {
-    if (isBatchListDialogOpen()) {
-        restoreActiveDialog?.();
-        return activePromise ?? Promise.resolve();
-    }
     if (items.length === 0 || !items[0].videoId) throw new Error('请先选择具有有效影片信息的视频');
     const view = createDialog('批量设置评价与清单', false, items.length);
     activePromise = view.closed;
@@ -442,6 +451,10 @@ async function openBatchListDialogView(items: BatchListItem[]): Promise<void> {
         }
         if (action === 'pause') {
             void pauseBatchDialog(view);
+            return;
+        }
+        if (action === 'discard') {
+            void discardBatchDialog(view);
             return;
         }
         if (action === 'retry') {

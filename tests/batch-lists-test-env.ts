@@ -6,7 +6,6 @@ import { captureBatchRating, finishBatchRatings, prepareBatchRatings } from '@pl
 
 export const origin = 'https://javdb.com';
 export const journalKey = 'jhs:batch-list-journal:' + origin;
-export const executionKey = 'jhs:batch-list-running:' + origin;
 export const executionLock = 'jhs:batch-lists:' + origin;
 export const list = { id: 'L1', name: '清单一', url: origin + '/lists/L1' };
 export const secondList = { id: 'L2', name: '清单二', url: origin + '/lists/L2' };
@@ -27,7 +26,7 @@ export interface BatchListTestEnvironment {
     persisted: Map<string, unknown>;
     gmSet: Mock<(key: string, value: unknown) => void>;
     getSetting: Mock<() => Promise<unknown>>;
-    lockRequest: Mock<(name: string, options: { signal?: AbortSignal; ifAvailable?: boolean },
+    lockRequest: Mock<(name: string, options: { mode?: LockMode; signal?: AbortSignal; ifAvailable?: boolean },
         task: (lock: { name: string } | null) => Promise<unknown>) => Promise<unknown>>;
     seed(...jobs: BatchListJob[]): void;
 }
@@ -40,39 +39,15 @@ export function installBatchListEnvironment(): BatchListTestEnvironment {
     const gmSet = vi.fn((key: string, value: unknown) => { persisted.set(key, value); });
     vi.stubGlobal('GM_setValue', gmSet);
     vi.stubGlobal('GM_getValue', (key: string, fallback: unknown) => persisted.get(key) ?? fallback);
-    vi.stubGlobal('window', { location: { origin } });
+    const local = new Map<string, string>();
+    vi.stubGlobal('window', { location: { origin }, localStorage: {
+        getItem: (key: string) => local.get(key) ?? null,
+        setItem: (key: string, value: string) => { local.set(key, value); }
+    } });
     vi.stubGlobal('clog', { error: vi.fn(), warn: vi.fn(), log: vi.fn() });
     const getSetting = vi.fn(async () => undefined as unknown);
     vi.stubGlobal('storageManager', { getSetting });
-    const tails = new Map<string, Promise<unknown>>();
-    const counts = new Map<string, number>();
-    const held = new Set<string>();
-    const lockRequest = vi.fn((name: string, options: { signal?: AbortSignal; ifAvailable?: boolean },
-        task: (lock: { name: string } | null) => Promise<unknown>) => {
-        if (options.ifAvailable && counts.get(name)) return Promise.resolve().then(() => task(null));
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-        let started = false;
-        const run = async () => {
-            try {
-                if (options.signal?.aborted) throw options.signal.reason;
-                started = true;
-                held.add(name);
-                return await task({ name });
-            } finally { held.delete(name); counts.set(name, counts.get(name)! - 1); }
-        };
-        const current = (tails.get(name) ?? Promise.resolve()).then(run, run);
-        tails.set(name, current.catch(() => undefined));
-        if (!options.signal) return current;
-        const signal = options.signal;
-        return new Promise((resolve, reject) => {
-            const stop = () => { if (!started) reject(signal.reason); };
-            signal.addEventListener('abort', stop, { once: true });
-            current.then(resolve, reject).then(() => signal.removeEventListener('abort', stop));
-            if (signal.aborted) stop();
-        });
-    });
-    vi.stubGlobal('navigator', { locks: { request: lockRequest,
-        query: vi.fn(async () => ({ held: [...held].map((name) => ({ name })), pending: [] })) } });
+    const lockRequest = installBatchListLocks();
     vi.mocked(applyBatchListItem).mockReset().mockResolvedValue(undefined);
     vi.mocked(drainBatchRatings).mockReset().mockImplementation(async (_targets, notify) => {
         notify?.(0, 0, 0); return { total: 0, succeeded: 0, failed: 0 };
@@ -89,6 +64,40 @@ export function installBatchListEnvironment(): BatchListTestEnvironment {
         await persist();
     });
     return { persisted, gmSet, getSetting, lockRequest, seed: (...jobs: BatchListJob[]) => { persisted.set(journalKey, JSON.stringify(jobs)); } };
+}
+
+/** 同名共享占位可并存；后续排他申请须等待所有占位释放，非阻塞探测直接返回空。 */
+export function installBatchListLocks(): BatchListTestEnvironment['lockRequest'] {
+    type Entry = { shared: boolean; done: Promise<unknown>; held: boolean };
+    const locks = new Map<string, Set<Entry>>();
+    const request: BatchListTestEnvironment['lockRequest'] = vi.fn((name, options, task) => {
+        const queue = locks.get(name) ?? new Set<Entry>();
+        locks.set(name, queue);
+        const shared = options.mode === 'shared';
+        const blockers = [...queue].filter((entry) => !shared || !entry.shared);
+        if (options.ifAvailable && blockers.length) return Promise.resolve().then(() => task(null));
+        const entry: Entry = { shared, done: Promise.resolve(), held: false };
+        queue.add(entry);
+        const current = Promise.all(blockers.map((blocker) => blocker.done)).then(async () => {
+            if (options.signal?.aborted) throw options.signal.reason;
+            entry.held = true;
+            return task({ name });
+        }).finally(() => queue.delete(entry));
+        entry.done = current.catch(() => undefined);
+        const signal = options.signal;
+        if (!signal) return current;
+        const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+        const stop = () => { if (!entry.held) reject(signal.reason); };
+        signal.addEventListener('abort', stop, { once: true });
+        current.then(resolve, reject).then(() => signal.removeEventListener('abort', stop));
+        if (signal.aborted) stop();
+        return promise;
+    });
+    vi.stubGlobal('navigator', { locks: { request, query: async () => ({
+        held: [...locks].filter(([, entries]) => [...entries].some((entry) => entry.held)).map(([name]) => ({ name })),
+        pending: [...locks].filter(([, entries]) => [...entries].some((entry) => !entry.held)).map(([name]) => ({ name }))
+    }) } });
+    return request;
 }
 
 export async function finishTimers<T>(running: Promise<T>): Promise<T> { await vi.runAllTimersAsync(); return running; }

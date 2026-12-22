@@ -7,14 +7,17 @@ import { BatchListsPicker, BatchListsProgress } from '@components/list-page/batc
 import { LpBatchToolbar } from '@components/list-page/lp-batch-bar';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { isBatchListDialogOpen, openBatchListDialog, runBatchListProgress } from '@plugins/list-page/batch-lists/dialog';
+import { readIfUnowned } from '@plugins/list-page/batch-lists/window-claim';
+import { installBatchListLocks } from './batch-lists-test-env';
 import type { BatchListChoice, BatchListItem, BatchListJob, BatchListProgress } from '@types-app/batch-lists';
 
-const mocks = vi.hoisted(() => ({ choices: vi.fn(), start: vi.fn(), recover: vi.fn(), pause: vi.fn(), jobs: vi.fn(), running: vi.fn() }));
+const mocks = vi.hoisted(() => ({ choices: vi.fn(), start: vi.fn(), recover: vi.fn(), pause: vi.fn(), discard: vi.fn(), jobs: vi.fn(), running: vi.fn() }));
 vi.mock('@plugins/list-page/batch-lists/site', () => ({ fetchBatchListChoices: mocks.choices }));
 vi.mock('@plugins/list-page/batch-lists/journal', async (importOriginal) => ({
     ...await importOriginal<typeof import('@plugins/list-page/batch-lists/journal')>(),
     readBatchListJobs: mocks.jobs,
-    setBatchListJobsPaused: mocks.pause
+    setBatchListJobsPaused: mocks.pause,
+    discardBatchListJobs: mocks.discard
 }));
 vi.mock('@plugins/list-page/batch-lists/service', () => ({
     emptyBatchListProgress: () => ({ total: 0, done: 0, succeeded: 0, failed: 0, pending: 0, phase: 'lists', current: '', ratingTotal: 0, ratingDone: 0, ratingFailed: 0 }),
@@ -88,6 +91,7 @@ beforeEach(() => {
     mocks.start.mockReset().mockResolvedValue(done);
     mocks.recover.mockReset().mockResolvedValue(done);
     mocks.pause.mockReset().mockResolvedValue([]);
+    mocks.discard.mockReset().mockResolvedValue([]);
     mocks.jobs.mockReset().mockReturnValue([]);
     mocks.running.mockReset().mockResolvedValue(false);
     vi.stubGlobal('clog', { error: vi.fn() });
@@ -381,16 +385,16 @@ describe('批量清单视图', () => {
         await promise;
     });
 
-    it('手动批量窗口也占跨页位，关闭后释放', async () => {
-        const store = new Map<string, unknown>();
-        vi.stubGlobal('GM_getValue', (name: string, fallback: unknown) => store.get(name) ?? fallback);
-        vi.stubGlobal('GM_setValue', (name: string, value: unknown) => { store.set(name, value); });
+    it('手动窗口阻止其他页面读取待办，关闭后释放', async () => {
+        installBatchListLocks();
         const promise = openBatchListDialog(items);
         await flush();
-        expect([...store.keys()].some((name) => name.includes('recovery-window'))).toBe(true);
+        const read = vi.fn(() => [pausedJob]);
+        expect(await readIfUnowned(read)).toEqual([]);
+        expect(read).not.toHaveBeenCalled();
         click('close');
         await promise;
-        expect([...store.values()]).toContain('null');
+        expect(await readIfUnowned(read)).toEqual([pausedJob]);
     });
 
     it('结果统计使用确认成功与其中失败口径', () => {
@@ -609,6 +613,26 @@ describe('批量清单视图', () => {
         expect(mocks.pause).toHaveBeenCalledWith(new Set(['job-x']), true, { newIntent: true });
         expect(document.body.textContent).toContain('已停止');
         expect(document.querySelector('[data-list-act="retry"]')!.textContent).toContain('继续执行');
+        click('close');
+        await promise;
+    });
+
+    it('放弃任务只丢弃当前未完成任务，并保留其他任务的自动恢复', async () => {
+        mocks.discard.mockResolvedValueOnce([pausedJob]);
+        const work = vi.fn(async (notify: (progress: BatchListProgress) => void) => {
+            notify({ ...done, jobIds: ['job-x'], pendingJobIds: ['job-x'], succeeded: 0, failed: 1, pending: 1 });
+            throw new Error('失败');
+        });
+        const promise = runBatchListProgress(work);
+        await flush();
+        const discard = document.querySelector<HTMLButtonElement>('[data-list-act="discard"]');
+        expect(discard).not.toBeNull();
+        discard!.click();
+        await flush();
+        expect(mocks.discard).toHaveBeenCalledWith(new Set(['job-x']));
+        expect(document.body.textContent).toContain('已放弃未完成任务');
+        expect(document.body.textContent).toContain('其他任务');
+        expect(document.querySelector('[data-list-act="retry"]')).toBeNull();
         click('close');
         await promise;
     });

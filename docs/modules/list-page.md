@@ -75,5 +75,7 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 
 ## 6. 相关测试
 
+- `tests/batch-lists-{execution,service,journal,composition,ui}.test.ts`：窗口占位、排队与中断接管、陈旧快照、逐项回执、组合评价、暂停与放弃恢复。执行与恢复规则见[批量操作与恢复](../architecture/batch-lists-flow.md)。
+
 - `tests/lp-publish-date-tone.test.ts`：发布日期色阶与实际倒计时、双行徽章结构与旧版单行徽标迁移、评分文本前导空白清理、日期原文保留、主列表追加与重排、推荐卡片、本地跨日更新、首页列表晚到挂载及销毁。
 - 其余覆盖率以 `bun run test` 全量结果为准。

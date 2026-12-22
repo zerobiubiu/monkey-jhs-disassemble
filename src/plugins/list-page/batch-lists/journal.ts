@@ -3,6 +3,7 @@ import type { BatchListChoice, BatchListItem, BatchListJob, BatchListJournalItem
     BatchListRoute, BatchRatingChoice, BatchRatingIntent } from '@types-app/batch-lists';
 
 const KEY_PREFIX = 'jhs:batch-list-journal:';
+const RECENT_COMPLETIONS_KEY = 'jhs:batch-list-completed';
 type LegacyItem = BatchListItem & Pick<BatchListJournalItem, 'state' | 'error' | 'rating'> & { route?: BatchListRoute };
 type LegacyJob = Omit<BatchListJob, 'version' | 'lists' | 'items'> & { version: 1; list: BatchListChoice; items: LegacyItem[] };
 type JobMeta = Omit<BatchListJob, 'items'>;
@@ -14,6 +15,7 @@ function indexKey(): string { return storageKey() + ':v3:index'; }
 function metaKey(id: string): string { return storageKey() + ':v3:job:' + encodeURIComponent(id); }
 function itemKey(id: string, videoId: string): string { return metaKey(id) + ':item:' + encodeURIComponent(videoId); }
 function pauseKey(): string { return storageKey() + ':v3:pause'; }
+function pendingKey(): string { return storageKey() + ':v3:pending'; }
 
 function corrupt(): never {
     throw new Error('批量清单恢复日志损坏，已停止写入以保留原始记录');
@@ -113,11 +115,45 @@ function readJobFromShards(entry: JournalIndex['jobs'][number], pause: BatchList
     return job;
 }
 
-export function readBatchListJobs(): BatchListJob[] {
+/** 待办标记只随登记与结算更新。旧日志没有标记，仍须逐项检查，不能据此丢弃任务。 */
+function readPendingState(): Record<string, boolean> {
+    const raw: unknown = GM_getValue(pendingKey(), null);
+    if (raw === null) return {};
+    const state = parseStored(raw);
+    if (!state || typeof state !== 'object' || Array.isArray(state) ||
+        !Object.values(state).every((value) => typeof value === 'boolean')) corrupt();
+    return state as Record<string, boolean>;
+}
+
+/** 旧页面的 GM 视图可能整批滞后。同源只记最近已结算的随机 ID，不提供任何可执行数据。 */
+function recentCompletions(): string[] {
+    try {
+        const raw = window.localStorage?.getItem(RECENT_COMPLETIONS_KEY);
+        if (!raw) return [];
+        const ids: unknown = JSON.parse(raw);
+        return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+    } catch { return []; }
+}
+
+export function readBatchListJobs(scope: 'all' | 'pending' = 'all'): BatchListJob[] {
     const index = readIndex();
-    if (!index) return readLegacyJobs();
+    if (scope === 'all' && index) {
+        const pause = readPauseStateFromStorage();
+        return index.jobs.map((entry) => readJobFromShards(entry, pause));
+    }
+    const state = readPendingState();
+    if (!index) {
+        // 单键回退点可能仍是执行前快照，不能把已经结算的旧待办重新登记。
+        const jobs = readLegacyJobs().filter((job) => state[job.id] !== false || !isBatchListJobPending(job));
+        if (scope === 'all' || !jobs.length) return jobs;
+        const completed = new Set(recentCompletions());
+        return jobs.filter((job) => !completed.has(job.id) && isBatchListJobPending(job));
+    }
+    const entries = index.jobs.filter(({ id }) => state[id] !== false);
+    if (!entries.length) return [];
+    const completed = new Set(recentCompletions());
     const pause = readPauseStateFromStorage();
-    return index.jobs.map((entry) => readJobFromShards(entry, pause));
+    return entries.filter(({ id }) => !completed.has(id)).map((entry) => readJobFromShards(entry, pause)).filter(isBatchListJobPending);
 }
 
 /** 热路径读取单个视频，不解析整份日志；旧格式仅在首次迁移时回退。 */
@@ -133,6 +169,9 @@ export function readBatchListItem(jobId: string, videoId: string): BatchListJour
 export function writeBatchListJobs(jobs: BatchListJob[]): void {
     if (typeof GM_setValue !== 'function') throw new Error('无法保存批量清单恢复日志');
     if (!jobs.every(isJob)) throw new Error('批量清单日志状态不完整，已停止写入');
+    // 同一任务不会增加新的关联，已结算的 ID 不因别页回写旧视频分片而重新成为待办。
+    const previous = readPendingState();
+    const pending = Object.fromEntries(jobs.map((job) => [job.id, previous[job.id] !== false && isBatchListJobPending(job)]));
     // 先写旧版单键快照并回读：它是全量重写失败时的回退点。
     const payload = JSON.stringify(jobs);
     writeVerified(storageKey(), payload);
@@ -148,13 +187,49 @@ export function writeBatchListJobs(jobs: BatchListJob[]): void {
         return { id: job.id, itemIds: items.map((item) => item.videoId) };
     }) };
     writeVerified(indexKey(), JSON.stringify(index));
+    writeVerified(pendingKey(), JSON.stringify(pending));
+}
+
+/** 已确认的批次退出恢复范围；部分失败从结算时起退避，不拿任务运行时长抵扣等待。 */
+export async function settleBatchListJobs(jobs: readonly BatchListJob[]): Promise<boolean> {
+    return withBatchListJournalLock(async () => {
+        const completed: string[] = [];
+        const now = Date.now();
+        for (const job of jobs) {
+            if (isBatchListJobPending(job)) {
+                const meta = readMeta(job.id);
+                meta.retryAt = now + Math.min(300000, 30000 * 2 ** Math.min(meta.attempts - 1, 4));
+                writeVerified(metaKey(job.id), JSON.stringify(meta));
+            } else {
+                completed.push(job.id);
+            }
+        }
+        if (!completed.length) return true;
+        // 逐项回执已经写后回读。两种防重标记独立保存，不能把辅助索引故障当成业务失败。
+        try {
+            window.localStorage?.setItem(RECENT_COMPLETIONS_KEY, JSON.stringify([...recentCompletions(), ...completed].slice(-20)));
+        } catch (error) {
+            clog.error('[批量清单] 同源完成回执未保存', error);
+        }
+        try {
+            const pending = readPendingState();
+            for (const id of completed) pending[id] = false;
+            writeVerified(pendingKey(), JSON.stringify(pending));
+            return true;
+        } catch (error) {
+            clog.error('[批量清单] 已完成批次的待办标记未保存', error);
+            return false;
+        }
+    });
 }
 
 export function isBatchListItemPending(item: BatchListJournalItem): boolean {
     return !item.ratingsComplete || item.operations.some((operation) => operation.state === 'pending');
 }
 
-export function isBatchListJobPending(job: BatchListJob): boolean { return job.items.some(isBatchListItemPending); }
+export function isBatchListJobPending(job: BatchListJob): boolean {
+    return !job.discarded && job.items.some(isBatchListItemPending);
+}
 
 export function updateBatchListItemState(item: BatchListJournalItem): void {
     item.state = item.operations.some((operation) => operation.state === 'pending') ? 'pending'
@@ -219,6 +294,24 @@ export function syncBatchListItem(item: BatchListJournalItem, stored: BatchListJ
     }
 }
 
+/** 只放弃指定任务；其他任务仍保留待办资格，后续自动恢复不受影响。 */
+export async function discardBatchListJobs(ids: ReadonlySet<string>): Promise<BatchListJob[]> {
+    return withBatchListJournalLock(async () => {
+        const current = readBatchListJobs();
+        const selected = current.filter((job) => ids.has(job.id) && isBatchListJobPending(job));
+        if (!selected.length) return [];
+        for (const job of selected) job.discarded = true;
+        writeBatchListJobs(current);
+        try {
+            window.localStorage?.setItem(RECENT_COMPLETIONS_KEY,
+                JSON.stringify([...recentCompletions(), ...selected.map((job) => job.id)].slice(-20)));
+        } catch (error) {
+            clog.error('[批量清单] 放弃任务的同源回执未保存', error);
+        }
+        return selected;
+    });
+}
+
 /** 仅更新暂停指令；较早排队的继续不能清除较新的跨页停止。 */
 export async function setBatchListJobsPaused(ids: ReadonlySet<string>, paused: boolean, options: {
     signal?: AbortSignal; expectedRevisions?: ReadonlyMap<string, number>; newIntent?: boolean
@@ -272,6 +365,7 @@ function hasJobFields(job: Partial<BatchListJob> | Partial<LegacyJob>): boolean 
         Number.isFinite(job.retryAt) && Number.isInteger(job.attempts) && (job.attempts ?? -1) >= 0 &&
         typeof job.ratingsComplete === 'boolean' && (job.rating === undefined || isBatchRatingChoice(job.rating)) &&
         (job.paused === undefined || typeof job.paused === 'boolean') &&
+        (job.discarded === undefined || typeof job.discarded === 'boolean') &&
         (job.pauseRevision === undefined || (Number.isSafeInteger(job.pauseRevision) && job.pauseRevision >= 0));
 }
 

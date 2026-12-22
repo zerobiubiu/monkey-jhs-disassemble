@@ -110,11 +110,12 @@ export function BatchListsProgress({ progress, running, error, stopping = false 
     const value = progress.done;
     const total = progress.total;
     const pendingRatings = progress.ratingPending ?? 0;
+    const discardIds = progress.pendingJobIds ?? progress.jobIds ?? [];
     const hint = running
         ? stopping ? '当前请求确认后即可关闭窗口。' : '保持此页面打开；已发出的请求会先完成确认。'
         : progress.stopped ? '未完成记录已保留，点击“继续执行”恢复。'
             : error ? '已登记但未完成的操作会自动核对并继续。'
-                : incomplete ? '未完成记录已保留，可立即重试或等待自动继续。' : '网站确认成功的清单关联已写入本地。';
+                : incomplete ? '未完成记录已保留，可立即重试、放弃任务或等待自动继续。' : '网站确认成功的清单关联已写入本地。';
     return (
         <div className={`jhs-batch-lists-progress is-${tone}${!running && incomplete ? ' is-incomplete' : ''}`} aria-busy={running}>
             <div className="jhs-batch-lists-state">
@@ -157,6 +158,8 @@ export function BatchListsProgress({ progress, running, error, stopping = false 
                 {running && <button type="button" className="a-warning" data-list-act="stop" disabled={stopping}>{stopping ? '正在停止…' : '停止执行'}</button>}
                 {!running && incomplete && !progress.stopped && (progress.jobIds?.length ?? 0) > 0 &&
                     <button type="button" className="a-normal" data-list-act="pause">暂停自动恢复</button>}
+                {!running && incomplete && !progress.stopped && discardIds.length > 0 &&
+                    <button type="button" className="a-normal" data-list-act="discard" title="不再恢复这些任务，其他任务仍会自动恢复">放弃任务</button>}
                 {!running && <button type="button" className={incomplete ? 'a-normal' : 'a-primary'} data-list-act="close">关闭</button>}
                 {!running && incomplete && <button type="button" className="a-primary" data-list-act="retry">{progress.stopped ? '继续执行' : '立即重试'}</button>}
             </div>

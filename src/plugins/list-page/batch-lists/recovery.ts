@@ -9,7 +9,7 @@ export function startBatchListRecovery(): () => void {
     const supervisor = new TaskSupervisor();
     let checking = false;
     const check = async (): Promise<void> => {
-        if (checking || supervisor.aborted || isBatchListDialogOpen() ||
+        if (checking || supervisor.aborted || isBatchListDialogOpen() || window.top !== window ||
             document.visibilityState === 'hidden' || navigator.onLine === false || !getCsrfToken()) return;
         checking = true;
         try {

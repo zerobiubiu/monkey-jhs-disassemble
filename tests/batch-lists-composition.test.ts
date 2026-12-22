@@ -14,6 +14,7 @@ import {
     getOpSyncRecord, listOpSyncRecords, setOpSyncState, setOpSyncStorageForTest, upsertOpSync,
     type OpSyncRecord
 } from '@platform/sync/op-sync-records';
+import { installBatchListLocks } from './batch-lists-test-env';
 
 vi.mock('@plugins/list-page/lp-batch-sync', () => ({ drainBatchRatings: vi.fn() }));
 vi.mock('@plugins/list-page/batch-lists/site', () => ({ applyBatchListItem: vi.fn() }));
@@ -54,14 +55,7 @@ beforeEach(() => {
     vi.stubGlobal('GM_getValue', (key: string, fallback: unknown) => gm.get(key) ?? fallback);
     vi.stubGlobal('GM_setValue', (key: string, value: unknown) => { gm.set(key, value); });
     vi.stubGlobal('window', { location: { origin } });
-    const tails = new Map<string, Promise<unknown>>();
-    vi.stubGlobal('navigator', { locks: {
-        request: (name: string, _options: unknown, task: () => Promise<unknown>) => {
-            const run = (tails.get(name) ?? Promise.resolve()).then(task);
-            tails.set(name, run.catch(() => undefined));
-            return run;
-        }
-    } });
+    installBatchListLocks();
     vi.stubGlobal('clog', { log: vi.fn(), warn: vi.fn(), error: vi.fn() });
     vi.stubGlobal('utils', { getNowStr: () => new Date().toISOString(), copyObj: structuredClone });
     vi.stubGlobal('show', { ok: vi.fn(), info: vi.fn(), error: vi.fn() });

@@ -72,12 +72,12 @@ const build = await Bun.build({
         builder.onLoad({ filter: /tests[\\/]browser[\\/]batch-lists-ui\.ts$/ }, () => ({ contents: fixture, loader: 'ts', resolveDir: root }));
         builder.onLoad({ filter: /batch-lists[\\/]service\.ts$/ }, () => ({ contents: progressCode, loader: 'ts' }));
         builder.onLoad({ filter: /batch-lists[\\/]journal\.ts$/ }, () => ({
-            contents: 'export const readBatchListJobs = () => []; export const isBatchListJobPending = () => false; export const setBatchListJobsPaused = async () => [];',
+            contents: 'export const readBatchListJobs = () => []; export const isBatchListJobPending = () => false; export const setBatchListJobsPaused = async () => []; export const discardBatchListJobs = async () => [];',
             loader: 'ts'
         }));
         builder.onLoad({ filter: /batch-lists[\\/]executor\.ts$/ }, () => ({
             contents: `export function progressForBatchListJobs(jobs) {
-                return { total:0,done:0,succeeded:0,failed:0,pending:0,phase:'done',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:jobs.map(job => job.id) };
+                return { total:0,done:0,succeeded:0,failed:0,pending:0,phase:'done',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:jobs.map(job => job.id),pendingJobIds:jobs.map(job => job.id) };
             }`,
             loader: 'ts'
         }));

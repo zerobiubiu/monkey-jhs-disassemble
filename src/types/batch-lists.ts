@@ -66,6 +66,8 @@ export interface BatchListProgress {
     ratingPending?: number;
     /** 本轮执行/恢复涉及的持久任务；结果窗重试据此限定范围。 */
     jobIds?: string[];
+    /** 仍未完成、可由用户放弃恢复的任务 id；缺省时回退 jobIds。 */
+    pendingJobIds?: string[];
 }
 
 export interface BatchListJournalOperation {
@@ -99,5 +101,7 @@ export interface BatchListJob {
     paused?: boolean;
     /** 暂停指令修订号，较早排队的继续请求不能清除较新的停止。 */
     pauseRevision?: number;
+    /** 用户明确放弃恢复；不再自动或手动恢复，已确认的逐项结果保留。 */
+    discarded?: boolean;
     items: BatchListJournalItem[];
 }

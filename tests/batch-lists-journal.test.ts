@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BatchListJob } from '@types-app/batch-lists';
 import { isBatchListJobPending, persistBatchListProgress, readBatchListJobs, readBatchListPauseState,
-    readBatchListItem, setBatchListJobsPaused, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+    readBatchListItem, discardBatchListJobs, setBatchListJobsPaused, settleBatchListJobs, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 
 const origin = 'https://javdb.com';
 const key = 'jhs:batch-list-journal:' + origin;
@@ -123,6 +123,42 @@ describe('version2完整性与并发合并', () => {
         expect(keys.some((name) => name.includes(':v3:job:'))).toBe(true);
         expect(persisted.get(key)).toBe(mirror);
         expect(readBatchListItem(job.id, 'v1')!.operations[0].state).toBe('success');
+    });
+
+    it('完成回执不会被旧视频快照撤销，仍可发现新登记的任务', async () => {
+        const stale = currentJob();
+        writeBatchListJobs([stale]);
+        const [job] = readBatchListJobs();
+        for (const item of job.items) item.operations[0].state = 'success';
+        await persistBatchListProgress(job, job.items);
+        await settleBatchListJobs([job]);
+        writeBatchListJobs([stale, { ...currentJob(), id: 'next' }]);
+        expect(readBatchListJobs('pending').map((each) => each.id)).toEqual(['next']);
+    });
+
+    it('旧版分片没有待办标记时以视频回执为准，不漏掉未完成的评价', () => {
+        const job = currentJob();
+        for (const item of job.items) {
+            item.operations[0].state = 'success';
+            item.state = 'success';
+        }
+        job.ratingsComplete = job.items[0].ratingsComplete = false;
+        writeBatchListJobs([job]);
+        persisted.delete(key + ':v3:pending');
+        expect(readBatchListJobs('pending')).toMatchObject([{ id: job.id, ratingsComplete: false }]);
+    });
+
+    it('放弃指定任务后不再待办，其他任务仍可恢复', async () => {
+        writeBatchListJobs([currentJob(), { ...currentJob(), id: 'other' }]);
+        const discarded = await discardBatchListJobs(new Set(['current']));
+        expect(discarded.map((job) => job.id)).toEqual(['current']);
+        expect(discarded[0].discarded).toBe(true);
+        expect(readBatchListJobs('pending').map((job) => job.id)).toEqual(['other']);
+        expect(readBatchListJobs().find((job) => job.id === 'current')?.discarded).toBe(true);
+        const pending = JSON.parse(String(persisted.get(key + ':v3:pending'))) as Record<string, boolean>;
+        expect(pending).toMatchObject({ current: false, other: true });
+        persisted.set(key + ':v3:index', 'null');
+        expect(readBatchListJobs('pending').map((job) => job.id)).toEqual(['other']);
     });
 
     it('分片被静默丢弃时停止推进，旧快照仍可回退读取', () => {

@@ -6,7 +6,7 @@ import { isBatchListChoice, isBatchListJobPending, isBatchRatingChoice, readBatc
 import { captureBatchRating } from '@plugins/list-page/batch-lists/ratings';
 import { emptyBatchListProgress, executeBatchListJobs, pauseBatchListJobs, progressForBatchListJobs } from '@plugins/list-page/batch-lists/executor';
 import { batchListExecutionLockName, requireBatchListLocks, withBatchListExecutionLock } from '@plugins/list-page/batch-lists/execution-state';
-import { hasActiveRecoveryWindow } from '@plugins/list-page/batch-lists/window-claim';
+import { readIfUnowned, withBatchListOwner } from '@plugins/list-page/batch-lists/window-claim';
 
 export { emptyBatchListProgress } from '@plugins/list-page/batch-lists/executor';
 export { isBatchListExecutionRunning } from '@plugins/list-page/batch-lists/execution-state';
@@ -36,8 +36,7 @@ export async function startBatchListJob(
     const job: BatchListJob = {
         version: 2, id, origin: window.location.origin, lists: uniqueLists,
         rating: rating ? { ...rating } : undefined, desiredChecked, createdAt: now, updatedAt: now,
-        // 预写与排队之间尚未持有长锁，新页面不能把刚点击的任务误判为中断。
-        attempts: 0, retryAt: now + 30000, ratingsComplete: false,
+        attempts: 0, retryAt: now, ratingsComplete: false,
         items: [...unique.values()].map((item) => ({ ...item, state: 'pending', error: '', ratingsComplete: false,
             operations: uniqueLists.map((list) => ({ listId: list.id, state: 'pending', error: '' })) }))
     };
@@ -47,41 +46,51 @@ export async function startBatchListJob(
     if (rating) await Promise.all(job.items.map(async (item) => {
         item.rating = await captureBatchRating(item, `${id}:${item.videoId}`, now);
     }));
-    await withBatchListJournalLock(async () => {
-        const jobs = readBatchListJobs();
-        if (job.rating) {
-            const newest = [...jobs, job].reduce((latest, entry) => entry.items.reduce((value, item) =>
-                Math.max(value, item.rating?.requestedAt ?? 0), latest), 0) + 1;
-            if (!Number.isSafeInteger(newest)) throw new Error('无法安全登记组合评价顺序，尚未开始执行');
-            for (const item of job.items) item.rating!.requestedAt = newest;
-        }
-        const listIds = new Set(job.lists.map((list) => list.id));
-        for (const old of jobs) {
-            if (old.createdAt > now) continue;
-            for (const item of old.items) {
-                if (!unique.has(item.videoId)) continue;
-                for (const operation of item.operations) {
-                    if (operation.state === 'pending' && listIds.has(operation.listId)) {
-                        operation.state = 'superseded'; operation.error = '';
-                    }
-                }
-                updateBatchListItemState(item);
+    // 先占位再公开待办，覆盖预写后尚未排入执行锁的间隙。排队中关页则允许接管。
+    return withBatchListOwner(async () => {
+        await withBatchListJournalLock(async () => {
+            const jobs = readBatchListJobs();
+            if (job.rating) {
+                const newest = [...jobs, job].reduce((latest, entry) => entry.items.reduce((value, item) =>
+                    Math.max(value, item.rating?.requestedAt ?? 0), latest), 0) + 1;
+                if (!Number.isSafeInteger(newest)) throw new Error('无法安全登记组合评价顺序，尚未开始执行');
+                for (const item of job.items) item.rating!.requestedAt = newest;
             }
-        }
-        const pending = jobs.filter(isBatchListJobPending);
-        const finished = jobs.filter((entry) => !isBatchListJobPending(entry)).slice(-19);
-        job.retryAt = Date.now() + 30000;
-        writeBatchListJobs([...finished, ...pending, job]);
+            const listIds = new Set(job.lists.map((list) => list.id));
+            for (const old of jobs) {
+                if (old.createdAt > now) continue;
+                for (const item of old.items) {
+                    if (!unique.has(item.videoId)) continue;
+                    for (const operation of item.operations) {
+                        if (operation.state === 'pending' && listIds.has(operation.listId)) {
+                            operation.state = 'superseded'; operation.error = '';
+                        }
+                    }
+                    updateBatchListItemState(item);
+                }
+            }
+            const pending = jobs.filter(isBatchListJobPending);
+            const finished = jobs.filter((entry) => !isBatchListJobPending(entry)).slice(-19);
+            writeBatchListJobs([...finished, ...pending, job]);
+        });
+        onPersisted?.(id);
+        progress.current = '已登记，等待执行';
+        notify({ ...progress });
+        return runRegisteredJob(id, progress, notify, signal);
     });
-    onPersisted?.(id);
-    progress.current = '预写已保存，等待其他标签页完成批量清单操作';
-    notify({ ...progress });
+}
+
+function runRegisteredJob(id: string, progress: BatchListProgress, notify: (progress: BatchListProgress) => void,
+    signal?: AbortSignal): Promise<BatchListProgress> {
     return withStopPersistence(new Set([id]), signal, async () => {
         try {
             return await withBatchListExecutionLock(async (): Promise<BatchListProgress> => {
                 const registered = readBatchListJobs().find((entry) => entry.id === id);
                 if (!registered) throw new Error('未找到已预写的批量清单任务，已停止网站请求');
                 if (signal?.aborted || registered.paused) return pauseBatchListJobs([registered], progress, notify);
+                if (registered.discarded) {
+                    return { ...emptyBatchListProgress(), phase: 'done', jobIds: [registered.id], current: '任务已放弃' };
+                }
                 if (!isBatchListJobPending(registered)) {
                     const superseded = registered.items.filter((item) => item.state === 'superseded').length;
                     return { ...emptyBatchListProgress(), total: registered.items.length, done: registered.items.length,
@@ -104,34 +113,34 @@ export async function recoverBatchListJobs(
     notify: (progress: BatchListProgress) => void, force = false, signal?: AbortSignal,
     onlyJobIds?: ReadonlySet<string>
 ): Promise<BatchListProgress> {
-    const requested = readBatchListJobs().filter((job) => isBatchListJobPending(job) &&
-        (!onlyJobIds || onlyJobIds.has(job.id)) &&
+    const requested = readBatchListJobs('pending').filter((job) => (!onlyJobIds || onlyJobIds.has(job.id)) &&
         (force || (!job.paused && job.retryAt <= Date.now())));
-    const ids = new Set(requested.map((job) => job.id));
+    if (!requested.length) return executeBatchListJobs([], notify, signal);
     const expectedRevisions = new Map(requested.map((job) => [job.id, job.pauseRevision ?? 0]));
-    return withStopPersistence(ids, signal, async () => {
-        try {
-            return await withBatchListExecutionLock(async (): Promise<BatchListProgress> => {
-                let due = readBatchListJobs().filter((job) => ids.has(job.id) && isBatchListJobPending(job) &&
-                    (force || (!job.paused && job.retryAt <= Date.now())));
-                if (signal?.aborted) return pauseBatchListJobs(due, progressForBatchListJobs(due), notify);
-                if (force) due = await setBatchListJobsPaused(new Set(due.map((job) => job.id)), false, { signal, expectedRevisions });
-                // 解除暂停时被较新的停止修订跳过、或已被其他标签页暂停的任务不得拖停其余任务。
-                due = due.filter((job) => !job.paused);
-                if (!due.length) {
-                    const fresh = readBatchListJobs().filter((job) => ids.has(job.id));
-                    if (!fresh.some(isBatchListJobPending)) return executeBatchListJobs([], notify, signal);
-                    return pauseBatchListJobs(fresh, progressForBatchListJobs(fresh), notify);
-                }
-                for (const job of due) await publishJobIntents(job);
-                return executeBatchListJobs(due, notify, signal);
-            }, signal);
-        } catch (error: unknown) {
-            if (!signal?.aborted || error !== signal.reason) throw error;
-            const due = readBatchListJobs().filter((job) => ids.has(job.id) && isBatchListJobPending(job));
-            return pauseBatchListJobs(due, progressForBatchListJobs(due), notify);
-        }
-    });
+    try {
+        return await withBatchListExecutionLock(async (): Promise<BatchListProgress> => {
+            const fresh = readBatchListJobs('pending').filter((job) => expectedRevisions.has(job.id));
+            if (!fresh.length) return executeBatchListJobs([], notify, signal);
+            const due = force
+                ? await setBatchListJobsPaused(new Set(fresh.map((job) => job.id)), false, { signal, expectedRevisions })
+                : fresh.filter((job) => job.retryAt <= Date.now());
+            const ready = due.filter((job) => !job.paused && isBatchListJobPending(job));
+            if (!ready.length) {
+                const paused = due.filter((job) => job.paused && isBatchListJobPending(job));
+                if (!paused.length) return executeBatchListJobs([], notify, signal);
+                return pauseBatchListJobs(paused, progressForBatchListJobs(paused), notify);
+            }
+            // 只有取得执行权的页面才能暂停任务。取消排队不能向正在执行的另一页发停止指令。
+            return withStopPersistence(new Set(ready.map((job) => job.id)), signal, async () => {
+                if (signal?.aborted) return pauseBatchListJobs(ready, progressForBatchListJobs(ready), notify);
+                for (const job of ready) await publishJobIntents(job);
+                return executeBatchListJobs(ready, notify, signal);
+            });
+        }, signal);
+    } catch (error: unknown) {
+        if (!signal?.aborted || error !== signal.reason) throw error;
+        return { ...progressForBatchListJobs(requested), phase: 'done', stopped: true, current: '已取消等待，未停止其他页面的任务' };
+    }
 }
 
 type RecoveryWork = (notify: (progress: BatchListProgress) => void, signal?: AbortSignal) => Promise<BatchListProgress>;
@@ -141,8 +150,8 @@ export async function runAutomaticBatchListRecovery(open: (work: RecoveryWork) =
     let opened: Promise<void> | undefined;
     const started = await requireBatchListLocks().request(batchListExecutionLockName(), { mode: 'exclusive', ifAvailable: true }, async (lock) => {
         if (!lock) return false;
-        const due = readBatchListJobs().filter((job) => isBatchListJobPending(job) && !job.paused && job.retryAt <= Date.now());
-        if (!due.length || hasActiveRecoveryWindow()) return false;
+        const due = await readIfUnowned(() => readBatchListJobs('pending').filter((job) => !job.paused && job.retryAt <= Date.now()));
+        if (!due.length) return false;
         let finish!: () => void;
         const settled = new Promise<void>((resolve) => { finish = resolve; });
         let execution: Promise<BatchListProgress> | undefined;

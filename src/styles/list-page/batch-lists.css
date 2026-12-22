@@ -662,10 +662,10 @@
     }
 
     .jhs-batch-lists-footer {
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
     }
 
     .jhs-batch-lists-footer button {
-        flex: 1 1 0;
+        flex: 1 1 auto;
     }
 }

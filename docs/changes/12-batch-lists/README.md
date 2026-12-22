@@ -1,8 +1,8 @@
 # 变更档案 · 批量评价与清单
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：12（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`03`（本目录自主维护，共 3 篇）
-> **主题**：批量「评价与清单」窗口与执行加固（v2.19.0–v2.19.2）
+> **目录序号**：12（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`06`（本目录自主维护，共 6 篇）
+> **主题**：批量「评价与清单」窗口与执行加固（v2.19.0–v2.19.2、v2.20.12–v2.20.14）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -12,6 +12,9 @@
 | [`01-batch-pending-update-quick-action.md`](01-batch-pending-update-quick-action.md) | 变更 / 快捷操作 | v2.19.0 | 批量「评价与清单」新增「加入「等待更新」并收藏」一键入口：合并组优先（同关键词多个组时精确匹配），按集合成员序号路由、满员续建；未合并时按末尾序号取实体清单；点击即固定收藏评价开始，不使用当前表单选择 |
 | [`02-batch-lists-lifecycle-ui.md`](02-batch-lists-lifecycle-ui.md) | 变更 / UI | v2.19.1 | 批量「评价与清单」全生命周期重构：固定标题 + 滚动主体 + 贴底操作栏；选择页三段结构、紧凑快捷条、选中摘要与重新读取；进度页阶段色调、当前项、视频/评价双进度与统计卡；完成/待完成/已停止/执行未完成四种结算与主次操作；浮钮状态点与进度条；窄屏 44px 与减动适配 |
 | [`03-batch-execution-hardening.md`](03-batch-execution-hardening.md) | 变更 / 执行与恢复 | v2.19.2 | 批量执行/恢复链加固：预写前失败重跑原 start、空恢复不再假成功；手动/恢复窗跨页占位；结果重试按 jobIds 限定；新增「暂停自动恢复」；混合 pauseRevision 不再拖停；journal v3 分片（索引/meta/item/暂停）与写后回读、单键快照回退；统计口径与稳定 live region |
+| [`04-batch-owner-and-settlement.md`](04-batch-owner-and-settlement.md) | 变更 / 执行与恢复 | v2.20.12 | 以窗口生命期保护执行页、进度留在本页，完成回执拦截旧快照；中断后只恢复待办 |
+| [`05-batch-settlement-warning.md`](05-batch-settlement-warning.md) | 变更 / 结算 | v2.20.13 | 区分逐项回执与辅助索引，索引丢写保留真实结果及同源回执 |
+| [`06-batch-discard-recovery.md`](06-batch-discard-recovery.md) | 变更 / 恢复控制 | v2.20.14 | 结果窗可单独放弃当前未完成任务，其他任务继续自动恢复 |
 
 ## 维护约定
 
