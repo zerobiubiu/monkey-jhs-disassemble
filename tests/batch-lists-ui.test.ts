@@ -620,13 +620,16 @@ describe('批量清单视图', () => {
     it('放弃任务只丢弃当前未完成任务，并保留其他任务的自动恢复', async () => {
         mocks.discard.mockResolvedValueOnce([pausedJob]);
         const work = vi.fn(async (notify: (progress: BatchListProgress) => void) => {
-            notify({ ...done, jobIds: ['job-x'], pendingJobIds: ['job-x'], succeeded: 0, failed: 1, pending: 1 });
+            notify({ ...done, jobIds: ['job-x', 'job-y'], failedJobIds: ['job-x'], succeeded: 0, failed: 1, pending: 1,
+                failures: [{ jobId: 'job-x', videoId: 'v1', carNum: 'ABC-001', error: '网站拒绝该清单操作' }] });
             throw new Error('失败');
         });
         const promise = runBatchListProgress(work);
         await flush();
         const discard = document.querySelector<HTMLButtonElement>('[data-list-act="discard"]');
         expect(discard).not.toBeNull();
+        expect(document.body.textContent).toContain('ABC-001');
+        expect(document.body.textContent).toContain('网站拒绝该清单操作');
         discard!.click();
         await flush();
         expect(mocks.discard).toHaveBeenCalledWith(new Set(['job-x']));

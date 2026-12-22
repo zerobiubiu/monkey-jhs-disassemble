@@ -312,7 +312,7 @@ async function pauseBatchDialog(view: BatchDialogView): Promise<void> {
 /** 放弃当前结果中的未完成任务；只撤销这些任务的恢复资格，其他任务仍可自动恢复。 */
 async function discardBatchDialog(view: BatchDialogView): Promise<void> {
     const progress = view.getProgress();
-    const ids = progress.pendingJobIds ?? progress.jobIds ?? [];
+    const ids = progress.failedJobIds ?? [];
     if (!ids.length) {
         view.renderNotice('没有可放弃的任务', '这次执行没有写入可放弃的持久任务。');
         return;
@@ -326,7 +326,7 @@ async function discardBatchDialog(view: BatchDialogView): Promise<void> {
             view.renderNotice('没有可放弃的任务', '未找到可放弃的持久任务，可能已在其他标签页完成。');
             return;
         }
-        view.renderNotice('已放弃未完成任务', '这些任务不再自动恢复，其他任务仍会继续自动恢复。');
+        view.renderNotice('已放弃未完成任务', '这些失败任务不再自动恢复，其他任务仍会继续自动恢复。');
     } catch (error: unknown) {
         view.renderResult(progress, '放弃失败：' + (error instanceof Error ? error.message : String(error)));
     }

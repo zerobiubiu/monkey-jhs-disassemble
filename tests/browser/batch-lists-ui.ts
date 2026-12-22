@@ -24,7 +24,7 @@ openBatchListDialog(items);
 const progressCode = `
 let running = false;
 export const isBatchListExecutionRunning = async () => running;
-export const emptyBatchListProgress = () => ({ total:0,done:0,succeeded:0,failed:0,pending:0,phase:'lists',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:['demo-job'] });
+export const emptyBatchListProgress = () => ({ total:0,done:0,succeeded:0,failed:0,pending:0,phase:'lists',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:['demo-job'],failedJobIds:[],failures:[] });
 async function execute(items, lists, checked, notify, recovered=false, signal, rating) {
     running = true;
     const p = { ...emptyBatchListProgress(), total:items.length, pending:items.length, concurrency:Math.min(2,items.length), ratingTotal:rating ? items.length : 0 };
@@ -47,7 +47,11 @@ async function execute(items, lists, checked, notify, recovered=false, signal, r
                 }
                 p.current=item.carNum+' → '+lists.map(list => list.name).join('、')+'（'+(checked ? '加入' : '移出')+'）';
                 notify({...p}); await pause(); p.done++;
-                if(!recovered && new URLSearchParams(location.search).get('scenario')==='failed' && index===2) p.failed++;
+                if(!recovered && new URLSearchParams(location.search).get('scenario')==='failed' && index===2) {
+                    p.failed++;
+                    p.failedJobIds=['demo-job'];
+                    if(!p.failures.some(f => f.videoId === 'demo' + index)) p.failures.push({jobId:'demo-job',videoId:'demo' + index,carNum:item.carNum,error:'模拟失败：网站拒绝该清单操作'});
+                }
                 else {p.succeeded++;p.pending--;}
                 notify({...p});
             }
@@ -77,7 +81,7 @@ const build = await Bun.build({
         }));
         builder.onLoad({ filter: /batch-lists[\\/]executor\.ts$/ }, () => ({
             contents: `export function progressForBatchListJobs(jobs) {
-                return { total:0,done:0,succeeded:0,failed:0,pending:0,phase:'done',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:jobs.map(job => job.id),pendingJobIds:jobs.map(job => job.id) };
+                return { total:0,done:0,succeeded:0,failed:0,pending:0,phase:'done',current:'',ratingTotal:0,ratingDone:0,ratingFailed:0,jobIds:jobs.map(job => job.id),failedJobIds:[],failures:[] };
             }`,
             loader: 'ts'
         }));

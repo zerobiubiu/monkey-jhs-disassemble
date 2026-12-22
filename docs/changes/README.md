@@ -24,7 +24,7 @@
 | [`09-filter-shell/README.md`](09-filter-shell/README.md) | 09 | 01–15 | 15 | 筛选壳层重设计与双站同步 | v2.10.0–v2.10.14 |
 | [`10-card-redesign/README.md`](10-card-redesign/README.md) | 10 | 01–31 | 31 | 视频流卡片重设计与悬停交互 | v2.11.0–v2.13.15；v2.20.4–v2.20.11 |
 | [`11-load-all-perf/README.md`](11-load-all-perf/README.md) | 11 | 01–16 | 16 | 预加载热路径与「加载全部」性能治理 | v2.13.16–v2.20.3 |
-| [`12-batch-lists/README.md`](12-batch-lists/README.md) | 12 | 01–06 | 6 | 批量「评价与清单」窗口与执行加固 | v2.19.0–v2.19.2；v2.20.12–v2.20.14 |
+| [`12-batch-lists/README.md`](12-batch-lists/README.md) | 12 | 01–07 | 7 | 批量「评价与清单」窗口与执行加固 | v2.19.0–v2.19.2；v2.20.12–v2.20.15 |
 | [`13-docs-governance/README.md`](13-docs-governance/README.md) | 13 | 01–06 | 6 | 文档治理与规范演进 | 无程序版本变更 |
 | [`14-app-api/README.md`](14-app-api/README.md) | 14 | 01–04 | 4 | JavDB App API X-JD v2 与 Top250/热播修复 | v2.19.3–v2.19.6 |
 | [`15-storage-io-perf/README.md`](15-storage-io-perf/README.md) | 15 | 01–04 | 4 | 存储 IO 与跨站同步性能优化 | v2.19.8、v2.20.0、v2.20.1、v2.20.2 |

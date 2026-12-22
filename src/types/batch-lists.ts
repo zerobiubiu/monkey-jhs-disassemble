@@ -47,6 +47,13 @@ export interface BatchRatingIntent {
     phase: 'pending' | 'applying' | 'registered' | 'success' | 'superseded';
 }
 
+export interface BatchListFailure {
+    jobId: string;
+    videoId: string;
+    carNum: string;
+    error: string;
+}
+
 export interface BatchListProgress {
     total: number;
     done: number;
@@ -66,8 +73,10 @@ export interface BatchListProgress {
     ratingPending?: number;
     /** 本轮执行/恢复涉及的持久任务；结果窗重试据此限定范围。 */
     jobIds?: string[];
-    /** 仍未完成、可由用户放弃恢复的任务 id；缺省时回退 jobIds。 */
-    pendingJobIds?: string[];
+    /** 本轮失败、可由用户放弃恢复的任务 id；其他待办任务不受影响。 */
+    failedJobIds?: string[];
+    /** 本轮失败的视频与原因，用于结果窗展示。 */
+    failures?: BatchListFailure[];
 }
 
 export interface BatchListJournalOperation {

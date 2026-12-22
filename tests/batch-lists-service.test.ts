@@ -86,6 +86,13 @@ describe('完整预写与多清单恢复', () => {
         expect(readBatchListJobs()[0].items[0].operations[0].route?.createAttempted).toBe(true);
     });
 
+    it('失败结果携带失败视频与原因，放弃只针对失败任务', async () => {
+        vi.mocked(applyBatchListItem).mockRejectedValueOnce(new Error('网站拒绝该清单操作'));
+        const result = await startBatchListJob([item(1)], [list, secondList], true, vi.fn());
+        expect(result.failedJobIds).toEqual(result.jobIds);
+        expect(result.failures).toEqual([{ jobId: result.jobIds![0], videoId: 'v1', carNum: 'TEST-001', error: '网站拒绝该清单操作' }]);
+    });
+
     it('多清单部分失败只恢复未完关联，已确认评价和其他清单不重放', async () => {
         vi.mocked(applyBatchListItem).mockImplementationOnce(async () => { throw new Error('清单一失败'); });
         const result = await startBatchListJob([item(1)], [list, secondList], true, vi.fn(), undefined, { kind: 'watched', score: 3 });

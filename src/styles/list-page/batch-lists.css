@@ -323,6 +323,37 @@
     margin: 0;
 }
 
+.jhs-batch-lists-failures {
+    display: grid;
+    gap: var(--jhs-space-xs);
+    margin: 0 0 var(--jhs-space-sm);
+    padding: 0;
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
+    list-style: none;
+}
+
+.jhs-batch-lists-failures li {
+    display: flex;
+    gap: var(--jhs-space-sm);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.jhs-batch-lists-failures strong {
+    flex: 0 0 auto;
+    color: var(--jhs-color-text);
+    font-weight: 600;
+}
+
+.jhs-batch-lists-failures span {
+    min-width: 0;
+}
+
+.jhs-batch-lists-failure-more {
+    color: var(--jhs-color-text-secondary);
+}
+
 .jhs-batch-lists-error button {
     margin: 0;
 }

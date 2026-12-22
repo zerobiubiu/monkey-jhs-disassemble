@@ -1,5 +1,5 @@
 import { normalizeBatchOperationConcurrency } from '@constants/batch-operations';
-import type { BatchListJob, BatchListJournalItem, BatchListProgress } from '@types-app/batch-lists';
+import type { BatchListFailure, BatchListJob, BatchListJournalItem, BatchListProgress } from '@types-app/batch-lists';
 import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
 import { finishBatchRatings, prepareBatchRatings } from '@plugins/list-page/batch-lists/ratings';
 import { applyBatchListItem } from '@plugins/list-page/batch-lists/site';
@@ -34,7 +34,6 @@ export function progressForBatchListJobs(jobs: readonly BatchListJob[]): BatchLi
     const superseded = videos.filter((video) => video.entries.every(({ item }) => !isBatchListItemPending(item))).length;
     return { ...emptyBatchListProgress(), total: videos.length, done: superseded, superseded,
         pending: videos.length - superseded, jobIds: jobs.map((job) => job.id),
-        pendingJobIds: jobs.filter(isBatchListJobPending).map((job) => job.id),
         ratingPending: videos.filter((video) => video.entries.some(({ item }) => !item.ratingsComplete)).length };
 }
 
@@ -43,7 +42,7 @@ export async function pauseBatchListJobs(jobs: BatchListJob[], progress: BatchLi
     const fresh = await setBatchListJobsPaused(new Set(jobs.map((job) => job.id)), true);
     const remaining = progressForBatchListJobs(fresh);
     const stopped: BatchListProgress = { ...progress, pending: remaining.pending, ratingPending: remaining.ratingPending,
-        jobIds: remaining.jobIds, pendingJobIds: remaining.pendingJobIds, stopped: true, phase: 'done',
+        jobIds: remaining.jobIds, stopped: true, phase: 'done',
         current: '已停止执行，未完成记录已保留；点击继续执行后恢复' };
     notify(stopped);
     return stopped;
@@ -208,7 +207,21 @@ async function runWorkers(jobs: BatchListJob[], videos: Video[], notify: (progre
     if (signal.aborted && jobs.some(isBatchListJobPending)) return pauseBatchListJobs(jobs, progress, notify);
     const pendingIndexSaved = await settleBatchListJobs(jobs);
     progress.phase = 'done';
-    progress.pendingJobIds = jobs.filter(isBatchListJobPending).map((job) => job.id);
+    const failures: BatchListFailure[] = [];
+    const seen = new Set<string>();
+    for (const job of jobs) {
+        for (const item of job.items) {
+            if (!isBatchListItemPending(item)) continue;
+            const error = item.error.trim() || (failed.has(item.videoId) ? '操作未确认' : '');
+            if (!error) continue;
+            const key = job.id + ':' + item.videoId;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            failures.push({ jobId: job.id, videoId: item.videoId, carNum: item.carNum, error });
+        }
+    }
+    progress.failures = failures;
+    progress.failedJobIds = [...new Set(failures.map((failure) => failure.jobId))];
     progress.current = progress.pending ? '未完成项目已保留，将自动校验并继续执行'
         : progress.superseded ? '已完成校验；被后续操作替代的项目已跳过' : '网站与本地数据已同步完成';
     if (!pendingIndexSaved) progress.current += '。待办标记未保存，已成功的项目无需重试。';

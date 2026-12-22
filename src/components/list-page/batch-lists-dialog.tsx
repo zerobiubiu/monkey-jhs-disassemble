@@ -110,12 +110,13 @@ export function BatchListsProgress({ progress, running, error, stopping = false 
     const value = progress.done;
     const total = progress.total;
     const pendingRatings = progress.ratingPending ?? 0;
-    const discardIds = progress.pendingJobIds ?? progress.jobIds ?? [];
+    const discardIds = progress.failedJobIds ?? [];
+    const failures = progress.failures ?? [];
     const hint = running
         ? stopping ? '当前请求确认后即可关闭窗口。' : '保持此页面打开；已发出的请求会先完成确认。'
         : progress.stopped ? '未完成记录已保留，点击“继续执行”恢复。'
             : error ? '已登记但未完成的操作会自动核对并继续。'
-                : incomplete ? '未完成记录已保留，可立即重试、放弃任务或等待自动继续。' : '网站确认成功的清单关联已写入本地。';
+                : incomplete ? '未完成记录已保留，可立即重试、放弃失败任务或等待自动继续。' : '网站确认成功的清单关联已写入本地。';
     return (
         <div className={`jhs-batch-lists-progress is-${tone}${!running && incomplete ? ' is-incomplete' : ''}`} aria-busy={running}>
             <div className="jhs-batch-lists-state">
@@ -152,6 +153,13 @@ export function BatchListsProgress({ progress, running, error, stopping = false 
                 <div><dt>其中失败</dt><dd>{progress.failed}</dd></div>
                 {(progress.superseded ?? 0) > 0 && <div><dt>已替代</dt><dd>{progress.superseded}</dd></div>}
             </dl>
+            {!running && failures.length > 0 && <ul className="jhs-batch-lists-failures" aria-label="失败原因">
+                {failures.slice(0, 3).map((failure) => <li key={`${failure.jobId}:${failure.videoId}`}>
+                    <strong>{failure.carNum}</strong>
+                    <span title={failure.error}>{failure.error}</span>
+                </li>)}
+                {failures.length > 3 && <li className="jhs-batch-lists-failure-more">另有 {failures.length - 3} 项失败</li>}
+            </ul>}
             {error && <div className="jhs-batch-lists-error" role="alert"><p>{error}</p></div>}
             <p className="jhs-batch-lists-note">{hint}</p>
             <div className="jhs-batch-lists-footer">
@@ -159,7 +167,7 @@ export function BatchListsProgress({ progress, running, error, stopping = false 
                 {!running && incomplete && !progress.stopped && (progress.jobIds?.length ?? 0) > 0 &&
                     <button type="button" className="a-normal" data-list-act="pause">暂停自动恢复</button>}
                 {!running && incomplete && !progress.stopped && discardIds.length > 0 &&
-                    <button type="button" className="a-normal" data-list-act="discard" title="不再恢复这些任务，其他任务仍会自动恢复">放弃任务</button>}
+                    <button type="button" className="a-normal" data-list-act="discard" title="只放弃当前失败的这些任务，其他任务仍会自动恢复">放弃任务</button>}
                 {!running && <button type="button" className={incomplete ? 'a-normal' : 'a-primary'} data-list-act="close">关闭</button>}
                 {!running && incomplete && <button type="button" className="a-primary" data-list-act="retry">{progress.stopped ? '继续执行' : '立即重试'}</button>}
             </div>

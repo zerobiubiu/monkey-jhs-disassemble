@@ -1,8 +1,8 @@
 # 变更档案 · 批量评价与清单
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：12（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`06`（本目录自主维护，共 6 篇）
-> **主题**：批量「评价与清单」窗口与执行加固（v2.19.0–v2.19.2、v2.20.12–v2.20.14）
+> **目录序号**：12（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`07`（本目录自主维护，共 7 篇）
+> **主题**：批量「评价与清单」窗口与执行加固（v2.19.0–v2.19.2、v2.20.12–v2.20.15）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -15,6 +15,7 @@
 | [`04-batch-owner-and-settlement.md`](04-batch-owner-and-settlement.md) | 变更 / 执行与恢复 | v2.20.12 | 以窗口生命期保护执行页、进度留在本页，完成回执拦截旧快照；中断后只恢复待办 |
 | [`05-batch-settlement-warning.md`](05-batch-settlement-warning.md) | 变更 / 结算 | v2.20.13 | 区分逐项回执与辅助索引，索引丢写保留真实结果及同源回执 |
 | [`06-batch-discard-recovery.md`](06-batch-discard-recovery.md) | 变更 / 恢复控制 | v2.20.14 | 结果窗可单独放弃当前未完成任务，其他任务继续自动恢复 |
+| [`07-batch-failure-details.md`](07-batch-failure-details.md) | 变更 / 结果展示 | v2.20.15 | 结果窗展示失败原因，放弃范围限定为本轮失败任务 |
 
 ## 维护约定
 
