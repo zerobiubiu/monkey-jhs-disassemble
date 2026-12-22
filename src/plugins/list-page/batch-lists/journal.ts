@@ -7,7 +7,7 @@ const RECENT_COMPLETIONS_KEY = 'jhs:batch-list-completed';
 type LegacyItem = BatchListItem & Pick<BatchListJournalItem, 'state' | 'error' | 'rating'> & { route?: BatchListRoute };
 type LegacyJob = Omit<BatchListJob, 'version' | 'lists' | 'items'> & { version: 1; list: BatchListChoice; items: LegacyItem[] };
 type JobMeta = Omit<BatchListJob, 'items'>;
-type JournalIndex = { version: 3; jobs: { id: string; itemIds: string[] }[] };
+type JournalIndex = { version: 3; legacyDigest?: string; jobs: { id: string; itemIds: string[] }[] };
 export type BatchListPauseState = Record<string, { paused: boolean; pauseRevision: number }>;
 
 function storageKey(): string { return KEY_PREFIX + window.location.origin; }
@@ -16,6 +16,15 @@ function metaKey(id: string): string { return storageKey() + ':v3:job:' + encode
 function itemKey(id: string, videoId: string): string { return metaKey(id) + ':item:' + encodeURIComponent(videoId); }
 function pauseKey(): string { return storageKey() + ':v3:pause'; }
 function pendingKey(): string { return storageKey() + ':v3:pending'; }
+
+function fingerprint(text: string): string {
+    let hash = 2166136261;
+    for (let index = 0; index < text.length; index++) {
+        hash ^= text.charCodeAt(index);
+        hash = Math.imul(hash, 16777619);
+    }
+    return `${text.length.toString(36)}:${(hash >>> 0).toString(36)}`;
+}
 
 function corrupt(): never {
     throw new Error('批量清单恢复日志损坏，已停止写入以保留原始记录');
@@ -50,10 +59,13 @@ function readLegacyJobs(): BatchListJob[] {
     return parsed.map((entry: BatchListJob | LegacyJob): BatchListJob => {
         if (entry.version === 2) return entry;
         const { list, items, ...job } = entry;
-        return { ...job, version: 2, lists: [list], items: items.map(({ route, ...item }) => ({
-            ...item, ratingsComplete: job.ratingsComplete,
-            operations: [{ listId: list.id, state: item.state, error: item.error, ...(route ? { route } : {}) }]
-        })) };
+        const converted = items.map(({ route, ...item }) => {
+            const ratingDone = !item.rating || ['success', 'superseded'].includes(item.rating.phase);
+            return { ...item, ratingsComplete: job.ratingsComplete && ratingDone,
+                operations: [{ listId: list.id, state: item.state, error: item.error, ...(route ? { route } : {}) }] };
+        });
+        // 旧版顶层完成态可能早于逐项评价阶段；迁移时按逐项事实降级，避免升级后误判损坏。
+        return { ...job, version: 2, lists: [list], ratingsComplete: converted.every((item) => item.ratingsComplete), items: converted };
     });
 }
 
@@ -116,13 +128,128 @@ function readJobFromShards(entry: JournalIndex['jobs'][number], pause: BatchList
 }
 
 /** 待办标记只随登记与结算更新。旧日志没有标记，仍须逐项检查，不能据此丢弃任务。 */
-function readPendingState(): Record<string, boolean> {
+function readPendingStateOrNull(): Record<string, boolean> | null {
     const raw: unknown = GM_getValue(pendingKey(), null);
-    if (raw === null) return {};
+    if (raw === null) return null;
     const state = parseStored(raw);
     if (!state || typeof state !== 'object' || Array.isArray(state) ||
         !Object.values(state).every((value) => typeof value === 'boolean')) corrupt();
     return state as Record<string, boolean>;
+}
+
+function readPendingState(): Record<string, boolean> {
+    return readPendingStateOrNull() ?? {};
+}
+
+function legacyRaw(): string | null {
+    const raw: unknown = GM_getValue(storageKey(), null);
+    if (raw === null || raw === undefined) return null;
+    return typeof raw === 'string' ? raw : JSON.stringify(raw) ?? null;
+}
+
+/** v3 索引记录自身对应的单键快照摘要；不一致说明旧版页面写过单键日志。 */
+function legacyMatchesIndex(index: JournalIndex): boolean {
+    const raw = legacyRaw();
+    if (raw === null) return true;
+    return typeof index.legacyDigest === 'string' && index.legacyDigest === fingerprint(raw);
+}
+
+function isTerminalOperation(state: BatchListJournalOperation['state']): boolean {
+    return state !== 'pending';
+}
+
+/** 同一视频同一清单只保留终态；旧页 pause/supersede 不更新时间戳时仍能推进待办。 */
+function mergeLegacyOperation(existing: BatchListJournalOperation, incoming: BatchListJournalOperation,
+    preferLegacy: boolean): BatchListJournalOperation {
+    if (isTerminalOperation(existing.state)) return { ...existing };
+    if (isTerminalOperation(incoming.state)) return { ...incoming };
+    const base = preferLegacy ? incoming : existing;
+    const other = preferLegacy ? existing : incoming;
+    const route = base.route ?? other.route;
+    return { listId: existing.listId, state: 'pending', error: base.error || other.error,
+        ...(route ? { route: { ...route, listIds: [...route.listIds] } } : {}) };
+}
+
+function mergeLegacyItem(existing: BatchListJournalItem, incoming: BatchListJournalItem,
+    preferLegacy: boolean): BatchListJournalItem {
+    const base = preferLegacy ? incoming : existing;
+    const other = preferLegacy ? existing : incoming;
+    const operations = existing.operations.map((operation) => {
+        const old = incoming.operations.find((entry) => entry.listId === operation.listId);
+        return old ? mergeLegacyOperation(operation, old, preferLegacy) : { ...operation };
+    });
+    const existingRatingTerminal = !!existing.rating && ['success', 'superseded'].includes(existing.rating.phase);
+    const incomingRatingTerminal = !!incoming.rating && ['success', 'superseded'].includes(incoming.rating.phase);
+    const rating = existingRatingTerminal ? existing.rating
+        : incomingRatingTerminal ? incoming.rating : base.rating ?? other.rating;
+    const merged: BatchListJournalItem = {
+        ...base,
+        operations,
+        ratingsComplete: existing.ratingsComplete || incoming.ratingsComplete,
+        error: base.error || other.error
+    };
+    if (rating) merged.rating = { ...rating };
+    else delete merged.rating;
+    updateBatchListItemState(merged);
+    return merged;
+}
+
+/** 合并旧版单键快照与 v3 索引：暂停按修订号、逐项操作保留终态，新任务与已放弃状态不被旧页撤回。 */
+function mergeLegacyJob(existing: BatchListJob, incoming: BatchListJob): BatchListJob {
+    const preferLegacy = incoming.updatedAt > existing.updatedAt;
+    const existingRevision = existing.pauseRevision ?? 0;
+    const incomingRevision = incoming.pauseRevision ?? 0;
+    let paused: boolean;
+    let pauseRevision: number;
+    if (incomingRevision > existingRevision) {
+        paused = incoming.paused ?? false;
+        pauseRevision = incomingRevision;
+    } else if (existingRevision > incomingRevision) {
+        paused = existing.paused ?? false;
+        pauseRevision = existingRevision;
+    } else {
+        // 同一修订下暂停必然已递增修订；未递增的 false 视为恢复结果，避免旧快照复活暂停。
+        // 仅无修订的老日志保留显式暂停，避免从未记录修订的旧页暂停丢失。
+        paused = existingRevision === 0
+            ? (existing.paused ?? false) || (incoming.paused ?? false)
+            : (existing.paused ?? false) && (incoming.paused ?? false);
+        pauseRevision = existingRevision;
+    }
+    const items = existing.items.map((item) => {
+        const old = incoming.items.find((entry) => entry.videoId === item.videoId);
+        return old ? mergeLegacyItem(item, old, preferLegacy) : { ...item };
+    });
+    for (const old of incoming.items) {
+        if (!items.some((item) => item.videoId === old.videoId)) items.push({ ...old });
+    }
+    return {
+        ...existing,
+        createdAt: Math.min(existing.createdAt, incoming.createdAt),
+        updatedAt: Math.max(existing.updatedAt, incoming.updatedAt),
+        attempts: Math.max(existing.attempts, incoming.attempts),
+        retryAt: Math.max(existing.retryAt, incoming.retryAt),
+        paused, pauseRevision,
+        discarded: !!existing.discarded || !!incoming.discarded,
+        ratingsComplete: items.every((item) => item.ratingsComplete),
+        items
+    };
+}
+
+function mergeLegacyJobs(index: JournalIndex, pause: BatchListPauseState): BatchListJob[] {
+    const current = index.jobs.map((entry) => readJobFromShards(entry, pause));
+    const legacy = readLegacyJobs();
+    if (!legacy.length) return current;
+    const merged = new Map(current.map((job) => [job.id, job]));
+    const completed = new Set(recentCompletions());
+    for (const old of legacy) {
+        const existing = merged.get(old.id);
+        if (!existing) {
+            if (!completed.has(old.id)) merged.set(old.id, old);
+            continue;
+        }
+        merged.set(old.id, mergeLegacyJob(existing, old));
+    }
+    return [...merged.values()];
 }
 
 /** 旧页面的 GM 视图可能整批滞后。同源只记最近已结算的随机 ID，不提供任何可执行数据。 */
@@ -137,23 +264,75 @@ function recentCompletions(): string[] {
 
 export function readBatchListJobs(scope: 'all' | 'pending' = 'all'): BatchListJob[] {
     const index = readIndex();
-    if (scope === 'all' && index) {
+    if (index) {
         const pause = readPauseStateFromStorage();
-        return index.jobs.map((entry) => readJobFromShards(entry, pause));
+        if (!legacyMatchesIndex(index)) {
+            const merged = mergeLegacyJobs(index, pause);
+            if (scope === 'all') return merged;
+            const state = readPendingState();
+            const completed = new Set(recentCompletions());
+            return merged.filter((job) => state[job.id] !== false && !completed.has(job.id) && isBatchListJobPending(job));
+        }
+        if (scope === 'all') return index.jobs.map((entry) => readJobFromShards(entry, pause));
+        const state = readPendingState();
+        const entries = index.jobs.filter(({ id }) => state[id] !== false);
+        if (!entries.length) return [];
+        const completed = new Set(recentCompletions());
+        return entries.filter(({ id }) => !completed.has(id)).map((entry) => readJobFromShards(entry, pause)).filter(isBatchListJobPending);
     }
     const state = readPendingState();
-    if (!index) {
-        // 单键回退点可能仍是执行前快照，不能把已经结算的旧待办重新登记。
-        const jobs = readLegacyJobs().filter((job) => state[job.id] !== false || !isBatchListJobPending(job));
-        if (scope === 'all' || !jobs.length) return jobs;
-        const completed = new Set(recentCompletions());
-        return jobs.filter((job) => !completed.has(job.id) && isBatchListJobPending(job));
-    }
-    const entries = index.jobs.filter(({ id }) => state[id] !== false);
-    if (!entries.length) return [];
+    // 单键回退点可能仍是执行前快照，不能把已经结算的旧待办重新登记。
+    const jobs = readLegacyJobs().filter((job) => state[job.id] !== false || !isBatchListJobPending(job));
+    if (scope === 'all' || !jobs.length) return jobs;
+    const completed = new Set(recentCompletions());
+    return jobs.filter((job) => !completed.has(job.id) && isBatchListJobPending(job));
+}
+
+/** 待办恢复热路径：先用待办映射、暂停映射和元数据筛出候选，再只加载命中任务的视频分片。 */
+export function readBatchListPendingJobs(match: (meta: Omit<BatchListJob, 'items'>) => boolean): BatchListJob[] {
+    const index = readIndex();
+    if (!index || !legacyMatchesIndex(index)) return readBatchListJobs('pending').filter((job) => match(job));
+    const state = readPendingStateOrNull();
+    if (!state) return readBatchListJobs('pending').filter((job) => match(job));
     const completed = new Set(recentCompletions());
     const pause = readPauseStateFromStorage();
-    return entries.filter(({ id }) => !completed.has(id)).map((entry) => readJobFromShards(entry, pause)).filter(isBatchListJobPending);
+    const result: BatchListJob[] = [];
+    for (const entry of index.jobs) {
+        if (state[entry.id] === false || completed.has(entry.id)) continue;
+        const meta = readMeta(entry.id);
+        const paused = pause[entry.id];
+        const view = paused ? { ...meta, paused: paused.paused, pauseRevision: paused.pauseRevision } : meta;
+        if (view.discarded || !match(view)) continue;
+        const job = readJobFromShards(entry, pause);
+        if (isBatchListJobPending(job)) result.push(job);
+    }
+    return result;
+}
+
+/** 快速判断是否存在待办任务；缺少待办映射时回退到逐项读取。 */
+export function hasPendingBatchListJobs(): boolean {
+    const index = readIndex();
+    if (!index || !legacyMatchesIndex(index)) return readBatchListJobs('pending').length > 0;
+    const state = readPendingStateOrNull();
+    if (!state) return readBatchListJobs('pending').length > 0;
+    const completed = new Set(recentCompletions());
+    for (const entry of index.jobs) {
+        if (state[entry.id] === false || completed.has(entry.id)) continue;
+        if (!readMeta(entry.id).discarded) return true;
+    }
+    return false;
+}
+
+/** 执行前把旧版单键快照与 v3 索引合流并重写索引摘要，避免旧页更新被忽略或重复恢复。 */
+export async function reconcileLegacyBatchListJournal(): Promise<boolean> {
+    return withBatchListJournalLock(async () => {
+        const index = readIndex();
+        if (!index || legacyMatchesIndex(index)) return false;
+        if (legacyRaw() === null) return false;
+        const merged = mergeLegacyJobs(index, readPauseStateFromStorage());
+        writeBatchListJobs(merged);
+        return true;
+    });
 }
 
 /** 热路径读取单个视频，不解析整份日志；旧格式仅在首次迁移时回退。 */
@@ -172,15 +351,15 @@ export function writeBatchListJobs(jobs: BatchListJob[]): void {
     // 同一任务不会增加新的关联，已结算的 ID 不因别页回写旧视频分片而重新成为待办。
     const previous = readPendingState();
     const pending = Object.fromEntries(jobs.map((job) => [job.id, previous[job.id] !== false && isBatchListJobPending(job)]));
-    // 先写旧版单键快照并回读：它是全量重写失败时的回退点。
     const payload = JSON.stringify(jobs);
-    writeVerified(storageKey(), payload);
-    // 作废旧分片索引；分片或暂停写一半时读取会回退到刚写好的单键快照。
+    // 先作废旧分片索引，再写旧版单键快照：索引失效失败时保留旧索引与旧快照，不把半新状态当成旧页更新。
     writeVerified(indexKey(), 'null');
+    // 单键快照是全量重写失败时的回退点；分片或暂停写一半时读取会回退到它。
+    writeVerified(storageKey(), payload);
     writeVerified(pauseKey(), JSON.stringify(Object.fromEntries(jobs.map((job) => [job.id, {
         paused: job.paused ?? false, pauseRevision: job.pauseRevision ?? 0
     }]))));
-    const index: JournalIndex = { version: 3, jobs: jobs.map((job) => {
+    const index: JournalIndex = { version: 3, legacyDigest: fingerprint(payload), jobs: jobs.map((job) => {
         const { items, ...meta } = job;
         for (const item of items) writeVerified(itemKey(job.id, item.videoId), JSON.stringify(item));
         writeVerified(metaKey(job.id), JSON.stringify(meta));
@@ -193,6 +372,10 @@ export function writeBatchListJobs(jobs: BatchListJob[]): void {
 /** 已确认的批次退出恢复范围；部分失败从结算时起退避，不拿任务运行时长抵扣等待。 */
 export async function settleBatchListJobs(jobs: readonly BatchListJob[]): Promise<boolean> {
     return withBatchListJournalLock(async () => {
+        if (!readIndex()) {
+            const legacy = readLegacyJobs();
+            if (jobs.some((job) => legacy.some((entry) => entry.id === job.id))) writeBatchListJobs(legacy);
+        }
         const completed: string[] = [];
         const now = Date.now();
         for (const job of jobs) {
@@ -300,7 +483,12 @@ export async function discardBatchListJobs(ids: ReadonlySet<string>): Promise<Ba
         const current = readBatchListJobs();
         const selected = current.filter((job) => ids.has(job.id) && isBatchListJobPending(job));
         if (!selected.length) return [];
-        for (const job of selected) job.discarded = true;
+        for (const job of selected) {
+            job.discarded = true;
+            // 运行中的旧页面也会通过暂停标记停止后续请求；该字段对旧版本同样可读。
+            job.paused = true;
+            job.pauseRevision = (job.pauseRevision ?? 0) + 1;
+        }
         writeBatchListJobs(current);
         try {
             window.localStorage?.setItem(RECENT_COMPLETIONS_KEY,
@@ -422,7 +610,8 @@ function isJobMeta(value: unknown): value is JobMeta {
 function isIndex(value: unknown): value is JournalIndex {
     if (!value || typeof value !== 'object') return false;
     const index = value as Partial<JournalIndex>;
-    if (index.version !== 3 || !Array.isArray(index.jobs)) return false;
+    if (index.version !== 3 || !Array.isArray(index.jobs) ||
+        (index.legacyDigest !== undefined && typeof index.legacyDigest !== 'string')) return false;
     const ids = new Set<string>();
     return index.jobs.every((entry) => entry && typeof entry.id === 'string' && !!entry.id &&
         !ids.has(entry.id) && !!ids.add(entry.id) &&
@@ -446,8 +635,7 @@ function isLegacyJob(value: unknown): value is LegacyJob {
     const job = value as Partial<LegacyJob>;
     return job.version === 1 && hasJobFields(job) && isBatchListChoice(job.list) &&
         Array.isArray(job.items) && job.items.length > 0 && new Set(job.items.map((item) => item?.videoId)).size === job.items.length &&
-        job.items.every((item) => hasItemFields(item, job.rating) && (item.route === undefined || isRoute(item.route)) &&
-            (!job.ratingsComplete || !job.rating || ['success', 'superseded'].includes(item.rating!.phase)));
+        job.items.every((item) => hasItemFields(item, job.rating) && (item.route === undefined || isRoute(item.route)));
 }
 
 export function isBatchRatingChoice(value: unknown): value is BatchRatingChoice {

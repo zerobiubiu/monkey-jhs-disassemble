@@ -1,7 +1,7 @@
 /**
  * 设置控件读写适配层（Shoelace ↔ 原生控件）。
  *
- * 12 个设置面板混用 `<sl-switch>` / `<sl-input>` / `<sl-select>` / `<sl-textarea>`
+ * 13 个设置面板混用 `<sl-switch>` / `<sl-input>` / `<sl-select>` / `<sl-textarea>`
  * 与原生 `<input type="checkbox">`（如预加载站点）。本模块提供唯一读写入口，
  * 保证：
  * - `<sl-select>` 的值强制为字符串（否则数字 `20` 匹配不到 `<sl-option value="20">`）；

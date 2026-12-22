@@ -69,3 +69,4 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 - `tests/setting-switch-hit-area.test.ts`
 - `tests/shortcut-panel-state.test.ts`
 - `tests/shortcut-panel-render.test.ts`
+- `tests/batch-tasks-panel.test.ts`（设置页「批量任务」面板、修复按钮与任务表格）

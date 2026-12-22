@@ -1,8 +1,8 @@
 # 变更档案 · 批量评价与清单
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：12（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`07`（本目录自主维护，共 7 篇）
-> **主题**：批量「评价与清单」窗口与执行加固（v2.19.0–v2.19.2、v2.20.12–v2.20.15）
+> **目录序号**：12（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`10`（本目录自主维护，共 10 篇）
+> **主题**：批量「评价与清单」窗口与执行加固（v2.19.0–v2.19.2、v2.20.12–v2.22.0）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -16,6 +16,9 @@
 | [`05-batch-settlement-warning.md`](05-batch-settlement-warning.md) | 变更 / 结算 | v2.20.13 | 区分逐项回执与辅助索引，索引丢写保留真实结果及同源回执 |
 | [`06-batch-discard-recovery.md`](06-batch-discard-recovery.md) | 变更 / 恢复控制 | v2.20.14 | 结果窗可单独放弃当前未完成任务，其他任务继续自动恢复 |
 | [`07-batch-failure-details.md`](07-batch-failure-details.md) | 变更 / 结果展示 | v2.20.15 | 结果窗展示失败原因，放弃范围限定为本轮失败任务 |
+| [`08-batch-tasks-settings-panel.md`](08-batch-tasks-settings-panel.md) | 变更 / 设置面板 | v2.21.0 | 设置中心新增「批量任务」页：查看任务状态/失败原因，暂停、恢复或放弃失败任务 |
+| [`09-execution-upgrade-compat.md`](09-execution-upgrade-compat.md) | 变更 / 执行与升级 | v2.21.1 | 旧版批量日志迁移修正、运行中放弃同步暂停、跳过无效分片读取 |
+| [`10-batch-task-repair.md`](10-batch-task-repair.md) | 变更 / 任务修复 | v2.22.0 | 设置「批量任务」新增一键修复评价未确认：取消阻塞评价同步、跳过评价并解锁任务，保留本地状态与清单进度 |
 
 ## 维护约定
 

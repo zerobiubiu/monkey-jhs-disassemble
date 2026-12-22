@@ -3,7 +3,7 @@
  * 设置中心重构测试（Shoelace 壳层）。
  *
  * 锁住四类用户可感知契约：
- * 1. `SettingDialog` 输出新壳层（shell / 搜索 / 12 个带图标的 tab / sl-button）；
+ * 1. `SettingDialog` 输出新壳层（shell / 搜索 / 13 个带图标的 tab / sl-button）；
  * 2. 明暗主题类切换；
  * 3. 全局设置搜索过滤、未保存脏态指示、标签点击切换 sl-switch；
  * 4. 控件读写适配（sl-select 数字强制字符串、sl-switch / checkbox 双兼容）。
@@ -77,13 +77,13 @@ afterEach(() => {
 });
 
 describe('SettingDialog 新壳层', () => {
-    it('渲染壳层、搜索框、12 个带图标的 tab 与 sl-button 保存按钮', () => {
+    it('渲染壳层、搜索框、13 个带图标的 tab 与 sl-button 保存按钮', () => {
         const html = renderDialog();
         expect(html).toContain('class="jhs-settings-shell"');
         expect(html).toContain('id="jhs-setting-search"');
         expect(html).toContain('slot="prefix"');
-        expect(html.match(/<button[^>]*data-panel="/g)).toHaveLength(12);
-        expect(html.match(/jhs-set-nav-icon/g)).toHaveLength(12);
+        expect(html.match(/<button[^>]*data-panel="/g)).toHaveLength(13);
+        expect(html.match(/jhs-set-nav-icon/g)).toHaveLength(13);
         expect(html).toContain('<sl-button id="saveBtn" variant="primary" size="small">');
         expect(html).toContain('id="jhs-setting-dirty-indicator"');
         expect(html).toContain('class="jhs-set-footer"');

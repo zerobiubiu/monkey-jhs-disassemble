@@ -88,7 +88,7 @@
 
 ## 2. 共享基座 `src/kernel/` + `src/platform/`
 
-共 **101 个文件**：`kernel/`（共享内核）9 + `platform/`（平台）92。
+共 **102 个文件**：`kernel/`（共享内核）9 + `platform/`（平台）93。
 
 **为什么二分（规范 3.3.5）**：
 - `kernel/` 只放跨上下文共享的**领域原语与纯规则**（番号身份 / 分页状态 / 纯工具函数），零 IO、零框架、零 DOM，对项目内任何上层出边为空。
@@ -110,13 +110,13 @@
 | util-retry.ts | 重试工具 |
 | util-async.ts | 异步工具（withLoading / sleep 等） |
 
-### 2.2 平台 `src/platform/`（92 个，按子目录聚合）
+### 2.2 平台 `src/platform/`（93 个，按子目录聚合）
 
 | 文件 | 职责 |
 |------|------|
 | storage/ | 21 个文件：storage-manager（IndexedDB JAV-JHS/appData 单例与缓存清理）、storage-revision（跨标签页修订号 + BroadcastChannel）、car-list-ops（car_list CRUD + 共享短写锁 + 变更回调）、car-list-store（car_list 分桶/legacy 读写与原始 IDB 批量读）、blacklist-ops、blacklist-car-list-ops、cache-invalidation（按 data/settings 分流失效，doc/39）、keyword-ops、favorite-actress-ops、external-visit-ops（按番号单条记录 + 站点分列）、backup-restore（全键写入/深比较/回读补偿）、backup-extra-storage（GM/localStorage 白名单与恢复校验）、persistent-data-backend（JAV-JHS-PersistentData 的事务后端）、persistent-data-store（大型缓存独立 IndexedDB 门面：单例与旧 localStorage 兼容读写）、persistent-data-store-core（PersistentDataStore 类与 namespace 常量）、persistent-data-migration（localStorage → 持久数据迁移）、storage-migrations（版本化迁移）、auto-backup（凭证 ID + 增量滚动文件名）、rating-cache/（评分缓存 3 文件） |
 | net/ | 8 个文件：gm-http（GM_xmlhttpRequest 封装：GET/POST/分块下载/重试）、webdav（客户端）、webdav-crypto（AES-GCM 凭证加解密）、backup-crypto（备份口令派生与明文/V1/V2 统一解码）、util-fetch-html（同源 fetch 规避 Cloudflare 403）、gfriends（GFriends 数据）、app-auth（移动端 API 登录共享入口；/v1/auth/captcha 图形验证码 + /v1/sessions 表单登录，供 Top250 与 FC2 复用，doc/80、doc/157）、javdb-app-api（JavDB App API X-JD v2 客户端：设备登记、请求签名、DeviceExpired 重登记重试，doc/157） |
-| sync/ | 3 个文件：sync-lock（withExclusiveLock，Web Locks 包装、不可用时降级直接执行）、sync-intent-journal（意图日志，崩溃后恢复消费）、index（barrel） |
+| sync/ | 4 个文件：sync-lock（withExclusiveLock，Web Locks 包装、不可用时降级直接执行）、sync-intent-journal（意图日志，崩溃后恢复消费）、batch-task-control（设置页批量任务状态/暂停/放弃控制端口）、index（barrel） |
 | runtime/ | 5 个文件：task-supervisor（AbortSignal 统一生命周期管理）、feature-flags（升级特性开关，localStorage 可覆盖）、page-context（集中式页面类型检测 + pageContext 单例）、libs（第三方库 CDN @require externalGlobals + 挂全局 + 库 CSS）、jquery-global（jquery 副作用模块，先于 layer 挂 window.jQuery） |
 | ui/ | 28 个文件（含子目录）：jsx-to-string（轻量 JSX→HTML 字符串渲染器，替代 react-dom/server）、style-injector（injectCss + CSS 占位符）、toast（Toastify 封装 show.ok/error/success）、loading（加载遮罩）、layer-wrapper（layer.js 包装 + ESC 栈）、tooltip、viewer（Viewer.js 配置）、util-status-tag（状态标签 HTML）、status-tag-html（标签 HTML 片段）、style-block（style 块片段）、scroll-top-icon（回顶图标）、colored-text-cell（着色文本单元格）、login-dialog（移动端 API 登录表单：用户名/密码/验证码输入与验证码图片，app-auth 的视图，doc/157）、tabulator-factory（Tabulator 工厂）、util-popup、util-download、util-clipboard、shortcut-keys（键位规范化/解析/匹配）、shortcut-hub（全局 keydown 分发中心）、shoelace/setup（设置中心 Shoelace 8 组件按需静态注册 + 亮/暗主题作用域收窄至设置壳层）；`log/` 4 个（logger 日志控制台 clog、logger-panel 面板渲染、logger-log-entry 日志条目、log-colored 着色）；`diagnostics/` 3 个（plugin-diagnostics 插件诊断表格 + 纯文本报告 + GM 菜单、diagnostics-table、diagnostics-wrapper） |
 | site/ | 11 个文件：selectors（站点原生选择器注册表 + 多语言变体，唯一权威）、actress-links（演员链接新旧结构兼容）、csrf（CSRF 令牌读取）、filter-chips（五栏共享三态芯片：包含/排除/双击单选/栈容器清空/显式排除钮与排除模式）、filter-scope（主流与浮层筛选范围、挂载与隐藏交集）、list-mount（筛选栏挂载锚点与五栏独立入栈）、filter-bar-order（五栏统一垂直拖放排序、旧版迁移、GM/localStorage 持久化与跨标签页同步）、filter-shell-state（方案 A 筛选壳层状态持久化、维度快照与搜索过滤纯逻辑）、filter-shell（双站同构方案 A 统一筛选壳层：紧凑工具条、维度 Popover、按需展开面板与已选摘要条）、missav-paths（MissAV 视频页/收藏页路径判定、slug 提取、收藏页地址构造）、missav-grid-cell（MissAV 卡片 cell 级显隐同步：折叠与筛选共用的显示属性裁决） |

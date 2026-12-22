@@ -66,6 +66,7 @@ import {
     openFileListDialog
 } from '@plugins/setting/webdav-operations';
 import { addLabelTag, addKeyword } from '@plugins/setting/setting-tag-ops';
+import { getBatchTaskControl } from '@platform/sync/batch-task-control';
 import { getOpSyncControl } from '@platform/sync/op-sync-control';
 import { listOpSyncRecords, summarizeOpSync } from '@platform/sync/op-sync-records';
 
@@ -77,6 +78,7 @@ import { SimpleSettingPanel } from '@components/setting/simple-setting-panel';
 import { VideoQualityOption } from '@components/setting/video-quality-option';
 import { StyleBlock } from '@platform/ui/style-block';
 import { renderOpSyncHtml, renderOpSyncSummaryHtml } from '@components/setting/op-sync-table';
+import { renderBatchTasksHtml, renderBatchTasksSummaryHtml } from '@components/setting/batch-task-table';
 
 import settingCssRaw from '@styles/setting-plugin.css?raw';
 import backToTopCssRaw from '@styles/back-to-top-button.css?raw';
@@ -386,6 +388,22 @@ export class SettingPlugin extends BasePlugin {
             .map((r) => `${r.carNum}::${r.kind}`);
         $('#op-sync-content').html(renderOpSyncHtml(records, queuedKeys));
         $('#op-sync-summary').html(renderOpSyncSummaryHtml(summarizeOpSync()));
+    }
+
+    /** 刷新「批量任务」面板：任务状态快照 + 失败/暂停任务的行内操作。 */
+    refreshBatchTasks(): void {
+        try {
+            const tasks = getBatchTaskControl().list();
+            $('#batch-tasks-summary').html(renderBatchTasksSummaryHtml(tasks));
+            $('#batch-tasks-content').html(renderBatchTasksHtml(tasks));
+            $('#batch-tasks-status').text('');
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            clog.error('[批量任务] 刷新任务状态失败', error);
+            $('#batch-tasks-summary').text('无法读取批量任务状态');
+            $('#batch-tasks-content').empty();
+            $('#batch-tasks-status').text(message);
+        }
     }
 
     /** 在关键词容器内添加一个关键词标签（带删除按钮）。 */

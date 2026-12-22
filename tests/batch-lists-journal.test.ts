@@ -1,8 +1,9 @@
 /** 旧版仅在迁移专用用例中出现；新格式负责逐关联完成态和逐视频评价责任。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BatchListJob } from '@types-app/batch-lists';
-import { isBatchListJobPending, persistBatchListProgress, readBatchListJobs, readBatchListPauseState,
-    readBatchListItem, discardBatchListJobs, setBatchListJobsPaused, settleBatchListJobs, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
+import { hasPendingBatchListJobs, isBatchListJobPending, persistBatchListProgress, readBatchListJobs, readBatchListPauseState,
+    readBatchListItem, readBatchListPendingJobs, reconcileLegacyBatchListJournal, discardBatchListJobs, setBatchListJobsPaused,
+    settleBatchListJobs, writeBatchListJobs } from '@plugins/list-page/batch-lists/journal';
 
 const origin = 'https://javdb.com';
 const key = 'jhs:batch-list-journal:' + origin;
@@ -71,6 +72,16 @@ describe('version1严格迁移', () => {
         expect(job.items.every((entry) => entry.ratingsComplete)).toBe(true);
         expect(job.items.map((entry) => entry.operations[0].state)).toEqual(['success', 'superseded']);
         expect(isBatchListJobPending(job)).toBe(false);
+    });
+
+    it('旧版顶层评价完成但逐项阶段未完成时迁移为待完成，不拒绝旧日志', () => {
+        const old = legacyJob();
+        old.ratingsComplete = true;
+        persisted.set(key, [old]);
+        const [job] = readBatchListJobs();
+        expect(job.ratingsComplete).toBe(false);
+        expect(job.items.map((item) => item.ratingsComplete)).toEqual([true, false]);
+        expect(isBatchListJobPending(job)).toBe(true);
     });
 
     it.each(['missing-rating', 'bad-route', 'foreign-origin', 'duplicate-video', 'bad-phase'])('拒绝损坏旧记录而不覆盖原始数据：%s', (kind) => {
@@ -228,5 +239,91 @@ describe('version2完整性与并发合并', () => {
         expect(readBatchListJobs()[0]).toMatchObject({ paused: true, pauseRevision: 9,
             items: [{ state: 'superseded', operations: [{ state: 'superseded' }] }, { state: 'pending' }] });
         expect(stale.items[0].operations[0].state).toBe('superseded');
+    });
+
+    it('旧版单键快照与 v3 索引分叉时合并旧页进度和新增任务，并重写摘要收敛', async () => {
+        writeBatchListJobs([currentJob()]);
+        const oldPaused = currentJob();
+        oldPaused.paused = true;
+        oldPaused.updatedAt = 999;
+        const oldNew = currentJob();
+        oldNew.id = 'old-new';
+        oldNew.updatedAt = 1000;
+        persisted.set(key, JSON.stringify([oldPaused, oldNew]));
+        expect(readBatchListJobs().find((job) => job.id === 'current')?.paused).toBe(true);
+        expect(readBatchListJobs('pending').map((job) => job.id).sort()).toEqual(['current', 'old-new']);
+        expect(await reconcileLegacyBatchListJournal()).toBe(true);
+        expect(String(persisted.get(key + ':v3:index'))).toContain('legacyDigest');
+        expect(await reconcileLegacyBatchListJournal()).toBe(false);
+        expect(readBatchListJobs('pending').map((job) => job.id).sort()).toEqual(['current', 'old-new']);
+    });
+
+    it('旧版单键快照不会复活 v3 已完成任务', () => {
+        const done = currentJob();
+        for (const item of done.items) {
+            item.operations[0].state = 'success';
+            item.state = 'success';
+        }
+        writeBatchListJobs([done]);
+        const stale = currentJob();
+        stale.updatedAt = 9999;
+        persisted.set(key, JSON.stringify([stale]));
+        expect(readBatchListJobs('pending')).toEqual([]);
+        expect(readBatchListJobs().find((job) => job.id === 'current')?.items.map((item) => item.state)).toEqual(['success', 'success']);
+        expect(hasPendingBatchListJobs()).toBe(false);
+    });
+
+    it('同一 updatedAt 下旧页暂停按修订号合并，恢复后的 v3 状态不被旧快照复活', async () => {
+        writeBatchListJobs([currentJob()]);
+        const paused = currentJob();
+        paused.paused = true;
+        paused.pauseRevision = 1;
+        persisted.set(key, JSON.stringify([paused]));
+        expect(readBatchListJobs()[0]).toMatchObject({ paused: true, pauseRevision: 1, updatedAt: 20 });
+        expect(await reconcileLegacyBatchListJournal()).toBe(true);
+        expect(readBatchListPauseState()).toEqual({ current: { paused: true, pauseRevision: 1 } });
+
+        const resumed = currentJob();
+        resumed.paused = false;
+        resumed.pauseRevision = 1;
+        persisted.set(key, JSON.stringify([resumed]));
+        expect(readBatchListJobs()[0]).toMatchObject({ paused: false, pauseRevision: 1, updatedAt: 20 });
+        expect(await reconcileLegacyBatchListJournal()).toBe(true);
+        expect(readBatchListPauseState()).toEqual({ current: { paused: false, pauseRevision: 1 } });
+
+        const stalePaused = currentJob();
+        stalePaused.paused = true;
+        stalePaused.pauseRevision = 1;
+        persisted.set(key, JSON.stringify([stalePaused]));
+        expect(readBatchListJobs()[0]).toMatchObject({ paused: false, pauseRevision: 1, updatedAt: 20 });
+    });
+
+    it('同一 updatedAt 旧页替代可推进 pending，但不会回退 v3 的 success 终态', () => {
+        const current = currentJob();
+        current.items[0].operations[0].state = 'success';
+        current.items[0].state = 'success';
+        writeBatchListJobs([current]);
+        const old = currentJob();
+        old.items[0].operations[0].state = 'pending';
+        old.items[0].state = 'pending';
+        old.items[1].operations[0].state = 'superseded';
+        old.items[1].state = 'superseded';
+        persisted.set(key, JSON.stringify([old]));
+        const [job] = readBatchListJobs();
+        expect(job.items[0].operations[0].state).toBe('success');
+        expect(job.items[1].operations[0].state).toBe('superseded');
+        expect(job.items.map((entry) => entry.state)).toEqual(['success', 'superseded']);
+        expect(readBatchListJobs('pending')).toEqual([]);
+    });
+
+    it('待办热路径先按元数据过滤，不读取未命中任务的视频分片', () => {
+        const other = { ...currentJob(), id: 'other' };
+        writeBatchListJobs([currentJob(), other]);
+        const original = GM_getValue;
+        const reads: string[] = [];
+        vi.stubGlobal('GM_getValue', (name: string, fallback: unknown) => { reads.push(name); return original(name, fallback); });
+        expect(readBatchListPendingJobs((meta) => meta.id === 'other').map((job) => job.id)).toEqual(['other']);
+        expect(reads.some((name) => name.includes(':item:') && name.includes('current'))).toBe(false);
+        expect(reads.some((name) => name.includes(':item:') && name.includes('other'))).toBe(true);
     });
 });

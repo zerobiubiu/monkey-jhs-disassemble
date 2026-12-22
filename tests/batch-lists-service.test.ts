@@ -149,6 +149,18 @@ describe('完整预写与多清单恢复', () => {
         expect(applyBatchListItem).not.toHaveBeenCalled();
         expect(await recoverBatchListJobs(vi.fn(), true)).toMatchObject({ succeeded: 1 });
     });
+
+    it('手动继续发布意图失败也写入退避，不立即重试', async () => {
+        env.seed(pendingJob());
+        const original = env.gmSet.getMockImplementation()!;
+        env.gmSet.mockImplementation((key, value) => {
+            if (key.startsWith('jhs:list-intent:')) throw new Error('意图写入失败');
+            original(key, value);
+        });
+        await expect(recoverBatchListJobs(vi.fn(), true)).rejects.toThrow('意图写入失败');
+        expect(readBatchListJobs('pending')[0].retryAt).toBeGreaterThan(Date.now());
+        expect(await recoverBatchListJobs(vi.fn())).toMatchObject({ total: 0, phase: 'done' });
+    });
 });
 
 describe('逐视频并发和独立评价', () => {

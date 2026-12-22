@@ -64,9 +64,9 @@ src/
 ├── main.tsx          # 组合根（约 71 行）：只按序调用 bootstrap，不含业务逻辑
 ├── bootstrap/        # 启动装配（css / globals / viewer / logger / plugins / boot）
 ├── kernel/           # 共享内核（9 个）：领域原语与纯规则，项目内出边为空
-├── platform/         # 平台（92 个）：纯技术能力，不得依赖业务上下文（明细见 docs/reference/README.md）
+├── platform/         # 平台（93 个）：纯技术能力，不得依赖业务上下文（明细见 docs/reference/README.md）
 ├── plugins/          # 业务上下文：47 个插件（23 个有内部结构域 + 24 个单文件插件）；跨域只经 <domain>.contract.ts
-├── components/       # React 函数组件（139 个，jsxToString → HTML，按插件域分子目录）
+├── components/       # React 函数组件（142 个，jsxToString → HTML，按插件域分子目录）
 ├── constants/        # 纯常量（站点与领域常量）
 ├── types/            # 全局类型声明
 ├── resources/        # SVG 图标等静态资源
@@ -118,7 +118,7 @@ src/
 共 **47 个功能插件**（JavDB 41 + MissAV 6）：主脚本拆分 21 + 独立脚本集成 12 + 升级新插件 5（feature flag 可关）+ 新增功能插件 9。完整清单（含职责/来源脚本/flag）见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)。
 
 - **`src/kernel/`（9 个）**：共享内核（领域原语与纯规则）；零 IO/框架/DOM，**项目内出边为空**（R8 门禁强制）。
-- **`src/platform/`（92 个）**：纯技术能力；可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
+- **`src/platform/`（93 个）**：纯技术能力；可依赖 kernel，**严禁依赖任何业务上下文**（R8 门禁强制）。
 - `constants/` 与 `types/` 是纯数据/类型层。模块明细见 [`docs/reference/plugin-catalog.md`](docs/reference/plugin-catalog.md)；`bun run check:docs` 校验 catalog 与实际注册、共享基座文件数、文档链接与索引完整性。
 
 ### 3.4 关键业务上下文架构（委托明细）

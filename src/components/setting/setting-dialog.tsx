@@ -2,7 +2,7 @@
  * SettingDialog —— 完整设置弹层（React 函数组件，JSX）。
  *
  * 现代桌面设置页布局：
- * - 左侧 220px 导航（搜索 + 三组共 12 个面板，16×16 线性图标）；
+ * - 左侧 220px 导航（搜索 + 三组共 13 个面板，16×16 线性图标）；
  * - 右侧主区：各面板独立滚动、内部限宽 720px 居中；
  * - 底部操作栏：未保存脏态指示器 + 「保存设置」。
  *
@@ -25,6 +25,7 @@ import { PreloadPanel } from '@components/setting-panels/preload-panel';
 import { ShortcutPanel } from '@components/setting-panels/shortcut-panel';
 import { DiagnosticsPanel } from '@components/setting-panels/diagnostics-panel';
 import { OpSyncPanel } from '@components/setting-panels/op-sync-panel';
+import { BatchTasksPanel } from '@components/setting-panels/batch-tasks-panel';
 import { PanelIcon, type PanelIconName } from '@components/setting/panel-icon';
 
 /** SettingDialog 的属性。 */
@@ -68,6 +69,7 @@ const SIDEBAR_GROUPS: ReadonlyArray<{
             { panel: 'fav-sync-panel', label: '收藏同步', icon: 'favSync', title: 'JHS ↔ JavDB 双向增量同步' },
             { panel: 'missav-panel', label: 'MissAV 同步', icon: 'missav' },
             { panel: 'op-sync-panel', label: '操作同步', icon: 'opSync', title: '视频操作在插件与网站的同步状态' },
+            { panel: 'batch-tasks-panel', label: '批量任务', icon: 'batchTasks', title: '批量评价与清单任务状态' },
             { panel: 'diagnostics-panel', label: '插件诊断', icon: 'diagnostics', title: '插件执行状态诊断' }
         ]
     }
@@ -200,6 +202,7 @@ export function SettingDialog({
                     <ShortcutPanel panelName={panelName} />
                     <DiagnosticsPanel panelName={panelName} />
                     <OpSyncPanel panelName={panelName} />
+                    <BatchTasksPanel panelName={panelName} />
                 </div>
                 <div className="jhs-set-footer">
                     <div

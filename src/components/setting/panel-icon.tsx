@@ -2,7 +2,7 @@
  * PanelIcon —— 设置侧栏 16×16 极简线性图标。
  *
  * 全部为内联单色 SVG（`stroke="currentColor"`，不依赖 `<sl-icon>` 与任何外网
- * 图标包），随按钮文字颜色继承当前态。12 个面板各一枚。
+ * 图标包），随按钮文字颜色继承当前态。13 个面板各一枚。
  */
 
 /** 图标名（与面板 id 去 `-panel` 后缀一一对应）。 */
@@ -18,6 +18,7 @@ export type PanelIconName =
     | 'favSync'
     | 'missav'
     | 'opSync'
+    | 'batchTasks'
     | 'diagnostics';
 
 /** 每个图标的路径定义（24×24 坐标系，统一 stroke 风格）。 */
@@ -33,6 +34,7 @@ const ICON_PATHS: Record<PanelIconName, ReadonlyArray<string>> = {
     favSync: ['M20 12a8 8 0 1 1-2.3-5.7', 'M20 4v4h-4'],
     missav: ['M3 5h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z', 'M8 21h8', 'M12 17v4'],
     opSync: ['M3 12h4l3 8 4-16 3 8h4'],
+    batchTasks: ['M5 4h14a1 1 0 0 1 1 1v4H4V5a1 1 0 0 1 1-1Z', 'M4 11h16v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8Z', 'M8 7h.01', 'M8 15h8'],
     diagnostics: ['M4 19V5', 'M4 19h16', 'm7 15 4-4 3 3 5-6']
 };
 

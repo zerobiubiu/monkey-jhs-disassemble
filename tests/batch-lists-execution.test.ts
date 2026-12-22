@@ -155,6 +155,32 @@ describe('原子自动恢复与执行状态', () => {
         expect(drainBatchRatings).toHaveBeenCalledOnce();
     });
 
+    it('运行中放弃任务会通过暂停标记停止后续操作', async () => {
+        env.getSetting.mockResolvedValue(1);
+        const inFlight = Promise.withResolvers<void>();
+        vi.mocked(applyBatchListItem).mockImplementationOnce(() => inFlight.promise);
+        const running = startBatchListJob([item(1), item(2)], [list], true, vi.fn());
+        await vi.advanceTimersByTimeAsync(0);
+        const jobId = readBatchListJobs()[0].id;
+        expect(await discardBatchListJobs(new Set([jobId]))).toHaveLength(1);
+        inFlight.resolve();
+        const result = await finishTimers(running);
+        expect(applyBatchListItem).toHaveBeenCalledTimes(1);
+        expect(result.stopped).toBe(true);
+        expect(readBatchListJobs()[0]).toMatchObject({ id: jobId, discarded: true, paused: true });
+    });
+
+    it('旧版 v3 分片缺少待办映射和放弃字段时升级后仍可自动恢复', async () => {
+        env.seed(pendingJob({ id: 'old-v3' }));
+        writeBatchListJobs(readBatchListJobs());
+        env.persisted.delete(journalKey + ':v3:pending');
+        vi.setSystemTime(Date.now() + 60000);
+        const open = vi.fn(async (work) => { await work(vi.fn()); });
+        expect(await runAutomaticBatchListRecovery(open)).toBe(true);
+        expect(applyBatchListItem).toHaveBeenCalledOnce();
+        expect(readBatchListJobs('pending')).toEqual([]);
+    });
+
     it('放弃持续失败的任务后，其他待办仍会自动恢复', async () => {
         env.seed(
             pendingJob({ id: 'bad' }),
@@ -199,6 +225,34 @@ describe('原子自动恢复与执行状态', () => {
         const open = vi.fn(async (work) => { await work((progress) => notified.push(progress)); });
         await expect(runAutomaticBatchListRecovery(open)).rejects.toThrow('意图写入失败');
         expect(notified[0]).toMatchObject({ jobIds: ['due-a'], total: 1, pending: 1 });
+        expect(readBatchListJobs('pending')[0].retryAt).toBeGreaterThan(Date.now());
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+    });
+
+    it('执行器异常退出时写回退避，不被自动恢复每 30 秒反复拉起', async () => {
+        env.getSetting.mockResolvedValue(1);
+        vi.mocked(applyBatchListItem).mockImplementationOnce(async () => {
+            const original = env.gmSet.getMockImplementation()!;
+            env.gmSet.mockImplementation((key, value) => {
+                if (key.includes(':item:')) throw new Error('分片写入失败');
+                original(key, value);
+            });
+        });
+        await expect(startBatchListJob([item(1)], [list], true, vi.fn())).rejects.toThrow('分片写入失败');
+        expect(readBatchListJobs('pending')[0].retryAt).toBeGreaterThan(Date.now());
+        const open = vi.fn();
+        expect(await runAutomaticBatchListRecovery(open)).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('v3 索引存在时仍接纳旧版页面新写入的单键待办', async () => {
+        writeBatchListJobs([]);
+        env.seed(pendingJob({ id: 'legacy-new' }));
+        const open = vi.fn(async (work) => { await work(vi.fn()); });
+        expect(await runAutomaticBatchListRecovery(open)).toBe(true);
+        expect(applyBatchListItem).toHaveBeenCalledOnce();
+        expect(readBatchListJobs('pending')).toEqual([]);
+        expect(String(env.persisted.get(journalKey + ':v3:index'))).toContain('legacyDigest');
     });
 
     it('两个手动窗口独立占位，后台冻结一天也要等最后一个窗口退出才能接管', async () => {

@@ -955,6 +955,115 @@ input[type='checkbox']:disabled {
 }
 
 
+/* ===== 「批量任务」设置面板 ===== */
+.batch-tasks-summary {
+    padding: var(--jhs-space-sm) var(--jhs-space-md);
+    border-radius: var(--jhs-radius-md);
+    background: var(--jhs-color-primary-light);
+    color: var(--jhs-color-text);
+    font-size: var(--jhs-font-size-md);
+}
+
+.batch-tasks-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jhs-space-sm);
+    margin-top: var(--jhs-space-md);
+}
+
+.batch-tasks-content {
+    margin-top: var(--jhs-space-md);
+    overflow-x: auto;
+}
+
+.batch-tasks-status {
+    margin-top: var(--jhs-space-sm);
+    color: var(--jhs-color-text-muted);
+    font-size: var(--jhs-font-size-sm);
+}
+
+.batch-tasks-empty {
+    margin: 0;
+    color: var(--jhs-color-text-muted);
+    font-size: var(--jhs-font-size-md);
+}
+
+.batch-tasks-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--jhs-font-size-md);
+}
+
+.batch-tasks-table th,
+.batch-tasks-table td {
+    padding: var(--jhs-space-sm) var(--jhs-space-md);
+    border-bottom: 1px solid var(--jhs-color-border);
+    text-align: left;
+    vertical-align: top;
+}
+
+.batch-tasks-table th {
+    color: var(--jhs-color-text-secondary);
+    font-weight: 600;
+    background: var(--jhs-color-bg-secondary);
+}
+
+.batch-tasks-time {
+    white-space: nowrap;
+}
+
+.batch-tasks-meta {
+    margin-top: 2px;
+    color: var(--jhs-color-text-muted);
+    font-size: var(--jhs-font-size-sm);
+}
+
+.batch-tasks-status-label {
+    font-weight: 600;
+}
+
+.batch-tasks-row--failed .batch-tasks-status-label {
+    color: var(--jhs-color-error);
+}
+
+.batch-tasks-row--paused .batch-tasks-status-label {
+    color: var(--jhs-color-warning);
+}
+
+.batch-tasks-row--pending .batch-tasks-status-label {
+    color: var(--jhs-color-info);
+}
+
+.batch-tasks-row--completed .batch-tasks-status-label {
+    color: var(--jhs-color-success);
+}
+
+.batch-tasks-row--discarded .batch-tasks-status-label {
+    color: var(--jhs-color-text-muted);
+}
+
+.batch-tasks-errors {
+    display: grid;
+    gap: 2px;
+    margin-top: var(--jhs-space-xs);
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
+}
+
+.batch-tasks-error {
+    overflow-wrap: anywhere;
+}
+
+.batch-tasks-ops {
+    white-space: nowrap;
+}
+
+.batch-tasks-ops .batch-tasks-action {
+    margin-right: var(--jhs-space-xs);
+    margin-bottom: var(--jhs-space-xs);
+}
+
+
 /* ===== 快捷键管理面板（doc/86，方案 B）===== */
 #shortcut-panel {
     container: shortcut-panel / inline-size;
@@ -2031,6 +2140,29 @@ input[type='checkbox']:disabled {
 .jhs-settings-shell .op-sync-status,
 .jhs-settings-shell .op-sync-empty,
 .jhs-settings-shell .op-sync-hint {
+    color: var(--jhs-set-muted);
+}
+
+.jhs-settings-shell .batch-tasks-summary {
+    background: var(--jhs-set-brand-soft);
+    color: var(--jhs-set-text);
+}
+
+.jhs-settings-shell .batch-tasks-table th {
+    background: var(--jhs-set-sidebar);
+    color: var(--jhs-set-muted);
+    border-color: var(--jhs-set-border);
+}
+
+.jhs-settings-shell .batch-tasks-table td {
+    border-color: var(--jhs-set-border);
+    color: var(--jhs-set-text);
+}
+
+.jhs-settings-shell .batch-tasks-status,
+.jhs-settings-shell .batch-tasks-empty,
+.jhs-settings-shell .batch-tasks-meta,
+.jhs-settings-shell .batch-tasks-errors {
     color: var(--jhs-set-muted);
 }
 

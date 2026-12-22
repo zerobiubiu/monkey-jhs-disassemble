@@ -16,6 +16,7 @@ vi.mock('@plugins/list-page/batch-lists/site', () => ({ fetchBatchListChoices: m
 vi.mock('@plugins/list-page/batch-lists/journal', async (importOriginal) => ({
     ...await importOriginal<typeof import('@plugins/list-page/batch-lists/journal')>(),
     readBatchListJobs: mocks.jobs,
+    hasPendingBatchListJobs: () => mocks.jobs().length > 0,
     setBatchListJobsPaused: mocks.pause,
     discardBatchListJobs: mocks.discard
 }));

@@ -104,6 +104,7 @@ async function runWorkers(jobs: BatchListJob[], videos: Video[], notify: (progre
     };
     const process = async (entry: Entry): Promise<void> => {
         const { job, item } = entry;
+        if (!isBatchListItemPending(item)) return;
         const persist = async (): Promise<void> => {
             job.updatedAt = Date.now();
             updateBatchListItemState(item);
@@ -203,13 +204,18 @@ async function runWorkers(jobs: BatchListJob[], videos: Video[], notify: (progre
     // 单个日志写入失败也必须等待其他已发请求结算，不能提前释放跨页执行锁。
     const outcomes = await Promise.allSettled(Array.from({ length: concurrency }, worker));
     const rejected = outcomes.find((outcome) => outcome.status === 'rejected');
-    if (rejected?.status === 'rejected') throw rejected.reason;
+    if (rejected?.status === 'rejected') {
+        try { await settleBatchListJobs(jobs); }
+        catch (error: unknown) { clog.error('[批量清单] 执行异常后写入退避失败，保留原始错误', error); }
+        throw rejected.reason;
+    }
     if (signal.aborted && jobs.some(isBatchListJobPending)) return pauseBatchListJobs(jobs, progress, notify);
     const pendingIndexSaved = await settleBatchListJobs(jobs);
     progress.phase = 'done';
     const failures: BatchListFailure[] = [];
     const seen = new Set<string>();
     for (const job of jobs) {
+        if (job.discarded) continue;
         for (const item of job.items) {
             if (!isBatchListItemPending(item)) continue;
             const error = item.error.trim() || (failed.has(item.videoId) ? '操作未确认' : '');

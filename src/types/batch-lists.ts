@@ -47,6 +47,40 @@ export interface BatchRatingIntent {
     phase: 'pending' | 'applying' | 'registered' | 'success' | 'superseded';
 }
 
+export type BatchTaskStatus = 'pending' | 'paused' | 'failed' | 'completed' | 'discarded';
+
+/** 一键跳过卡住评价后的修复摘要。 */
+export interface BatchTaskRepairResult {
+    /** 实际修复的任务数。 */
+    tasks: number;
+    /** 被跳过的未确认评价数。 */
+    items: number;
+    /** 修复后已无剩余操作、直接完成的任务数。 */
+    completed: number;
+    /** 修复后仍需自动继续清单的任务数。 */
+    pending: number;
+}
+
+/** 设置页「批量任务」视图；只读摘要，不包含存储路径或可执行内部细节。 */
+export interface BatchTaskView {
+    id: string;
+    status: BatchTaskStatus;
+    createdAt: number;
+    updatedAt: number;
+    retryAt: number;
+    attempts: number;
+    desiredChecked: boolean;
+    listNames: string[];
+    total: number;
+    succeeded: number;
+    pending: number;
+    failed: number;
+    failures: BatchListFailure[];
+    canPause: boolean;
+    canResume: boolean;
+    canDiscard: boolean;
+}
+
 export interface BatchListFailure {
     jobId: string;
     videoId: string;

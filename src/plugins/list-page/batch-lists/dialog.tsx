@@ -4,7 +4,7 @@ import type { BatchListChoice, BatchListItem, BatchListProgress, BatchRatingChoi
 import { emptyBatchListProgress, isBatchListExecutionRunning, recoverBatchListJobs, startBatchListJob } from '@plugins/list-page/batch-lists/service';
 import { progressForBatchListJobs } from '@plugins/list-page/batch-lists/executor';
 import { fetchBatchListChoices } from '@plugins/list-page/batch-lists/site';
-import { discardBatchListJobs, readBatchListJobs, setBatchListJobsPaused } from '@plugins/list-page/batch-lists/journal';
+import { discardBatchListJobs, hasPendingBatchListJobs, setBatchListJobsPaused } from '@plugins/list-page/batch-lists/journal';
 import { findPendingUpdateChoice } from '@plugins/list-page/batch-lists/shortcuts';
 import { withBatchListOwner } from '@plugins/list-page/batch-lists/window-claim';
 
@@ -48,7 +48,7 @@ export function isBatchListDialogOpen(): boolean {
 async function hasRecoverableJobs(): Promise<boolean> {
     try {
         if (await isBatchListExecutionRunning()) return false;
-        return readBatchListJobs('pending').length > 0;
+        return hasPendingBatchListJobs();
     } catch (error: unknown) {
         clog.error('[批量清单] 无法读取未完成操作', error);
         return false;

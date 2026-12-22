@@ -21,14 +21,15 @@ function strictRows(): OpSyncRecord[] {
     return withStrictOpSyncPersistenceSync(() => listOpSyncRecords());
 }
 
-function sameVideo(item: BatchListItem, record: OpSyncRecord): boolean {
+/** 批量任务与操作同步账本统一按网站 ID 匹配视频；缺 ID 时才回退番号。 */
+export function matchesBatchRatingVideo(item: BatchListItem, record: OpSyncRecord): boolean {
     const videoId = extractVideoId(record.url);
     return videoId ? videoId === item.videoId : normalizeCarNum(record.carNum) === normalizeCarNum(item.carNum);
 }
 
 /** 排除推送进度字段；同一意图从 pending 变 success 不是新的用户评价。 */
 function signature(item: BatchListItem, rows: OpSyncRecord[]): string {
-    return JSON.stringify(rows.filter((row) => sameVideo(item, row)).map((row) =>
+    return JSON.stringify(rows.filter((row) => matchesBatchRatingVideo(item, row)).map((row) =>
         [row.carNum, row.kind, row.revision ?? '', row.requestedAt ?? row.enqueuedAt, row.score, row.url])
         .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right))));
 }
@@ -43,7 +44,7 @@ function matchesBaseline(item: BatchListJournalItem, rows: OpSyncRecord[], basel
     }
     const allowed = new Set(previous.map((row) => JSON.stringify(row)));
     const predecessors = readBatchListJobs();
-    return rows.filter((row) => sameVideo(item, row)).every((row) =>
+    return rows.filter((row) => matchesBatchRatingVideo(item, row)).every((row) =>
         allowed.has(JSON.stringify([row.carNum, row.kind, row.revision ?? '', row.requestedAt ?? row.enqueuedAt, row.score, row.url])) ||
         !!earlierCombo(item, row, predecessors));
 }
@@ -64,7 +65,7 @@ function targetMatches(value: BatchRatingIntent['before'], rating: BatchRatingCh
 
 /** 只有真实任务日志与稳定账本身份、顺序和值同时相符，才允许后点击的组合任务覆盖前序。 */
 function earlierCombo(item: BatchListJournalItem, record: OpSyncRecord, jobs: BatchListJob[]): BatchRatingChoice | undefined {
-    if (!sameVideo(item, record)) return undefined;
+    if (!matchesBatchRatingVideo(item, record)) return undefined;
     for (const job of jobs) {
         if (!job.rating || job.rating.kind !== record.kind || record.score !== (job.rating.kind === 'favorite' ? 0 : job.rating.score)) continue;
         const prior = job.items.find((candidate) => candidate.videoId === item.videoId && candidate.rating?.revision === record.revision);
@@ -87,11 +88,11 @@ function beforeMatches(left: BatchRatingIntent['before'], right: BatchRatingInte
 }
 
 function ownRecord(item: BatchListJournalItem, rating: BatchRatingChoice, rows: OpSyncRecord[]): OpSyncRecord | undefined {
-    return rows.find((row) => row.kind === rating.kind && row.revision === item.rating?.revision && sameVideo(item, row));
+    return rows.find((row) => row.kind === rating.kind && row.revision === item.rating?.revision && matchesBatchRatingVideo(item, row));
 }
 
 function hasNewer(item: BatchListJournalItem, rows: OpSyncRecord[]): boolean {
-    return rows.some((row) => sameVideo(item, row) && row.revision !== item.rating?.revision &&
+    return rows.some((row) => matchesBatchRatingVideo(item, row) && row.revision !== item.rating?.revision &&
         (row.requestedAt ?? row.enqueuedAt) >= (item.rating?.requestedAt ?? 0));
 }
 

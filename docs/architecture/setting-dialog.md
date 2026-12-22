@@ -14,9 +14,10 @@
 侧栏按三组排列（无 emoji 卡片式按钮）：
 - **数据与配置**：backup-panel（数据备份）· base-panel（基础配置）· filter-panel（屏蔽配置）· domain-panel（外部网站）
 - **内容与工具**：cache-panel（缓存管理）· vlt-panel（清单管理器）· preload-panel（预加载配置）· shortcut-panel（快捷键）
-- **同步与诊断**：fav-sync-panel（收藏同步）· missav-panel（MissAV 同步）· op-sync-panel（操作同步）· diagnostics-panel（插件诊断）
+- **同步与诊断**：fav-sync-panel（收藏同步）· missav-panel（MissAV 同步）· op-sync-panel（操作同步）· batch-tasks-panel（批量任务）· diagnostics-panel（插件诊断）
 
 面板统一视觉标准（与快捷键页一致）：分区为白底卡片（1px 边框 + 6px 圆角），表单行左文右控（`minmax(130px,180px) + 1fr`），内容区经命名容器 `setting-content` 在宽度 ≤560px 时切单列；控件 34px 高、6px 圆角；面板独立滚动。
+`batch-tasks-panel`（批量任务）经 `@platform/sync/batch-task-control` 端口读取 `task-control.ts` 的任务投影，展示待恢复/失败/暂停/完成/已放弃状态与失败原因，并提供刷新、暂停/恢复自动恢复、一键修复评价未确认；放弃只针对有失败的单个任务，不影响其他待办。设置域不直接依赖列表域。
 
 ## 2. 快捷键页
 

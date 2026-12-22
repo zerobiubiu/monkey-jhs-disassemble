@@ -29,6 +29,7 @@ import {
 import { bindFavSyncPanel } from '@plugins/setting/jhs-sync/fav-sync-bind';
 import { backupDataByWebDav, backupListBtnByWebDav } from '@plugins/setting/webdav-operations';
 import { backupDataByGit, backupListBtnByGit } from '@plugins/setting/git-operations';
+import { getBatchTaskControl } from '@platform/sync/batch-task-control';
 import { getOpSyncControl } from '@platform/sync/op-sync-control';
 import { clearOpSyncTerminal, getOpSyncRecord, type OpSyncKind } from '@platform/sync/op-sync-records';
 import { withRatingStateLock } from '@platform/sync/rating-locks';
@@ -70,6 +71,9 @@ export function bindClick(plugin: SettingPlugin): void {
         } else if (panelName === 'op-sync-panel') {
             $('#saveBtn').hide();
             plugin.refreshOpSync();
+        } else if (panelName === 'batch-tasks-panel') {
+            $('#saveBtn').hide();
+            plugin.refreshBatchTasks();
         } else {
             $('#saveBtn').show();
         }
@@ -127,6 +131,63 @@ export function bindClick(plugin: SettingPlugin): void {
         const removed = await withRatingStateLock(() => clearOpSyncTerminal());
         plugin.refreshOpSync();
         show.ok(removed > 0 ? `已清理 ${removed} 条已结束记录` : '没有已结束的记录');
+    });
+    // ===== 批量任务面板事件绑定 =====
+    $('#batch-tasks-refresh-btn').on('click', () => {
+        plugin.refreshBatchTasks();
+        show.ok('批量任务状态已刷新');
+    });
+    $('#batch-tasks-repair-btn').on('click', async function (this: HTMLElement) {
+        const $btn = $(this);
+        $btn.prop('disabled', true);
+        $('#batch-tasks-status').text('正在修复评价未确认的任务…');
+        try {
+            const result = await getBatchTaskControl().repair();
+            plugin.refreshBatchTasks();
+            if (!result.tasks) {
+                $('#batch-tasks-status').text('');
+                show.info('没有发现评价尚未确认的任务');
+                return;
+            }
+            const tail = result.pending > 0 ? `；${result.pending} 个任务将自动继续剩余清单` : '';
+            const message = `已跳过 ${result.items} 个未确认评价，${result.completed} 个任务已完成${tail}`;
+            $('#batch-tasks-status').text(message);
+            show.ok('评价未确认任务已修复');
+        } catch (error: unknown) {
+            plugin.refreshBatchTasks();
+            show.error('修复失败: ' + (error instanceof Error ? error.message : String(error)));
+        } finally {
+            $btn.prop('disabled', false);
+        }
+    });
+    $('#batch-tasks-content').on('click', '.batch-tasks-action', async function (this: HTMLElement) {
+        const $btn = $(this);
+        const id = String($btn.closest('tr').data('task-id') ?? '');
+        const act = String($btn.data('act') ?? '');
+        if (!id || !act) return;
+        $btn.prop('disabled', true);
+        try {
+            const control = getBatchTaskControl();
+            if (act === 'discard') {
+                const count = await control.discard(new Set([id]));
+                plugin.refreshBatchTasks();
+                if (count > 0) show.ok('已放弃任务');
+                else show.info('没有可放弃的失败任务');
+            } else if (act === 'pause') {
+                const count = await control.pause(new Set([id]), true);
+                plugin.refreshBatchTasks();
+                if (count > 0) show.ok('已暂停自动恢复');
+                else show.info('任务状态已变化');
+            } else if (act === 'resume') {
+                const count = await control.pause(new Set([id]), false);
+                plugin.refreshBatchTasks();
+                if (count > 0) show.ok('已恢复自动恢复');
+                else show.info('任务状态已变化');
+            }
+        } catch (error: unknown) {
+            plugin.refreshBatchTasks();
+            show.error('操作失败: ' + (error instanceof Error ? error.message : String(error)));
+        }
     });
     // 行内操作（重试 / 取消）：委托到面板内容区，避免逐行绑定
     $('#op-sync-content').on('click', '.op-sync-action', async function (this: HTMLElement) {

@@ -12,6 +12,8 @@
  * 增删插件必须同步：本文件 + `plugins/plugin-registry.ts` + `docs/reference/plugin-catalog.md`，
  * 由 `bun run check:docs` 校验漂移。
  */
+import '@plugins/list-page/batch-lists/task-control';
+
 import { featureFlags } from '@platform/runtime/feature-flags';
 import { isJavdbSite, isMissavSite } from '@constants/site';
 import { PluginManager } from '@plugins/plugin-manager';
