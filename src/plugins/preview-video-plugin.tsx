@@ -17,6 +17,7 @@
  */
 import { currentHref } from '@constants/site';
 
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -127,8 +128,8 @@ export class PreviewVideoPlugin extends BasePlugin {
                 }
             } else {
                 clog.debug('JavDB没有视频播放元素, 开始创建...');
-                const coverSrc = $('.column-video-cover img').attr('src');
-                $('.preview-images').prepend(
+                const coverSrc = $(siteSelector('detailCoverImg')).attr('src');
+                $(siteSelector('detailPreviewImages')).prepend(
                     jsxToString(<PreviewVideoContainer coverSrc={coverSrc ?? ''} />)
                 );
                 $('.preview-video-container').on('click', () => {

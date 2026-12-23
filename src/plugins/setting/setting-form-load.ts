@@ -74,8 +74,8 @@ export async function loadForm(plugin: SettingPlugin): Promise<void> {
     setControlValue('waitCheckCount', settings.waitCheckCount || 5);
     const tagNumber = settings.highlightedTagNumber || 1;
     const tagColor = settings.highlightedTagColor || '#ce2222';
-    setControlValue('highlightedTagNumber', settings.highlightedTagNumber || 1);
-    setControlValue('highlightedTagColor', settings.highlightedTagColor || '#ce2222');
+    setControlValue('highlightedTagNumber', tagNumber);
+    setControlValue('highlightedTagColor', tagColor);
     $('#highlightedTagLabel').css('border', `${tagNumber}px solid ${tagColor}`);
     setControlValue('enableClog', settings.enableClog || YES);
     setControlValue('clogMsgCount', settings.clogMsgCount || 2000);
@@ -83,17 +83,18 @@ export async function loadForm(plugin: SettingPlugin): Promise<void> {
     setControlValue('httpRetryCount', settings.httpRetryCount || 3);
     setControlValue('batchOperationConcurrency', normalizeBatchOperationConcurrency(settings.batchOperationConcurrency));
     // WebDAV 凭据：优先 GM 新格式，回退 settings 旧格式并迁移
-    const webDavUrl = GM_getValue(GM_KEY_WEBDAV_URL, '') || settings.webDavUrl || '';
-    const webDavUsername = GM_getValue(GM_KEY_WEBDAV_USERNAME, '') || settings.webDavUsername || '';
-    const webDavPassword = GM_getValue(GM_KEY_WEBDAV_PASSWORD, '') || settings.webDavPassword || '';
-    const backupPwd = GM_getValue(GM_KEY_BACKUP_PASSWORD, '') || settings.backupPassword || '';
-    if (webDavUrl && !GM_getValue(GM_KEY_WEBDAV_URL, '')) GM_setValue(GM_KEY_WEBDAV_URL, webDavUrl);
-    if (webDavUsername && !GM_getValue(GM_KEY_WEBDAV_USERNAME, ''))
-        GM_setValue(GM_KEY_WEBDAV_USERNAME, webDavUsername);
-    if (webDavPassword && !GM_getValue(GM_KEY_WEBDAV_PASSWORD, ''))
-        GM_setValue(GM_KEY_WEBDAV_PASSWORD, webDavPassword);
-    if (backupPwd && !GM_getValue(GM_KEY_BACKUP_PASSWORD, ''))
-        GM_setValue(GM_KEY_BACKUP_PASSWORD, backupPwd);
+    const gmWebDavUrl = GM_getValue(GM_KEY_WEBDAV_URL, '');
+    const gmWebDavUsername = GM_getValue(GM_KEY_WEBDAV_USERNAME, '');
+    const gmWebDavPassword = GM_getValue(GM_KEY_WEBDAV_PASSWORD, '');
+    const gmBackupPwd = GM_getValue(GM_KEY_BACKUP_PASSWORD, '');
+    const webDavUrl = gmWebDavUrl || settings.webDavUrl || '';
+    const webDavUsername = gmWebDavUsername || settings.webDavUsername || '';
+    const webDavPassword = gmWebDavPassword || settings.webDavPassword || '';
+    const backupPwd = gmBackupPwd || settings.backupPassword || '';
+    if (webDavUrl && !gmWebDavUrl) GM_setValue(GM_KEY_WEBDAV_URL, webDavUrl);
+    if (webDavUsername && !gmWebDavUsername) GM_setValue(GM_KEY_WEBDAV_USERNAME, webDavUsername);
+    if (webDavPassword && !gmWebDavPassword) GM_setValue(GM_KEY_WEBDAV_PASSWORD, webDavPassword);
+    if (backupPwd && !gmBackupPwd) GM_setValue(GM_KEY_BACKUP_PASSWORD, backupPwd);
     setControlValue('webDavUrl', webDavUrl);
     setControlValue('webDavUsername', webDavUsername);
     setControlValue('webDavPassword', webDavPassword);

@@ -15,6 +15,8 @@
  */
 import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
+import { siteSelector } from '@platform/site/selectors';
+
 import type { SyncConflict, SyncOp, SyncSession } from '@plugins/setting/jhs-sync/sync-session';
 import {
     clearSession,
@@ -82,15 +84,15 @@ async function fetchOnePage(
     const html = await fetchPageHtml(absUrl);
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const entries: [string, string][] = [];
-    doc.querySelectorAll('.movie-list .item').forEach((item) => {
+    doc.querySelectorAll(siteSelector('listItem')).forEach((item) => {
         const a = item.querySelector('a[href*="/v/"]');
-        const strong = item.querySelector('.video-title strong');
+        const strong = item.querySelector(siteSelector('listTitleStrong'));
         if (!a) return;
-        const m = (a.getAttribute('href') || '').match(/\/v\/([^/?#]+)/);
-        if (!m) return;
-        entries.push([m[1], strong ? (strong.textContent || '').trim() : '']);
+        const id = extractVideoId(a.getAttribute('href') || undefined);
+        if (!id) return;
+        entries.push([id, strong ? (strong.textContent || '').trim() : '']);
     });
-    const next = doc.querySelector('a.pagination-next');
+    const next = doc.querySelector(siteSelector('paginationNext'));
     const nextUrl = next ? next.getAttribute('href') : null;
     return { entries, nextUrl };
 }
@@ -309,13 +311,19 @@ export function startSync(interval: number): void {
     timer = setInterval(() => void tick(), interval);
 }
 
-/** 从断点恢复同步。 */
-export function resumeSync(interval: number): boolean {
+/** 仅将存档会话加载进内存并通知 UI，不启动定时器也不改写 storage。 */
+export function hydrateSession(): boolean {
     const saved = loadSession();
     if (!saved || !isResumable(saved)) return false;
     stopTimer();
     session = saved;
     emit();
+    return true;
+}
+
+/** 从断点恢复同步。 */
+export function resumeSync(interval: number): boolean {
+    if (!hydrateSession()) return false;
     timer = setInterval(() => void tick(), interval);
     return true;
 }

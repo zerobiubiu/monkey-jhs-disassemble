@@ -92,27 +92,35 @@ function isDescending(cards: Element[]): boolean {
 }
 
 /** 按发布日期把补全卡片插入正确位置；无日期的卡片追加到末尾。 */
+interface DatedCardEntry {
+    element: Element;
+    date: string | null;
+}
+
+/** 按预采集的日期列表有序插入补全卡片，并同步维护数组（避免每张卡重新 querySelectorAll）。 */
 function insertCardByDate(
     container: Element,
-    itemSelector: string,
+    sortedCards: DatedCardEntry[],
     card: Element,
     descending: boolean
 ): void {
     const date = itemDate(card);
     if (!date) {
         container.appendChild(card);
+        sortedCards.push({ element: card, date: null });
         return;
     }
-    const cards = Array.from(container.querySelectorAll(itemSelector));
-    for (const existing of cards) {
-        const other = itemDate(existing);
+    for (let i = 0; i < sortedCards.length; i++) {
+        const other = sortedCards[i].date;
         if (!other) continue;
         if (descending ? date > other : date < other) {
-            existing.parentNode?.insertBefore(card, existing);
+            sortedCards[i].element.parentNode?.insertBefore(card, sortedCards[i].element);
+            sortedCards.splice(i, 0, { element: card, date });
             return;
         }
     }
     container.appendChild(card);
+    sortedCards.push({ element: card, date });
 }
 
 /**
@@ -137,11 +145,13 @@ export async function fillMissingFromDefaultSort(
 
     const itemSelector = plugin.getSelector().itemSelector;
     const existingIds = new Set<string>();
-    container.querySelectorAll(itemSelector).forEach((element) => {
+    const initialCards = Array.from(container.querySelectorAll(itemSelector));
+    const sortedCards: DatedCardEntry[] = initialCards.map((element) => {
         const id = itemVideoId(element);
         if (id) existingIds.add(id);
+        return { element, date: itemDate(element) };
     });
-    const descending = isDescending(Array.from(container.querySelectorAll(itemSelector)));
+    const descending = isDescending(initialCards);
     console.log(
         `${LOG_PREFIX} 开始：DOM ${existingIds.size}/${expectedCount}，` +
             `顺序=${descending ? '发布时间降序' : '发布时间升序'}`
@@ -166,15 +176,12 @@ export async function fillMissingFromDefaultSort(
             const id = itemVideoId(element);
             if (id && existingIds.has(id)) return;
             if (id) existingIds.add(id);
-            insertCardByDate(container, itemSelector, element, descending);
+            insertCardByDate(container, sortedCards, element, descending);
             added++;
         });
         pages++;
         // 达到标题总数后停止，避免把默认排序后续页全部抓完。
-        if (
-            expectedCount > 0 &&
-            container.querySelectorAll(itemSelector).length >= expectedCount
-        ) {
+        if (expectedCount > 0 && sortedCards.length >= expectedCount) {
             console.log(`${LOG_PREFIX} 已达标题总数 ${expectedCount}，停止抓取`);
             break;
         }

@@ -35,23 +35,13 @@ import {
     hookWantAndWatchedButtons as _hookWantAndWatchedButtons,
     detectWantWatchedState as _detectWantWatchedState,
     refreshWantWatchedBaseline as _refreshWantWatchedBaseline,
-    onWantAdded as _onWantAdded,
-    onWantRemoved as _onWantRemoved,
-    onWatchedAdded as _onWatchedAdded,
-    onWatchedRemoved as _onWatchedRemoved,
-    removeCarIfStatus as _removeCarIfStatus,
     broadcastWantWatchedSync as _broadcastWantWatchedSync,
-    setupWantWatchedSyncListener as _setupWantWatchedSyncListener,
-    refreshItemStatusTag as _refreshItemStatusTag
+    setupWantWatchedSyncListener as _setupWantWatchedSyncListener
 } from '@plugins/detail-page-button/dpb-want-watched';
 import {
     addQuickActionButtons as _addQuickActionButtons,
-    buildRatingBar as _buildRatingBar,
-    injectRatingStyles as _injectRatingStyles,
     syncRatingBar as _syncRatingBar,
     setRatingBusy as _setRatingBusy,
-    quickSetHasWatch as _quickSetHasWatch,
-    quickBlock as _quickBlock,
     quickConvertToFav as _quickConvertToFav,
     triggerJavdbReview as _triggerJavdbReview,
     triggerJavdbWant as _triggerJavdbWant
@@ -92,11 +82,7 @@ import {
 import { compileMergePattern, DEFAULT_LIST_MERGE_PATTERN } from '@kernel/list-merge';
 import type { ListMergeConfig } from '@kernel/list-merge';
 import { loadListMergeConfig } from '@plugins/detail-page-button/dpb-list-merge-ui';
-import {
-    searchXunLeiSubtitle as _searchXunLeiSubtitle,
-    previewSubtitle as _previewSubtitle
-} from '@plugins/detail-page-button/dpb-subtitle';
-import { waitForDomChange as _waitForDomChange, waitForEl as _waitForEl } from '@plugins/detail-page-button/dpb-helpers';
+import { searchXunLeiSubtitle as _searchXunLeiSubtitle } from '@plugins/detail-page-button/dpb-subtitle';
 import type { WantWatchedState, WantWatchedSyncPayload, ListDisplayConfig } from '@plugins/detail-page-button/domain/dpb-types';
 
 
@@ -201,9 +187,9 @@ export class DetailPageButtonPlugin extends BasePlugin {
                         (error instanceof Error ? error.message : String(error))
                 );
             }
-            this.createMenuBtn();
-            this.hookWantAndWatchedButtons();
-            this.addQuickActionButtons();
+            void createDetailMenuButton(this);
+            _hookWantAndWatchedButtons(this);
+            _addQuickActionButtons(this);
             this.setupWantWatchedSyncListener();
             this.setupConvertToFavFallback();
             // doc/234：打开页面时自动校验「评分/已读/收藏」脚本与服务器状态并同步（autoServerSync 开关）
@@ -220,14 +206,6 @@ export class DetailPageButtonPlugin extends BasePlugin {
     }
 
     /**
-     * 创建详情页顶部工具按钮组（屏蔽/收藏/已观看/磁力过滤/字幕搜索）并绑定事件。
-     * 对应原 L5141-5182。注入 .tabs 后方。
-     */
-    async createMenuBtn(): Promise<void> {
-        return createDetailMenuButton(this);
-    }
-
-    /**
      * 按当前 JHS 记录状态刷新三个菜单按钮文案（屏蔽/收藏/已观看）。
      * 对应原 L5183-5204。末尾 case 无 break 合规（无下一分支可穿透）。
      * @param carNum 番号
@@ -236,17 +214,10 @@ export class DetailPageButtonPlugin extends BasePlugin {
         return showDetailMenuStatus(carNum);
     }
 
-    hookWantAndWatchedButtons(): void { _hookWantAndWatchedButtons(this); }
     detectWantWatchedState(container: Element): WantWatchedState { return _detectWantWatchedState(container); }
     refreshWantWatchedBaseline(): void { _refreshWantWatchedBaseline(this); }
-    async onWantAdded(): Promise<void> { return _onWantAdded(this); }
-    async onWantRemoved(): Promise<void> { return _onWantRemoved(this); }
-    async onWatchedAdded(): Promise<void> { return _onWatchedAdded(this); }
-    async onWatchedRemoved(): Promise<void> { return _onWatchedRemoved(this); }
-    async removeCarIfStatus(carNum: string, status: string): Promise<boolean> { return _removeCarIfStatus(carNum, status); }
     broadcastWantWatchedSync(payload: WantWatchedSyncPayload): void { _broadcastWantWatchedSync(payload); }
     setupWantWatchedSyncListener(): void { _setupWantWatchedSyncListener(this); }
-    refreshItemStatusTag(carNum: string): void { _refreshItemStatusTag(this, carNum); }
 
     /**
      * 安装「转为收藏」兜底监听：清单自动收藏在评分条缺失时经自定义事件触发，
@@ -266,7 +237,7 @@ export class DetailPageButtonPlugin extends BasePlugin {
                 return;
             }
             this._setRatingBusy(true);
-            void this.quickConvertToFav().finally(() => {
+            void _quickConvertToFav(this).finally(() => {
                 this._setRatingBusy(false);
                 void this.showStatus(currentCarNum);
             });
@@ -275,14 +246,8 @@ export class DetailPageButtonPlugin extends BasePlugin {
 
     // ── 星星评分 + javdb 原生评价 API（dpb-rating.ts）─────────────────────
 
-    addQuickActionButtons(): void { _addQuickActionButtons(this); }
-    _buildRatingBar(nav: Element): void { _buildRatingBar(this, nav); }
-    _injectRatingStyles(): void { _injectRatingStyles(); }
     _syncRatingBar(): void { _syncRatingBar(this); }
     _setRatingBusy(busy: boolean): void { _setRatingBusy(busy); }
-    async quickSetHasWatch(score: number): Promise<void> { return _quickSetHasWatch(this, score); }
-    async quickBlock(): Promise<void> { return _quickBlock(this); }
-    async quickConvertToFav(): Promise<void> { return _quickConvertToFav(this); }
     async _triggerJavdbReview(score: number): Promise<void> { return _triggerJavdbReview(this, score); }
     async _triggerJavdbWant(): Promise<void> { return _triggerJavdbWant(this); }
 
@@ -311,12 +276,6 @@ export class DetailPageButtonPlugin extends BasePlugin {
     // ── 字幕搜索与预览（dpb-subtitle.ts）──────────────────────────────────
 
     searchXunLeiSubtitle(carNum: string): void { _searchXunLeiSubtitle(this, carNum); }
-    async previewSubtitle(url: string, filename: string): Promise<void> { return _previewSubtitle(url, filename); }
-
-    // ── 纯 DOM 辅助（dpb-helpers.ts）──────────────────────────────────────
-
-    _waitForDomChange(selector: string, ms: number): Promise<Element | null> { return _waitForDomChange(selector, ms); }
-    _waitForEl(fn: () => unknown, ms: number): Promise<unknown> { return _waitForEl(fn, ms); }
 
     // ── 菜单按钮操作（保留在类内）─────────────────────────────────────────
 

@@ -134,7 +134,7 @@ export class OtherSitePlugin extends BasePlugin {
     /** 预加载缓存有效期天数（设置项 preloadCacheTTL，0=永不过期，缺省 0）。 */
     preloadCacheTTLDays = 0;
     /** 进行中的预加载请求（keyed 去重：同一 carNum_siteId 只允许一个请求）。 */
-    inflightPreloads = new Map<string, Promise<void>>();
+    inflightPreloads = new Map<string, Promise<'success' | 'failed'>>();
     /** 预加载任务注册表（请求列表面板的数据源：番号/站点名/失败留存）。 */
     preloadTasks = new PreloadTaskRegistry();
     /** 请求列表面板容器（未打开时为 null）。 */
@@ -247,36 +247,30 @@ export class OtherSitePlugin extends BasePlugin {
     /**
      * 渲染第三方站点跳转按钮组并逐站点探测详情链接。对应原 L4886-4915。
      * @param carNum 番号，缺省时取当前详情页 getPageInfo().carNum。
-     * @param sourceCarNum 源番号（写入各 siteConfig.sourceCarNum 供 condition 判定），缺省为 undefined。
      * 设置项 enableLoadOtherSite !== YES 时直接返回；按钮 HTML 同时追加到
-     * .movie-panel-info 与 .container .info；各站点探测为串行 await（Promise.all 内），
+     * .movie-panel-info 与 .container .info；各站点探测并发执行（Promise.all），
      * 完成后渲染设置区与事件监听。同时读取该视频的外站访问统计并挂上点击计数
      * （docs/45；绑定幂等，按钮 HTML 会被重复重建）。返回 Promise<void>。
      */
-    async loadOtherSite(carNum?: string, sourceCarNum?: string): Promise<void> {
+    async loadOtherSite(carNum?: string): Promise<void> {
         if ((await storageManager.getSetting('enableLoadOtherSite', YES)) !== YES) {
+            document.documentElement.dataset.jhsOtherSiteSettled = '1';
+            document.dispatchEvent(new CustomEvent('jhs:other-site-box-ready'));
             return;
         }
         carNum ||= this.getPageInfo().carNum ?? '';
         const enabledSiteIds = this.getEnabledSites();
         const visitStat = readExternalVisitStat(carNum);
         const siteButtonsHtml = this.siteConfigs
-            .map((siteConfig) => {
-                siteConfig.sourceCarNum = sourceCarNum;
-                if (
-                    siteConfig.condition &&
-                    siteConfig.condition(siteConfig.sourceCarNum) === false
-                ) {
-                    return '';
-                }
-                return jsxToString(
+            .map((siteConfig) =>
+                jsxToString(
                     <OtherSiteBtn
                         id={siteConfig.id}
                         enabled={enabledSiteIds.includes(siteConfig.id)}
                         count={visitStat.bySite[siteConfig.id] ?? 0}
                     />
-                );
-            })
+                )
+            )
             .join('');
         const boxHtml = jsxToString(
             <OtherSiteBox
@@ -285,23 +279,16 @@ export class OtherSitePlugin extends BasePlugin {
                 visitTotal={visitStat.total}
             />
         );
-        $('.movie-panel-info').append(boxHtml);
+        $(siteSelector('detailMetaPanel')).append(boxHtml);
         $('.container .info').append(boxHtml);
+        document.documentElement.dataset.jhsOtherSiteSettled = '1';
+        document.dispatchEvent(new CustomEvent('jhs:other-site-box-ready'));
         // 外站访问统计（docs/45）：登记本次详情页番号，并挂上 document 级委托计数。
         // 本方法会被反复调用（设置开关切换 / FC2 弹窗）并每次重建按钮 HTML，
         // 因此绑定必须幂等，计数只能发生在真实外跳的点击上。
         setVisitCounterCarNum(carNum);
         bindExternalVisitCounter();
-        await Promise.all(
-            this.siteConfigs.map(async (siteConfig) => {
-                if (
-                    !siteConfig.condition ||
-                    siteConfig.condition(siteConfig.sourceCarNum) !== false
-                ) {
-                    await this.handleSite(carNum, siteConfig);
-                }
-            })
-        );
+        await Promise.all(this.siteConfigs.map((siteConfig) => this.handleSite(carNum, siteConfig)));
         this.renderSettingsArea();
         this.setupEventListeners();
     }
@@ -311,7 +298,6 @@ export class OtherSitePlugin extends BasePlugin {
      * 对应原 L4916-5051。
      * @param carNum 番号。
      * @param siteConfig 站点配置。
-     * noHandle 站点读 jhs_other_site_dmm 缓存直接回填；其余站点走完整搜索-解析-缓存流程，
      * 异常按 Just a moment / 重定向 / 404 / 其它分类着色与提示。返回 Promise<void>。
      */
     async handleSite(carNum: string, siteConfig: SiteConfig): Promise<void> {

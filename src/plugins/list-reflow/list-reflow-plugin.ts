@@ -17,16 +17,12 @@ import type { PageType, SiteType } from '@platform/runtime/page-context';
 
 import { BasePlugin } from '@plugins/base-plugin';
 import { buildMergeConfig } from '@kernel/list-merge';
-import type { ListMergeConfig } from '@kernel/list-merge';
 import { getCurrentListId } from '@plugins/list-reflow/lr-data';
 import { initReflowPanel } from '@plugins/list-reflow/lr-panel';
 
 import listReflowCss from '@styles/list-reflow/list-reflow.css?raw';
 
 export class ListReflowPlugin extends BasePlugin {
-    /** 运行时合并配置（handle 时从设置加载，复用合并分组规则）。 */
-    _reflowConfig: ListMergeConfig | null = null;
-
     /** 返回插件名，供 PluginManager 注册去重。 */
     getName(): string {
         return 'ListReflowPlugin';
@@ -52,7 +48,7 @@ export class ListReflowPlugin extends BasePlugin {
         if (!getCurrentListId()) return;
         const settings = await storageManager.getSetting();
         if (settings.listReflowEnabled === 'no') return;
-        this._reflowConfig = buildMergeConfig(settings);
-        initReflowPanel(this._reflowConfig);
+        const config = buildMergeConfig(settings);
+        initReflowPanel(config);
     }
 }

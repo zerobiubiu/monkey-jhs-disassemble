@@ -10,6 +10,7 @@
  * - 「强制校验同步」→ 按 JavDB 组内清单成员重建本地镜像（不写服务器）。
  * - 进度条 + 汇总报告 → 期2c 体验层。
  */
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { LIST_FULL_THRESHOLD } from '@kernel/list-merge';
@@ -152,7 +153,7 @@ export function initReflowPanel(config: ListMergeConfig): void {
     if (document.querySelector('.jhs-reflow-panel')) return;
 
     const panel = toElement(jsxToString(<ReflowPanel />));
-    const anchor = document.querySelector('.movie-list');
+    const anchor = document.querySelector(siteSelector('list'));
     if (anchor) {
         anchor.insertAdjacentElement('beforebegin', panel);
     } else {
@@ -226,7 +227,7 @@ export function initReflowPanel(config: ListMergeConfig): void {
                     listsElement.hidden = true;
                     planButton.hidden = true;
                     forceSyncButton.hidden = true;
-                    if (planElement) planElement.hidden = true;
+                    planElement.hidden = true;
                     setStatus('此清单不属于编号组');
                     return;
                 }

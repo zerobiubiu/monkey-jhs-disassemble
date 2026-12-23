@@ -33,6 +33,7 @@
 import type { CSSProperties } from 'react';
 
 import { isJavdbSite } from '@constants/site';
+import { siteSelector } from '@platform/site/selectors';
 import {
     FILTER_ACTION,
     FAVORITE_ACTION,
@@ -95,7 +96,7 @@ export class HistoryPlugin extends BasePlugin {
 
     /** 依导航栏搜索框显隐切换桌面/迷你入口。对应原 L6452-6460。 */
     handleResize(): void {
-        if ($('.navbar-search').is(':hidden')) {
+        if ($(siteSelector('navSearch')).is(':hidden')) {
             $('.historyBtnBox').show();
             $('.miniHistoryBtnBox').hide();
         } else {
@@ -112,8 +113,8 @@ export class HistoryPlugin extends BasePlugin {
      */
     async handle(): Promise<void> {
         if (isJavdbSite) {
-            $('.navbar-end').prepend(jsxToString(<HistoryNavButton variant="desktop" />));
-            $('.navbar-search')
+            $(siteSelector('navEnd')).prepend(jsxToString(<HistoryNavButton variant="desktop" />));
+            $(siteSelector('navSearch'))
                 .css('margin-left', '0')
                 .before(jsxToString(<HistoryNavButton variant="mini" />));
             this.handleResize();
@@ -121,6 +122,7 @@ export class HistoryPlugin extends BasePlugin {
                 this.handleResize();
             });
             $('#historyBtn,#miniHistoryBtn').on('click', () => this.openHistory());
+            document.dispatchEvent(new CustomEvent('jhs:mini-history-ready'));
         }
         this.bindClick();
     }
@@ -303,7 +305,6 @@ export class HistoryPlugin extends BasePlugin {
         this.tableObj.on('rowDblClick', (_event: unknown, row: any) => {
             row.toggleSelect();
         });
-        this.tableObj.on('tableBuilt', async () => {});
     }
 
     /**

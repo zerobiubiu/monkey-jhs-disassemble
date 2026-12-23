@@ -47,6 +47,10 @@ function gmGet(url: string): Promise<string> {
  */
 export async function fetchNextPage(plugin: MissavAutoPagePlugin): Promise<void> {
     if (!plugin.pagination.canLoad || !plugin.nextUrl) return;
+    let resolveInFlight!: () => void;
+    plugin.inFlightFetch = new Promise<void>((resolve) => {
+        resolveInFlight = resolve;
+    });
     plugin.pagination.startLoading();
     plugin.setLoader('jhs-map-loading', '加载中...');
     try {
@@ -79,6 +83,8 @@ export async function fetchNextPage(plugin: MissavAutoPagePlugin): Promise<void>
         plugin.pagination.loadError();
         plugin.setLoader('jhs-map-error', '加载失败，点击重试');
     } finally {
+        plugin.inFlightFetch = null;
+        resolveInFlight();
         // click 模式：本页加载完若仍在底部，再次显示「点击加载下一页」按钮
         if (!plugin.pagination.isLoading && plugin.pagination.hasMore && plugin.nextUrl) {
             plugin.checkLoad();

@@ -184,11 +184,13 @@ export function initPublishDates(supervisor: TaskSupervisor): void {
         }, { childList: true, subtree: true });
     }
 
-    function refreshDay(): void {
+    function scheduleNextDay(): void {
         const now = new Date();
-        refreshPublishDateTones(now);
         const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-        supervisor.setTimeout(refreshDay, midnight.getTime() - now.getTime());
+        supervisor.setTimeout(() => {
+            refreshPublishDateTones(new Date());
+            scheduleNextDay();
+        }, midnight.getTime() - now.getTime());
     }
-    refreshDay();
+    scheduleNextDay();
 }

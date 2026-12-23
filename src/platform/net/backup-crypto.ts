@@ -107,15 +107,11 @@ export async function encryptBackupV2(plaintext: string, password: string): Prom
     return JSON.stringify(envelope);
 }
 
-/**
- * 使用 AES-GCM 解密备份数据。
- * @param envelopeJson V2 信封 JSON 字符串
- * @param password     用户口令
- * @returns 解密后的备份 JSON 字符串
- * @throws 口令错误或数据被篡改时抛出 DOMException (OperationError)
- */
-export async function decryptBackupV2(envelopeJson: string, password: string): Promise<string> {
-    const envelope: BackupEnvelopeV2 = JSON.parse(envelopeJson);
+/** 解密已解析的 V2 信封对象（避免 `decodeBackup` 二次 JSON.parse）。 */
+async function decryptBackupV2Envelope(
+    envelope: BackupEnvelopeV2,
+    password: string
+): Promise<string> {
     if (envelope.v !== 2) {
         throw new Error(`不支持的备份格式版本: ${envelope.v}`);
     }
@@ -129,6 +125,18 @@ export async function decryptBackupV2(envelopeJson: string, password: string): P
         ct
     );
     return new TextDecoder().decode(plainBuffer);
+}
+
+/**
+ * 使用 AES-GCM 解密备份数据。
+ * @param envelopeJson V2 信封 JSON 字符串
+ * @param password     用户口令
+ * @returns 解密后的备份 JSON 字符串
+ * @throws 口令错误或数据被篡改时抛出 DOMException (OperationError)
+ */
+export async function decryptBackupV2(envelopeJson: string, password: string): Promise<string> {
+    const envelope: BackupEnvelopeV2 = JSON.parse(envelopeJson);
+    return decryptBackupV2Envelope(envelope, password);
 }
 
 /** 判断备份内容是否为 V2 格式。 */
@@ -186,7 +194,7 @@ export async function decodeBackup(
             throw new Error('该备份使用 V2 加密，请先在备份面板设置备份口令');
         }
         try {
-            text = await decryptBackupV2(text, password);
+            text = await decryptBackupV2Envelope(data as unknown as BackupEnvelopeV2, password);
         } catch {
             throw new Error('备份口令错误或文件已损坏');
         }

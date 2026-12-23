@@ -10,10 +10,7 @@ import type { FilterScope } from '@types-app/filter-scope';
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { WeeklyRecommendFilters } from '@plugins/list-page/weekly-recommend-filters';
 import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
-import {
-    MISSAV_SAVED_INDEX_EVENT,
-    setMissavSavedFilterData
-} from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-filter';
+import { MISSAV_SAVED_INDEX_EVENT } from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-render';
 import { pageContext } from '@platform/runtime/page-context';
 import { setCarRecords } from '@plugins/status-tag-filter/stf-score';
 
@@ -53,7 +50,6 @@ afterEach(() => {
     vi.useRealTimers();
     document.body.replaceChildren();
     setCarRecords([]);
-    setMissavSavedFilterData(null);
     document.head.querySelectorAll('[data-test-style]').forEach((style) => style.remove());
 });
 
@@ -122,14 +118,6 @@ describe('推荐三栏协调', () => {
         const { root, scope } = setup();
         expect(root.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
 
-        setMissavSavedFilterData({
-            byCarNum: new Map([['ROYD-380', ['royd-380']]]),
-            revision: 1,
-            count: 1,
-            carCount: 1,
-            ts: 1,
-            ready: true
-        });
         document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT));
         expect(scope.mount.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
         expect(document.querySelectorAll('.jhs-missav-saved-filter-bar')).toHaveLength(0);

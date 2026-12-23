@@ -90,41 +90,40 @@ function positionTooltip(
     const centerY = elementRect.top + elementRect.height / 2 - tooltipRect.height / 2;
     switch (direction) {
         case 'top':
-            top = elementRect.top - tooltipRect.height - 0;
-            if (top < 8 && fitsVertically(elementRect.bottom + 0)) {
-                top = elementRect.bottom + 0;
+            top = elementRect.top - tooltipRect.height;
+            if (top < 8 && fitsVertically(elementRect.bottom)) {
+                top = elementRect.bottom;
                 actualDirection = 'bottom';
             }
             break;
         case 'bottom':
-            top = elementRect.bottom + 0;
+            top = elementRect.bottom;
             if (
                 top + tooltipRect.height > viewportHeight - 8 &&
-                fitsVertically(elementRect.top - tooltipRect.height - 0)
+                fitsVertically(elementRect.top - tooltipRect.height)
             ) {
-                top = elementRect.top - tooltipRect.height - 0;
+                top = elementRect.top - tooltipRect.height;
                 actualDirection = 'top';
             }
             break;
         case 'left':
-            left = elementRect.left - tooltipRect.width - 0;
-            if (left < 8 && fitsHorizontally(elementRect.right + 0)) {
-                left = elementRect.right + 0;
+            left = elementRect.left - tooltipRect.width;
+            if (left < 8 && fitsHorizontally(elementRect.right)) {
+                left = elementRect.right;
                 actualDirection = 'right';
             }
             break;
         case 'right':
-            left = elementRect.right + 0;
+            left = elementRect.right;
             if (
                 left + tooltipRect.width > viewportWidth - 8 &&
-                fitsHorizontally(elementRect.left - tooltipRect.width - 0)
+                fitsHorizontally(elementRect.left - tooltipRect.width)
             ) {
-                left = elementRect.left - tooltipRect.width - 0;
+                left = elementRect.left - tooltipRect.width;
                 actualDirection = 'left';
             }
             break;
     }
-    const isHorizontal = actualDirection === 'left' || actualDirection === 'right';
     if (actualDirection === 'top' || actualDirection === 'bottom') {
         left = centerX;
         if (left < 8) {
@@ -132,7 +131,7 @@ function positionTooltip(
         } else if (left + tooltipRect.width > viewportWidth - 8) {
             left = viewportWidth - tooltipRect.width - 8;
         }
-    } else if (isHorizontal) {
+    } else {
         top = centerY;
         if (top < 8) {
             top = 8;

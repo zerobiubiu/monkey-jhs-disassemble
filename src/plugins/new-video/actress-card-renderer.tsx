@@ -11,6 +11,7 @@ import { UNCENSORED, CENSORED } from '@constants/site';
 import { getCsrfToken } from '@platform/site/csrf';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
+import { editActress } from '@plugins/new-video/edit-actress';
 import type { NewVideoPlugin } from '@plugins/new-video-plugin';
 
 import { ActressCard } from '@components/actress/actress-card';
@@ -93,10 +94,6 @@ export async function renderActressCards(plugin: NewVideoPlugin): Promise<void> 
             const allNameText: string = Array.isArray(actress.allName)
                 ? actress.allName.join('，')
                 : '';
-            // 保留原 no-op 语句（原 L11132-11134，join 结果未使用，控制流不变）
-            if (Array.isArray(actress.newVideoList)) {
-                actress.newVideoList.join('，');
-            }
             const actressUrl: string = `${javDbUrl}/actors/${actress.starId}?t=d`;
             let isStale: boolean = false;
             if (actress.lastPublishTime) {
@@ -164,7 +161,7 @@ export async function renderActressCards(plugin: NewVideoPlugin): Promise<void> 
             const starId: string = $(event.currentTarget).attr('data-starId') ?? '';
             const actress = sortedActresses.find((item) => item.starId === starId);
             if (actress) {
-                plugin.editActress(actress);
+                editActress(plugin, actress);
             } else {
                 show.error(`未找到 starId 为 ${starId} 的女优记录。`);
             }

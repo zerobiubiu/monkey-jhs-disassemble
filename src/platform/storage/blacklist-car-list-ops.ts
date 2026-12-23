@@ -15,21 +15,22 @@ import { saveSingleCar } from '@platform/storage/car-list-ops';
 
 import { logColoredHtml } from '@platform/ui/log/log-colored';
 
-/** 获取黑名单番号清单（带缓存，命中非空缓存直接返回）。 */
-export async function getBlacklistCarList(sm: StorageManager): Promise<CarRecord[]> {
+/** 读取原始黑名单数组（不触发冻结深拷贝，仅限本模块内部读写修改前使用）。 */
+async function readRawBlacklistCarList(sm: StorageManager): Promise<CarRecord[]> {
     const cached = sm.cache_filter_actor_actress_car_list;
-    if (cached && cached.length > 0) {
-        if (featureFlags.storageCacheDeepCopy) {
-            return utils.deepFreeze(utils.copyObj(cached));
-        }
-        return cached;
-    }
+    if (cached && cached.length > 0) return cached;
     const fresh: CarRecord[] = (await sm.forage.getItem(sm.blacklist_car_list_key)) || [];
     sm.cache_filter_actor_actress_car_list = fresh;
-    if (featureFlags.storageCacheDeepCopy) {
-        return utils.deepFreeze(utils.copyObj(fresh));
-    }
     return fresh;
+}
+
+/** 获取黑名单番号清单（带缓存，命中非空缓存直接返回）。 */
+export async function getBlacklistCarList(sm: StorageManager): Promise<CarRecord[]> {
+    const list = await readRawBlacklistCarList(sm);
+    if (featureFlags.storageCacheDeepCopy) {
+        return utils.deepFreeze(utils.copyObj(list));
+    }
+    return list;
 }
 
 /**
@@ -38,7 +39,7 @@ export async function getBlacklistCarList(sm: StorageManager): Promise<CarRecord
  * @throws 透传 saveSingleCar
  */
 export async function batchSaveBlacklistCarList(sm: StorageManager, inputs: CarSaveInput[]): Promise<void> {
-    const list = await getBlacklistCarList(sm);
+    const list = await readRawBlacklistCarList(sm);
     const cloned = JSON.parse(JSON.stringify(list));
     let changed = false;
     const newCarNums: string[] = [];
@@ -58,7 +59,6 @@ export async function batchSaveBlacklistCarList(sm: StorageManager, inputs: CarS
         sm.cache_filter_actor_actress_car_list = cloned;
         storageRevision.increment();
         await sm.removeNewVideoList(newCarNums);
-        window.cleanCache_filter_actor_actress_car_list();
     }
 }
 
@@ -70,6 +70,5 @@ export async function removeBlacklistCarList(sm: StorageManager, starId: string)
         await sm.forage.setItem(sm.blacklist_car_list_key, filtered);
         sm.cache_filter_actor_actress_car_list = filtered;
         storageRevision.increment();
-        window.cleanCache_filter_actor_actress_car_list();
     }
 }

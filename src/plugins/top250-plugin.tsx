@@ -80,8 +80,8 @@ export class Top250Plugin extends BasePlugin {
      * 追加工具栏容器与影片列表容器，再渲染增强榜单自己的分页栏。
      */
     hookPage(page: number): void {
-        $('h2.section-title').contents().first().replaceWith('Top250');
-        $('.empty-message').remove();
+        $(siteSelector('sectionTitle')).contents().first().replaceWith('Top250');
+        $(siteSelector('emptyMessage')).remove();
         // 只移除站点内容的直接子级 .box（检索表单/内容盒），绝不能匹配卡片内部的 a.box：
         // 原选择器 `.section .container .box` 会拆空原生卡片的标题 DOM；而列表过滤在插件并发
         // 启动时已同步拍下原生卡片快照，异步解析时每张拆空卡片都会抛错并弹「提取番号信息失败」。
@@ -121,7 +121,7 @@ export class Top250Plugin extends BasePlugin {
         const page = parseInt(params.get('page') ?? '') || 1;
         this.toolBar(handleType, typeValue, page);
         this.hookPage(page);
-        const movieListEl = $('.movie-list');
+        const movieListEl = $(siteSelector('list'));
         movieListEl.html('');
         await withLoading(async () => {
             let success = false;
@@ -181,10 +181,10 @@ export class Top250Plugin extends BasePlugin {
      */
     toolBar(handleType: string, typeValue: string, page: number): void {
         if (page.toString() === '5') {
-            $('.pagination-next').remove();
+            $(siteSelector('paginationNext')).remove();
         }
-        $('.pagination-ellipsis').closest('li').remove();
-        $('.pagination-list li a').each(function (this: HTMLElement) {
+        $(siteSelector('paginationEllipsis')).closest('li').remove();
+        $(siteSelector('paginationLink')).each(function (this: HTMLElement) {
             if (parseInt($(this).text()) > 5) {
                 $(this).closest('li').remove();
             }
@@ -222,7 +222,7 @@ export class Top250Plugin extends BasePlugin {
             );
             const hitShowPlugin = this.getBean('HitShowPlugin');
             const listHtml = hitShowPlugin.markDataListHtml(filteredMovies);
-            $('.movie-list').html(listHtml);
+            $(siteSelector('list')).html(listHtml);
             hitShowPlugin.loadScore(filteredMovies);
         });
     }

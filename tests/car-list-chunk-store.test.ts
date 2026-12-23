@@ -341,7 +341,7 @@ describe('car_list 分桶读写', () => {
         forage.failRemoveKeys.add(oldKey);
 
         const events: unknown[] = [];
-        sm.setCarListChangeCallback((event) => events.push(event));
+        sm.addCarListChangeListener((event) => events.push(event));
         sm.cacheCarList = await sm.getCarList();
         const revisionBefore = storageRevision.current;
 

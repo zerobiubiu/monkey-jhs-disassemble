@@ -101,7 +101,7 @@ export function SimpleSettingPanel({ isJavdbSite }: SimpleSettingPanelProps) {
                     </Row>
                     <Row
                         label="触底加载"
-                        tip="瀑布流常开。自动=滑到底自动加载下一页；点按钮=滑到底后点「点击加载下一页」。右下角「加载全部」始终可用"
+                        tip="瀑布流常开。自动=滑到底自动加载下一页；点按钮=滑到底后点「点击加载下一页」。左侧栏「加载全部」始终可用"
                     >
                         <div
                             id="autoPageLoadMode"

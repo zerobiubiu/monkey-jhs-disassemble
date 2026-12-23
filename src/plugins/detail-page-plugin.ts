@@ -11,6 +11,7 @@
  * 规避 noImplicitThis；其余控制流与原脚本一致。
  */
 import type { PageType } from '@platform/runtime/page-context';
+import { siteSelector } from '@platform/site/selectors';
 import { BasePlugin } from '@plugins/base-plugin';
 
 export class DetailPagePlugin extends BasePlugin {
@@ -39,7 +40,7 @@ export class DetailPagePlugin extends BasePlugin {
      */
     async handle(): Promise<void> {
         if (window.isDetailPage) {
-            $('.video-meta-panel a').each((_index: number, element: HTMLElement) => {
+            $(siteSelector('detailVideoMetaLink')).each((_index: number, element: HTMLElement) => {
                 const href: string | undefined = $(element).attr('href');
                 if (
                     href &&

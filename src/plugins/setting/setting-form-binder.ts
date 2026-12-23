@@ -11,6 +11,7 @@ import { isJavdbSite } from '@constants/site';
 import { YES, NO } from '@constants/status';
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
+import { siteSelector } from '@platform/site/selectors';
 
 import type { SettingPlugin } from '@plugins/setting-plugin';
 
@@ -62,12 +63,11 @@ export async function initSimpleSettingForm(plugin: SettingPlugin): Promise<void
             const columns = $('#containerColumns').val();
             $('#showContainerColumns').text(String(columns ?? ''));
             if (isJavdbSite) {
-                const movieListEl = document.querySelector('.movie-list') as HTMLElement | null;
+                const movieListEl = document.querySelector(siteSelector('list')) as HTMLElement | null;
                 if (movieListEl)
                     movieListEl.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
             }
             await storageManager.saveSettingItem('containerColumns', columns);
-            plugin.applyImageMode();
         });
     $('#containerWidth')
         .off(`input${ns}`)

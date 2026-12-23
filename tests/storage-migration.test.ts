@@ -59,13 +59,11 @@ class FakeForage {
 const g = globalThis as unknown as {
     clog?: unknown;
     utils?: unknown;
-    window?: Window & { clean_cacheSettingObj?: unknown };
 };
 
 interface SavedGlobals {
     clog?: unknown;
     utils?: unknown;
-    windowClean?: unknown;
 }
 
 const savedGlobals: SavedGlobals = {};
@@ -73,7 +71,6 @@ const savedGlobals: SavedGlobals = {};
 function stubGlobals(): void {
     savedGlobals.clog = g.clog;
     savedGlobals.utils = g.utils;
-    savedGlobals.windowClean = g.window?.clean_cacheSettingObj;
     g.clog = {
         log: () => {},
         warn: () => {},
@@ -84,22 +81,11 @@ function stubGlobals(): void {
         copyObj: <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T,
         deepFreeze: <T>(x: T): T => x
     };
-    // async_merge_other 的 saveSetting 路径会调用 window.clean_cacheSettingObj()
-    if (g.window) {
-        g.window.clean_cacheSettingObj = () => {};
-    }
 }
 
 function restoreGlobals(): void {
     g.clog = savedGlobals.clog;
     g.utils = savedGlobals.utils;
-    if (g.window) {
-        if (savedGlobals.windowClean === undefined) {
-            delete g.window.clean_cacheSettingObj;
-        } else {
-            g.window.clean_cacheSettingObj = savedGlobals.windowClean;
-        }
-    }
 }
 
 // ---- import AFTER globals are stubbed (vitest hoists imports, so we use dynamic import) ----

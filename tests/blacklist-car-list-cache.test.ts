@@ -65,8 +65,6 @@ beforeEach(() => {
         warn: vi.fn(),
         error: vi.fn()
     };
-    (window as unknown as Record<string, unknown>).cleanCache_filter_actor_actress_car_list =
-        vi.fn();
     // P1-04 的复现前提：关闭深拷贝，缓存以引用形式共享，写路径必须显式回写
     featureFlags.storageCacheDeepCopy = false;
 });

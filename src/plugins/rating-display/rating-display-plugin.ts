@@ -21,6 +21,7 @@
 import { BasePlugin } from '@plugins/base-plugin';
 
 import { normalizeCarNum } from '@kernel/car-num';
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import { RatingRenderer } from '@plugins/rating-display/rating-renderer';
 import { buildWatchedMap, RatingCache } from '@platform/storage/rating-cache/rating-cache';
 import { fetchRating } from '@plugins/rating-display/rating-net';
@@ -64,6 +65,12 @@ export class RatingDisplayPlugin extends BasePlugin {
 
     /** 跨标签页同步脏标记（visibilitychange 兜底全量刷新用）。原 Core._dirty。 */
     _dirty = false;
+
+    /** 统一生命周期管理（Observer、悬停与全局监听）。 */
+    private supervisor = new TaskSupervisor();
+
+    /** 悬停懒加载定时器（destroy 时清理）。 */
+    private hoverTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** 返回插件名，供 PluginManager 注册去重。 */
     getName(): string {
@@ -139,16 +146,20 @@ export class RatingDisplayPlugin extends BasePlugin {
         RatingRenderer.showPlaceholder(item);
     }
 
+    /** 复位单张卡片状态并重新处理（消除 refreshAll/clearPageCache/_invalidateCards 重复）。 */
+    private resetCard(el: HTMLElement): void {
+        RatingRenderer.removeFrom(el);
+        el.dataset.jhsrdProcessed = 'false';
+        delete el.dataset.jhsrdLoaded;
+        delete el.dataset.jhsrdFetching;
+        delete el.dataset.jhsrdFromCache;
+        this.processItem(el);
+    }
+
     /** 重新处理所有卡片（不清缓存）。对应原 L608-617。 */
     refreshAll(): void {
         document.querySelectorAll(RATING_CONFIG.ITEM_SELECTOR).forEach((item) => {
-            const el = item as HTMLElement;
-            RatingRenderer.removeFrom(el);
-            el.dataset.jhsrdProcessed = 'false';
-            delete el.dataset.jhsrdLoaded;
-            delete el.dataset.jhsrdFetching;
-            delete el.dataset.jhsrdFromCache;
-            this.processItem(el);
+            this.resetCard(item as HTMLElement);
         });
     }
 
@@ -165,8 +176,7 @@ export class RatingDisplayPlugin extends BasePlugin {
 
         let cleared = 0;
         codes.forEach((code) => {
-            if (RatingCache._data[code]) {
-                delete RatingCache._data[code];
+            if (RatingCache.delete(code)) {
                 cleared++;
             }
         });
@@ -174,33 +184,27 @@ export class RatingDisplayPlugin extends BasePlugin {
         if (cleared > 0) RatingCache.save();
 
         // 重新处理当前页所有卡片
-        document.querySelectorAll(RATING_CONFIG.ITEM_SELECTOR).forEach((item) => {
-            const el = item as HTMLElement;
-            RatingRenderer.removeFrom(el);
-            delete el.dataset.jhsrdLoaded;
-            delete el.dataset.jhsrdFromCache;
-            el.dataset.jhsrdProcessed = 'false';
-            this.processItem(el);
-        });
+        this.refreshAll();
 
         this.toast(`已清除 ${cleared} 个评分缓存，当前页 ${codes.size} 张卡片`);
     }
 
     /**
-     * 全量加载当前页面所有未评分的占位卡片。对应原 L656-680。
-     * 为占位标签加 is-loading 类，并发抓取评分后移除 loading。
+     * 全量加载当前页面所有未评分的已看占位卡片。对应原 L656-680。
+     * 仅针对已看集合内的卡片抓取详情页评分，避免误请求未观看影片。
      */
     loadAll(): void {
         const targets: HTMLElement[] = [];
         document.querySelectorAll(RATING_CONFIG.ITEM_SELECTOR).forEach((item) => {
             const el = item as HTMLElement;
-            if (el.dataset.jhsrdFetching !== 'true' && el.dataset.jhsrdLoaded !== 'true') {
-                targets.push(el);
-            }
+            if (el.dataset.jhsrdFetching === 'true' || el.dataset.jhsrdLoaded === 'true') return;
+            const code = RatingUtils.getCode(el);
+            if (!code || !this.watchedMap.has(code)) return;
+            targets.push(el);
         });
 
         if (targets.length === 0) {
-            this.toast('当前页面所有卡片已加载评分');
+            this.toast('当前页面所有已看卡片已加载评分');
             return;
         }
 
@@ -245,18 +249,13 @@ export class RatingDisplayPlugin extends BasePlugin {
         // 其他变更（取消观看/转想看/收藏等、或未知评分）清评分缓存
         if (status === 'hasWatch' && op === 'add' && isKnownScore(score)) {
             RatingCache.set(code, score);
-        } else {
-            delete RatingCache._data[code];
+        } else if (RatingCache.delete(code)) {
             RatingCache.save();
         }
         document.querySelectorAll(RATING_CONFIG.ITEM_SELECTOR).forEach((item) => {
             const el = item as HTMLElement;
             if (RatingUtils.getCode(el) === code) {
-                RatingRenderer.removeFrom(el);
-                delete el.dataset.jhsrdLoaded;
-                delete el.dataset.jhsrdFromCache;
-                el.dataset.jhsrdProcessed = 'false';
-                this.processItem(el);
+                this.resetCard(el);
             }
         });
         this._dirty = true;
@@ -319,40 +318,43 @@ export class RatingDisplayPlugin extends BasePlugin {
             pending.clear();
         }, 150);
 
-        new MutationObserver((muts) => {
-            for (const mutation of muts) {
-                for (const addedNode of mutation.addedNodes) {
-                    if (addedNode.nodeType !== 1) continue; // 仅 Element
-                    const el = addedNode as Element;
-                    if (el.matches(RATING_CONFIG.ITEM_SELECTOR)) pending.add(el as HTMLElement);
-                    const found = el.querySelectorAll(RATING_CONFIG.ITEM_SELECTOR);
-                    if (found && found.length)
-                        found.forEach((node) => pending.add(node as HTMLElement));
-                }
+        this.supervisor.observe(
+            document.body,
+            (muts) => {
+                for (const mutation of muts) {
+                    for (const addedNode of mutation.addedNodes) {
+                        if (addedNode.nodeType !== 1) continue; // 仅 Element
+                        const el = addedNode as Element;
+                        if (el.matches(RATING_CONFIG.ITEM_SELECTOR)) pending.add(el as HTMLElement);
+                        const found = el.querySelectorAll(RATING_CONFIG.ITEM_SELECTOR);
+                        if (found && found.length)
+                            found.forEach((node) => pending.add(node as HTMLElement));
+                    }
 
-                // status-tag 变动（jhs 异步注入后卡片状态变化）→ 刷新
-                const target = mutation.target;
-                if (target instanceof Element && target.closest('.tags.has-addons')) {
-                    const item = target.closest(RATING_CONFIG.ITEM_SELECTOR) as HTMLElement | null;
-                    if (item) {
-                        item.dataset.jhsrdProcessed = 'false';
-                        this.processItem(item);
+                    // status-tag 变动（jhs 异步注入后卡片状态变化）→ 刷新
+                    const target = mutation.target;
+                    if (target instanceof Element && target.closest('.tags.has-addons')) {
+                        const item = target.closest(RATING_CONFIG.ITEM_SELECTOR) as HTMLElement | null;
+                        if (item) {
+                            item.dataset.jhsrdProcessed = 'false';
+                            this.processItem(item);
+                        }
                     }
                 }
+                flushPending();
+            },
+            {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['class']
             }
-            flushPending();
-        }).observe(document.body, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class']
-        });
+        );
 
         // ---- 悬停整个 .item 500ms → 懒加载评分 ----
-        let hoverTimer: ReturnType<typeof setTimeout> | null = null;
         let hoveredItem: HTMLElement | null = null;
 
-        document.body.addEventListener('pointerover', (e) => {
+        this.supervisor.addEventListener(document.body, 'pointerover', (e) => {
             const target = e.target as Element | null;
             const item = target?.closest(RATING_CONFIG.ITEM_SELECTOR) as HTMLElement | null;
             if (!item || item === hoveredItem) return;
@@ -364,8 +366,8 @@ export class RatingDisplayPlugin extends BasePlugin {
             const tag = item.querySelector('.jhs-user-rating.is-placeholder') as HTMLElement | null;
             if (!tag) return;
 
-            if (hoverTimer) clearTimeout(hoverTimer);
-            hoverTimer = setTimeout(() => {
+            if (this.hoverTimer) clearTimeout(this.hoverTimer);
+            this.hoverTimer = setTimeout(() => {
                 if (hoveredItem !== item) return;
                 tag.classList.add('is-loading');
                 fetchRating(item).finally(() => {
@@ -374,12 +376,15 @@ export class RatingDisplayPlugin extends BasePlugin {
             }, RATING_CONFIG.HOVER_DELAY);
         });
 
-        document.body.addEventListener('pointerout', (e) => {
+        this.supervisor.addEventListener(document.body, 'pointerout', (e) => {
             const target = e.target as Element | null;
             const item = target?.closest(RATING_CONFIG.ITEM_SELECTOR) as HTMLElement | null;
             if (!item || item !== hoveredItem) return;
             hoveredItem = null;
-            if (hoverTimer) clearTimeout(hoverTimer);
+            if (this.hoverTimer) {
+                clearTimeout(this.hoverTimer);
+                this.hoverTimer = null;
+            }
             // 移除 loading 状态
             const tag = item.querySelector('.jhs-user-rating.is-loading');
             if (tag) tag.classList.remove('is-loading');
@@ -407,7 +412,8 @@ export class RatingDisplayPlugin extends BasePlugin {
         });
 
         // ---- 实时刷新：同标签页 jhs CustomEvent ----------------
-        document.addEventListener(
+        this.supervisor.addEventListener(
+            document,
             'jdb:want-watched-sync',
             (e: Event) => {
                 const { carNum, status, op, score } = (e as CustomEvent<SyncPayload>).detail || {};
@@ -420,10 +426,11 @@ export class RatingDisplayPlugin extends BasePlugin {
         );
 
         // ---- 实时刷新：跨标签页 localStorage 事件 ----------------
-        window.addEventListener('storage', (e) => {
-            if (e.key === 'jdb:want-watched-sync' && e.newValue) {
+        this.supervisor.addEventListener(window, 'storage', (e) => {
+            const storageEvent = e as StorageEvent;
+            if (storageEvent.key === 'jdb:want-watched-sync' && storageEvent.newValue) {
                 try {
-                    const payload = JSON.parse(e.newValue) as SyncPayload;
+                    const payload = JSON.parse(storageEvent.newValue) as SyncPayload;
                     if (payload && payload.carNum && payload.status && payload.op) {
                         const code = normalizeCarNum(payload.carNum, 'rating');
                         RatingUtils.log(
@@ -442,7 +449,8 @@ export class RatingDisplayPlugin extends BasePlugin {
         });
 
         // ---- 实时刷新：页面重新可见时兜底 -------------------------
-        document.addEventListener(
+        this.supervisor.addEventListener(
+            document,
             'visibilitychange',
             () => {
                 if (document.hidden) return;
@@ -462,6 +470,15 @@ export class RatingDisplayPlugin extends BasePlugin {
         );
 
         RatingUtils.log('INIT', `已看 ${this.watchedMap.size} · 缓存 ${RatingCache.size()}`);
+    }
+
+    /** 销毁插件：断开观察器、清理全局监听与悬停定时器。 */
+    destroy(): void {
+        if (this.hoverTimer) {
+            clearTimeout(this.hoverTimer);
+            this.hoverTimer = null;
+        }
+        this.supervisor.abort();
     }
 
     /**

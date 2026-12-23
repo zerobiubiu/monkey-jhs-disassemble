@@ -7,6 +7,7 @@
  */
 import { currentHref } from '@constants/site';
 
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { JumpPageControl } from '@components/misc/jump-page-control';
@@ -17,14 +18,14 @@ export function addJumpPageControl(): void {
     if ($('#' + controlId).length > 0) {
         return;
     }
-    if ($('.pagination-link.is-current').length === 0) {
+    if ($(siteSelector('paginationCurrent')).length === 0) {
         return;
     }
     const currentPage = utils.getUrlParam(currentHref, 'page') || 1;
     const $li = $(
         jsxToString(<JumpPageControl controlId={controlId} value={Number(currentPage) + 1} />)
     );
-    $('.pagination-list').append($li);
+    $(siteSelector('paginationList')).append($li);
     const $pageInput = $li.find('#jumpPageInput');
     const $jumpBtn = $li.find('button');
     const jumpToPage = () => {

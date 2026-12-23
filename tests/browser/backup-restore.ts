@@ -90,7 +90,7 @@ try {
             car_list: [{ carNum: 'NEW-001', score: 5, status: '已读' }],
             blacklist: [{ starId: 'actor-1' }], favorite_actresses: [{ starId: 'favorite-1' }],
             setting: { restored: true },
-            __localStorage: { jhs_sortMethod: 'score', jhs_visit_history: '{"stale":1}' },
+            __localStorage: { jhs_videoMuted: 'true', jhs_visit_history: '{"stale":1}' },
             __gmStorage: { 'jdb:list-rating': { list1: 5 } },
             __persistentData: { visitHistory: { '/v/probe': 123 } }
         };
@@ -131,7 +131,7 @@ try {
         const expected = Object.fromEntries(Object.entries(payload).filter(([key]) => !['__localStorage', '__gmStorage', '__persistentData'].includes(key)));
         const actual = await manager.exportData();
         assert(backupValuesEqual(actual, expected), '主库逐键对比失败');
-        assert(localStorage.getItem('jhs_sortMethod') === 'score', 'localStorage 未恢复');
+        assert(localStorage.getItem('jhs_videoMuted') === 'true', 'localStorage 未恢复');
         assert(backupValuesEqual(gm.get('jdb:list-rating'), { list1: 5 }), 'GM 未恢复');
         const records = await new IndexedDbBackend().loadRecords();
         assert(records.some((record) => record.namespace === 'visitHistory' && record.entryKey === '/v/probe' && record.value === 123), '新连接回读持久数据失败');

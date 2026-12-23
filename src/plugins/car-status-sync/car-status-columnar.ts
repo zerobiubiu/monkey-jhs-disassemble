@@ -17,7 +17,6 @@ import {
     normalizeCarStatusScore,
     STATUS_LIST,
     VIDEO_ROUTE_PREFIX,
-    type ColumnarStore,
     type StatusColumn
 } from '@plugins/car-status-sync/domain/car-status-config';
 
@@ -285,19 +284,6 @@ export async function gunzipFromBase64<T = unknown>(base64: string): Promise<T |
     } catch {
         return null;
     }
-}
-
-/**
- * 构造空列存结构（4 个 status 各一个空 StatusColumn）。
- */
-export function emptyStore(): ColumnarStore {
-    const empty: StatusColumn = { carNums: [], urls: [], update_date: [] };
-    return {
-        filter: { ...empty },
-        favorite: { ...empty },
-        hasDown: { ...empty },
-        hasWatch: { ...empty }
-    } as ColumnarStore;
 }
 
 /* ===========================================================================

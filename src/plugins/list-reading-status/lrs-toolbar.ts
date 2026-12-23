@@ -8,6 +8,7 @@
  * 本文件保留：loadToolbarState + saveSortState + buildToolbar + refreshChips + tryBuildToolbar + restoreToolbarUI。
  * applySortAndFilter / saveFilterReadState / saveFilterRatingState 从 lrs-filter 再导出，保持外部导入路径不变。
  */
+import { siteSelector } from '@platform/site/selectors';
 import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
 import {
     SORT_KEY,
@@ -59,7 +60,7 @@ interface ToolbarWithHosts extends HTMLElement {
 /** 构建/刷新工具栏：挂载到 #lists 之前。对应原 L1097-1206。 */
 export function buildToolbar(plugin: ListReadingStatusPlugin): HTMLElement | null {
     if (plugin.isDetailPage) return null;
-    const lists = document.querySelector('#lists');
+    const lists = document.querySelector(siteSelector('userLists'));
     if (!lists) return null;
     if (document.querySelector('.list-toolbar')) {
         return document.querySelector('.list-toolbar') as HTMLElement;
@@ -198,7 +199,7 @@ export function tryBuildToolbar(plugin: ListReadingStatusPlugin): boolean {
     if (plugin.isDetailPage) return false;
     const toolbar = buildToolbar(plugin);
     if (!toolbar) return false;
-    refreshChips(plugin, toolbar);
+    // buildToolbar 内已完成首次 refreshChips，这里不再重复重建芯片
     applySortAndFilter(plugin);
     return true;
 }

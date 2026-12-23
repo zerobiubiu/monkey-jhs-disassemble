@@ -5,6 +5,7 @@
 import { YES } from '@constants/status';
 
 import { featureFlags } from '@platform/runtime/feature-flags';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import type { PageType } from '@platform/runtime/page-context';
 import { readPersistentEntry, writePersistentEntry } from '@platform/storage/persistent-data-store';
@@ -47,8 +48,8 @@ export class TranslatePlugin extends BasePlugin {
         if ((await storageManager.getSetting('translateTitle', YES)) !== YES) {
             return;
         }
-        let $titleElement = $('.origin-title');
-        if (!$titleElement.length) $titleElement = $('.current-title');
+        let $titleElement = $(siteSelector('detailOriginTitle'));
+        if (!$titleElement.length) $titleElement = $(siteSelector('detailCurrentTitle'));
         if (!$titleElement.length) $titleElement = $('h3');
         // 列表页：若在 .item 上下文，优先 video-title
         if (!$titleElement.length) return;

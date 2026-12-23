@@ -139,19 +139,6 @@ describe('car_list 领域事件多播', () => {
         expect(received[0].action).toBe('delete');
         expect(received[0].deletes).toEqual(['ABC-1']);
     });
-
-    it('setCarListChangeCallback 兼容旧 API：清空既有监听器', async () => {
-        const { sm } = setup();
-        const oldListener = vi.fn();
-        const legacy = vi.fn();
-        sm.addCarListChangeListener(oldListener);
-        sm.setCarListChangeCallback(legacy);
-
-        await sm.saveCar({ carNum: 'ABC-1', url: 'https://javdb.com/v/x', actionType: FAVORITE_ACTION });
-
-        expect(oldListener).not.toHaveBeenCalled();
-        expect(legacy).toHaveBeenCalledTimes(1);
-    });
 });
 
 describe('存储修订号单调性（乐观并发基础）', () => {

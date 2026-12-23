@@ -321,7 +321,6 @@
 [data-jhs-fs-popover='open'] > .jhs-vlt-filter-label,
 [data-jhs-fs-popover='open'] > .preload-filter-label,
 [data-jhs-fs-popover='open'] > .jhs-site-tag-filter-label,
-[data-jhs-fs-popover='open'] > .jhs-missav-saved-filter-label,
 [data-jhs-fs-popover='open'] > .missav-status-filter-label,
 [data-jhs-fs-popover='open'] > .missav-saved-filter-label,
 [data-jhs-fs-popover='open'] > .missav-vlt-filter-label {
@@ -332,7 +331,6 @@
 [data-jhs-fs-popover='open'] > .jhs-vlt-filter-chips,
 [data-jhs-fs-popover='open'] > .preload-filter-chips,
 [data-jhs-fs-popover='open'] > .jhs-site-tag-filter-chips,
-[data-jhs-fs-popover='open'] > .jhs-missav-saved-filter-chips,
 [data-jhs-fs-popover='open'] > .missav-status-filter-chips,
 [data-jhs-fs-popover='open'] > .missav-saved-filter-chips,
 [data-jhs-fs-popover='open'] > .missav-vlt-filter-chips {

@@ -282,8 +282,7 @@ class DmmPreviewVideoResolver {
             const carNumLower = this.carNum.toLowerCase();
             if (
                 carNumLower.startsWith('heyzo') ||
-                /^(n\d+|\d+(-\d+)*)$/.test(carNumLower) ||
-                /^n\d+$/.test(carNumLower)
+                /^(n\d+|\d+(-\d+)*)$/.test(carNumLower)
             ) {
                 throw new Error('无码番号类型, 取消dmm解析');
             }

@@ -116,7 +116,7 @@ export function createTagBadge(tag: TagEntry): HTMLElement {
 export function addTagDisplay(plugin: VltTags, item: Element): void {
     if (item.querySelector('.jhs-vlt-tags-display')) return;
 
-    const strongEl = item.querySelector('a > div.video-title > strong');
+    const strongEl = item.querySelector(siteSelector('listTitleStrong'));
     if (!strongEl) return;
     const designation = strongEl.innerHTML;
 

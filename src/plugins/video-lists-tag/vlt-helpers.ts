@@ -76,7 +76,7 @@ export function getMovieInfo(videoId: string): {
         code: string;
     };
 } | null {
-    const detail = document.querySelector('.video-detail');
+    const detail = document.querySelector(siteSelector('detail'));
     if (!detail) {
         console.warn(`${LOG_PREFIX} 未找到 .video-detail，跳过`);
         return null;

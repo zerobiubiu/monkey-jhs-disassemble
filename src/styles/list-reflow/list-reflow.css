@@ -219,16 +219,6 @@
     line-height: 1.5;
 }
 
-.jhs-reflow-plan__move-add {
-    color: #1f7a3d;
-    font-weight: 700;
-}
-
-.jhs-reflow-plan__move-remove {
-    color: #8d2929;
-    font-weight: 700;
-}
-
 .jhs-reflow-plan__more {
     color: var(--jhs-reflow-muted);
     font-weight: 700;

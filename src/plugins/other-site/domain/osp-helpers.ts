@@ -1,3 +1,42 @@
+import type { SiteConfig, SiteResult } from '@plugins/other-site/domain/osp-types';
+
+/**
+ * 解析站点搜索页 DOM 中的匹配详情链接并归类为 single / multiple / null。
+ * 供 `osp-probe` 与 `osp-preload` 共用，避免两处重复复制解析循环。
+ */
+export function parseSiteSearchResult(
+    siteConfig: SiteConfig,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery root from htmlTo$dom
+    $dom: any,
+    baseUrl: string,
+    carNum: string,
+    searchUrl: string
+): SiteResult | null {
+    const detailHrefs: string[] = [];
+    $dom.find(siteConfig.itemSelector).each((_index: number, element: HTMLElement) => {
+        const itemEl = $(element);
+        if (
+            !siteConfig
+                .findCarNumOrTitle(itemEl)
+                .toLowerCase()
+                .includes(carNum.toLowerCase())
+        ) {
+            return;
+        }
+        let href = siteConfig.getDetailPageHref(itemEl, baseUrl, carNum);
+        if (!href) {
+            throw new Error('解析href失败');
+        }
+        if (!href.includes('http')) {
+            href = baseUrl + (href.startsWith('/') ? href : '/' + href);
+        }
+        detailHrefs.push(href);
+    });
+    if (detailHrefs.length === 1) return { type: 'single', url: detailHrefs[0] };
+    if (detailHrefs.length > 1) return { type: 'multiple', url: searchUrl };
+    return null;
+}
+
 /**
  * 判断预加载缓存条目是否仍在有效期内（配合设置项 preloadCacheTTL）。
  * - entry 缺失 → 无效

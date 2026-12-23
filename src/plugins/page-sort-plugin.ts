@@ -62,8 +62,6 @@ interface SortConfig {
     label: string;
     /** 排序函数：原地排序 items 数组。 */
     sortFn: (items: HTMLElement[]) => HTMLElement[];
-    /** 是否已实现（未实现时跳过，仅日志记录）。 */
-    implemented: boolean;
 }
 
 /**
@@ -78,7 +76,7 @@ interface SortConfig {
 function compareItems($itemA: any, $itemB: any): number {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object, used with .find()/.length/.text()
     const getStrongText = ($item: any): string => {
-        const $strong = $item.find('a > div.video-title > strong');
+        const $strong = $item.find(siteSelector('listTitleStrong'));
         return $strong.length ? $strong.text().trim() : '';
     };
     const textA = getStrongText($itemA);
@@ -161,33 +159,27 @@ function newOption(text: string) {
 const SORT_CONFIGS: SortConfig[] = [
     {
         label: '按照名称升序',
-        sortFn: (items) => items.sort((a, b) => compareItems($(a), $(b))),
-        implemented: true
+        sortFn: (items) => items.sort((a, b) => compareItems($(a), $(b)))
     },
     {
         label: '按照名称降序',
-        sortFn: (items) => items.sort((a, b) => compareItems($(b), $(a))),
-        implemented: true
+        sortFn: (items) => items.sort((a, b) => compareItems($(b), $(a)))
     },
     {
         label: '按照评分升序',
-        sortFn: (items) => items.sort((a, b) => getScore($(a)) - getScore($(b))),
-        implemented: true
+        sortFn: (items) => items.sort((a, b) => getScore($(a)) - getScore($(b)))
     },
     {
         label: '按照评分降序',
-        sortFn: (items) => items.sort((a, b) => getScore($(b)) - getScore($(a))),
-        implemented: true
+        sortFn: (items) => items.sort((a, b) => getScore($(b)) - getScore($(a)))
     },
     {
         label: '按照时间升序',
-        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), 1)),
-        implemented: true
+        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), 1))
     },
     {
         label: '按照时间降序',
-        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), -1)),
-        implemented: true
+        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), -1))
     }
 ];
 
@@ -213,6 +205,8 @@ export class PageSortPlugin extends BasePlugin {
     private readonly MAX_GUARD_RETRIES = 5;
     /** 排序守卫：监听页面是否把顺序改了回来。 */
     private sortGuard: MutationObserver | null = null;
+    /** 等待工具栏出现的观察器（destroy 时断开）。 */
+    private waitObserver: MutationObserver | null = null;
     /** 排序按钮组 jQuery 对象（供 jhs 排序时清除选中态）。 */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object, used with .find()/.length
     private $buttons: any = null;
@@ -268,14 +262,23 @@ export class PageSortPlugin extends BasePlugin {
         // 返回；失败才走 observer 等待异步渲染的容器。
         if (this.createSortSelector()) return;
         console.log(`${LOG} 页面容器未就绪，开始 MutationObserver 等待`);
-        const observer = new MutationObserver(
+        this.waitObserver = new MutationObserver(
             (_mutations: MutationRecord[], obs: MutationObserver) => {
                 if (this.createSortSelector()) {
                     obs.disconnect();
+                    this.waitObserver = null;
                 }
             }
         );
-        observer.observe(document.body, { childList: true, subtree: true });
+        this.waitObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
+    /** 销毁插件：断开等待观察器与排序守卫。 */
+    destroy(): void {
+        this.waitObserver?.disconnect();
+        this.waitObserver = null;
+        this.sortGuard?.disconnect();
+        this.sortGuard = null;
     }
 
     /**
@@ -283,7 +286,7 @@ export class PageSortPlugin extends BasePlugin {
      * 对应原 L48-176。
      */
     private createSortSelector(): boolean {
-        const $toolbar = $('body > section > div > div.toolbar');
+        const $toolbar = $(siteSelector('listToolbar'));
         if (!$toolbar.length) {
             console.warn(`${LOG} 未找到工具栏 .toolbar，跳过排序选择器注入`);
             return false;
@@ -364,9 +367,6 @@ export class PageSortPlugin extends BasePlugin {
             // 用户手动操作，重置守卫重试计数器
             this.sortGuardRetries = 0;
 
-            // 排序互斥：清除 jhs 的排序方式（让 jhs sortItems 不再生效）
-            localStorage.removeItem('jhs_sortMethod');
-
             if (isActive) {
                 // 再次点击已选中项：取消选中并恢复原始顺序
                 $this.removeClass('selected-method');
@@ -431,8 +431,7 @@ export class PageSortPlugin extends BasePlugin {
 
             if (sortMethod === null) {
                 // 恢复原始顺序（无需查配置表）。
-                // 瀑布流新加载的卡片没有 data-original-index（jhs 的 sortItems 在
-                // jhs_sortMethod 键缺失时提前 return）：不能按缺省 0 参与排序，
+                // 瀑布流新加载的卡片可能没有 data-original-index：不能按缺省 0 参与排序，
                 // 否则整页新卡会跳到列表最前（doc/81 P1-18）。新卡保持 DOM 顺序
                 // 追加在已标记项之后，并补打递增索引供后续恢复稳定。
                 const marked: HTMLElement[] = [];
@@ -465,10 +464,6 @@ export class PageSortPlugin extends BasePlugin {
                 const config = SORT_CONFIGS.find((c: SortConfig) => c.label === sortMethod);
                 if (!config) {
                     console.warn(`${LOG} 未识别的排序选项: ${sortMethod}`);
-                    return;
-                }
-                if (!config.implemented || !config.sortFn) {
-                    console.log(`${LOG} ${sortMethod} - 待实现`);
                     return;
                 }
                 config.sortFn(currentItems);

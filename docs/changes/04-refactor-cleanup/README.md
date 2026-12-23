@@ -1,8 +1,8 @@
 # 变更档案 · 重构清理与挂载顺序
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：04（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`14`（本目录自主维护，共 14 篇）
-> **主题**：缓存失效、诊断探针、死代码清理与挂载/筛选顺序（v1.47.1–v1.48.5）
+> **目录序号**：04（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`18`（本目录自主维护，共 18 篇）
+> **主题**：缓存失效、诊断探针、死代码清理与挂载/筛选顺序（v1.47.1–v1.48.5；v2.22.4–v2.22.7）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -23,6 +23,10 @@
 | [`12-filter-bar-order.md`](12-filter-bar-order.md) | 变更 | v1.48.3 | 三根筛选栏顺序权威：统一栈容器 `jhs-filter-stack` + `FILTER_BAR_PRIORITY`（筛选 10 / 状态 20 / 预加载 30）+ `mountFilterBar()`，顺序与并发挂载先后无关；删除预加载栏重复的挂载链与「搬到状态栏之后」逻辑；新增 3 条顺序用例（41 文件/416 用例） |
 | [`13-home-dom-consolidation.md`](13-home-dom-consolidation.md) | 变更 | v1.48.4 | 首页两处 DOM 收敛：隐藏站点原生「大封面/小封面」（注册表键 + 按页面 CSS 占位符，不动站点 DOM）；我方按钮组（新作品检测/黑名单）加 `isHomePage` 守卫不在首页显示；抽出 `isJavdbHomePath()` 统一首页判定；报告按钮组在其它列表页的覆盖面（未删组件） |
 | [`14-list-page-button-removal.md`](14-list-page-button-removal.md) | 变更 | v1.48.5 | 删除列表页按钮组组件（`ListPageButtonPlugin` + 模板组件）：引用盘点零残留；`sortItems()` 迁入 `list-page-plugin` 保留排序能力、选择器改走注册表；`waitCheckCount`/`.jhs-toolbar-menu-btn` 仍有消费者故保留；插件 44→43、组件 140→139、选择器基线收紧至 258 |
+| [`15-batch1-decoupled-dead-code-cleanup.md`](15-batch1-decoupled-dead-code-cleanup.md) | 变更 | v2.22.4 | 第一批零耦合死代码与冗余中间过程清理（含后续有耦合项解耦前置路线图）：删除 `diagnostics-wrapper.tsx`/`movie-list-wrapper.tsx`、`Beyond60Plugin` 死路径、8 文件死 CSS 与 20+ 处零引用方法/重复中间开销，修复 `logger.ts` 空引用、`favorite-actresses` 恒真守卫等 Bug；产物 2,312.09→2,297.91 kB，全量 1627 测试与门禁全绿 |
+| [`16-batch2-4-decoupling-and-bugfixes.md`](16-batch2-4-decoupling-and-bugfixes.md) | 变更 | v2.22.5 | P1/P2 解耦、缺陷修复与轮询消除：`osp-preload` 解除徽标反读、`missav-quick-copy`/`rating-display` 补守卫与销毁、`rating-cache` 仅迁移写 IDB、`lp-translate` 串行与 `carNum`、`ReviewItem` 去 `DOMParser` 往返、事件解耦 `#otherSiteBox`/`#miniHistoryBtn`、`stf-ui` 单次遍历、`ap-cross-sort` 预采集排序、`parseSiteSearchResult` 去重、`dpb-menu` 状态驱动、`lrs-render` 日期更新、`lr-data` 日志合规 |
+| [`17-batch5-cleanup-unified-bus-and-selectors.md`](17-batch5-cleanup-unified-bus-and-selectors.md) | 变更 | v2.22.6 | 统一跨标签通道、选择器迁移、备份补齐与薄转发规整：清理 4 个死开关/`wantWatchBatchImport` 旧分支/`window.isFc2Page`/`jhs_sortMethod`/`setCarListChangeCallback`，合并 CSS 注入，删 JavDB 第五栏 UI，合并 `channel-refresh` 至 `storageRevision` 并修复同标签 `saveSetting` 缓存，补齐 `jhs_external_visit` 与偏好备份缺口，迁移 30+ 插件选择器（226→113）并规整 33 个薄转发方法 |
+| [`18-modal-list-disabler-and-lrs-idb-backup.md`](18-modal-list-disabler-and-lrs-idb-backup.md) | 变更 | v2.22.7 | 满员清单禁用与清单阅读进度 IDB 备份修复：`modal-list-disabler` 复用 `LIST_FULL_THRESHOLD(501)` 并锚定尾部 `(\d+)` 正则；`StorageManager` 新增 `getAppData`/`setAppData`，`lrs-storage` 移除无版本号 `openJhsDB()` 统一走 `localforage` 连接，补 `clog.warn` 并修复缺 `readingStatus` 时跳过恢复 `ratings`/`lastUris` 的隐患；新增 4 用例 |
 
 ## 维护约定
 

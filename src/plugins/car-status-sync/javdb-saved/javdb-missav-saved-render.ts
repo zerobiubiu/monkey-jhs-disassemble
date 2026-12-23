@@ -27,11 +27,10 @@ import {
     type MissavSavedIndex
 } from '@plugins/car-status-sync/missav-saved-protocol';
 
-import {
-    CARD_SAVED_ATTR,
-    MISSAV_SAVED_INDEX_EVENT,
-    setMissavSavedFilterData
-} from './javdb-missav-saved-filter';
+/** 卡片标记属性：标识是否已在 MissAV 收藏（`yes` / `no`）。 */
+export const CARD_SAVED_ATTR = 'data-jhs-missav-saved';
+/** 收藏镜像更新后派发（供每周推荐等独立筛选范围刷新）。 */
+export const MISSAV_SAVED_INDEX_EVENT = 'jhs:missav-saved-index';
 
 /** 卡片封面徽标 class（胶囊徽标）。 */
 export const CARD_BADGE_CLASS = 'jhs-javdb-missav-cover-badge';
@@ -156,7 +155,6 @@ export function renderAllMissavSavedCards(index: MissavSavedIndex | null): void 
  * @param index 最新收藏索引（`null` = 无镜像，清理全部展示）
  */
 export function applyMissavSavedIndex(index: MissavSavedIndex | null): void {
-    setMissavSavedFilterData(index);
     renderAllMissavSavedCards(index);
     document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT, { detail: { index } }));
 }

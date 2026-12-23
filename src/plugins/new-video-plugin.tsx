@@ -22,8 +22,6 @@ import { jsxToString } from '@platform/ui/jsx-to-string';
 import { BasePlugin } from '@plugins/base-plugin';
 import { renderActressCards, renderPagination } from '@plugins/new-video/actress-card-renderer';
 import type { FavoriteActressRecord } from '@plugins/new-video/actress-card-renderer';
-import { searchAvatar } from '@plugins/new-video/avatar-search';
-import { editActress as editActressDialog } from '@plugins/new-video/edit-actress';
 
 import { NewVideoDialog } from '@components/dialogs/new-video-dialog';
 import { NewVideoDialogTitle } from '@components/misc/new-video-dialog-title';
@@ -128,27 +126,10 @@ export class NewVideoPlugin extends BasePlugin {
     }
 
     /**
-     * 打开编辑女优弹窗。委托 new-video/edit-actress.tsx。
-     * 对应原 L11196-11321。
-     * @param actress 待编辑的收藏女优记录。
-     */
-    async editActress(actress: FavoriteActressRecord): Promise<void> {
-        await editActressDialog(this, actress);
-    }
-
-    /**
      * 渲染分页条。委托 new-video/actress-card-renderer.tsx。
      * 对应原 L11322-11366。
      */
     renderPagination(totalCount: number, totalPages: number): void {
         renderPagination(this, totalCount, totalPages);
-    }
-
-    /**
-     * 调用 Gfriends 仓库按女优名称搜索头像。委托 new-video/avatar-search.tsx。
-     * 对应原 L11367-11464。
-     */
-    async searchAvatar(): Promise<void> {
-        await searchAvatar();
     }
 }

@@ -92,22 +92,20 @@
     color: #363636;
 }
 
-/* ---------- 五栏垂直拖拽排序：抓手、拖拽中态与落点指示（原站链接蓝，零布局偏移） ---------- */
+/* ---------- 四栏垂直拖拽排序：抓手、拖拽中态与落点指示（原站链接蓝，零布局偏移） ---------- */
 .jhs-filter-stack
     :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     ),
 .jhs-weekly-recommend-filters
     :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     ) {
     cursor: grab;
 }
@@ -117,16 +115,14 @@
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     ):active,
 .jhs-weekly-recommend-filters
     :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     ):active {
     cursor: grabbing;
 }
@@ -137,16 +133,14 @@
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before,
 .jhs-weekly-recommend-filters
     :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before {
     content: '⋮⋮';
     display: inline-block;
@@ -165,30 +159,26 @@
         .status-tag-filter-bar,
         .jhs-vlt-filter-bar,
         .preload-filter-bar,
-        .jhs-site-tag-filter-bar,
-        .jhs-missav-saved-filter-bar
+        .jhs-site-tag-filter-bar
     ):hover
     > :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before,
 .jhs-weekly-recommend-filters
     :is(
         .status-tag-filter-bar,
         .jhs-vlt-filter-bar,
         .preload-filter-bar,
-        .jhs-site-tag-filter-bar,
-        .jhs-missav-saved-filter-bar
+        .jhs-site-tag-filter-bar
     ):hover
     > :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before {
     opacity: 0.78;
 }
@@ -198,30 +188,26 @@
         .status-tag-filter-bar,
         .jhs-vlt-filter-bar,
         .preload-filter-bar,
-        .jhs-site-tag-filter-bar,
-        .jhs-missav-saved-filter-bar
+        .jhs-site-tag-filter-bar
     ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
     > :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before,
 .jhs-weekly-recommend-filters
     :is(
         .status-tag-filter-bar,
         .jhs-vlt-filter-bar,
         .preload-filter-bar,
-        .jhs-site-tag-filter-bar,
-        .jhs-missav-saved-filter-bar
+        .jhs-site-tag-filter-bar
     ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
     > :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before {
     color: #3273dc;
     opacity: 0.88;
@@ -389,15 +375,13 @@
         .status-tag-filter-bar,
         .jhs-vlt-filter-bar,
         .preload-filter-bar,
-        .jhs-site-tag-filter-bar,
-        .jhs-missav-saved-filter-bar
+        .jhs-site-tag-filter-bar
     ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
     > :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before,
 :root[data-theme='dark']
     .jhs-weekly-recommend-filters
@@ -405,15 +389,13 @@
         .status-tag-filter-bar,
         .jhs-vlt-filter-bar,
         .preload-filter-bar,
-        .jhs-site-tag-filter-bar,
-        .jhs-missav-saved-filter-bar
+        .jhs-site-tag-filter-bar
     ):has(.active, .jhs-vlt-active, .jhs-filter-excluded)
     > :is(
         .status-tag-filter-label,
         .jhs-vlt-filter-label,
         .preload-filter-label,
-        .jhs-site-tag-filter-label,
-        .jhs-missav-saved-filter-label
+        .jhs-site-tag-filter-label
     )::before {
     color: #70aeff;
 }
@@ -547,16 +529,14 @@
             .status-tag-filter-label,
             .jhs-vlt-filter-label,
             .preload-filter-label,
-            .jhs-site-tag-filter-label,
-            .jhs-missav-saved-filter-label
+            .jhs-site-tag-filter-label
         )::before,
     .jhs-weekly-recommend-filters
         :is(
             .status-tag-filter-label,
             .jhs-vlt-filter-label,
             .preload-filter-label,
-            .jhs-site-tag-filter-label,
-            .jhs-missav-saved-filter-label
+            .jhs-site-tag-filter-label
         )::before {
         transition: none;
     }

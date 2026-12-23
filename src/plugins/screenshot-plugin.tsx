@@ -2,6 +2,7 @@
  * 截图墙插件 ScreenShotPlugin —— 从 javstore.net 获取长缩略图。
  */
 import { featureFlags } from '@platform/runtime/feature-flags';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { readPersistentEntry, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import type { PageType } from '@platform/runtime/page-context';
@@ -31,7 +32,7 @@ export class ScreenShotPlugin extends BasePlugin {
     async loadScreenShot(): Promise<void> {
         if (!window.isDetailPage) return;
         const carNum = this.getPageInfo().carNum as string;
-        $('.preview-images .tile-item')
+        $(siteSelector('detailPreviewItem'))
             .first()
             .before(
                 jsxToString(<ScreenLoadingPlaceholder maxHeight="215px" />)

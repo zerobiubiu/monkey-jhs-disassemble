@@ -102,21 +102,17 @@ class FiletreeDb {
 /** IndexedDB 封装单例（原 lt） */
 export const filetreeDb = new FiletreeDb();
 
-/** 内存缓存：Filetree.json 原始数据（原 ct） */
-let cachedFiletreeRaw: FiletreeData | null = null;
-
 /** 内存缓存：解析后的头像索引（原 dt） */
 let cachedFiletreeParsed: FiletreeIndex | null = null;
 
 /**
- * 清除内存中的头像数据缓存（原 ct/dt 置空）
+ * 清除内存中的头像数据缓存（原 dt 置空）
  *
- * 重置 cachedFiletreeRaw 与 cachedFiletreeParsed，使下次调用 loadGfriends 时
+ * 重置 cachedFiletreeParsed，使下次调用 loadGfriends 时
  * 重新从 IndexedDB 或远程 CDN 载入。CDN 源切换后必须调用，否则仍使用旧源数据。
  * 注意：仅清除内存缓存，IndexedDB 缓存需由调用方另行清理。
  */
 export function clearCache(): void {
-    cachedFiletreeRaw = null;
     cachedFiletreeParsed = null;
 }
 
@@ -203,7 +199,7 @@ function parseFiletree(data: FiletreeData | null): FiletreeIndex | null {
  * 优先使用内存缓存，其次读取 IndexedDB 缓存，最后从远程 CDN 拉取并写入缓存。
  */
 async function ensureFiletreeLoaded(): Promise<void> {
-    if (cachedFiletreeRaw && cachedFiletreeParsed) {
+    if (cachedFiletreeParsed) {
         return;
     }
     let idbData: FiletreeData | null = null;
@@ -213,7 +209,6 @@ async function ensureFiletreeLoaded(): Promise<void> {
         console.error('读取 IndexedDB 失败:', error);
     }
     if (idbData && idbData.Content) {
-        cachedFiletreeRaw = idbData;
         cachedFiletreeParsed = parseFiletree(idbData);
         if (cachedFiletreeParsed) {
             return;
@@ -234,7 +229,6 @@ async function ensureFiletreeLoaded(): Promise<void> {
     }
     const filetree = (await response.json()) as FiletreeData;
     if (filetree && filetree.Content) {
-        cachedFiletreeRaw = filetree;
         cachedFiletreeParsed = parseFiletree(filetree);
         try {
             await filetreeDb.set(FILETREE_DATA_KEY, filetree);

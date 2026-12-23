@@ -15,6 +15,7 @@ import { VltDb } from '@plugins/video-lists-tag/vlt-db';
 import { showToast } from '@plugins/video-lists-tag/ui/vlt-toast';
 import { broadcastListMgmt } from '@plugins/video-lists-tag/sync/vlt-broadcast';
 import { getCsrfToken } from '@platform/site/csrf';
+import { siteSelector } from '@platform/site/selectors';
 import {
     extractListIdFromHref,
     LOG_PREFIX,
@@ -91,7 +92,7 @@ export function setupListManagementListener(): void {
             const listId = editBtn.dataset.listId || '';
             if (!listId) return;
             const li = editBtn.closest('[id^="list-"]');
-            const nameEl = li?.querySelector('.list-name');
+            const nameEl = li?.querySelector(siteSelector('userListName'));
             editing.listId = listId;
             editing.oldName = nameEl?.textContent?.trim() || '';
             console.log(`${LOG_PREFIX} 编辑清单快照: listId=${listId} oldName=${editing.oldName}`);
@@ -316,7 +317,7 @@ async function handleListRename(listId: string, newName: string): Promise<void> 
 
         broadcastListMgmt('rename', listId, { newName: finalName });
 
-        const nameEl = document.querySelector(`#list-${listId} .list-name`);
+        const nameEl = document.querySelector(`#list-${listId} ${siteSelector('userListName')}`);
         if (nameEl) {
             nameEl.textContent = finalName;
         }

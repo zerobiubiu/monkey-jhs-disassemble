@@ -54,21 +54,23 @@ import { MagnetHubMountBox } from '@components/magnet-hub/magnet-hub-mount-box';
         $('#filterBtn').on('click', (event: MouseEvent) => plugin.filterOne(event));
         $('#hasWatchBtn').on('click', async () => plugin.hasWatchOne());
         const highlightPlugin = plugin.getBean('HighlightMagnetPlugin');
-        const enableFilter = await storageManager.getSetting('enableMagnetsFilter', YES);
-        $('#magnets-span').text(enableFilter === YES ? '关闭磁力过滤' : '开启磁力过滤');
-        if (enableFilter === YES) {
+        let isFilterEnabled = (await storageManager.getSetting('enableMagnetsFilter', YES)) === YES;
+        const $span = $('#magnets-span');
+        $span.text(isFilterEnabled ? '关闭磁力过滤' : '开启磁力过滤');
+        if (isFilterEnabled && highlightPlugin) {
             highlightPlugin.doFilterMagnet();
         }
         $('#enable-magnets-filter').on('click', (_event: unknown) => {
-            const $span = $('#magnets-span');
-            if ($span.text() === '关闭磁力过滤') {
-                highlightPlugin.showAll();
-                $span.text('开启磁力过滤');
-                storageManager.saveSettingItem('enableMagnetsFilter', NO);
-            } else {
+            if (!highlightPlugin) return;
+            isFilterEnabled = !isFilterEnabled;
+            if (isFilterEnabled) {
                 highlightPlugin.doFilterMagnet();
                 $span.text('关闭磁力过滤');
                 storageManager.saveSettingItem('enableMagnetsFilter', YES);
+            } else {
+                highlightPlugin.showAll();
+                $span.text('开启磁力过滤');
+                storageManager.saveSettingItem('enableMagnetsFilter', NO);
             }
         });
         $('#search-subtitle-btn').on('click', (event: MouseEvent) =>

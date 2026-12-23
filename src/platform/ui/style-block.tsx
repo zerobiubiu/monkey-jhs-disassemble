@@ -23,8 +23,6 @@
  * react-dom/server）。
  */
 
-import { jsxToString } from '@platform/ui/jsx-to-string';
-
 /** StyleBlock 的属性。 */
 export interface StyleBlockProps {
     /** style 标签 id（可选，供选择器定位去重，如 verticalImgStyle）。 */
@@ -42,18 +40,4 @@ export interface StyleBlockProps {
  */
 export function StyleBlock({ id, css }: StyleBlockProps) {
     return <style id={id} dangerouslySetInnerHTML={{ __html: css }} />;
-}
-
-/**
- * 便捷辅助：将 CSS 文本包裹为 `<style>` 标签的 HTML 字符串。
- *
- * 供无法书写 JSX 的 `.ts` 模块拼接 layer.open content / head 注入使用，
- * 等价于 `jsxToString(<StyleBlock css={css} />)` 或
- * `jsxToString(<StyleBlock id={id} css={css} />)`。
- * @param css CSS 文本（原样注入，不转义）
- * @param id 可选 style 标签 id
- * @returns `<style id="...">css</style>` 的 HTML 字符串
- */
-export function styleBlockHtml(css: string, id?: string): string {
-    return jsxToString(<StyleBlock id={id} css={css} />);
 }

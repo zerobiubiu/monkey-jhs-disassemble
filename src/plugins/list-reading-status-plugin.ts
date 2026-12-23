@@ -26,8 +26,8 @@
  * li 显隐协同安全：原脚本用 `data-lrs-hidden` 属性 + `hiddenByOther` 检查，
  * 与 statusTagFilter 的 `data-status-tag-hidden`、jhs 的 `data-hide` 互不干扰。
  *
- * IndexedDB 寄生：`JAV-JHS/appData/listReadingStatus_data`，与 storageManager
- * 同库不同键，保留原生 indexedDB API（与 doc/25 rating-cache 模式一致）。
+ * IndexedDB 备份：`JAV-JHS/appData/listReadingStatus_data`，统一经
+ * `storageManager.getAppData`/`setAppData` 复用唯一 localforage 连接（不再无版本号直开 IDB）。
  *
  * 原脚本 `@include /users/favorite_lists*` + `/users/lists*` + `/lists/*`，
  * 本项目在 handle() 内加路径守卫等价实现。
@@ -42,6 +42,7 @@
  * 读写的实例字段去掉 private（编译期修饰符，运行时无变化），以便跨模块访问。
  */
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { siteSelector } from '@platform/site/selectors';
 
 import { BasePlugin } from '@plugins/base-plugin';
 import {
@@ -132,25 +133,25 @@ export class ListReadingStatusPlugin extends BasePlugin {
         this.isDetailPage = isDetail;
 
         // 加载排序/筛选持久化状态
-        this.loadToolbarState();
+        loadToolbarState(this);
 
         // 页面初始注入
         if (this.isDetailPage) {
-            this.ensureHeaderWidgets();
+            ensureHeaderWidgets(this);
         } else {
-            this.processAllItems();
-            this.tryBuildToolbar();
+            processAllItems(this);
+            tryBuildToolbar(this);
         }
 
         // 尝试从 jhs IndexedDB 恢复备份
         restoreFromIndexedDB().then((restored: boolean) => {
             if (restored) {
                 if (this.isDetailPage) {
-                    this.ensureHeaderWidgets();
+                    ensureHeaderWidgets(this);
                 } else {
-                    this.processAllItems();
+                    processAllItems(this);
                     const tb = document.querySelector('.list-toolbar');
-                    if (tb) this.refreshChips(tb as HTMLElement);
+                    if (tb) refreshChips(this, tb as HTMLElement);
                 }
             }
         });
@@ -159,15 +160,15 @@ export class ListReadingStatusPlugin extends BasePlugin {
         this.supervisor.observe(document.body, () => {
             if (this.isProcessing) return;
             if (this.isDetailPage) {
-                this.ensureHeaderWidgets();
+                ensureHeaderWidgets(this);
             } else {
-                this.processAllItems();
-                const ul = document.querySelector('#lists > ul');
+                processAllItems(this);
+                const ul = document.querySelector(siteSelector('userListsUl'));
                 const cnt = ul ? ul.querySelectorAll(':scope > li').length : 0;
                 if (cnt !== this.lastLiCount) {
                     this.lastLiCount = cnt;
                     const tb = document.querySelector('.list-toolbar');
-                    if (tb) this.refreshChips(tb as HTMLElement);
+                    if (tb) refreshChips(this, tb as HTMLElement);
                 }
             }
         }, { childList: true, subtree: true });
@@ -177,21 +178,21 @@ export class ListReadingStatusPlugin extends BasePlugin {
             const refreshListToolbar = () => {
                 if (this.isDetailPage) return;
                 const tb = document.querySelector('.list-toolbar');
-                if (tb) this.refreshChips(tb as HTMLElement);
+                if (tb) refreshChips(this, tb as HTMLElement);
             };
             GM_addValueChangeListener(STORAGE_KEY, () => {
                 if (this.isDetailPage) {
-                    this.ensureHeaderWidgets();
+                    ensureHeaderWidgets(this);
                 } else {
-                    this.processAllItems();
+                    processAllItems(this);
                     refreshListToolbar();
                 }
             });
             GM_addValueChangeListener(RATING_STORAGE_KEY, () => {
                 if (this.isDetailPage) {
-                    this.ensureHeaderWidgets();
+                    ensureHeaderWidgets(this);
                 } else {
-                    this.processAllItems();
+                    processAllItems(this);
                     refreshListToolbar();
                 }
             });
@@ -199,16 +200,16 @@ export class ListReadingStatusPlugin extends BasePlugin {
                 const v = GM_getValue(SORT_KEY);
                 if (v) this.currentSort = v;
                 if (this.isDetailPage) return;
-                this.restoreToolbarUI();
-                this.applySortAndFilter();
+                restoreToolbarUI(this);
+                applySortAndFilter(this);
             });
             GM_addValueChangeListener(FILTER_READ_KEY, () => {
                 const v = GM_getValue(FILTER_READ_KEY);
                 if (v === 'read' || v === 'unread') this.filterReadStatus = v;
                 else this.filterReadStatus = 'all';
                 if (this.isDetailPage) return;
-                this.restoreToolbarUI();
-                this.applySortAndFilter();
+                restoreToolbarUI(this);
+                applySortAndFilter(this);
             });
             GM_addValueChangeListener(FILTER_RATING_KEY, () => {
                 const rc = GM_getValue(FILTER_RATING_KEY);
@@ -219,47 +220,10 @@ export class ListReadingStatusPlugin extends BasePlugin {
                     this.filterRatingChips = new Set();
                 }
                 if (this.isDetailPage) return;
-                this.restoreToolbarUI();
-                this.applySortAndFilter();
+                restoreToolbarUI(this);
+                applySortAndFilter(this);
             });
         }
-    }
-
-    // ---------- 瘦委托方法（同名，转发到 ./list-reading-status/ 方法组） ----------
-
-    /** 从 GM 存储加载排序与筛选状态。委托 lrs-toolbar.loadToolbarState。 */
-    loadToolbarState(): void {
-        loadToolbarState(this);
-    }
-
-    /** 在清单详情页标题注入/更新组件。委托 lrs-render.ensureHeaderWidgets。 */
-    ensureHeaderWidgets(): void {
-        ensureHeaderWidgets(this);
-    }
-
-    /** 遍历所有 li 注入/更新组件。委托 lrs-render.processAllItems。 */
-    processAllItems(): boolean {
-        return processAllItems(this);
-    }
-
-    /** 尝试构建工具栏并应用排序筛选。委托 lrs-toolbar.tryBuildToolbar。 */
-    tryBuildToolbar(): boolean {
-        return tryBuildToolbar(this);
-    }
-
-    /** 刷新筛选芯片。委托 lrs-toolbar.refreshChips。 */
-    refreshChips(toolbar: HTMLElement): void {
-        refreshChips(this, toolbar);
-    }
-
-    /** 从持久化状态恢复工具栏 UI。委托 lrs-toolbar.restoreToolbarUI。 */
-    restoreToolbarUI(): void {
-        restoreToolbarUI(this);
-    }
-
-    /** 应用排序与筛选。委托 lrs-toolbar.applySortAndFilter。 */
-    applySortAndFilter(): void {
-        applySortAndFilter(this);
     }
 
     /** 销毁插件：中止所有由 supervisor 管理的资源。 */

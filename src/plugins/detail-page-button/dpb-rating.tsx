@@ -4,9 +4,15 @@
  */
 import { FILTER_ACTION } from '@constants/status';
 
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import type { DetailPageButtonPlugin } from '@plugins/detail-page-button-plugin';
+import {
+    quickBlock,
+    quickConvertToFav,
+    quickSetHasWatch
+} from '@plugins/detail-page-button/dpb-rating-api';
 
 import { RatingBarHtml } from '@components/dpb/rating-bar-html';
 
@@ -22,29 +28,27 @@ export function addQuickActionButtons(plugin: DetailPageButtonPlugin): void {
     if (plugin._quickActionAdded) return;
     plugin._quickActionAdded = true;
     const self = plugin;
-    plugin._injectRatingStyles();
+    injectRatingStyles();
     const ensure = () => {
-        const nav = document.querySelector<HTMLElement>(
-            'body > section > div > div.video-detail > div.video-meta-panel > div > div:nth-child(2) > nav'
-        );
+        const nav = document.querySelector<HTMLElement>(siteSelector('detailReviewNav'));
         if (!nav) {
             setTimeout(ensure, 400);
             return;
         }
         // 构建组件（如果不存在）
-        self._buildRatingBar(nav);
+        buildRatingBar(self, nav);
         self._syncRatingBar();
         // 清单面板独立等待 #otherSiteBox 出现（OtherSitePlugin 异步注入）
         self._ensureListPanel(nav);
         // 监听 .review-buttons 变化（Rails ajax 替换 innerHTML 会销毁组件 → 重建 + 状态刷新）
-        const rb = nav.querySelector('.review-buttons') as (Element & { __jhsRatingObserved?: boolean }) | null;
+        const rb = nav.querySelector(siteSelector('detailReviewButtons')) as (Element & { __jhsRatingObserved?: boolean }) | null;
         if (rb && !rb.__jhsRatingObserved) {
             rb.__jhsRatingObserved = true;
             new MutationObserver(() => {
                 if (self._wantWatchedSyncing) return;
                 clearTimeout(self._ratingSyncDebounce ?? undefined);
                 self._ratingSyncDebounce = setTimeout(() => {
-                    self._buildRatingBar(nav);
+                    buildRatingBar(self, nav);
                     self._syncRatingBar();
                 }, 200);
             }).observe(rb, { childList: true, subtree: true });
@@ -59,7 +63,7 @@ export function addQuickActionButtons(plugin: DetailPageButtonPlugin): void {
  * @param nav nav 容器
  */
 export function buildRatingBar(plugin: DetailPageButtonPlugin, nav: Element): void {
-    const column = nav.querySelector('div.review-buttons > div:nth-child(1) > div > div');
+    const column = nav.querySelector(siteSelector('detailReviewColumn'));
     if (!column) return;
     if (column.querySelector('.jhs-rating-bar')) return; // 已存在
     const self = plugin;
@@ -106,7 +110,7 @@ export function buildRatingBar(plugin: DetailPageButtonPlugin, nav: Element): vo
             setTimeout(() => star.classList.remove('is-popping'), 300);
             self._setRatingBusy(true);
             try {
-                await self.quickSetHasWatch(score);
+                await quickSetHasWatch(self, score);
             } finally {
                 self._setRatingBusy(false);
                 self.showStatus(self.getPageInfo().carNum!).then();
@@ -120,7 +124,7 @@ export function buildRatingBar(plugin: DetailPageButtonPlugin, nav: Element): vo
         setTimeout(() => readBtn.classList.remove('is-popping'), 300);
         self._setRatingBusy(true);
         try {
-            await self.quickSetHasWatch(0);
+            await quickSetHasWatch(self, 0);
         } finally {
             self._setRatingBusy(false);
             self.showStatus(self.getPageInfo().carNum!).then();
@@ -133,7 +137,7 @@ export function buildRatingBar(plugin: DetailPageButtonPlugin, nav: Element): vo
         setTimeout(() => favBtn.classList.remove('is-popping'), 300);
         self._setRatingBusy(true);
         try {
-            await self.quickConvertToFav();
+            await quickConvertToFav(self);
         } finally {
             self._setRatingBusy(false);
             self.showStatus(self.getPageInfo().carNum!).then();
@@ -144,7 +148,7 @@ export function buildRatingBar(plugin: DetailPageButtonPlugin, nav: Element): vo
         e.preventDefault();
         blockBtn.classList.add('is-popping');
         setTimeout(() => blockBtn.classList.remove('is-popping'), 300);
-        await self.quickBlock();
+        await quickBlock(self);
     });
     column.insertBefore(bar, column.firstChild);
 }
@@ -170,20 +174,18 @@ export function syncRatingBar(plugin: DetailPageButtonPlugin): void {
     let bar = document.querySelector('.jhs-rating-bar');
     // 组件被 Rails ajax innerHTML 替换销毁 → 重建
     if (!bar) {
-        const nav = document.querySelector(
-            'body > section > div > div.video-detail > div.video-meta-panel > div > div:nth-child(2) > nav'
-        );
-        if (nav) plugin._buildRatingBar(nav);
+        const nav = document.querySelector(siteSelector('detailReviewNav'));
+        if (nav) buildRatingBar(plugin, nav);
         bar = document.querySelector('.jhs-rating-bar');
     }
     if (!bar) return;
-    const rb = document.querySelector('.review-buttons');
+    const rb = document.querySelector(siteSelector('detailReviewButtons'));
     if (!rb) return;
     const want = !!rb.querySelector("a[href='/users/want_watch_videos'] .tag.is-info.is-light");
     const watched = !!rb.querySelector(
         "a[href='/users/watched_videos'] .tag.is-success.is-light"
     );
-    const checked = rb.querySelector('input[name="video_review[score]"][checked]') as HTMLInputElement | null;
+    const checked = rb.querySelector(siteSelector('detailScoreChecked')) as HTMLInputElement | null;
     const score = checked ? +checked.value : 0;
 
     const stars = bar.querySelectorAll<HTMLElement>('.jhs-star');

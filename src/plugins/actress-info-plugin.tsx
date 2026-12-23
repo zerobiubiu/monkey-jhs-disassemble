@@ -24,6 +24,7 @@
 import { YES } from '@constants/status';
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
+import { queryActorMetaNameRows, siteSelector } from '@platform/site/selectors';
 import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -139,7 +140,7 @@ export class ActressInfoPlugin extends BasePlugin {
             return;
         }
         const names: string[] = [];
-        const nameSectionEl = $('.actor-section-name');
+        const nameSectionEl = $(siteSelector('actorSectionName'));
         if (nameSectionEl.length) {
             nameSectionEl
                 .text()
@@ -149,7 +150,7 @@ export class ActressInfoPlugin extends BasePlugin {
                     names.push(name.trim());
                 });
         }
-        const metaEl = $(".section-meta:not(:contains('影片'))");
+        const metaEl = $(queryActorMetaNameRows());
         if (metaEl.length) {
             metaEl
                 .text()

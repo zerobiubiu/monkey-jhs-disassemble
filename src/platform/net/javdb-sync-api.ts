@@ -41,40 +41,12 @@ export function extractVideoId(url: string | undefined): string | null {
     return m ? m[1] : null;
 }
 
-/** 同源抓取页面 HTML。 */
-export async function fetchPageHtml(url: string): Promise<string> {
-    const res = await requestSite(url, { credentials: 'same-origin', cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res.text();
-}
-
-/** 将单个影片设为 JavDB 想看（POST /v/{id}/reviews/want_to_watch）。 */
-export async function postWantToWatch(videoId: string): Promise<void> {
+/** 携带 CSRF token 的同源表单 POST（状态/错误已在 `requestSite` 统一校验）。 */
+async function postSiteForm(path: string, extraFields = ''): Promise<void> {
     const token = getCsrfToken();
     if (!token) throw new Error('无法获取 CSRF token');
-    const res = await requestSite(`/v/${videoId}/reviews/want_to_watch`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-CSRF-Token': token
-        },
-        body: `authenticity_token=${encodeURIComponent(token)}`,
-        credentials: 'same-origin'
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-}
-
-/**
- * 将单个影片设为 JavDB 已看（POST /v/{id}/reviews）。
- * @param videoId JavDB 影片 ID
- * @param score 评分 0-5（0 表示不评分）
- */
-export async function postWatched(videoId: string, score: number = 0): Promise<void> {
-    const token = getCsrfToken();
-    if (!token) throw new Error('无法获取 CSRF token');
-    const tokenParam = `authenticity_token=${encodeURIComponent(token)}`;
-    const body = `${tokenParam}&video_review[status]=watched&video_review[score]=${score}&video_review[content]=`;
-    const res = await requestSite(`/v/${videoId}/reviews`, {
+    const body = `authenticity_token=${encodeURIComponent(token)}${extraFields}`;
+    await requestSite(path, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
@@ -83,7 +55,29 @@ export async function postWatched(videoId: string, score: number = 0): Promise<v
         body,
         credentials: 'same-origin'
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+}
+
+/** 同源抓取页面 HTML。 */
+export async function fetchPageHtml(url: string): Promise<string> {
+    const res = await requestSite(url, { credentials: 'same-origin', cache: 'no-store' });
+    return res.text();
+}
+
+/** 将单个影片设为 JavDB 想看（POST /v/{id}/reviews/want_to_watch）。 */
+export async function postWantToWatch(videoId: string): Promise<void> {
+    await postSiteForm(`/v/${videoId}/reviews/want_to_watch`);
+}
+
+/**
+ * 将单个影片设为 JavDB 已看（POST /v/{id}/reviews）。
+ * @param videoId JavDB 影片 ID
+ * @param score 评分 0-5（0 表示不评分）
+ */
+export async function postWatched(videoId: string, score: number = 0): Promise<void> {
+    await postSiteForm(
+        `/v/${videoId}/reviews`,
+        `&video_review[status]=watched&video_review[score]=${score}&video_review[content]=`
+    );
 }
 
 /** 读取 IndexedDB 评分缓存，返回 carNum→score 映射。 */
@@ -128,16 +122,5 @@ export function findReviewIdInHtml(html: string): string | null {
  * @param reviewId 评价记录 ID
  */
 export async function deleteReview(videoId: string, reviewId: string): Promise<void> {
-    const token = getCsrfToken();
-    if (!token) throw new Error('无法获取 CSRF token');
-    const res = await requestSite(`/v/${videoId}/reviews/${reviewId}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'X-CSRF-Token': token
-        },
-        body: `authenticity_token=${encodeURIComponent(token)}&_method=delete`,
-        credentials: 'same-origin'
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await postSiteForm(`/v/${videoId}/reviews/${reviewId}`, '&_method=delete');
 }

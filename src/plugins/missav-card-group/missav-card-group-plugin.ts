@@ -355,23 +355,16 @@ export class MissavCardGroupPlugin extends BasePlugin {
      */
     private syncInlineToggle(plans: readonly MissavCardGroupPlan[], enabled: boolean): void {
         const stack = document.querySelector<HTMLElement>(FILTER_STACK_SEL);
-        const existing = stack?.querySelector<HTMLElement>(INLINE_TOGGLE_SEL) ?? null;
-        if (!stack || plans.length === 0) {
-            existing?.remove();
-            return;
-        }
+        if (!stack || plans.length === 0) return;
 
-        const signature = formatGroupInlineSignature(enabled, plans.length);
-        if (existing?.dataset.signature === signature) return;
-
+        // applyNow 已先执行 removeGroupArtifacts() 移除旧开关，这里直接重建挂载
         const node = renderHtmlElement(
             missavGroupInlineToggleHtml({
                 label: formatGroupInlineLabel(enabled, plans.length),
                 collapsed: enabled,
-                signature
+                signature: formatGroupInlineSignature(enabled, plans.length)
             })
         );
-        if (existing) existing.replaceWith(node);
-        else stack.append(node);
+        stack.append(node);
     }
 }

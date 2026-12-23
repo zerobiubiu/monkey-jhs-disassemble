@@ -235,21 +235,6 @@ function renderAttrs(props: PropsRecord): string {
  * @param children 元素 props.children（已宽松为 unknown）
  * @returns 拼接后的 HTML 字符串
  */
-function renderChildren(children: unknown): string {
-    if (children == null || typeof children === 'boolean') return '';
-    if (typeof children === 'string') return escapeText(children);
-    if (typeof children === 'number' || typeof children === 'bigint') {
-        return String(children);
-    }
-    if (Array.isArray(children)) {
-        return children.map((c) => renderChildren(c)).join('');
-    }
-    if (isReactElement(children)) {
-        return jsxToString(children);
-    }
-    return '';
-}
-
 /**
  * 将 React 节点（JSX 产物）渲染为 HTML 字符串。
  *
@@ -296,7 +281,7 @@ export function jsxToString(node: ReactNode): string {
 
     // Fragment：透明输出 children
     if (type === REACT_FRAGMENT_TYPE) {
-        return renderChildren((props as PropsRecord).children);
+        return jsxToString((props as PropsRecord).children as ReactNode);
     }
 
     // 函数组件：调用并递归
@@ -319,7 +304,7 @@ export function jsxToString(node: ReactNode): string {
         if (dsi && typeof dsi.__html === 'string') {
             return `<${tag}${attrs}>${dsi.__html}</${tag}>`;
         }
-        const inner = renderChildren((props as PropsRecord).children);
+        const inner = jsxToString((props as PropsRecord).children as ReactNode);
         return `<${tag}${attrs}>${inner}</${tag}>`;
     }
 

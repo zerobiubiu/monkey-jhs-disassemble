@@ -12,12 +12,7 @@ import type { AutoPagePlugin } from '@plugins/auto-page-plugin';
 import { fillMissingFromDefaultSort } from '@plugins/auto-page/ap-cross-sort';
 import { markLoadAll } from '@plugins/auto-page/ap-marks';
 import { BATCH_SIDE_CLASS } from '@constants/list-page';
-
-/** 「加载全部」停靠重试次数（等左侧竖排栏容器出现）。 */
-const LOAD_ALL_DOCK_RETRIES = 10;
-
-/** 停靠重试间隔 ms。 */
-const LOAD_ALL_DOCK_INTERVAL_MS = 300;
+import { ensureSideBarContainer } from '@platform/site/list-mount';
 
 /** 用户点开视频预览后「加载全部」暂停时长；覆盖预览弹层打开与首屏渲染窗口。 */
 export const PREVIEW_INTERACTION_HOLD_MS = 2500;
@@ -28,8 +23,8 @@ const PREVIEW_HOLD_MAX_MS = 15000;
 
 /** 最近一次卡片点击后的暂停截止时间（Date.now 时钟）。 */
 let previewHoldUntil = 0;
-/** 卡片点击监听是否已安装（每页一次，交给插件 supervisor 回收）。 */
-let previewInteractionListenerInstalled = false;
+/** 已安装卡片点击监听的插件实例（随插件实例生命周期自动回收）。 */
+const previewInteractionListeners = new WeakSet<AutoPagePlugin>();
 
 /**
  * 记一次「用户正在点开视频」：其后 {@link PREVIEW_INTERACTION_HOLD_MS} 内不再起新页。
@@ -97,10 +92,10 @@ export async function holdForPreview(plugin: AutoPagePlugin): Promise<boolean> {
 
 /** 安装卡片点击监听（capture，先于站点打开预览）。 */
 function installPreviewInteractionListener(plugin: AutoPagePlugin): void {
-    if (previewInteractionListenerInstalled) return;
+    if (previewInteractionListeners.has(plugin)) return;
     const supervisor = plugin.supervisor;
     if (!supervisor || typeof supervisor.addEventListener !== 'function') return;
-    previewInteractionListenerInstalled = true;
+    previewInteractionListeners.add(plugin);
     supervisor.addEventListener(
         document,
         'pointerdown',
@@ -225,7 +220,7 @@ export function setLoadMode(plugin: AutoPagePlugin, mode: 'auto' | 'click'): voi
 export function showLoadAllBtn(plugin: AutoPagePlugin): void {
     if (plugin.loadAllBtn) return;
     if (!plugin.container || !plugin.pagination.hasMore) return;
-    plugin.createLoadAllBtn();
+    createLoadAllBtn(plugin);
 }
 
 /**
@@ -239,57 +234,40 @@ export function hideLoadAllBtn(plugin: AutoPagePlugin): void {
 }
 
 /**
- * 创建「加载全部」按钮：**优先停靠**到列表页左侧常驻竖排栏，与批量选择组同列同风格；
- * 容器尚未就绪时先挂 body（保留原有浮层样式），并在短时间内重试停靠。
+ * 把「加载全部」按钮原生挂载进左侧常驻操作栏。
+ *
+ * 与批量选择组、首页推荐共用 `ensureSideBarContainer` 幂等创建容器；
+ * 若首页推荐入口已存在则排在其后，否则排在第一位，避免先落左下角再搬移。
+ *
+ * @param btn 「加载全部」按钮元素
+ * @returns 所在的左侧操作栏容器
+ */
+export function mountLoadAllBtn(btn: HTMLButtonElement): HTMLElement {
+    const side = ensureSideBarContainer(BATCH_SIDE_CLASS);
+    if (btn.parentElement !== side) {
+        const recommend = side.querySelector('.jhs-weekly-recommend-toggle');
+        side.insertBefore(btn, recommend ? recommend.nextSibling : side.firstChild);
+    }
+    return side;
+}
+
+/**
+ * 创建「加载全部」按钮并直接挂载进左侧常驻操作栏。
  * 瀑布流模式且有下一页时调用，点击后循环加载所有后续页。
  */
 export function createLoadAllBtn(plugin: AutoPagePlugin): void {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
-    btn.textContent = '加载全部';
-    btn.dataset.state = 'idle';
-
     btn.setAttribute('aria-live', 'polite');
-    btn.setAttribute('aria-busy', 'false');
-    btn.setAttribute('aria-label', '加载全部');
-    btn.title = '加载全部';
     plugin.supervisor.addEventListener(btn, 'click', () => {
         if (!plugin.isLoadingAll) {
             plugin.loadAllPages().then();
         }
     });
-    document.body.appendChild(btn);
     plugin.loadAllBtn = btn;
     updateLoadAllBtn(plugin, '加载全部', false, 'idle');
-    dockLoadAllBtn(plugin);
-}
-
-/**
- * 把「加载全部」按钮停靠进左侧竖排栏（容器出现前先留浮层形态）。
- *
- * 停靠后加 `is-docked`：沿用侧栏按钮几何与原配色，首页排在「每周推荐」之后。
- * 容器由 ListPagePlugin 异步创建，两插件启动存在竞态，故用 supervisor 定时器重试。
- *
- * @param plugin AutoPagePlugin 实例
- * @param attempt 当前重试次数（内部递归用）
- */
-export function dockLoadAllBtn(plugin: AutoPagePlugin, attempt = 0): void {
-    const dock = (): boolean => {
-        const btn = plugin.loadAllBtn;
-        if (!btn) return true; // 已被移除，停止重试
-        const side = document.querySelector('.' + BATCH_SIDE_CLASS);
-        if (!side) return false;
-        if (btn.parentElement !== side) {
-            const recommend = side.querySelector('.jhs-weekly-recommend-toggle');
-            side.insertBefore(btn, recommend ? recommend.nextSibling : side.firstChild);
-        }
-        btn.classList.add('is-docked');
-        return true;
-    };
-    if (dock()) return;
-    if (attempt >= LOAD_ALL_DOCK_RETRIES) return; // 放弃停靠，保留浮层形态
-    plugin.supervisor.setTimeout(() => dockLoadAllBtn(plugin, attempt + 1), LOAD_ALL_DOCK_INTERVAL_MS);
+    mountLoadAllBtn(btn);
 }
 
 /**
@@ -403,8 +381,6 @@ export async function loadAllPages(plugin: AutoPagePlugin): Promise<void> {
                 true,
                 'loading'
             );
-            expectedCount = readHeaderMovieCount() ?? expectedCount;
-            loadedCount = countDomListItems(plugin);
         }
         // 与页面标题的服务端总数对比：提前停止时明确提示，而不是误报「已全部加载」。
         // 用 DOM 卡片数而不是唯一 carNum：同一番号可能对应不同 videoId，唯一番号会少算。

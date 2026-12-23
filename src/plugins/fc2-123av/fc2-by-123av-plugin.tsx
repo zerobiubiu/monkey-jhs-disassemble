@@ -6,6 +6,7 @@
  *   - fc2-123av/fc2-detail.tsx：open123AvFc2Dialog + saveAction + loadData + handleLongImg + get123AvVideoInfo + getActressInfo + getImgList
  */
 import { featureFlags } from '@platform/runtime/feature-flags';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -13,20 +14,15 @@ import { BasePlugin } from '@plugins/base-plugin';
 import {
     hookPage as browseHookPage,
     handleQuery as browseHandleQuery,
-    renderPagination as browseRenderPagination,
-    parseCards as browseParseCards
+    renderPagination as browseRenderPagination
 } from './fc2-browse';
 import {
     open123AvFc2Dialog as detailOpenDialog,
-    saveAction as detailSaveAction,
     loadData as detailLoadData,
     handleLongImg as detailHandleLongImg,
     get123AvVideoInfo as detailGetVideoInfo,
-    getActressInfo as detailGetActressInfo,
-    getImgList as detailGetImgList
+    getActressInfo as detailGetActressInfo
 } from './fc2-detail';
-
-import type { RankingMovie } from '@constants/api';
 
 export class Fc2By123AvPlugin extends BasePlugin {
     $contentBox: JQuery | null = null;
@@ -76,7 +72,7 @@ export class Fc2By123AvPlugin extends BasePlugin {
         const href = '/search_advanced?type=100&released_start=2099-09';
         if ($('#navbar-item-123av-fc2').length === 0) {
             // 主站导航：优先插在文字为 FC2 的 navbar-item 后（单点插入）
-            const $fc2Nav = $('#navbar-menu-hero a.navbar-item')
+            const $fc2Nav = $(siteSelector('navHeroItem'))
                 .filter((_i: number, el: HTMLElement) => {
                     const text = $(el).text().trim();
                     const link = $(el).attr('href') || '';
@@ -93,7 +89,7 @@ export class Fc2By123AvPlugin extends BasePlugin {
                 );
             } else {
                 // 回退：仅主栏 #navbar-menu-hero 内第一个 .navbar-start，避免命中 #search-box
-                $('#navbar-menu-hero .navbar-start')
+                $(siteSelector('navHeroStart'))
                     .first()
                     .append(
                         jsxToString(
@@ -133,16 +129,8 @@ export class Fc2By123AvPlugin extends BasePlugin {
         await browseHandleQuery(this);
     }
 
-    parseCards($dom: JQuery): RankingMovie[] {
-        return browseParseCards(this, $dom);
-    }
-
     async open123AvFc2Dialog(carNum: string, href: string): Promise<void> {
         await detailOpenDialog(this, carNum, href);
-    }
-
-    async saveAction(carNum: string, url: string, actionType: string): Promise<void> {
-        await detailSaveAction(this, carNum, url, actionType);
     }
 
     async loadData(carNum: string, href: string): Promise<void> {
@@ -166,9 +154,5 @@ export class Fc2By123AvPlugin extends BasePlugin {
         fc2Num: string
     ): Promise<{ actors: string[]; seller?: string } | null> {
         return detailGetActressInfo(this, fc2Num);
-    }
-
-    async getImgList(fc2Num: string): Promise<string[]> {
-        return detailGetImgList(this, fc2Num);
     }
 }

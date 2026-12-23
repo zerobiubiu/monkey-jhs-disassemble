@@ -137,7 +137,8 @@ export const RatingCache = {
                 }
             }
             this._data = merged;
-            if (idbData || legacyData) {
+            // 仅真正存在旧 localStorage 缓存需要迁移合并时才回写 IDB，避免每次启动全量重写
+            if (legacyData !== null) {
                 const synced = await this._syncToIdb();
                 if (synced) localStorage.removeItem(RATING_CONFIG.RATING_CACHE_KEY);
             }
@@ -197,6 +198,16 @@ export const RatingCache = {
                 RatingUtils.log('CACHE_LISTENER_ERROR', error);
             }
         }
+        return true;
+    },
+
+    /**
+     * 删除指定番号评分缓存条目。
+     * @returns 是否确实存在并被移除
+     */
+    delete(code: string): boolean {
+        if (!Object.prototype.hasOwnProperty.call(this._data, code)) return false;
+        delete this._data[code];
         return true;
     },
 

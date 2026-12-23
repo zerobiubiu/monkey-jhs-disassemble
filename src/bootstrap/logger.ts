@@ -19,7 +19,7 @@ import { show } from '@platform/ui/toast';
  *
  * @param injectLoggerCss 注入日志样式表的回调（由组合根传入，保持原注入顺序）
  */
-export async function setupLogger(injectLoggerCss: () => void): Promise<void> {
+export function setupLogger(injectLoggerCss: () => void): void {
     injectLoggerCss();
 
     try {
@@ -34,7 +34,7 @@ export async function setupLogger(injectLoggerCss: () => void): Promise<void> {
     }
 
     (function registerGlobalErrorHandlers(): void {
-        const logger = window.clog || console;
+        const logger = window.clog;
         window.addEventListener('error', function (event) {
             const filename = event.filename;
             const message = event.message;
@@ -59,7 +59,7 @@ export async function setupLogger(injectLoggerCss: () => void): Promise<void> {
             ) {
                 return;
             }
-            const logMessage = `[全局 Promise 异常捕获] ${reason.message || reason}`;
+            const logMessage = `[全局 Promise 异常捕获] ${reasonMessage || reason}`;
             logger.error(logMessage, reason);
             event.preventDefault();
         });

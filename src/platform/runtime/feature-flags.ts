@@ -24,10 +24,6 @@ export interface FeatureFlags {
     // —— 行为优化（批次 A）——
     /** 番号匹配忽略大小写（storage-manager / 列表 / 想看已看 等多处）。 */
     caseInsensitiveCarNum: boolean;
-    /** 自动翻页是否改写地址栏 history（doc/121 后运行时代码已不读取，保留默认值以维持覆盖键契约）。 */
-    autoPageReplaceState: boolean;
-    /** 想看/已看列表批量解析路径（want-and-watched-videos-plugin）。 */
-    wantWatchBatchImport: boolean;
     /** 列表页是否按设置显示影片类型（list-page-plugin）。 */
     movieShowTypeVisibility: boolean;
     /** 读取缓存时是否深拷贝/冻结（storage-manager 多处 get*List）。 */
@@ -36,8 +32,6 @@ export interface FeatureFlags {
     webdavIdempotentMkdir: boolean;
     /** 西方番号格式归一（core/domain/car-num 的 formatWesternCarNum，原 base-plugin 方法已下沉领域层）。 */
     westernCarFormat: boolean;
-    /** 演员名 user-select:all（经组件 prop 间接生效；保留覆盖键契约）。 */
-    actressUserSelectAll: boolean;
     /** 禁用导航搜索框粘贴增强（nav-bar-plugin）。 */
     navBarNoPaste: boolean;
 
@@ -46,8 +40,6 @@ export interface FeatureFlags {
     translatePlugin: boolean;
     /** javstore 截图墙插件注册/handle 开关（main.tsx / screenshot-plugin）。 */
     screenShotPlugin: boolean;
-    /** FC2-123Av 列表走聚合 API 渲染（fc2-by-123av-plugin）。 */
-    javDbApiAggregate: boolean;
 
     // —— 依赖型新插件（批次 C）——
     /** 多引擎磁链聚合插件注册与按钮渲染开关（main.tsx / magnet-hub / detail-page-button / nav-bar）。 */
@@ -64,18 +56,14 @@ export interface FeatureFlags {
 export const featureFlags: FeatureFlags = {
     // —— 行为优化（批次 A）——
     caseInsensitiveCarNum: true,
-    autoPageReplaceState: true,
-    wantWatchBatchImport: true,
     movieShowTypeVisibility: true,
     storageCacheDeepCopy: true,
     webdavIdempotentMkdir: true,
     westernCarFormat: true,
-    actressUserSelectAll: true,
     navBarNoPaste: false,
     // —— 基础设施 + 独立新插件（批次 B）——
     translatePlugin: true,
     screenShotPlugin: true,
-    javDbApiAggregate: true,
     // —— 依赖型新插件（批次 C）——
     magnetHubPlugin: true,
     imageRecognitionPlugin: true,

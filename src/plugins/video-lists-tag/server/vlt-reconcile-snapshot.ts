@@ -1,5 +1,6 @@
 /** 完整清单快照获取：连续两遍抓取全部分页并校验计数、唯一性及顺序稳定性。 */
 import { fetchJavdbPageHtml } from '@platform/net/util-fetch-html';
+import { siteSelector } from '@platform/site/selectors';
 
 import type { ListReconcileSnapshot, MovieRecord } from '@plugins/video-lists-tag/vlt-db';
 
@@ -47,11 +48,11 @@ function parseExpectedCountAndName(documentNode: Document): {
 
 function parseMovie(item: Element, pageUrl: string): MovieRecord {
     const link = item.querySelector('a[href*="/v/"]') as HTMLAnchorElement | null;
-    const designation = normalizeText(item.querySelector('.video-title strong')?.textContent);
+    const designation = normalizeText(item.querySelector(siteSelector('listTitleStrong'))?.textContent);
     const hrefValue = link?.getAttribute('href') || '';
     if (!designation || !hrefValue) throw new Error('清单分页中存在无法识别的影片卡片');
 
-    const titleText = normalizeText(item.querySelector('.video-title')?.textContent);
+    const titleText = normalizeText(item.querySelector(siteSelector('listTitle'))?.textContent);
     const title = titleText.startsWith(designation)
         ? titleText.slice(designation.length).trim()
         : titleText;
@@ -82,11 +83,11 @@ function parseListPage(
     firstPage: boolean
 ): ParsedListPage {
     const heading = firstPage ? parseExpectedCountAndName(documentNode) : null;
-    const movies = Array.from(documentNode.querySelectorAll('.movie-list .item')).map((item) =>
+    const movies = Array.from(documentNode.querySelectorAll(siteSelector('listItem'))).map((item) =>
         parseMovie(item, pageUrl)
     );
     const nextHref = (
-        documentNode.querySelector('a.pagination-next') as HTMLAnchorElement | null
+        documentNode.querySelector(siteSelector('paginationNext')) as HTMLAnchorElement | null
     )?.getAttribute('href');
     let nextUrl: string | null = null;
     if (nextHref) {

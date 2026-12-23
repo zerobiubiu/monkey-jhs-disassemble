@@ -19,16 +19,7 @@ import {
     pickPrimaryMissavSlug
 } from '@components/car-status-sync/javdb-missav-saved';
 import { initPageContext } from '@platform/runtime/page-context';
-import { FILTER_BAR_PRIORITY } from '@platform/site/list-mount';
 
-import {
-    MISSAV_SAVED_HIDDEN_ATTR,
-    MISSAV_SAVED_INDEX_EVENT,
-    collectMissavSavedCounts,
-    destroyMissavSavedFilterScope,
-    refreshMissavSavedFilterBar,
-    setMissavSavedFilterData
-} from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-filter';
 import { JavdbMissavSavedPlugin } from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-plugin';
 import {
     CARD_BADGE_ATTR,
@@ -36,6 +27,7 @@ import {
     CARD_INLINE_TAG_SELECTOR,
     DETAIL_SAVED_ROW_SELECTOR,
     LEGACY_CARD_ROW_SELECTOR,
+    MISSAV_SAVED_INDEX_EVENT,
     applyMissavSavedIndex,
     getDetailCarNum,
     renderAllMissavSavedCards,
@@ -96,27 +88,9 @@ function initListPageContext(cards = ''): void {
     initPageContext();
 }
 
-/** 取筛选芯片。 */
-function chip(value: string): HTMLElement {
-    const el = document.querySelector<HTMLElement>(
-        `.jhs-missav-saved-filter-chip[data-value="${value}"]`
-    );
-    if (!el) throw new Error(`未找到芯片: ${value}`);
-    return el;
-}
-
-/** 当前可见卡片 id。 */
-function visibleItemIds(): string[] {
-    return Array.from(document.querySelectorAll<HTMLElement>('.movie-list .item'))
-        .filter((item) => item.style.display !== 'none')
-        .map((item) => item.id);
-}
-
 afterEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
-    destroyMissavSavedFilterScope();
-    setMissavSavedFilterData(null);
     document.body.innerHTML = '';
 });
 
@@ -384,114 +358,6 @@ describe('详情页展示 MissAV 收藏状态', () => {
     });
 });
 
-describe('第五栏筛选', () => {
-    it('无有效镜像数据时不挂载筛选栏', () => {
-        buildListPage(card('c1', 'ROYD-380'));
-        renderAllMissavSavedCards(makeIndex({ 'ROYD-380': ['royd-380'] }));
-
-        setMissavSavedFilterData(null);
-        refreshMissavSavedFilterBar();
-        expect(document.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
-
-        // 就绪但计数为 0 同样不挂载
-        setMissavSavedFilterData(makeIndex({}, 2));
-        refreshMissavSavedFilterBar();
-        expect(document.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
-    });
-
-    it('有数据时挂载两枚芯片并支持包含/排除/双击单选与交集显隐', () => {
-        buildListPage(card('s1', 'ROYD-380') + card('u1', 'SSIS-001') + card('s2', 'ROYD-380'));
-        const index = makeIndex({ 'ROYD-380': ['royd-380'] });
-        setMissavSavedFilterData(index);
-        renderAllMissavSavedCards(index);
-        refreshMissavSavedFilterBar();
-
-        const bar = document.querySelector<HTMLElement>('.jhs-missav-saved-filter-bar')!;
-        expect(bar).not.toBeNull();
-        expect(bar.getAttribute('data-jhs-filter-priority')).toBe('50');
-        expect(FILTER_BAR_PRIORITY.missavSaved).toBe(50);
-        // 第五栏作为独立行直接挂在 .jhs-filter-stack 下（不再折入紧凑行）
-        const stack = document.querySelector<HTMLElement>('.jhs-filter-stack')!;
-        expect(bar.parentElement).toBe(stack);
-        expect(document.querySelector('.jhs-filter-compact-row')).toBeNull();
-        expect(collectMissavSavedCounts()).toEqual({ saved: 2, unsaved: 1 });
-        expect(chip('saved').textContent).toContain('已收藏 2');
-        expect(chip('unsaved').textContent).toContain('未收藏 1');
-
-        // 包含「已收藏」
-        chip('saved').click();
-        expect(chip('saved').getAttribute('aria-pressed')).toBe('true');
-        expect(visibleItemIds()).toEqual(['s1', 's2']);
-        expect(document.getElementById('u1')!.getAttribute(MISSAV_SAVED_HIDDEN_ATTR)).not.toBeNull();
-        expect(document.getElementById('u1')!.style.display).toBe('none');
-
-        // 取消包含 → 恢复
-        chip('saved').click();
-        expect(visibleItemIds()).toEqual(['s1', 'u1', 's2']);
-
-        // 右键排除「已收藏」
-        chip('saved').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-        expect(chip('saved').getAttribute('data-filter-state')).toBe('exclude');
-        expect(visibleItemIds()).toEqual(['u1']);
-
-        // 双击「未收藏」单选包含
-        chip('unsaved').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
-        expect(visibleItemIds()).toEqual(['u1']);
-        expect(chip('unsaved').classList.contains('active')).toBe(true);
-        expect(chip('saved').getAttribute('data-filter-state')).toBeNull();
-    });
-
-    it('零计数芯片保活（未收藏 0 仍可取消）', () => {
-        buildListPage(card('s1', 'ROYD-380') + card('s2', 'ROYD-380'));
-        const index = makeIndex({ 'ROYD-380': ['royd-380'] });
-        setMissavSavedFilterData(index);
-        renderAllMissavSavedCards(index);
-        refreshMissavSavedFilterBar();
-
-        expect(chip('unsaved').textContent).toContain('未收藏 0');
-        chip('saved').click();
-        expect(visibleItemIds()).toEqual(['s1', 's2']);
-    });
-
-    it('基础屏蔽卡片不归本栏裁决，清空筛选后仍保持隐藏', () => {
-        buildListPage(
-            card('s1', 'ROYD-380') +
-                '<div class="item" id="h1" data-hide><a class="box">' +
-                '<div class="video-title"><strong>SSIS-002</strong></div></a></div>'
-        );
-        const index = makeIndex({ 'ROYD-380': ['royd-380'] });
-        setMissavSavedFilterData(index);
-        renderAllMissavSavedCards(index);
-        refreshMissavSavedFilterBar();
-
-        chip('saved').click();
-        const hidden = document.getElementById('h1')!;
-        expect(hidden.getAttribute(MISSAV_SAVED_HIDDEN_ATTR)).toBeNull();
-
-        chip('saved').click();
-        expect(hidden.getAttribute('data-hide')).not.toBeNull();
-        expect(hidden.getAttribute(MISSAV_SAVED_HIDDEN_ATTR)).toBeNull();
-    });
-
-    it('索引清空后卸载筛选栏并清理全部隐藏标记', () => {
-        buildListPage(card('s1', 'ROYD-380') + card('u1', 'SSIS-001'));
-        const index = makeIndex({ 'ROYD-380': ['royd-380'] });
-        setMissavSavedFilterData(index);
-        renderAllMissavSavedCards(index);
-        refreshMissavSavedFilterBar();
-        chip('saved').click();
-        expect(document.getElementById('u1')!.style.display).toBe('none');
-
-        setMissavSavedFilterData(makeIndex({}, 2));
-        refreshMissavSavedFilterBar();
-
-        expect(document.querySelector('.jhs-missav-saved-filter-bar')).toBeNull();
-        expect(document.querySelector('.jhs-filter-compact-row')).toBeNull();
-        expect(document.querySelector(`[${MISSAV_SAVED_HIDDEN_ATTR}]`)).toBeNull();
-        expect(visibleItemIds()).toEqual(['s1', 'u1']);
-    });
-});
-
 describe('实时刷新（GM 变更同路径）', () => {
     it('应用新索引后卡片内联 MissAV 标签即时更新并广播事件（不再挂载独立第五栏）', () => {
         buildListPage(card('c1', 'ROYD-380') + card('c2', 'SSIS-001'));
@@ -522,7 +388,7 @@ describe('插件声明面', () => {
         expect(typeof (await plugin.initCss())).toBe('string');
         // vitest 对 `?raw` CSS 返回空串，样式内容直接读源文件校验。
         const cssFile = readFileSync('src/styles/car-status-sync/javdb-missav-saved.css', 'utf8');
-        expect(cssFile).toContain('.jhs-missav-saved-filter-bar');
+        expect(cssFile).not.toContain('.jhs-missav-saved-filter-bar');
         expect(cssFile).toContain('.jhs-javdb-missav-cover-badge');
         expect(cssFile).toContain('rgb(204 15 53 / 88%)');
         expect(cssFile).toContain('.jhs-javdb-missav-inline-tag');

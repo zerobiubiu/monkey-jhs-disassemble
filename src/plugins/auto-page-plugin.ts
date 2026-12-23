@@ -33,8 +33,6 @@ import { loadNextPage } from '@plugins/auto-page/ap-fetch';
 import {
     checkLoad,
     checkScrollPosition,
-    createLoadAllBtn,
-    hideLoadAllBtn,
     loadAllPages,
     setLoadMode,
     setState,
@@ -70,7 +68,7 @@ export class AutoPagePlugin extends BasePlugin {
     nextUrl: string | null | undefined = undefined;
     /** 分页状态机：统一管理 hasMore/isLoading/phase 状态转换。 */
     pagination = new PaginationStateMachine();
-    /** 「加载全部」按钮节点（有下一页时始终显示；优先停靠到左侧常驻竖排栏）。 */
+    /** 「加载全部」按钮节点（有下一页时直接挂载在左侧常驻竖排栏）。 */
     loadAllBtn: HTMLButtonElement | null = null;
     /** 是否正在自动加载全部后续页（防重入）。 */
     isLoadingAll = false;
@@ -143,7 +141,7 @@ export class AutoPagePlugin extends BasePlugin {
         this.scrollFrame = window.requestAnimationFrame(() => {
             this.scrollFrame = null;
             if (this.supervisor.aborted) return;
-            this.checkScrollPosition();
+            checkScrollPosition(this);
             if (this.loaderInRange) this.checkLoad();
         });
     }
@@ -260,13 +258,6 @@ export class AutoPagePlugin extends BasePlugin {
     }
 
     /**
-     * 滚动时同步内部 currentPage。委托至 auto-page/ap-scroll。
-     */
-    checkScrollPosition(): void {
-        checkScrollPosition(this);
-    }
-
-    /**
      * 探测 loader 是否进入预加载区间。委托至 auto-page/ap-scroll。
      */
     checkLoad(): void {
@@ -285,20 +276,6 @@ export class AutoPagePlugin extends BasePlugin {
      */
     showLoadAllBtn(): void {
         showLoadAllBtn(this);
-    }
-
-    /**
-     * 隐藏并移除「加载全部」按钮。委托至 auto-page/ap-scroll。
-     */
-    hideLoadAllBtn(): void {
-        hideLoadAllBtn(this);
-    }
-
-    /**
-     * 创建「加载全部」浮动按钮。委托至 auto-page/ap-scroll。
-     */
-    createLoadAllBtn(): void {
-        createLoadAllBtn(this);
     }
 
     /**
@@ -344,22 +321,5 @@ export class AutoPagePlugin extends BasePlugin {
             '/watched_videos',
             '/search_advanced?type=100'
         ].some((pattern) => currentHref.includes(pattern));
-    }
-
-    /**
-     * 历史遗留：曾同步当前页到地址栏。瀑布流不再改 URL，保留空实现以免外部调用报错。
-     * @param _url 忽略
-     */
-    updatePageUrl_old(_url: string): void {
-        /* no-op：不修改地址栏 */
-    }
-
-    /**
-     * 历史遗留：曾同步当前页到地址栏（replaceState/pushState）。
-     * 现固定 no-op，瀑布流保持进入列表时的原始 URL。
-     * @param _url 忽略
-     */
-    updatePageUrl(_url: string): void {
-        /* no-op：不修改地址栏 */
     }
 }

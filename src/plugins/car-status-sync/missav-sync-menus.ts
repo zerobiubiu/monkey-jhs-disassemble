@@ -27,11 +27,6 @@ import type { CarStatusPayload } from '@plugins/car-status-sync/domain/car-statu
 import type { MissavStatusTagPlugin } from '@plugins/car-status-sync/missav-status-tag-plugin';
 import { show } from '@platform/ui/toast';
 
-/** 清除本地水位线（修订号 + 跨站清单修订号）。 */
-async function clearAppliedRevisionLocal(): Promise<void> {
-    await clearAppliedRevision();
-}
-
 /**
  * 注册 MissAV 跨站同步相关的 GM 菜单命令。
  * @param plugin 插件实例（菜单回调复用其实例方法与内存水位）
@@ -52,7 +47,7 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
             void (async () => {
                 try {
                     show.ok('正在清除同步水位线...');
-                    await Promise.all([clearAppliedRevisionLocal(), clearMissavVltRevision()]);
+                    await Promise.all([clearAppliedRevision(), clearMissavVltRevision()]);
                     plugin.resetAppliedWatermarks();
                     show.ok('水位线已清除，开始重新消费...');
                     await plugin.consumeFull(undefined);
@@ -91,7 +86,6 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
                 const journal: unknown[] = Array.isArray(delta) ? delta : delta ? [delta] : [];
                 let syncMeta: unknown = null;
                 let carCount = -1;
-                let mgt140: unknown = null;
                 try {
                     const db = await openLocalDB();
                     try {
@@ -106,12 +100,6 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
                             const req = tx.objectStore(MISSAV_DB_STORE).count();
                             req.onsuccess = () => resolve(req.result);
                             req.onerror = () => resolve(-1);
-                        });
-                        mgt140 = await new Promise((resolve) => {
-                            const tx = db.transaction(MISSAV_DB_STORE, 'readonly');
-                            const req = tx.objectStore(MISSAV_DB_STORE).get('MGT-140');
-                            req.onsuccess = () => resolve(req.result ?? null);
-                            req.onerror = () => resolve(null);
                         });
                     } finally {
                         db.close();
@@ -145,7 +133,7 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
                               ready: data.ready
                           }
                         : null,
-                    idb: { syncMeta, carCount, MGT140: mgt140 },
+                    idb: { syncMeta, carCount },
                     inMemory: plugin.getAppliedWatermarks()
                 };
                 const text = JSON.stringify(info, null, 2);

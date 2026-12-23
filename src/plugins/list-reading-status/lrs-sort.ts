@@ -4,6 +4,7 @@
  * 覆盖 li 元数据提取、原始顺序索引分配、10 种排序比较（含稳定 tiebreaker）、
  * 应用排序（重排 DOM）。函数以插件实例为首参，复用其排序状态字段。
  */
+import { siteSelector } from '@platform/site/selectors';
 import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
 import { LRS_ORDER_ATTR, type ListMeta } from '@plugins/list-reading-status/domain/lrs-types';
 import { getRating, getLastUri } from '@plugins/list-reading-status/lrs-storage';
@@ -58,7 +59,7 @@ export function compareLi(plugin: ListReadingStatusPlugin, a: Element, b: Elemen
 /** 应用排序：按 currentSort 重排 #lists > ul 下的 li。对应原 L908-924。 */
 export function applySort(plugin: ListReadingStatusPlugin): void {
     if (plugin.currentSort === 'default') return;
-    const ul = document.querySelector('#lists > ul');
+    const ul = document.querySelector(siteSelector('userListsUl'));
     if (!ul) return;
     const lis = [...ul.querySelectorAll(':scope > li')] as HTMLElement[];
     if (lis.length < 2) return;

@@ -13,7 +13,6 @@ import { jsxToString } from '@platform/ui/jsx-to-string';
 import type { PluginManager } from '@plugins/plugin-manager';
 
 import { DiagnosticsTable } from '@platform/ui/diagnostics/diagnostics-table';
-import { DiagnosticsWrapper } from '@platform/ui/diagnostics/diagnostics-wrapper';
 import { collectStorageIoDiagnostics } from '@platform/ui/diagnostics/storage-io-diagnostics';
 
 /** 渲染诊断表格 HTML（供 layer.open / 设置面板复用）。 */
@@ -179,7 +178,11 @@ export function registerDiagnosticsMenu(pluginManager: PluginManager): void {
             type: 1,
             title: `插件诊断 — 共 ${diag.total} 个插件，${failed.length} 个失败`,
             area: ['600px', '70%'],
-            content: jsxToString(<DiagnosticsWrapper html={renderDiagnosticsHtml(pluginManager)} />)
+            content: jsxToString(
+                <div style={{ padding: '15px' }}>
+                    <DiagnosticsTable data={diag.plugins} />
+                </div>
+            )
         });
     });
 

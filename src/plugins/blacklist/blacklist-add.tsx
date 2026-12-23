@@ -11,6 +11,7 @@ import { currentHref } from '@constants/site';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import type { ActressInfo } from '@plugins/base-plugin';
+import { filterActorVideo } from '@plugins/blacklist/blacklist-scraper';
 import type { BlacklistPlugin } from '@plugins/blacklist-plugin';
 
 import { BlacklistConfirmMessage } from '@components/blacklist/blacklist-confirm-message';
@@ -81,7 +82,7 @@ export async function addBlacklist(plugin: BlacklistPlugin, event: MouseEvent): 
                                 movieType,
                                 url: blacklistUrl ?? undefined
                             });
-                            await plugin.filterActorVideo(name, starId);
+                            await filterActorVideo(plugin, name, starId);
                             // 仅当本次操作确实解析到最后一页链接时才提供跳转；
                             // 单页演员不得弹出 "undefined" 或沿用旧链接（doc/81 P1-20）。
                             if (plugin.lastPageLink) {

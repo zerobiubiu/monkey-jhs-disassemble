@@ -21,12 +21,12 @@ import { fetchMovieReviews, type MovieReview } from '@constants/api';
 import { YES, NO } from '@constants/status';
 
 import type { PageType } from '@platform/runtime/page-context';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
 
 import { ReviewItem } from '@components/review/review-item';
-import { ReviewLinkContent } from '@components/review/review-link-content';
 import { ReviewStarIcon } from '@components/review/review-star-icon';
 
 import { SectionContainers } from '@components/shared/section-containers';
@@ -69,7 +69,7 @@ export class ReviewPlugin extends BasePlugin {
             if (isJavdbSite) {
                 const movieId = this.parseMovieId(window.location.href);
                 await this.showReview(movieId);
-                await this.getBean('RelatedPlugin').showRelated($('#magnets-content'), movieId);
+                await this.getBean('RelatedPlugin').showRelated($(siteSelector('magnetsContent')), movieId);
             }
         }
     }
@@ -85,7 +85,7 @@ export class ReviewPlugin extends BasePlugin {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery container
     async showReview(movieId: string, container?: any): Promise<void> {
         const isExpanded = await storageManager.getSetting('enableLoadReview', YES);
-        const target = container || $('#magnets-content');
+        const target = container || $(siteSelector('magnetsContent'));
         target.append(
             jsxToString(
                 <SectionHeader
@@ -170,7 +170,6 @@ export class ReviewPlugin extends BasePlugin {
                     moreReviews = await fetchMovieReviews(movieId, page, limit);
                 } catch (err: unknown) {
                     clog.error('加载更多评论失败:', err);
-                } finally {
                     loadMoreBtn.text('加载失败, 请点击重试').prop('disabled', false);
                 }
                 if (moreReviews) {
@@ -197,10 +196,6 @@ export class ReviewPlugin extends BasePlugin {
         if (reviews.length) {
             reviews.forEach((review) => {
                 const stars = Array(review.score).fill(jsxToString(<ReviewStarIcon />)).join('');
-                const content = review.content.replace(
-                    /ed2k:\/\/\|file\|[^|]+\|\d+\|[a-fA-F0-9]{32}\|\/|magnet:\?[^\s"'<>`\u4e00-\u9fa5，。？！（）【】]+|https?:\/\/[^\s"'<>`\u4e00-\u9fa5，。？！（）【】]+/g,
-                    (match: string) => jsxToString(<ReviewLinkContent match={match} />)
-                );
                 const html = jsxToString(
                     <ReviewItem
                         floor={this.floorIndex++}
@@ -208,7 +203,7 @@ export class ReviewPlugin extends BasePlugin {
                         stars={stars}
                         time={utils.formatDate(review.created_at)}
                         likesCount={review.likes_count}
-                        content={content}
+                        content={review.content}
                     />
                 );
                 container.append(html);

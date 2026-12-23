@@ -32,6 +32,27 @@
  */
 import type { ReactNode } from 'react';
 import { sanitizeUrl } from '@platform/ui/jsx-to-string';
+import { ReviewLinkContent } from '@components/review/review-link-content';
+
+/** 正文纯文本中的 ed2k/磁力/HTTP 链接匹配模式（直接转 JSX 避免 DOMParser 往返）。 */
+const REVIEW_LINK_REGEX =
+    /ed2k:\/\/\|file\|[^|]+\|\d+\|[a-fA-F0-9]{32}\|\/|magnet:\?[^\s"'<>`\u4e00-\u9fa5，。？！（）【】]+|https?:\/\/[^\s"'<>`\u4e00-\u9fa5，。？！（）【】]+/g;
+
+/** 把纯文本切分为普通字符串与可点击链接 JSX。 */
+function linkifyText(text: string, keyPrefix: string): ReactNode[] {
+    const out: ReactNode[] = [];
+    let lastIndex = 0;
+    REVIEW_LINK_REGEX.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    let idx = 0;
+    while ((m = REVIEW_LINK_REGEX.exec(text)) !== null) {
+        if (m.index > lastIndex) out.push(text.slice(lastIndex, m.index));
+        out.push(<ReviewLinkContent key={`${keyPrefix}lnk-${idx++}`} match={m[0]} />);
+        lastIndex = m.index + m[0].length;
+    }
+    if (lastIndex < text.length) out.push(text.slice(lastIndex));
+    return out;
+}
 
 /** ReviewItem 的属性。 */
 export interface ReviewItemProps {
@@ -94,7 +115,7 @@ function safeReviewNodes(html: string): ReactNode[] {
             const key = `${keyPrefix}${i}`;
             if (node.nodeType === Node.TEXT_NODE) {
                 const t = node.textContent ?? '';
-                if (t) res.push(t);
+                if (t) res.push(...linkifyText(t, `${key}-`));
             } else if (node.nodeType === Node.ELEMENT_NODE) {
                 const el = node as Element;
                 const tag = el.tagName.toUpperCase();

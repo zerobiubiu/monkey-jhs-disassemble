@@ -32,6 +32,36 @@ const TEXT_ENTRY_INPUT_TYPES: Record<string, true> = {
 };
 
 /**
+ * 判别跨 realm/iframe 的元素对象，避免 `instanceof HTMLElement` 在主世界事件上返回 false。
+ */
+function asElementLike(target: EventTarget | null): HTMLElement | null {
+    if (!target || typeof target !== 'object') return null;
+    const node = target as {
+        nodeType?: unknown;
+        tagName?: unknown;
+        getAttribute?: unknown;
+        closest?: unknown;
+    };
+    if (node.nodeType !== 1 || typeof node.tagName !== 'string') return null;
+    if (typeof node.getAttribute !== 'function' || typeof node.closest !== 'function') return null;
+    return target as HTMLElement;
+}
+
+/**
+ * 解析键盘事件真实目标（穿透 Shadow DOM，取 composedPath 首项）。
+ *
+ * Shoelace 等组件内部 `<input>` 位于 ShadowRoot 内，`event.target` 会被重定向为
+ * 宿主（如 `<sl-input>`），导致文本输入让路失效；取 `composedPath()[0]` 可命中真实控件。
+ */
+export function resolveEventTarget(event: {
+    target: EventTarget | null;
+    composedPath?: () => EventTarget[];
+}): EventTarget | null {
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : null;
+    return path && path.length > 0 ? path[0] : event.target;
+}
+
+/**
  * 事件目标是否为文本输入场景（此时快捷键应让路）。
  *
  * 关键区分：`<input type="checkbox">` 是列表勾选控件，鼠标点选后
@@ -41,7 +71,7 @@ const TEXT_ENTRY_INPUT_TYPES: Record<string, true> = {
  * @param target 事件目标
  */
 export function isTextEntryTarget(target: EventTarget | null): boolean {
-    const element = target instanceof HTMLElement ? target : null;
+    const element = asElementLike(target);
     if (!element) return false;
     const contentEditable = element.getAttribute('contenteditable');
     if (
@@ -50,7 +80,7 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
     ) {
         return true;
     }
-    const tag = element.tagName;
+    const tag = element.tagName.toUpperCase();
     if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
     if (tag === 'INPUT') {
         return TEXT_ENTRY_INPUT_TYPES[(element as HTMLInputElement).type] === true;
@@ -63,7 +93,7 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
  * @param target 事件目标
  */
 export function isShortcutTypingTarget(target: EventTarget | null): boolean {
-    const element = target instanceof HTMLElement ? target : null;
+    const element = asElementLike(target);
     if (!element) return false;
     if (element.closest(`[${SHORTCUT_RECORDING_ATTR}]`)) return true;
     return isTextEntryTarget(element);

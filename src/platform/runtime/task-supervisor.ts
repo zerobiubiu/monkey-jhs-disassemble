@@ -25,7 +25,7 @@
 
 /** 清理回调注册表条目。 */
 interface CleanupEntry {
-    type: 'timer' | 'interval' | 'observer' | 'listener';
+    type: 'timer' | 'interval' | 'observer';
     /** 定时器 ID（仅 timer 条目用于自然完成时精确移除；不能从 cleanup 源码文本反推）。 */
     id?: number;
     cleanup: () => void;
@@ -133,10 +133,6 @@ export class TaskSupervisor {
         if (this._aborted) return;
         const opts: AddEventListenerOptions = { ...options, signal: this.controller.signal };
         target.addEventListener(type, listener, opts);
-        this.entries.push({
-            type: 'listener',
-            cleanup: () => target.removeEventListener(type, listener, options)
-        });
     }
 
     /**

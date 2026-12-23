@@ -48,12 +48,12 @@ export function hookWantAndWatchedButtons(plugin: DetailPageButtonPlugin): void 
                         watched: false
                     };
                     if (currentState.want !== lastState.want) {
-                        if (currentState.want) self.onWantAdded();
-                        else self.onWantRemoved();
+                        if (currentState.want) void onWantAdded(self);
+                        else void onWantRemoved(self);
                     }
                     if (currentState.watched !== lastState.watched) {
-                        if (currentState.watched) self.onWatchedAdded();
-                        else self.onWatchedRemoved();
+                        if (currentState.watched) void onWatchedAdded(self);
+                        else void onWatchedRemoved(self);
                     }
                     self._lastWantState = currentState;
                 } finally {
@@ -145,7 +145,7 @@ export async function onWantAdded(plugin: DetailPageButtonPlugin): Promise<void>
 export async function onWantRemoved(plugin: DetailPageButtonPlugin): Promise<void> {
     const pageInfo = plugin.getPageInfo();
     try {
-        const removed = await plugin.removeCarIfStatus(pageInfo.carNum!, FAVORITE_ACTION);
+        const removed = await removeCarIfStatus(pageInfo.carNum!, FAVORITE_ACTION);
         if (removed) {
             plugin.broadcastWantWatchedSync({
                 carNum: pageInfo.carNum!,
@@ -201,7 +201,7 @@ export async function onWatchedAdded(plugin: DetailPageButtonPlugin): Promise<vo
 export async function onWatchedRemoved(plugin: DetailPageButtonPlugin): Promise<void> {
     const pageInfo = plugin.getPageInfo();
     try {
-        const removed = await plugin.removeCarIfStatus(pageInfo.carNum!, HAS_WATCH_ACTION);
+        const removed = await removeCarIfStatus(pageInfo.carNum!, HAS_WATCH_ACTION);
         if (removed) {
             plugin.broadcastWantWatchedSync({
                 carNum: pageInfo.carNum!,
@@ -283,7 +283,7 @@ export function setupWantWatchedSyncListener(plugin: DetailPageButtonPlugin): vo
         } catch { /* ignore */ }
 
         // 2) 列表页/series 页：刷新匹配卡片的 status-tag
-        self.refreshItemStatusTag(payload.carNum);
+        refreshItemStatusTag(self, payload.carNum);
     };
     // 三重通道（CustomEvent / storage / GM）原始送达，handleSync 自行解析
     broadcastSubscribe('jdb:want-watched-sync', (rawData) => handleSync(rawData), { raw: true });
@@ -299,7 +299,7 @@ export function refreshItemStatusTag(plugin: DetailPageButtonPlugin, carNum: str
     try {
         const items = document.querySelectorAll(siteSelector('displayItem'));
         for (const item of items) {
-            const strongEl = item.querySelector('a > div.video-title > strong');
+            const strongEl = item.querySelector(siteSelector('listTitleStrong'));
             if (!strongEl || strongEl.innerHTML !== carNum) continue;
             // 找到匹配的卡片，交给 ListPagePlugin 重跑单卡片
             const listPagePlugin = plugin.getBean('ListPagePlugin');

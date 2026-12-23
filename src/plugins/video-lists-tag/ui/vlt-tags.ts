@@ -138,7 +138,7 @@ export class VltTags {
         const items = document.querySelectorAll(siteSelector('parsedItem'));
         const lists = Array.from(items)
             .map((item: Element) => {
-                const strong = item.querySelector('a > div.video-title > strong');
+                const strong = item.querySelector(siteSelector('listTitleStrong'));
                 return strong ? strong.innerHTML : null;
             })
             .filter((s): s is string => !!s);
@@ -207,7 +207,7 @@ export class VltTags {
         const matchedItems = new Map<string, Element[]>();
 
         for (const item of Array.from(allItems)) {
-            const strong = item.querySelector('a > div.video-title > strong');
+            const strong = item.querySelector(siteSelector('listTitleStrong'));
             const code = strong?.innerHTML;
             if (!code || !wanted.has(code)) continue;
             const list = matchedItems.get(code);
@@ -321,7 +321,7 @@ export class VltTags {
 
         const lists = Array.from(items)
             .map((item: Element) => {
-                const strong = item.querySelector('a > div.video-title > strong');
+                const strong = item.querySelector(siteSelector('listTitleStrong'));
                 return strong ? strong.innerHTML : null;
             })
             .filter((s): s is string => !!s);
@@ -369,7 +369,7 @@ export class VltTags {
             const uncachedCodes: string[] = [];
             const seen = new Set<string>();
             for (const item of itemsToRefresh) {
-                const strong = item.querySelector('a > div.video-title > strong');
+                const strong = item.querySelector(siteSelector('listTitleStrong'));
                 if (!strong) continue;
                 const code = strong.innerHTML;
                 if (!code || seen.has(code)) continue;

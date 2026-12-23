@@ -281,7 +281,6 @@ export class VisitHistoryPlugin extends BasePlugin {
             const path = this.normalizePath(link.getAttribute('href') || '');
             if (!path) return;
             this.activePath = path;
-            this.refreshHistory();
             this.showVisitTooltip(link);
         });
         this.supervisor.addEventListener(host, 'mouseout', (event: Event) => {
@@ -298,7 +297,7 @@ export class VisitHistoryPlugin extends BasePlugin {
         return (
             document.querySelector<HTMLElement>(siteSelector('detailReviewNav')) ??
             document.querySelector<HTMLElement>(siteSelector('detailVideoMetaPanel')) ??
-            document.querySelector<HTMLElement>('.movie-panel-info')
+            document.querySelector<HTMLElement>(siteSelector('detailMetaPanel'))
         );
     }
 

@@ -264,7 +264,7 @@ describe('jhs-filter-stack — 五栏独立展开与顺序权威', () => {
         expect(baseCss).toContain('.jhs-filter-drop-after');
         expect(baseCss).not.toContain('transition: all');
         expect(missavCss).toContain('border-radius: 4px');
-        expect(missavCss).toContain('grid-template-columns: subgrid');
+        expect(missavCss).not.toContain('grid-template-columns: subgrid');
     });
 });
 

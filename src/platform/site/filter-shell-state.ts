@@ -5,8 +5,7 @@
  */
 import {
     getChipState,
-    getFilterBarMeta,
-    type ChipFilterState
+    getFilterBarMeta
 } from '@platform/site/filter-chips';
 
 /** 主列表筛选壳层展开/收起偏好持久化键（默认展开）。 */
@@ -19,16 +18,6 @@ export interface FilterDimensionSnapshot {
     chipCount: number;
     includedCount: number;
     excludedCount: number;
-    activeChips: ActiveFilterItem[];
-}
-
-/** 单条已生效的筛选条件（供已选摘要条渲染）。 */
-export interface ActiveFilterItem {
-    bar: HTMLElement;
-    chip: HTMLElement;
-    dimLabel: string;
-    chipLabel: string;
-    state: Exclude<ChipFilterState, 'none'>;
 }
 
 /** 命中计数结果。 */
@@ -80,18 +69,6 @@ export function readBarLabel(bar: HTMLElement): string {
     return raw.replace(/[:：]\s*$/, '') || '筛选';
 }
 
-/** 提取芯片不含计数的主标签文案（供摘要条清晰展示）。 */
-export function readChipDisplayLabel(chip: HTMLElement): string {
-    const labelEl = chip.querySelector('.jhs-chip-label');
-    if (labelEl) return (labelEl.textContent ?? '').trim();
-    const raw = (chip.textContent ?? '').trim();
-    const count = chip.dataset.count;
-    if (count !== undefined && raw.endsWith(` ${count}`)) {
-        return raw.slice(0, raw.length - count.length - 1).trim();
-    }
-    return raw;
-}
-
 /** 扫描栈内所有已注册交互的筛选栏，产出按 DOM 顺序排列的维度快照。 */
 export function collectDimensionSnapshots(stack: HTMLElement): FilterDimensionSnapshot[] {
     const snapshots: FilterDimensionSnapshot[] = [];
@@ -106,28 +83,13 @@ export function collectDimensionSnapshots(stack: HTMLElement): FilterDimensionSn
         const dimLabel = readBarLabel(child);
         let includedCount = 0;
         let excludedCount = 0;
-        const activeChips: ActiveFilterItem[] = [];
 
         for (const chip of chips) {
             const state = getChipState(chip, meta.includeClass);
             if (state === 'include') {
                 includedCount++;
-                activeChips.push({
-                    bar: child,
-                    chip,
-                    dimLabel,
-                    chipLabel: readChipDisplayLabel(chip),
-                    state: 'include'
-                });
             } else if (state === 'exclude') {
                 excludedCount++;
-                activeChips.push({
-                    bar: child,
-                    chip,
-                    dimLabel,
-                    chipLabel: readChipDisplayLabel(chip),
-                    state: 'exclude'
-                });
             }
         }
 
@@ -136,8 +98,7 @@ export function collectDimensionSnapshots(stack: HTMLElement): FilterDimensionSn
             label: dimLabel,
             chipCount: chips.length,
             includedCount,
-            excludedCount,
-            activeChips
+            excludedCount
         });
     }
     return snapshots;

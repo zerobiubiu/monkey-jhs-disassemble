@@ -42,6 +42,47 @@ export function getStatusTagLabel(el: Element): string {
     return el.textContent?.trim() || '';
 }
 
+export interface StatusFilterStats {
+    noStatusCount: number;
+    tagCounts: Record<string, number>;
+    unknownScoreCount: number;
+    scoreCounts: Record<number, number>;
+}
+
+/**
+ * 单次遍历统计筛选栏所需全部计数（替代原本 4 次独立全量 DOM 遍历）。
+ */
+export function collectStatusFilterStats(
+    scope: FilterScope | undefined,
+    getCarNum: (item: Element) => string,
+    isUnknownScore: (carNum: string) => boolean,
+    getScoreByCarNum: (carNum: string) => number | null
+): StatusFilterStats {
+    let noStatusCount = 0;
+    const tagCounts: Record<string, number> = {};
+    let unknownScoreCount = 0;
+    const scoreCounts: Record<number, number> = {};
+    for (const item of Array.from(queryFilterItems(scope))) {
+        const hiddenByOther = isHiddenByOtherFilters(item, STATUS_TAG_HIDDEN_ATTR);
+        const tags = item.querySelectorAll(STATUS_TAG_SELECTOR);
+        if (!hiddenByOther && tags.length === 0) noStatusCount++;
+        if (!item.hasAttribute(JHS_HIDE_ATTR)) {
+            for (const el of Array.from(tags)) {
+                const text = getStatusTagLabel(el);
+                if (!text) continue;
+                if (!(text in tagCounts)) tagCounts[text] = 0;
+                if (!hiddenByOther) tagCounts[text]++;
+            }
+        }
+        if (hiddenByOther) continue;
+        const carNum = getCarNum(item);
+        if (isUnknownScore(carNum)) unknownScoreCount++;
+        const score = getScoreByCarNum(carNum);
+        if (score !== null) scoreCounts[score] = (scoreCounts[score] ?? 0) + 1;
+    }
+    return { noStatusCount, tagCounts, unknownScoreCount, scoreCounts };
+}
+
 /**
  * 收集每个 status-tag 文本的出现次数。
  * 对应原 L40-52。

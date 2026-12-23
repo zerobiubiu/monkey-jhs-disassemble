@@ -167,7 +167,7 @@ export class BasePlugin {
             throw new Error('接口调用错误, 非演员详情页');
         }
         const allName: string[] = [];
-        const nameEl = $('.actor-section-name');
+        const nameEl = $(siteSelector('actorSectionName'));
         if (nameEl.length) {
             nameEl
                 .text()
@@ -231,9 +231,9 @@ export class BasePlugin {
             javdb: {
                 boxSelector: siteSelector('list'),
                 itemSelector: siteSelector('listItem'),
-                coverImgSelector: '.cover img',
+                coverImgSelector: siteSelector('listCoverImg'),
                 requestDomItemSelector: siteSelector('listItem'),
-                nextPageSelector: '.pagination-next'
+                nextPageSelector: siteSelector('paginationNext')
             }
         };
         if (!type || !selectors[type]) {
@@ -257,7 +257,7 @@ export class BasePlugin {
         let carNum: string | null = null;
         let title: string | null | undefined = null;
         let publishTime: string | null | undefined = null;
-        const videoTitleEl = boxEl.find('.video-title');
+        const videoTitleEl = boxEl.find(siteSelector('listTitle'));
         if (videoTitleEl.length > 0) {
             const strongEl = videoTitleEl.find('strong');
             if (strongEl.length > 0) {

@@ -1,8 +1,8 @@
 /**
- * 视频流筛选统一壳层（双层工具条 + 维度 Popover + 按需收起/展开面板 + 已选摘要条）。
+ * 视频流筛选统一壳层（顶部工具条 + 维度 Popover + 按需收起/展开面板）。
  *
  * 设计要点：
- * - 非侵入式挂载：`toolbar` 与 `activeStrip` 作为 `stack` 的紧邻前后兄弟，绝不污染 `stack.children`，
+ * - 非侵入式挂载：`toolbar` 作为 `stack` 的紧邻前兄弟，绝不污染 `stack.children`，
  *   完整保留既有 `placeFilterBar` / `applyFilterStackOrder` / `clearFilterContainer` 与所有筛选栏契约；
  * - 默认展开，顶部工具条保持极简克制；收起后点击维度胶囊直接托起原 `bar` 作为 Popover 浮层；
  * - 双站同构：`theme: 'javdb' | 'missav'`，支持 JavDB 亮/暗（含每周推荐独立 `FilterScope`）与 MissAV Nord 暗色。
@@ -111,10 +111,10 @@ class FilterShellController {
         this.stack.setAttribute(EXPANDED_ATTR, String(this.expanded));
         this.ensureMounted();
 
-        // 4) 绑定事件
+        // 3) 绑定事件
         this.bindEvents();
 
-        // 5) 观察栈容器子栏与芯片变化（芯片刷新/跨标签页同步/拖拽排序）
+        // 4) 观察栈容器子栏与芯片变化（芯片刷新/跨标签页同步/拖拽排序）
         this.observer = new MutationObserver(() => this.scheduleSync());
         this.observer.observe(this.stack, {
             childList: true,

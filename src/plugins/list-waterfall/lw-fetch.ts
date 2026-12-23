@@ -7,6 +7,7 @@
  * 记录 pageItems。
  */
 import { fetchJavdbPageHtml } from '@platform/net/util-fetch-html';
+import { siteSelector } from '@platform/site/selectors';
 
 import type { ListWaterfallPlugin } from '@plugins/list-waterfall-plugin';
 
@@ -19,15 +20,15 @@ const MAX_PAGES = 200;
 /** 选择器配置。 */
 export const SEL = {
     /** 清单列表容器 */
-    box: '#lists > ul',
+    box: siteSelector('userListsUl'),
     /** 单个清单项 */
-    item: '#lists > ul > li',
+    item: siteSelector('userListLi'),
     /** 下一页链接（JavDB 全站通用） */
-    nextLink: 'a.pagination-next',
+    nextLink: siteSelector('paginationNext'),
     /** 分页 nav 容器 */
-    paginationNav: 'nav.pagination',
+    paginationNav: siteSelector('paginationNav'),
     /** 清单项内的主链接（清单标题） */
-    itemLink: 'div.column.is-10 > a'
+    itemLink: siteSelector('userListLink')
 };
 
 /**

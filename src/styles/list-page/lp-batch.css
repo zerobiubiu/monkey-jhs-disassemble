@@ -174,15 +174,6 @@
         0 2px 8px rgb(0 0 0 / 35%);
 }
 
-/* 紧凑五星评分条与操作组同行排布，右侧细竖线自然分区 */
-.jhs-lp-batch-bar .jhs-rating-stars {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding-right: 10px;
-    border-right: 1px solid rgb(148 163 184 / 30%);
-}
-
 .jhs-lp-batch-bar button.jhs-star {
     font-size: 20px;
     line-height: 1;
@@ -205,8 +196,7 @@
 
 .jhs-lp-batch-bar .jhs-fav-btn,
 .jhs-lp-batch-bar .jhs-read-btn,
-.jhs-lp-batch-bar .jhs-block-btn,
-.jhs-lp-batch-bar .jhs-lp-batch-lists-btn {
+.jhs-lp-batch-bar .jhs-block-btn {
     height: 30px;
     padding: 0 11px;
     border-radius: 8px;
@@ -216,17 +206,6 @@
         background-color 140ms ease,
         border-color 140ms ease,
         transform 120ms ease;
-}
-
-.jhs-lp-batch-bar .jhs-lp-batch-lists-btn {
-    background-color: #2563eb;
-    border-color: #2563eb;
-    color: #fff;
-}
-
-.jhs-lp-batch-bar .jhs-lp-batch-lists-btn:hover:not([disabled]) {
-    background-color: #1d4ed8;
-    border-color: #1d4ed8;
 }
 
 /* 星与三态按钮的视觉全部交还 rating-bar.css（与详情页一致）；

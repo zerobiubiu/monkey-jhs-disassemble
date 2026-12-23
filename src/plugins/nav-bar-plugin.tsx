@@ -22,6 +22,7 @@
  * （NavSearchBox / NavOtherDropdown）。
  */
 import { featureFlags } from '@platform/runtime/feature-flags';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -62,9 +63,9 @@ export class NavBarPlugin extends BasePlugin {
             const params = new URLSearchParams(window.location.search);
             const keyword: string | null = params.get('q');
             const searchType: string | null = params.get('f');
-            $('#search-keyword').val(keyword ?? '');
+            $(siteSelector('searchKeyword')).val(keyword ?? '');
             if (searchType) {
-                $('#search-type').val(searchType);
+                $(siteSelector('searchType')).val(searchType);
             }
             if (keyword) {
                 this.highlightKeyword(keyword);
@@ -83,7 +84,7 @@ export class NavBarPlugin extends BasePlugin {
             return;
         }
         const lower: string = trimmed.toLowerCase();
-        $('.video-title strong, .actor-box strong').each(function (this: HTMLElement) {
+        $(`${siteSelector('listTitleStrong')}, ${siteSelector('actorBoxStrong')}`).each(function (this: HTMLElement) {
             const el = $(this);
             if (el.text().toLowerCase().includes(lower)) {
                 el.addClass('highlight-red');
@@ -97,8 +98,8 @@ export class NavBarPlugin extends BasePlugin {
      * 无参数，无返回值，不抛出异常。
      */
     hookSearch(): void {
-        $('#navbar-menu-hero').after(jsxToString(<NavSearchBox />));
-        const $keyword = $('#search-keyword');
+        $(siteSelector('navHero')).after(jsxToString(<NavSearchBox />));
+        const $keyword = $(siteSelector('searchKeyword'));
         if (!featureFlags.navBarNoPaste) {
             $keyword.on('paste', (event: Event) => {
                 // jQuery wraps the native event; originalEvent is the underlying ClipboardEvent
@@ -122,8 +123,8 @@ export class NavBarPlugin extends BasePlugin {
             }
         });
         $('#search-btn').on('click', (_event: Event) => {
-            const keyword = String($('#search-keyword').val() ?? '');
-            const searchType = String($('#search-type option:selected').val() ?? '');
+            const keyword = String($(siteSelector('searchKeyword')).val() ?? '');
+            const searchType = String($(siteSelector('searchTypeSelected')).val() ?? '');
             if (keyword !== '') {
                 if (window.location.pathname === '/search') {
                     window.location.href = '/search?q=' + encodeURIComponent(keyword) + '&f=' + encodeURIComponent(searchType);
@@ -172,9 +173,9 @@ export class NavBarPlugin extends BasePlugin {
      * 无参数，无返回值，不抛出异常。
      */
     mergeNav(): void {
-        $('a[href*="/feedbacks/new"]').remove();
-        $('a[href*="theporndude.com"]').remove();
-        $('a.navbar-link[href="/makers"]')
+        $(siteSelector('navFeedback')).remove();
+        $(siteSelector('navThePornDude')).remove();
+        $(siteSelector('navMakers'))
             .parent()
             .after(jsxToString(<NavOtherDropdown />));
     }
@@ -187,7 +188,7 @@ export class NavBarPlugin extends BasePlugin {
      */
     toggleOtherNavItem(): void {
         const searchBox = $('#search-box');
-        const searchBarContainer = $('#search-bar-container');
+        const searchBarContainer = $(siteSelector('searchBarContainer'));
         // 自定义检索框 #search-box 是唯一绑定了 #search-btn 点击/粘贴/回车处理的
         // 搜索 UI；站点原检索栏 #search-bar-container 插件从未绑定任何处理。原按宽度
         // 在二者间切换显隐，会在 1024-1599px 显示未绑定的站点检索栏，用户看到的「检索」

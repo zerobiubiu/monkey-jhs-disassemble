@@ -32,6 +32,7 @@ import { YES } from '@constants/status';
 import { VIDEO_QUALITY_LIST } from '@constants/video-quality';
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
+import { siteSelector } from '@platform/site/selectors';
 import { ensureShoelaceComponents, SHOELACE_THEMES_CSS } from '@platform/ui/shoelace/setup';
 import {
     initSettingShell,
@@ -76,7 +77,6 @@ import { CacheItemHtml } from '@components/setting/cache-item-html';
 import { SettingMountBox } from '@components/setting/setting-mount-box';
 import { SimpleSettingPanel } from '@components/setting/simple-setting-panel';
 import { VideoQualityOption } from '@components/setting/video-quality-option';
-import { StyleBlock } from '@platform/ui/style-block';
 import { renderOpSyncHtml, renderOpSyncSummaryHtml } from '@components/setting/op-sync-table';
 import { renderBatchTasksHtml, renderBatchTasksSummaryHtml } from '@components/setting/batch-task-table';
 
@@ -104,7 +104,7 @@ export class SettingPlugin extends BasePlugin {
      */
     formReady: Promise<void> = Promise.resolve();
 
-    /** 可管理的缓存项清单。对应原 L9433-9464（已删除 jhs_screenShot 死 key）。 */
+    /** 可管理的缓存项清单。对应原 L9433-9464。 */
     cacheItems: CacheItem[] = [
         {
             key: 'jhs_dmm_video',
@@ -169,9 +169,9 @@ export class SettingPlugin extends BasePlugin {
             utils.isMobile() && window.innerWidth < 1000
                 ? 1
                 : ((settings == null ? undefined : settings.containerColumns) ?? 4);
-        this.applyImageMode().then();
-        const cssText = `\n            section .container{\n                max-width: 1000px !important;\n                min-width: ${containerWidth}%;\n            }\n            .movie-list, .movie-list.v{\n                grid-template-columns: repeat(${containerColumns}, minmax(0, 1fr));\n            }\n        `;
-        return `${SHOELACE_THEMES_CSS}\n${settingCssRaw.replace('__CSS_TEXT__', cssText)}`;
+        const listSel = siteSelector('list');
+        const cssText = `\n            section .container{\n                max-width: 1000px !important;\n                min-width: ${containerWidth}%;\n            }\n            ${listSel}, .movie-list.v{\n                grid-template-columns: repeat(${containerColumns}, minmax(0, 1fr));\n            }\n        `;
+        return `${SHOELACE_THEMES_CSS}\n${settingCssRaw.replace('__CSS_TEXT__', cssText)}\n${horizontalImgCssRaw}`;
     }
 
     /** 取消快捷设置延迟关闭。 */
@@ -206,7 +206,7 @@ export class SettingPlugin extends BasePlugin {
         }
         if (isJavdbSite) {
             const toggleSettingBox = function () {
-                if ($('.navbar-search').is(':hidden')) {
+                if ($(siteSelector('navSearch')).is(':hidden')) {
                     $('.mini-setting-box').hide();
                     $('.setting-box').show();
                 } else {
@@ -214,16 +214,19 @@ export class SettingPlugin extends BasePlugin {
                     $('.setting-box').hide();
                 }
             };
-            $('#navbar-menu-user .navbar-end').prepend(
+            $(siteSelector('navUserEnd')).prepend(
                 jsxToString(<SettingMountBox variant="navbar" />)
             );
-            utils.loopDetector(
-                () => $('#miniHistoryBtn').length > 0,
-                () => {
-                    $('.miniHistoryBtnBox').before(jsxToString(<SettingMountBox variant="mini" />));
-                    toggleSettingBox();
-                }
-            );
+            const mountMiniSetting = (): void => {
+                if ($('#mini-setting-btn').length > 0 || $('#miniHistoryBtn').length === 0) return;
+                $('.miniHistoryBtnBox').before(jsxToString(<SettingMountBox variant="mini" />));
+                toggleSettingBox();
+            };
+            if ($('#miniHistoryBtn').length > 0) {
+                mountMiniSetting();
+            } else {
+                document.addEventListener('jhs:mini-history-ready', mountMiniSetting, { once: true });
+            }
             $(window).resize(toggleSettingBox);
         }
         $('.main-nav, .container-fluid').on('click', '#setting-btn, #mini-setting-btn', () => {
@@ -361,14 +364,6 @@ export class SettingPlugin extends BasePlugin {
     /** 生成简化设置面板 HTML（悬浮下拉显示的精简版）。对应原 L9661-9663。 */
     simpleSetting(): string {
         return jsxToString(<SimpleSettingPanel isJavdbSite={isJavdbSite} />);
-    }
-
-    /** 注入横图模式 CSS（竖图设置项已移除，固定横图）。对应原 L10045-10065。 */
-    async applyImageMode(): Promise<void> {
-        $('#verticalImgStyle').remove();
-        $(jsxToString(<StyleBlock id="verticalImgStyle" css={horizontalImgCssRaw} />)).appendTo(
-            'head'
-        );
     }
 
     /** 刷新插件诊断面板内容（renderDiagnosticsHtml 内部已改读聚合诊断 plugins）。 */

@@ -5,8 +5,10 @@
  * 覆盖清单列表项（li）与清单详情页标题（h2）两处挂载点。
  * 函数以插件实例为首参，复用其 supervisor 生命周期管理与防重入标志。
  */
+import { siteSelector } from '@platform/site/selectors';
 import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
 import { STAR_PATH } from '@plugins/list-reading-status/domain/lrs-types';
+import { applySortAndFilter } from '@plugins/list-reading-status/lrs-filter';
 import { getRating, setRating, isRead, markAsRead, markAsUnread, getLastUri, saveLastUri } from '@plugins/list-reading-status/lrs-storage';
 
 /** 更新下拉框的数据状态属性。对应原 L510-512。 */
@@ -137,15 +139,15 @@ export function ensureWidgets(plugin: ListReadingStatusPlugin, li: Element): voi
         if (!uriLink) {
             uriLink = document.createElement('a');
             uriLink.className = 'list-last-uri-link';
-            const d = new Date(lastUri.timestamp);
-            const pad = (n: number) => String(n).padStart(2, '0');
-            const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-            const search = lastUri.path.includes('?')
-                ? ' ' + lastUri.path.slice(lastUri.path.indexOf('?') + 1)
-                : '';
-            uriLink.textContent = `继续浏览 →${search} (${dateStr})`;
             container.appendChild(uriLink);
         }
+        const d = new Date(lastUri.timestamp);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        const dateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        const search = lastUri.path.includes('?')
+            ? ' ' + lastUri.path.slice(lastUri.path.indexOf('?') + 1)
+            : '';
+        uriLink.textContent = `继续浏览 →${search} (${dateStr})`;
         uriLink.href = lastUri.path;
     } else {
         if (uriLink) uriLink.remove();
@@ -166,9 +168,7 @@ export function ensureHeaderWidgets(plugin: ListReadingStatusPlugin): void {
 
     saveLastUri(listId);
 
-    const h2 = document.querySelector(
-        'body > section > div > div.columns.is-mobile.section-columns > div > h2'
-    ) as HTMLElement | null;
+    const h2 = document.querySelector(siteSelector('sectionColumnsTitle')) as HTMLElement | null;
     if (!h2) {
         plugin.isProcessing = false;
         return;
@@ -201,7 +201,7 @@ export function processAllItems(plugin: ListReadingStatusPlugin): boolean {
     if (plugin.isProcessing) return false;
     plugin.isProcessing = true;
 
-    const ul = document.querySelector('#lists > ul');
+    const ul = document.querySelector(siteSelector('userListsUl'));
     if (!ul) {
         plugin.isProcessing = false;
         return false;
@@ -210,7 +210,7 @@ export function processAllItems(plugin: ListReadingStatusPlugin): boolean {
     const items = ul.querySelectorAll(':scope > li');
     items.forEach((li: Element) => ensureWidgets(plugin, li));
 
-    plugin.applySortAndFilter();
+    applySortAndFilter(plugin);
 
     Promise.resolve().then(() => {
         plugin.isProcessing = false;

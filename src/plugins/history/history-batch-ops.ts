@@ -58,10 +58,10 @@ export function handleBatchAction(plugin: HistoryPlugin, event: Event, btn: JQue
                         show.error('提供的番号中没有一个存在于列表中。');
                     }
                 } else {
-                    const updates = JSON.parse(JSON.stringify(selectedRows));
-                    updates.forEach((item: CarRecord) => {
-                        item.actionType = actionType;
-                    });
+                    const updates = selectedRows.map((item: CarRecord) => ({
+                        ...item,
+                        actionType
+                    }));
                     await storageManager.saveCarList(updates);
                     show.ok('操作成功');
                 }

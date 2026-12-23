@@ -28,6 +28,7 @@ import {
 } from '@constants/api';
 
 import { openAppLoginDialog } from '@platform/net/app-auth';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { readPersistentMap, writePersistentEntry } from '@platform/storage/persistent-data-store';
 import { withLoading } from '@kernel/util-async';
@@ -69,11 +70,11 @@ export class HitShowPlugin extends BasePlugin {
      * 无参数，无返回值。
      */
     hookPage(): void {
-        const titleEl = $('h2.section-title');
+        const titleEl = $(siteSelector('sectionTitle'));
         titleEl.contents().first().replaceWith('热播');
         titleEl.css('marginBottom', '0');
-        $('.empty-message').remove();
-        $('.section .container .box').remove();
+        $(siteSelector('emptyMessage')).remove();
+        $(siteSelector('sectionBox')).remove();
         $('#sort-toggle-btn').remove();
         this.contentBox.append(jsxToString(<RankingContainers />));
     }
@@ -92,7 +93,7 @@ export class HitShowPlugin extends BasePlugin {
         const period = new URLSearchParams(window.location.search).get('period');
         this.toolBar(period);
         this.hookPage();
-        const movieListEl = $('.movie-list');
+        const movieListEl = $(siteSelector('list'));
         movieListEl.html('');
         await withLoading(async () => {
             let success = false;
@@ -149,6 +150,8 @@ export class HitShowPlugin extends BasePlugin {
         }
         (async () => {
             const storageKey = 'jhs_score_info';
+            const cache: Record<string, string | undefined> =
+                readPersistentMap<string>('scoreInfo', storageKey);
             for (const movie of movies) {
                 try {
                     const movieId = movie.id;
@@ -158,15 +161,15 @@ export class HitShowPlugin extends BasePlugin {
                     if ($(`#${movieId}`).is(':hidden')) {
                         continue;
                     }
-                    const cache: Record<string, string | undefined> =
-                        readPersistentMap<string>('scoreInfo', storageKey);
                     const cachedHtml = cache[movieId];
                     if (cachedHtml) {
                         this.appendScoreHtml(movieId, cachedHtml);
                         continue;
                     }
-                    while (!document.hasFocus()) {
-                        await new Promise<void>((resolve) => setTimeout(resolve, 500));
+                    if (!document.hasFocus()) {
+                        await new Promise<void>((resolve) => {
+                            window.addEventListener('focus', () => resolve(), { once: true });
+                        });
                     }
                     const detail = await fetchMovieDetail(movieId);
                     const score = detail.score;

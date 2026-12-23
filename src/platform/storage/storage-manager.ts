@@ -19,9 +19,7 @@
  *
  * 依赖（已由 src/types/globals.d.ts 声明为 any）：
  * - localforage：IndexedDB 封装库（@require 引入）；
- * - show / utils / clog：运行时全局；
- * - window.cleanCache_filter_actor_actress_car_list / clean_cacheSettingObj：
- *   由 legacy 启动逻辑挂载的缓存清理钩子。
+ * - show / utils / clog：运行时全局。
  *
  * 仅 JS→TS 转换与命名优化，控制流与原脚本保持一致。
  */
@@ -156,17 +154,6 @@ export class StorageManager {
      */
     static __resetForTesting(): void {
         StorageManager.instance = null;
-    }
-
-    /**
-     * 注入 car_list 变更回调（**兼容旧 API**：清空既有监听器后只保留这一个）。
-     *
-     * 新代码请使用 `addCarListChangeListener`（多播、可取消）。
-     * @param cb 回调函数，接收变更事件（upsert/delete + 受影响的记录/番号）
-     */
-    setCarListChangeCallback(cb: (event: CarListChangeEvent) => void): void {
-        this.carListListeners.clear();
-        this.carListListeners.add(cb);
     }
 
     /**
@@ -318,6 +305,18 @@ export class StorageManager {
         return await this.forage.setItem(this.highlighted_tags_key, tags);
     }
 
+    // ===== 通用附加键（供插件复用 JAV-JHS/appData 唯一连接，避免绕过 localforage 自开 IDB） =====
+
+    /** 读取 appData 中指定键（与 exportData 同库同表）。 */
+    async getAppData<T>(key: string): Promise<T | null> {
+        return ((await this.forage.getItem(key)) as T | null | undefined) ?? null;
+    }
+
+    /** 写入 appData 中指定键（与 exportData 同库同表）。 */
+    async setAppData<T>(key: string, value: T): Promise<T> {
+        return (await this.forage.setItem(key, value)) as T;
+    }
+
     // ===== 过滤关键词（委托至 storage/keyword-ops） =====
 
     /** 保存标题过滤关键词，并清理命中前缀的关联新作品。 */
@@ -373,9 +372,9 @@ export class StorageManager {
     async saveSetting(setting: Setting): Promise<void> {
         if (setting) {
             await this.forage.setItem(this.setting_key, setting);
-        // doc/39：设置写入只递增「设置修订号」（远程帧仅失效设置缓存，不动数据缓存）
-        storageRevision.incrementSettings();
-            window.clean_cacheSettingObj();
+            // 同标签立即失效本地缓存，远程标签由统一通道递增设置修订号通知（doc/39）。
+            this.clearSettingCache();
+            storageRevision.incrementSettings();
         } else {
             show.error('设置对象为空');
         }
@@ -396,7 +395,6 @@ export class StorageManager {
             const setting = await this.getSetting();
             setting[key] = value;
             await this.saveSetting(setting);
-            window.clean_cacheSettingObj();
         });
     }
 

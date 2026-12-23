@@ -64,8 +64,6 @@ export function ActressInfoDetailSegment({
     info,
     wikiApiUrl
 }: ActressInfoDetailSegmentProps) {
-    // user-select:all 由插件侧 featureFlags.actressUserSelectAll 控制是否启用；
-    // 组件默认开启（与新版一致）；关 flag 时插件传入 plainName=true 即可回退。
     const nameNode = (
         <strong style={{ marginRight: '5px' }}>
             <span style={{ userSelect: 'all' }}>{actressName}</span>:

@@ -229,3 +229,22 @@ export function mountFilterBar(bar: HTMLElement, priority: number): boolean {
     placeFilterBar(stack, bar, priority);
     return true;
 }
+
+/**
+ * 获取或创建列表页左侧常驻操作栏容器（幂等）。
+ *
+ * 批量选择组、首页推荐入口与「加载全部」按钮共用同一容器，调用方直接挂载，
+ * 避免各自先挂 `body` 再轮询停靠产生的闪烁与样式双轨。
+ *
+ * @param sideClass 侧栏容器类名（取 `@constants/list-page` 的 `BATCH_SIDE_CLASS`）
+ * @returns 已挂载在 `document.body` 的侧栏容器
+ */
+export function ensureSideBarContainer(sideClass: string): HTMLElement {
+    let side = document.querySelector<HTMLElement>(`.${sideClass}`);
+    if (!side) {
+        side = document.createElement('div');
+        side.className = sideClass;
+        document.body.appendChild(side);
+    }
+    return side;
+}

@@ -11,6 +11,7 @@ import { clearCache, getCurrentCdnSource } from '@platform/net/gfriends';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import type { FavoriteActress } from '@platform/storage/storage-manager';
 
+import { searchAvatar } from '@plugins/new-video/avatar-search';
 import type { NewVideoPlugin } from '@plugins/new-video-plugin';
 import type { FavoriteActressRecord } from '@plugins/new-video/actress-card-renderer';
 
@@ -82,7 +83,7 @@ export async function editActress(plugin: NewVideoPlugin, actress: FavoriteActre
             });
             autoHeight($newVideoArea);
             $('#search-avatar-btn').on('click', async () => {
-                await plugin.searchAvatar();
+                await searchAvatar();
             });
             $('#select-cdn-btn').on('click', async () => {
                 const currentIndex: number = getCurrentCdnSource().index;
@@ -113,10 +114,8 @@ export async function editActress(plugin: NewVideoPlugin, actress: FavoriteActre
                                 clog.error('清除 IndexedDB 缓存失败:', error);
                             }
                             show.ok(`CDN 源已切换为: ${GFRIENDS_SOURCES[selectedIndex].name}`);
-                            layer.close(cdnLayerIndex);
-                        } else {
-                            layer.close(cdnLayerIndex);
                         }
+                        layer.close(cdnLayerIndex);
                     }
                 });
             });

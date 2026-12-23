@@ -34,13 +34,10 @@
  *
  * 本文件保留所有公共方法签名（getBean 可达面），方法体委托至对应辅助模块。
  */
-import { currentHref, isJavdbSite, isSearchOrUserPage } from '@constants/site';
-import { NO, YES } from '@constants/status';
-
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import { siteSelector } from '@platform/site/selectors';
-import { getActressNames } from '@platform/site/actress-links';
 import { isVideoListContext, type PageType } from '@platform/runtime/page-context';
+import { storageRevision } from '@platform/storage/storage-revision';
 
 import { BasePlugin } from '@plugins/base-plugin';
 import { filterMovieList as _filterMovieList, renderItemStatusTag as _renderItemStatusTag } from '@plugins/list-page/lp-filter';
@@ -81,8 +78,8 @@ export class ListPagePlugin extends BasePlugin {
 
     /** 统一生命周期管理：MutationObserver 等资源由此 supervisor 管控。 */
     private supervisor = new TaskSupervisor();
-    /** 跨标签页刷新通道（destroy 时关闭，避免销毁后仍接收消息）。 */
-    private refreshChannel: BroadcastChannel | null = null;
+    /** 跨标签页刷新订阅退订函数（destroy 时退订，避免销毁后仍接收消息）。 */
+    private unsubscribeRefresh: (() => void) | null = null;
     private weeklyRecommend = new WeeklyRecommendController(
         () => { void this.refreshRecommendationItems(); },
         () => this.getBean('OtherSitePlugin')
@@ -116,8 +113,8 @@ export class ListPagePlugin extends BasePlugin {
     /** 销毁插件，清理 supervisor 管理的所有资源（MutationObserver 等）。 */
     destroy(): void {
         $(document).off('.jhsListCard');
-        this.refreshChannel?.close();
-        this.refreshChannel = null;
+        this.unsubscribeRefresh?.();
+        this.unsubscribeRefresh = null;
         this.weeklyRecommend.destroy();
         _destroyBatchToolbar();
         this.supervisor.abort();
@@ -144,31 +141,21 @@ export class ListPagePlugin extends BasePlugin {
         this.cache = {};
         this.translationChecked.clear();
         initPublishDates(this.supervisor);
-        // 持久化通道引用：匿名创建后无法关闭，destroy 前会一直接收跨标签消息（doc/81 P2-1）
-        this.refreshChannel = new BroadcastChannel('channel-refresh');
-        this.refreshChannel.addEventListener(
-            'message',
-            async (event: MessageEvent) => {
-                const msgType = event.data.type;
-                if (msgType === 'refresh') {
-                    storageManager.clearCarListCache();
-                    await this.doFilter();
-                    const historyPlugin = this.getBean('HistoryPlugin');
-                    if (historyPlugin.tableObj) {
-                        historyPlugin.tableObj.setData();
-                    }
-                    const newVideoPlugin = this.getBean('NewVideoPlugin');
-                    if (newVideoPlugin) {
-                        newVideoPlugin.showNewVideoCount().then();
-                        newVideoPlugin.loadData();
-                    }
-                } else if (msgType === 'cleanCache_filter_actor_actress_car_list') {
-                    storageManager.clearFilterActorActressCarListCache();
-                } else if (msgType === 'clean_cacheSettingObj') {
-                    storageManager.clearSettingCache();
-                }
+        // 订阅统一跨标签通道的 refresh 信号（数据/设置缓存失效由 boot.ts 全局统一处理）。
+        this.unsubscribeRefresh?.();
+        this.unsubscribeRefresh = storageRevision.onRefresh(async () => {
+            storageManager.clearCarListCache();
+            await this.doFilter();
+            const historyPlugin = this.getBean('HistoryPlugin');
+            if (historyPlugin.tableObj) {
+                historyPlugin.tableObj.setData();
             }
-        );
+            const newVideoPlugin = this.getBean('NewVideoPlugin');
+            if (newVideoPlugin) {
+                newVideoPlugin.showNewVideoCount().then();
+                newVideoPlugin.loadData();
+            }
+        });
         this.replaceHdImg();
         this.addJumpPageControl();
         await this.doFilter();
@@ -189,13 +176,13 @@ export class ListPagePlugin extends BasePlugin {
         if (!window.location.href.includes('actors')) {
             return;
         }
-        const expandBtn = $('.tag-expand');
+        const expandBtn = $(siteSelector('tagExpand'));
         if (expandBtn.length === 0) {
             return;
         }
         const storageKey = 'jhs_tag_expand';
         const wasExpanded = localStorage.getItem(storageKey) === 'true';
-        const contentEl = $('.actor-tags .content');
+        const contentEl = $(siteSelector('actorTagsContent'));
         if (wasExpanded && contentEl.hasClass('collapse')) {
             expandBtn[0].click();
         }
@@ -205,69 +192,7 @@ export class ListPagePlugin extends BasePlugin {
         });
     }
 
-    /**
-     * 列表项排序：依 localStorage 的 jhs_sortMethod（default/rateCount/date）对
-     * .movie-list .item 重排；搜索/用户页、高级搜索页跳过。
-     *
-     * doc/52：从已删除的 ListPageButtonPlugin 迁入（原「排序切换」按钮随之删除）。
-     * 触发路径不变 —— 仍由 checkDom 的容器观察回调调用；jhs_sortMethod 无新的写入方，
-     * 仅对历史上已设置过该键的用户继续生效（键本身仍在备份白名单内）。
-     *
-     * @returns Promise<void>；无显式抛出
-     */
-    async sortItems(): Promise<void> {
-        if (currentHref.includes('handle') || currentHref.includes('search_advanced')) {
-            return;
-        }
-        if (isSearchOrUserPage) {
-            return;
-        }
-        const sortMethod = localStorage.getItem('jhs_sortMethod');
-        if (!sortMethod) {
-            return;
-        }
-        $(siteSelector('listItem')).each((index: number, element: HTMLElement) => {
-            if (!$(element).attr('data-original-index')) {
-                $(element).attr('data-original-index', index);
-            }
-        });
-        const listEl = $(siteSelector('list'));
-        const itemEls = $('.item', listEl);
-        if (sortMethod === 'default') {
-            itemEls
-                .get()
-                .sort(
-                    (itemA: HTMLElement, itemB: HTMLElement) =>
-                        $(itemA).data('original-index') - $(itemB).data('original-index')
-                )
-                .forEach((el: HTMLElement) => listEl.append(el));
-        } else {
-            const items = itemEls.get();
-            items.sort((itemA: HTMLElement, itemB: HTMLElement) => {
-                if (sortMethod === 'rateCount') {
-                    const getRateCount = (el: HTMLElement): number => {
-                        const match = $(el).find('.score .value').text().match(/由(\d+)人/);
-                        if (match) {
-                            return parseFloat(match[1]);
-                        } else {
-                            return 0;
-                        }
-                    };
-                    return getRateCount(itemB) - getRateCount(itemA);
-                } else {
-                    // 原 return new Date(t)；Date-Date 隐式 valueOf 减法在 TS 下不合法，改返回 .getTime()
-                    const getDate = (el: HTMLElement): number => {
-                        const dateStr = $(el).find('.meta').text().trim();
-                        return new Date(dateStr).getTime();
-                    };
-                    return getDate(itemB) - getDate(itemA);
-                }
-            });
-            listEl.empty().append(items);
-        }
-    }
-
-    /** 监听列表容器 DOM 变更并自动重过滤/重排序。对应原 L8360-8392。 */
+    /** 监听列表容器 DOM 变更并自动重过滤。对应原 L8360-8392。 */
     checkDom(): void {
         // doc/48：与 doFilter 同口径（列表页或 JavDB 首页），此前仍用一次性 window.isListPage
         if (!isVideoListContext()) {
@@ -322,7 +247,6 @@ export class ListPagePlugin extends BasePlugin {
                 this.addJumpPageControl();
                 await this.doFilter();
                 this.syncBatchCheckboxes();
-                await this.sortItems();
                 $(this.getSelector().itemSelector + ' a').attr('target', '_blank');
                 this.getBean('AutoPagePlugin').checkLoad();
             } finally {
@@ -368,23 +292,6 @@ export class ListPagePlugin extends BasePlugin {
             }
         }).catch((error: unknown) => clog.error('刷新推荐卡片失败:', error));
         return this.recommendationRefresh;
-    }
-
-    /** 解析详情页女演员名称（若启用补录）。对应原 L8712-8739。 */
-    async parseActressName(url: string): Promise<string | null> {
-        let actressName: string | null = null;
-        if ((await storageManager.getSetting('enableSaveActressCarInfo', NO)) === YES) {
-            clog.debug('鉴定补录演员信息-已启用, 开始解析详情页');
-            clog.debug('开始解析演员详情页', url);
-            const html = await gmHttp.get(url);
-            const $dom = utils.htmlTo$dom(String(html));
-            if (isJavdbSite) {
-                const root = $dom.get(0);
-                actressName = root ? getActressNames(root) : '';
-            }
-            clog.debug('解析到名称:', actressName);
-        }
-        return actressName;
     }
 
     // ── 过滤 / status-tag（lp-filter.tsx）─────────────────────────────────

@@ -7,8 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
 import { pageContext } from '@platform/runtime/page-context';
-import { dockLoadAllBtn } from '@plugins/auto-page/ap-scroll';
-import type { AutoPagePlugin } from '@plugins/auto-page-plugin';
+import { mountLoadAllBtn } from '@plugins/auto-page/ap-scroll';
 import { ensureBatchSideBar, ensureBatchSideBarContainer } from '@plugins/list-page/lp-batch';
 import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
 
@@ -181,35 +180,30 @@ describe('每周推荐入口：复用常驻批量侧栏', () => {
         expect(panel.hidden).toBe(true);
     });
 
-    it('加载全部晚到时停靠在推荐按钮之后，刷新后仍保持第一、第二顺序', () => {
+    it('加载全部晚到时直接挂载在推荐按钮之后，刷新后仍保持第一、第二顺序', () => {
         mountFixture();
         createController().init();
         const { toggle } = controls();
         const side = toggle.parentElement!;
         const loadAll = document.createElement('button');
-        loadAll.className = 'jhs-load-all-btn';
+        loadAll.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
         loadAll.textContent = '加载全部';
-        document.body.appendChild(loadAll);
-        const schedule = vi.fn();
-        const plugin = { loadAllBtn: loadAll, supervisor: { setTimeout: schedule } } as unknown as AutoPagePlugin;
 
-        dockLoadAllBtn(plugin);
+        mountLoadAllBtn(loadAll);
         ensureBatchSideBar(side);
-        dockLoadAllBtn(plugin);
+        mountLoadAllBtn(loadAll);
 
+        expect(loadAll.parentElement).toBe(side);
         expect(side.firstElementChild).toBe(toggle);
         expect(side.children[1]).toBe(loadAll);
-        expect(loadAll.classList.contains('is-docked')).toBe(true);
-        expect(schedule).not.toHaveBeenCalled();
+        expect(document.querySelectorAll('.jhs-lp-batch-side')).toHaveLength(1);
     });
 
-    it('加载全部先已停靠时，推荐随后挂载仍插到它前面', () => {
+    it('加载全部先挂载时，推荐随后挂载仍插到它前面', () => {
         mountFixture();
-        const side = ensureBatchSideBarContainer();
         const loadAll = document.createElement('button');
-        loadAll.className = 'jhs-load-all-btn';
-        const plugin = { loadAllBtn: loadAll, supervisor: { setTimeout: vi.fn() } } as unknown as AutoPagePlugin;
-        dockLoadAllBtn(plugin);
+        loadAll.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
+        const side = mountLoadAllBtn(loadAll);
         expect(side.firstElementChild).toBe(loadAll);
 
         createController().init();

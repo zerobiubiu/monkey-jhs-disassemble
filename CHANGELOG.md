@@ -9,6 +9,63 @@
 
 ---
 
+## v2.22.7
+
+**满员清单禁用常量/正则修正与清单阅读进度 IDB 备份统一**
+
+- `modal-list-disabler-plugin`：删除误导命名 `TARGET_LIST_ID = 501`，直接复用 `@kernel/list-merge` 的 `LIST_FULL_THRESHOLD`；改用 `span.textContent` 配合尾部锚定正则 `/\((\d+)\)\s*$/` 且判定 `count >= LIST_FULL_THRESHOLD`（避免清单名含 `(2024)` 等数字误匹配），修正注释与日志文案。
+- `storage-manager` 新增 `getAppData`/`setAppData`，`list-reading-status/lrs-storage` 移除无版本号 `openJhsDB()` 统一复用 `JAV-JHS`/`appData` 唯一 `localforage` 连接（与 `exportData()` 存储格式完全兼容）；异常改为 `clog.warn` 记录；修复 `restoreFromIndexedDB()` 在缺 `readingStatus` 时跳过恢复 `ratings`/`lastUris` 的缺陷。
+- 新增 `tests/modal-list-disabler.test.ts` 与 `tests/lrs-storage-backup.test.ts`（共 4 用例）。
+- [变更记录](docs/changes/04-refactor-cleanup/18-modal-list-disabler-and-lrs-idb-backup.md)
+
+---
+
+## v2.22.6
+
+**统一跨标签通道、选择器迁移、备份补齐与薄转发规整**
+
+- 死项与旧 API 清理：删除 `feature-flags.ts` 4 个死开关、`wantWatchBatchImport` 旧递归路径（并跨页复用 `getCarList()`）、`window.isFc2Page`、`jhs_sortMethod`/`sortItems()`、`setCarListChangeCallback`（迁移至 `addCarListChangeListener` 并补 `destroy()` 退订）；合并 `util-dom.insertStyle` 与 `style-block.styleBlockHtml` 至 `style-injector.injectCss`。
+- 删除 JavDB 独立第五栏筛选 UI（`javdb-missav-saved-filter.ts` 与 `.jhs-missav-saved-filter-*` 样式/组件，保留 MissAV 站内 `.missav-saved-filter-*` 及 `MISSAV_SAVED_INDEX_EVENT`）。
+- 统一跨标签通知总线：将 `channel-refresh` 并入 `storageRevision`（`kind: 'revision' | 'refresh'`），移除重复 `cleanCache_*`/`clean_cacheSettingObj` 广播；`saveSetting()` 立即清同标签 `cacheSettingObj`，`window.refresh()` 转发至 `storageRevision.notifyRefresh()`。
+- 备份缺口补齐：在 `LEGACY_KEY_NAMESPACES` 补入 `jhs_external_visit: 'externalVisit'`，在 `BACKUP_LOCAL_STORAGE_KEYS`/`BACKUP_GM_KEYS` 补齐 `jhs_external_visit`、`jhs_tag_expand`、`jhs_img_cdn_index`、`jhs_filter_bar_order_v1`、`jhs_filter_shell_expanded_v1`、`jhs_missav_card_group_enabled` 并移除 `jhs_sortMethod`。
+- 选择器总表收口与薄转发规整：补充 8 个原生选择器键、合并 3 组重复字面量（保留全部旧键与未引用键并标注状态），迁移 30+ 插件裸选择器（棘轮基线 `76 文件 / 226 字面量` → `46 文件 / 113 字面量`），规整消除 33 个仅内部自我转发的薄包装方法（产物体积 `2,298.22` → `2,285.85 kB`，649 modules）。
+- [变更记录](docs/changes/04-refactor-cleanup/17-batch5-cleanup-unified-bus-and-selectors.md)
+
+---
+
+## v2.22.5
+
+**P1/P2 解耦、缺陷修复与轮询消除**
+
+- 解耦并修复 P1 缺陷与性能硬伤：`osp-preload` 直接返回 `'success' | 'failed'` 不再回读 DOM 徽标；`missav-quick-copy` 补播放页守卫与 `TaskSupervisor`/`destroy()`；`rating-display` 的 `loadAll()` 限定已看卡片并补 `destroy()`、`RatingCache.load()` 仅迁移时回写 IDB 并新增 `delete()`；`lp-translate` 缓存命中补 `carNum` 且 `writeQueue` 真串行；`blacklist-car-list-ops` 消除二次深拷贝。
+- 消除跨插件轮询与冗余往返：`#otherSiteBox`（关闭外站按钮即刻挂载）与 `#miniHistoryBtn` 改为自定义事件通知；`missav-auto-page` 改 `await inFlightFetch`、`hit-show` 改 `focus` 事件并外提缓存读取；`ReviewItem` 文本节点直转 `<ReviewLinkContent />` 消除 `DOMParser` 双重往返，并修复 `Review`/`Related` 翻页 `finally` 闪烁；`fav-sync-bind` 改用只读 `hydrateSession()`；`backup-crypto` 消除 V2 备份二次 `JSON.parse`；`jsx-to-string` 删除重复 `renderChildren`。
+- 去重复与稳定性收口：`stf-ui` 合并为单次 DOM 遍历、`ap-cross-sort` 预采集排序数组、抽出 `parseSiteSearchResult()`、`lp-batch-actions` 去重复校验、`dpb-menu` 布尔状态驱动、`lrs-toolbar` 去首屏双倍刷新、`lrs-render` 同步更新 `uriLink` 文案、`visit-history` 去重复 `refreshHistory()`、`page-sort` 补 `destroy()`、`lr-data` 日志合规、`missav-card-group` 去不可达死分支。
+- [变更记录](docs/changes/04-refactor-cleanup/16-batch2-4-decoupling-and-bugfixes.md)
+
+---
+
+## v2.22.4
+
+**第一批零耦合死代码与冗余中间过程清理**
+
+- 经全仓交叉检索确认零耦合后，删除 2 个零引用文件（`diagnostics-wrapper.tsx`、`movie-list-wrapper.tsx`）、从未注册的 `Beyond60Plugin` 死路径、20+ 处零调用方法/字段/调试残留（含 `'MGT-140'` 硬编码查询）与 8 个样式表中的死 CSS（产物体积 2,312.09 → 2,297.91 kB）。
+- 消除多处非必要中间过程与隐患：`filter-shell-state` 停止构建零读取 `activeChips`、`gfriends` 释放 `cachedFiletreeRaw`、`op-sync-records` 仅严格模式序列化、`storage-manager` 去除重复跨标签广播、`setting-plugin` 静态横图样式并入 `initCss()`、`javdb-sync-api` 合并 CSRF POST 模板、修复 `logger.ts` `reason == null` 空引用崩点与 `favorite-actresses-plugin` 空数组恒真守卫、`history-batch-ops` 改浅拷贝、`auto-page` 去除循环内无效全表 DOM 查询并按实例回收预览监听。
+- 盘根错节的有耦合项（DOM 轮询、`osp-preload` 徽标反读、`review`/`related` 合并、`channel-refresh` 双通道、`selectors.ts` 53 个零引用键等）未擅自改动，已按解耦前置条件落盘路线图。
+- [变更记录](docs/changes/04-refactor-cleanup/15-batch1-decoupled-dead-code-cleanup.md)
+
+---
+
+## v2.22.3
+
+**优化快捷键抢占优先级与「加载全部」按钮原生挂载**
+
+- 快捷键改 `run-at: document-start` 并在 `main.tsx` 顶层最先导入 `early-shortcuts.ts`，提前抢占 `window`/`unsafeWindow` 捕获位（主体 DOM 启动延迟至 `DOMContentLoaded`，已加载页面同步执行）。
+- `shortcutHub` 代理沙箱与主世界 `EventTarget.prototype.addEventListener` / `removeEventListener`（仅 `window`/`document` 的 `keydown`/`keyup`），短路已消费事件并保持 `removeEventListener` / `once` / `EventListenerObject` 透明；新增 O(1) 预编译索引、`keydown`/`keyup` 配对拦截（绝不触碰 `Escape`，失焦清空）与 Shadow DOM `composedPath()[0]` 目标解析。
+- 共享 `ensureSideBarContainer` 下沉至 `src/platform/site/list-mount.ts`；「加载全部」按钮直接挂载进 `.jhs-lp-batch-side`（首页排在「每周推荐」后），删除左下角浮层、轮询停靠定时器、`.is-docked` 双轨样式与覆盖排序的 `order: -1`，同步修正设置提示文案「右下角」→「左侧栏」。
+- [变更记录](docs/changes/07-architecture-v2/07-shortcut-hook-priority-and-load-all-mount.md)
+
+---
+
 ## v2.22.2
 
 **JavDB 视频详情页新增 MissAV 收藏状态行**

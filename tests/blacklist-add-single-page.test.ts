@@ -10,6 +10,9 @@ import $ from 'jquery';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@constants/site', () => ({ currentHref: 'https://javdb.com/actors/abc' }));
+vi.mock('@plugins/blacklist/blacklist-scraper', () => ({
+    filterActorVideo: vi.fn(async () => undefined)
+}));
 
 import { addBlacklist } from '@plugins/blacklist/blacklist-add';
 
@@ -30,8 +33,7 @@ function createPlugin(lastPageLink = ''): Record<string, unknown> {
             role: '女优',
             movieType: '',
             blacklistUrl: 'https://javdb.com/actors/abc'
-        }),
-        filterActorVideo: vi.fn(async () => undefined)
+        })
     };
 }
 

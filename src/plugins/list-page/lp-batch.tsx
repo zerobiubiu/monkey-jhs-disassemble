@@ -15,6 +15,7 @@
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { isShortcutTypingTarget } from '@platform/ui/shortcut-keys';
 import { getActressNames } from '@platform/site/actress-links';
+import { ensureSideBarContainer } from '@platform/site/list-mount';
 import { siteSelector } from '@platform/site/selectors';
 import { injectStatusTag } from '@platform/ui/util-status-tag';
 
@@ -46,9 +47,8 @@ const ITEM_CLASS = 'jhs-lp-batch-item';
 /** 工具栏外层类名（固定定位容器）。 */
 const BAR_LAYER_CLASS = 'jhs-lp-batch-layer';
 /**
- * 左侧常驻竖排栏容器类名 —— 导出供其它插件**停靠**自己的按钮到同一组
- * （首页「每周推荐」居首，其后为 AutoPagePlugin 的「加载全部」及选择组；
- * 停靠方自备 `is-docked` 样式，并**显式复位**浮层几何）。
+ * 左侧常驻竖排栏容器类名 —— 导出供其它插件直接挂载自己的按钮到同一组
+ * （首页「每周推荐」居首，其后为 AutoPagePlugin 的「加载全部」及选择组）。
  */
 // 定义已下沉至 @constants/list-page（跨域共享的纯布局常量）；此处 re-export 保持既有对外入口。
 import { BATCH_SIDE_CLASS } from '@constants/list-page';
@@ -71,8 +71,6 @@ let filterConfirmOpen = false;
 
 /** 工具栏容器（勾选数为 0 时移除）。 */
 let barEl: HTMLElement | null = null;
-/** 左侧常驻竖排选择组容器。 */
-let sideEl: HTMLElement | null = null;
 
 /** 是否已绑定全局委托监听。 */
 let listenerBound = false;
@@ -362,19 +360,14 @@ function renderBatchToolbar(): void {
 }
 
 /**
- * 获取／创建左侧常驻侧栏容器，供批量操作和首页推荐共用。
+ * 获取／创建左侧常驻侧栏容器，供批量操作、首页推荐与加载全部共用。
  *
  * 选择组是**静态结构**（只有「清空」的可用性会变），因此**只首次渲染一次**，
- * 之后仅同步动态态 —— 刻意不再重写 innerHTML：否则其它插件**停靠进本组**的按钮
+ * 之后仅同步动态态 —— 刻意不再重写 innerHTML：否则其它插件挂载进本组的按钮
  * （如首页推荐和 AutoPagePlugin 的「加载全部」）会被每次刷新冲掉。
  */
 export function ensureBatchSideBarContainer(): HTMLElement {
-    if (!sideEl?.isConnected) {
-        sideEl = document.querySelector<HTMLElement>('.' + BATCH_SIDE_CLASS) ?? document.createElement('div');
-        sideEl.className = BATCH_SIDE_CLASS;
-        document.body.appendChild(sideEl);
-    }
-    return sideEl;
+    return ensureSideBarContainer(BATCH_SIDE_CLASS);
 }
 
 /**

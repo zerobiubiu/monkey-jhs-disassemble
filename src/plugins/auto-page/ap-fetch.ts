@@ -1,16 +1,12 @@
 /**
  * 瀑布流翻页抓取 —— 从 auto-page-plugin.ts 拆出的 loadNextPage 方法。
  *
- * 抓取并追加下一页：JavDb 站超过 60 页（c11 类目 30 页）或月度页时走
- * Beyond60Plugin；否则 gmHttp 抓取并按 videoId 去重后追加。
+ * 抓取并追加下一页：gmHttp 抓取并按 videoId 去重后追加。
  */
-import { currentHref, isJavdbSite } from '@constants/site';
-
 import { fetchJavdbPageHtml } from '@platform/net/util-fetch-html';
 import { holdForPreview } from '@plugins/auto-page/ap-scroll';
 import { markLoadAll } from '@plugins/auto-page/ap-marks';
 
-import type { BasePlugin } from '@plugins/base-plugin';
 import type { AutoPagePlugin } from '@plugins/auto-page-plugin';
 
 /** 连续「整页无新增卡片」时容忍的页数；超过才判定 JavDB 页码受限。 */
@@ -23,8 +19,7 @@ function itemVideoId(element: Element): string | null {
 }
 
 /**
- * 抓取并追加下一页。JavDb 站超过 60 页（c11 类目 30 页）或月度页时走
- * Beyond60Plugin；否则 gmHttp 抓取并按 videoId 去重后追加。对应原 L9145-9236。
+ * 抓取并追加下一页：按 videoId 去重后追加。对应原 L9145-9236。
  *
  * @param plugin AutoPagePlugin 实例
  * @returns Promise<void>；抓取失败时切换错误态，不抛出
@@ -45,44 +40,6 @@ export async function loadNextPage(plugin: AutoPagePlugin): Promise<void> {
     const pageIndex = plugin.pageItems.length + 1;
     markLoadAll('page-' + pageIndex + ':start');
     try {
-        const pageNum = utils.getUrlParam(plugin.nextUrl, 'page');
-        let maxPage = 60;
-        if (currentHref.includes('c11')) {
-            maxPage = 30;
-        }
-        if ((isJavdbSite && Number(pageNum) > maxPage) || currentHref.includes('month')) {
-            // Beyond60Plugin 从未注册（忠实死路径），类型仅为编译通过
-            const beyond60Plugin = plugin.getBean('Beyond60Plugin') as (BasePlugin & {
-                handleBeyond60(url: string): Promise<{ html: string; nextUrl: string; hasMore: boolean }>;
-                createPagination(pageNum: number, hasMore: boolean): string;
-            }) | undefined;
-            if (beyond60Plugin) {
-                const {
-                    html,
-                    nextUrl: beyondNextUrl,
-                    hasMore: beyondHasMore
-                } = await beyond60Plugin.handleBeyond60(plugin.nextUrl);
-                if (html) {
-                    const scrollHeight = plugin.container!.scrollHeight;
-                    plugin.pageItems.push({
-                        page: plugin.currentPage + 1,
-                        top: scrollHeight,
-                        url: plugin.nextUrl
-                    });
-                    $(selectorConfig.boxSelector).append(html);
-                }
-                plugin.pagination.loadSuccess(beyondHasMore);
-                plugin.nextUrl = beyondNextUrl;
-                const paginationHtml = beyond60Plugin.createPagination(Number(pageNum), beyondHasMore);
-                $('.pagination').html(paginationHtml);
-                // 成功且仍可翻页时退出 loading，允许 click 模式下次触底重新显示按钮。
-                plugin.setState('', '');
-                if (!plugin.pagination.hasMore) {
-                    plugin.setState('waterfall-no-more', '已经到底了');
-                }
-                return;
-            }
-        }
         markLoadAll('page-' + pageIndex + ':fetch-start');
         const responseHtml = await fetchJavdbPageHtml(plugin.nextUrl);
         markLoadAll('page-' + pageIndex + ':fetch-end');

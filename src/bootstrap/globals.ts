@@ -19,14 +19,12 @@
 import { CommonUtil } from '@platform/util/common-util';
 import { GmHttp } from '@platform/net/gm-http';
 import { StorageManager } from '@platform/storage/storage-manager';
+import { storageRevision } from '@platform/storage/storage-revision';
 import { loadGfriends, filetreeDb } from '@platform/net/gfriends';
 import { WebDavClient } from '@platform/net/webdav';
 import { createLoading } from '@platform/ui/loading';
 import { show } from '@platform/ui/toast';
 import { encryptCredential, decryptCredential } from '@platform/net/webdav-crypto';
-
-/** 跨标签页刷新/清缓存频道名（原 `G` → `refreshChannel`）。 */
-const REFRESH_CHANNEL = 'channel-refresh';
 
 /** 挂载存储与网络基础设施（`utils` / `gmHttp` / `storageManager` / GFriends / WebDAV）。 */
 export function mountCoreGlobals(): void {
@@ -38,17 +36,10 @@ export function mountCoreGlobals(): void {
     window.WebDavClient = WebDavClient;
 }
 
-/** 挂载跨标签页刷新频道（`refresh` / 两个 clean 钩子）。 */
+/** 挂载跨标签页刷新入口（复用统一的 `storageRevision` 通道，不再另建 BroadcastChannel）。 */
 export function mountRefreshChannel(): void {
-    const refreshChannel = new BroadcastChannel(REFRESH_CHANNEL);
     window.refresh = function () {
-        refreshChannel.postMessage({ type: 'refresh' });
-    };
-    window.cleanCache_filter_actor_actress_car_list = function () {
-        refreshChannel.postMessage({ type: 'cleanCache_filter_actor_actress_car_list' });
-    };
-    window.clean_cacheSettingObj = function () {
-        refreshChannel.postMessage({ type: 'clean_cacheSettingObj' });
+        storageRevision.notifyRefresh();
     };
 }
 

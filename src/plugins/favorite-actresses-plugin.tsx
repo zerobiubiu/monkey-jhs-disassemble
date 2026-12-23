@@ -193,7 +193,7 @@ export class FavoriteActressesPlugin extends BasePlugin {
                         actressNames.push(name.trim());
                     });
             }
-            if (!actressNames) {
+            if (actressNames.length === 0) {
                 clog.error('获取演员名称失败');
                 return;
             }
@@ -249,7 +249,7 @@ export class FavoriteActressesPlugin extends BasePlugin {
             let $avatar = $(siteSelector('actorAvatar')).first();
             if ($avatar.length === 0) {
                 const avatarColumnHtml = jsxToString(<FavoriteActressAvatarColumn />);
-                $('.section-columns').prepend(avatarColumnHtml);
+                $(siteSelector('actorColumns')).prepend(avatarColumnHtml);
                 $avatar = $(siteSelector('actorAvatar')).first();
             }
             if ($avatar.length === 0) {

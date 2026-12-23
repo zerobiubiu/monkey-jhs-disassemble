@@ -83,16 +83,12 @@ export function findCarNumAndHref($item: JQuery): {
             title = imgEl.attr('title')?.trim() || imgEl.attr('data-title')?.trim();
         }
         const isDate = (val: string) => /^\d{4}-\d{1,2}-\d{1,2}$/.test(val);
-        publishTime = $item
+        const dates = $item
             .find('date')
             .map((_index: number, el: HTMLElement) => $(el).text().trim())
-            .get()
-            .find(isDate);
-        carNum = $item
-            .find('date')
-            .map((_index: number, el: HTMLElement) => $(el).text().trim())
-            .get()
-            .find((val: string) => !isDate(val));
+            .get();
+        publishTime = dates.find(isDate);
+        carNum = dates.find((val: string) => !isDate(val));
     }
     if (!carNum) {
         failWithToast('提取番号信息失败');

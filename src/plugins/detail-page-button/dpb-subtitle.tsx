@@ -17,7 +17,7 @@ import { SubtitleTableDialog } from '@components/subtitle/subtitle-table-dialog'
  * 搜索迅雷字幕并以 Tabulator 表格展示。对应原 L6138-6266。
  * @param carNum 番号
  */
-export async function searchXunLeiSubtitle(plugin: DetailPageButtonPlugin, carNum: string): Promise<void> {
+export async function searchXunLeiSubtitle(_plugin: DetailPageButtonPlugin, carNum: string): Promise<void> {
     try {
         await withLoading(async () => {
             const response = await gmHttp.get(
@@ -75,7 +75,7 @@ export async function searchXunLeiSubtitle(plugin: DetailPageButtonPlugin, carNu
                                                             const subUrl = rowData.url;
                                                             const subFilename =
                                                                 carNum + '.' + rowData.ext;
-                                                            plugin.previewSubtitle(
+                                                            previewSubtitle(
                                                                 subUrl,
                                                                 subFilename
                                                             );

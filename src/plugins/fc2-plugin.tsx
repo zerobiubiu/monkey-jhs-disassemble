@@ -33,6 +33,7 @@ import {
 
 import { openAppLoginDialog } from '@platform/net/app-auth';
 import { appGet } from '@platform/net/javdb-app-api';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -77,7 +78,7 @@ export class Fc2Plugin extends BasePlugin {
             window.location.pathname === '/search_advanced' &&
             new URLSearchParams(window.location.search).get('type') === '3'
         ) {
-            $('h2.section-title').contents().first().replaceWith('Fc2PPV');
+            $(siteSelector('sectionTitle')).contents().first().replaceWith('Fc2PPV');
             $('.section .container > .box').remove();
         }
         if (currentHref.includes('collection_codes?movieId')) {
@@ -203,7 +204,7 @@ export class Fc2Plugin extends BasePlugin {
                         }
                     });
                 });
-                this.getBean('OtherSitePlugin')?.loadOtherSite(carNumWithoutPrefix, carNum).then();
+                this.getBean('OtherSitePlugin')?.loadOtherSite(carNumWithoutPrefix).then();
                 utils.setupEscClose(layerIndex);
             },
             end() {
@@ -222,7 +223,7 @@ export class Fc2Plugin extends BasePlugin {
         this.handleMovieDetail(movieId, carNum);
         this.handleLongImg(carNumWithoutPrefix);
         this.handleMagnets(movieId);
-        this.getBean('ReviewPlugin')?.showReview(String(movieId), $('#reviews-content')).then();
+        this.getBean('ReviewPlugin')?.showReview(String(movieId), $(siteSelector('reviewsContent'))).then();
         this.getBean('RelatedPlugin')?.showRelated($('#related-content'), String(movieId)).then();
     }
 
@@ -345,27 +346,13 @@ export class Fc2Plugin extends BasePlugin {
                 } else {
                     magnetsHtml = jsxToString(<span className="no-data">暂无磁力信息</span>);
                 }
-                $('#magnets-content').html(magnetsHtml);
+                $(siteSelector('magnetsContent')).html(magnetsHtml);
             })
             .catch((err: unknown) => {
                 clog.error(err);
-                $('#magnets-content').html(
+                $(siteSelector('magnetsContent')).html(
                     jsxToString(<MovieError message={err instanceof Error ? err.message : String(err)} />)
                 );
             });
-    }
-
-    /**
-     * 在新标签打开 collection_codes 页面（供跨标签触发 openFc2Dialog）。
-     * 对应未删减版 L4432-4438。
-     */
-    async openFc2Page(movieId: string | number, carNum: string, url: string): Promise<void> {
-        const otherSite = this.getBean('OtherSitePlugin');
-        const javdbUrl = await otherSite?.getJavDbUrl();
-        window.open(
-            `${javdbUrl}/users/collection_codes?movieId=${encodeURIComponent(movieId)}&carNum=${encodeURIComponent(carNum)}&url=${encodeURIComponent(url)}`,
-            '_blank',
-            'noopener,noreferrer'
-        );
     }
 }

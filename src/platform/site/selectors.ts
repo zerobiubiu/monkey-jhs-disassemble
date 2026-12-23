@@ -38,14 +38,19 @@ export interface SiteSelector {
  * 键名按「页面 → 语义」组织；值中的选择器均来自真实页面实测
  * （见 `docs/reference/javdb-site-structure.md` 与 `docs/changes/02-foundation/10-javdb-selector-audit.md`）。
  */
+/** 重复引用合并为共享字面量（保留全部旧键名兼容）。 */
+const SECTION_LIST_SELECTOR = 'body > section > div';
+const SECTION_LIST_INNER_SELECTOR = 'body > section > div > div';
+const LIST_TITLE_STRONG_SELECTOR = '.video-title strong';
+
 export const SITE_SELECTORS = {
     // ───── 全局骨架 ─────
     /** 主内容容器。 */
     section: { current: 'section.section > div.container' },
-    /** 主体根（过滤栏回退挂载点）。 */
-    sectionRoot: { current: 'body > section > div' },
-    /** 主体直接子容器（过滤栏回退挂载点）。 */
-    sectionChild: { current: 'body > section > div > div' },
+    /** [保留/别名，合并至 sectionList] 主体根（过滤栏回退挂载点）。 */
+    sectionRoot: { current: SECTION_LIST_SELECTOR },
+    /** [保留/别名，合并至 sectionListInner] 主体直接子容器（过滤栏回退挂载点）。 */
+    sectionChild: { current: SECTION_LIST_INNER_SELECTOR },
     /** 主导航主菜单。 */
     navHero: { current: '#navbar-menu-hero' },
     /** 主导航左侧区。 */
@@ -58,13 +63,19 @@ export const SITE_SELECTORS = {
     navEnd: { current: '.navbar-end' },
     /** 导航搜索框。 */
     navSearch: { current: '.navbar-search' },
-    /** 导航项（FC2 文本入口的候选节点）。 */
+    /** 搜索输入框。 */
+    searchKeyword: { current: '#search-keyword' },
+    /** 搜索类型下拉框。 */
+    searchType: { current: '#search-type' },
+    /** 搜索类型当前选中项。 */
+    searchTypeSelected: { current: '#search-type option:selected' },
+    /** [保留/当前未直接引用] 导航项（FC2 文本入口的候选节点）。 */
     navItem: { current: '.navbar-item' },
     /** 片商入口。 */
     navMakers: { current: 'a.navbar-link[href="/makers"]' },
     /** 反馈入口。 */
     navFeedback: { current: 'a[href*="/feedbacks/new"]' },
-    /** 热播榜入口。 */
+    /** [保留/当前未直接引用] 热播榜入口。 */
     navRankPlayback: { current: 'a[href*="rankings/playback"]' },
     /** 导航栏的 TOP250 总入口，不匹配页码、筛选或正文中的榜单链接。 */
     navRankTop: { current: '.main-nav a.navbar-item[href="/rankings/top"]' },
@@ -74,8 +85,8 @@ export const SITE_SELECTORS = {
     mainNav: { current: '.main-nav' },
     /** 列表页卡片内的详情页锚点（评分提取用）。 */
     listCardAnchor: { current: 'a.box, .box a' },
-    /** 列表页卡片标题（番号提取用）。 */
-    listCardTitle: { current: '.video-title strong' },
+    /** [保留/别名，合并至 listTitleStrong] 列表页卡片标题（番号提取用）。 */
+    listCardTitle: { current: LIST_TITLE_STRONG_SELECTOR },
     /** 顶部搜索栏容器（与 mainNav 一起在 hideNav=1 时隐藏）。 */
     searchBarContainer: { current: '#search-bar-container' },
 
@@ -88,7 +99,7 @@ export const SITE_SELECTORS = {
     detailCurrentTitle: { current: 'strong.current-title' },
     /** 详情页原题名（翻译优先目标）。 */
     detailOriginTitle: { current: '.origin-title' },
-    /** 番号复制按钮（`data-clipboard-text` 数据源）。 */
+    /** [已废弃/保留：仅繁体下有效，已改用 detailMetaClipboard] 番号复制按钮（`data-clipboard-text` 数据源）。 */
     detailCarNumCopy: { current: 'a[title="複製番號"]' },
     /** 详情页信息面板。 */
     detailMetaPanel: { current: '.movie-panel-info' },
@@ -96,9 +107,9 @@ export const SITE_SELECTORS = {
     detailMetaFirstBlock: { current: '.panel-block.first-block' },
     /** VLT 取番号的剪贴板锚点。 */
     detailMetaClipboard: { current: '.panel-block.first-block a[data-clipboard-text]' },
-    /** 元数据值容器。 */
+    /** [保留/当前未直接引用] 元数据值容器。 */
     detailMetaValue: { current: '.panel-block .value' },
-    /** 元数据内链接。 */
+    /** [保留/当前未直接引用] 元数据内链接。 */
     detailMetaLink: { current: '.panel-block .value a[href]' },
     /** 视频信息面板。 */
     detailVideoMetaPanel: { current: '.video-meta-panel' },
@@ -114,7 +125,7 @@ export const SITE_SELECTORS = {
     detailPublishTime: { current: '.video-meta-panel nav > div:nth-child(2) > span' },
     /** 封面图。 */
     detailCoverImg: { current: '.column-video-cover img' },
-    /** 封面列。 */
+    /** [保留/当前未直接引用] 封面列。 */
     detailCoverColumn: { current: '.column-video-cover' },
     /** 剧照容器。 */
     detailPreviewImages: { current: '.preview-images' },
@@ -138,14 +149,24 @@ export const SITE_SELECTORS = {
     detailWatchedChip: { current: ".review-buttons a[href='/users/watched_videos'] .tag.is-success.is-light" },
     /** 想看状态芯片。 */
     detailWantChip: { current: ".review-buttons a[href='/users/want_watch_videos'] .tag.is-info.is-light" },
-    /** 评分 radio。 */
+    /** [保留/当前未直接引用] 评分 radio。 */
     detailScoreInput: { current: 'input[name="video_review[score]"]' },
     /** 已选评分 radio。 */
     detailScoreChecked: { current: 'input[name="video_review[score]"][checked]' },
     /** 评价删除链接。 */
     detailReviewDelete: { current: ".review-buttons a[data-method='delete'][href*='/reviews/']" },
-    /** 详情页原生 tab 栏。 */
+    /** [保留/当前未直接引用] 详情页原生 tab 栏。 */
     detailTabs: { current: '.tabs.no-bottom' },
+    /** 磁链列表内容容器。 */
+    magnetsContent: { current: '#magnets-content' },
+    /** 磁链行容器（highlight-magnet）。 */
+    magnetsRow: { current: '#magnets-content .magnet-row' },
+    /** 磁链条目（highlight-magnet）。 */
+    magnetsItem: { current: '#magnets-content .item' },
+    /** 磁链名称文本（highlight-magnet）。 */
+    magnetsName: { current: '#magnets-content .name' },
+    /** 评论列表内容容器。 */
+    reviewsContent: { current: '#reviews-content' },
 
     // ───── 列表页 ─────
     /** 首页每周推荐容器；独立于主列表，原地与移入浮层时均按此身份识别。 */
@@ -166,12 +187,12 @@ export const SITE_SELECTORS = {
     listHome: { current: 'body > section > div > div.movie-list.h.cols-4.vcols-8:not(#recommend-container)' },
     /** 主列表卡片，排除每周推荐。 */
     listItem: { current: '.movie-list .item:not(#recommend-container, #recommend-container *)' },
-    /** 主列表卡片链接，排除每周推荐。 */
+    /** [保留/当前未直接引用] 主列表卡片链接，排除每周推荐。 */
     listItemLink: { current: '.movie-list .item a.box:not(#recommend-container, #recommend-container *)' },
     /** 状态筛选的通用卡片（兼容非标准列表结构），排除每周推荐。 */
     filterItem: { current: '.item:not(#recommend-container, #recommend-container *)' },
     /** 列表卡片标题（番号）。 */
-    listTitleStrong: { current: '.video-title strong' },
+    listTitleStrong: { current: LIST_TITLE_STRONG_SELECTOR },
     /** 列表卡片标题容器。 */
     listTitle: { current: '.video-title' },
     /** 列表卡片封面图。 */
@@ -198,7 +219,7 @@ export const SITE_SELECTORS = {
      * 用 `:has(a[href*="vft=1"])` 语义定位，勿用 `:nth-child(1)`（toolbar 里还有其它 button-group）。
      */
     listCoverSizeSwitch: { current: 'body > section > div > div.toolbar .button-group:has(a[href*="vft=1"])' },
-    /** 列表工具栏按钮。 */
+    /** [保留/当前未直接引用] 列表工具栏按钮。 */
     listToolbarButton: { current: '.toolbar a.button' },
     /** 主标签栏。 */
     mainTabs: { current: '.main-tabs' },
@@ -207,9 +228,9 @@ export const SITE_SELECTORS = {
     /** 通用标签栏。 */
     tabs: { current: '.tabs' },
     /** 列表页外层容器（挂载兜底：作为其首子元素插入）。 */
-    sectionList: { current: 'body > section > div' },
+    sectionList: { current: SECTION_LIST_SELECTOR },
     /** 列表页内层容器（挂载兜底：作为其首子元素插入）。 */
-    sectionListInner: { current: 'body > section > div > div' },
+    sectionListInner: { current: SECTION_LIST_INNER_SELECTOR },
     /** 区块标题。 */
     sectionTitle: { current: 'h2.section-title' },
     /** 榜单/高级检索结果卡片。 */
@@ -222,7 +243,7 @@ export const SITE_SELECTORS = {
     actorBoxStrong: { current: '.actor-box strong' },
 
     // ───── 分页 ─────
-    /** 分页容器。 */
+    /** [保留/当前未直接引用] 分页容器。 */
     pagination: { current: '.pagination' },
     /** 分页 nav。 */
     paginationNav: { current: 'nav.pagination' },
@@ -260,15 +281,15 @@ export const SITE_SELECTORS = {
     actorTagLink: { current: '.tags a.tag' },
     /** 标签展开控件。 */
     tagExpand: { current: '.tag-expand' },
-    /** 演员页收藏按钮。 */
+    /** [保留/当前未直接引用] 演员页收藏按钮。 */
     actorCollectButton: { current: '#button-collect-actor' },
-    /** 演员页取消收藏按钮。 */
+    /** [保留/当前未直接引用] 演员页取消收藏按钮。 */
     actorUncollectButton: { current: '#button-uncollect-actor' },
 
     // ───── 标签页 ─────
     /** 标签页容器。 */
     tags: { current: '#tags' },
-    /** 标签分类块。 */
+    /** [保留/当前未直接引用] 标签分类块。 */
     tagCategory: { current: '#tags .tag-category' },
     /** 标签分类展开控件。 */
     tagCategoryExpand: { current: '#tags .tag-category .tag-expand' },
@@ -288,7 +309,7 @@ export const SITE_SELECTORS = {
     userListLink: { current: 'div.column.is-10 > a' },
     /** 清单标题文本。 */
     userListName: { current: '.list-name' },
-    /** 用户清单分页/加载态。 */
+    /** [保留/仅作类名参考，未走 selector 查询] 用户清单分页/加载态。 */
     userListLoader: { current: '.jdb-wf-loader' },
 
     // ───── 系列页 ─────

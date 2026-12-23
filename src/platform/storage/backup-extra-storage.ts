@@ -25,16 +25,21 @@ export const BACKUP_LOCAL_STORAGE_KEYS: readonly string[] = [
     'jhs_score_info', // Top250/热播评分 HTML
     'jhs_screenShot', // javstore 截图墙
     'jhs_visit_history', // 访问记录
+    'jhs_external_visit', // 外站点击统计（新版已迁入 persistentData.externalVisit，保留旧键兼容）
     'jdb:rating_cache_v2', // 列表评分缓存（永久）
 
     // —— 用户偏好（跨设备希望保留）——
     'jhs_enabled_sites', // 第三方站点启用列表
     'jhs_foldCategory', // 分类折叠
-    'jhs_sortMethod', // 列表排序方式
+    'jhs_tag_expand', // 演员页标签展开状态
     'jhs_fancyboxThumbs', // 详情页缩略图条
     'jhs_upgrade_flags', // 升级特性开关
     'jhs_videoMuted', // 预览视频静音
     'jhs_magnetHub_selectedEngine', // 磁链引擎选择
+    'jhs_img_cdn_index', // Gfriends 头像 CDN 源选择
+    'jhs_filter_bar_order_v1', // 筛选栏顺序（GM 不可用时的 localStorage 回退）
+    'jhs_filter_shell_expanded_v1', // 筛选区展开状态（GM 不可用时的 localStorage 回退）
+    'jhs_missav_card_group_enabled', // MissAV 卡片分组开关（跨源限制：JavDB 页仅导出同源键）
     'jhs_appAuthorization' // Top250 等 app 授权 token
 ];
 
@@ -50,16 +55,25 @@ export const BACKUP_GM_KEYS: readonly string[] = [
     'jdb:list-sort',
     'jdb:list-filter-read',
     'jdb:list-filter-rating',
-    'jdb:list-waterfall-enabled'
+    'jdb:list-waterfall-enabled',
+    'jhs_filter_bar_order_v1',
+    'jhs_filter_shell_expanded_v1'
 ];
 
 /**
  * 不备份的键（文档备忘，勿加入上面列表）：
  * - jhs_app_device：App API 设备凭据（本机凭证 ID，换机后应重新登记）
+ * - jhs_webdav_url / jhs_webdav_username / jhs_webdav_password / jhs_backup_password /
+ *   jhs_git_api_url / jhs_git_repo / jhs_git_branch / jhs_git_token：
+ *   备份目标与加密口令/Token 凭据（避免明文随备份泄露或自环覆盖）
  * - jhs_review_ts / jhs_review_sign / jhs_jdsignature：旧版 API 签名短缓存（已废弃）
  * - jdb:want-watched-sync / jhsrd:last-sync-digest / jdb:last-sync 等：跨标签广播
+ * - jhs_car_status_* / jhs_vlt_sync_* / jhs_car_list_rev / jhs_car_status_synced_rev /
+ *   jhs_car_status_last_sync / MissAV-CarStatus：跨站同步派生镜像（可由主库重建）
+ * - GfriendsAvatarDB：远程头像索引缓存（可重新拉取）
+ * - op-sync-records / vlt-intent / batch-lists/journal：瞬态操作队列与崩溃恢复日志
  * - GM credentialId / lastAutoBackupDate：本机凭证与备份日戳（auto-backup 模块）
- * - clog UI expand/filter：控制台 UI 状态
+ * - clog UI expand/filter 与诊断探针键：控制台/诊断 UI 临时状态
  */
 
 /** 采集 localStorage 备份对象（仅含有值的键）。 */

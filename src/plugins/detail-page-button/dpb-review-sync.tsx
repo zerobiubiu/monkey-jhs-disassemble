@@ -48,15 +48,11 @@ export interface ServerReviewState {
  * @returns 服务器端评价状态
  */
 export function readServerReviewState(root: ParentNode = document): ServerReviewState {
-    const rb = root.querySelector('.review-buttons');
+    const rb = root.querySelector(siteSelector('detailReviewButtons'));
     if (!rb) return { want: false, watched: false, score: 0 };
-    const want = !!rb.querySelector("a[href='/users/want_watch_videos'] .tag.is-info.is-light");
-    const watched = !!rb.querySelector(
-        "a[href='/users/watched_videos'] .tag.is-success.is-light"
-    );
-    const checked = rb.querySelector(
-        'input[name="video_review[score]"][checked]'
-    ) as HTMLInputElement | null;
+    const want = !!rb.querySelector(siteSelector('detailWantChip'));
+    const watched = !!rb.querySelector(siteSelector('detailWatchedChip'));
+    const checked = rb.querySelector(siteSelector('detailScoreChecked')) as HTMLInputElement | null;
     const score = checked ? Number(checked.value) : 0;
     return { want, watched, score: Number.isFinite(score) ? score : 0 };
 }
@@ -71,7 +67,7 @@ export function setupAutoReviewSync(plugin: DetailPageButtonPlugin, enabled: boo
     if (!enabled || plugin._autoSyncChecked) return;
     const startedAt = Date.now();
     const ensure = () => {
-        if (!document.querySelector('.review-buttons')) {
+        if (!document.querySelector(siteSelector('detailReviewButtons'))) {
             if (Date.now() - startedAt > REVIEW_SYNC_TIMEOUT_MS) {
                 plugin._autoSyncChecked = true;
                 clog.warn('[JHS] 评价状态自动校验：等待 .review-buttons 超时，本次跳过');

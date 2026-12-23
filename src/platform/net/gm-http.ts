@@ -209,10 +209,9 @@ export class GmHttp {
         }
         const chunkSize = 1048576;
         const chunkCount = Math.ceil(fileSize / chunkSize);
-        const promises: Promise<void>[] = [];
         const chunks: ArrayBuffer[] = new Array(chunkCount);
         clog.log(
-            `[${filename}] 文件将被分为 ${chunkCount} 块进行下载 (每块约 ${(1).toFixed(2)} MB)`
+            `[${filename}] 文件将被分为 ${chunkCount} 块进行下载 (每块约 ${(chunkSize / 1048576).toFixed(2)} MB)`
         );
         for (let index = 0; index < chunkCount; index++) {
             const start = index * chunkSize;
@@ -267,15 +266,8 @@ export class GmHttp {
                     }),
                 retryCount
             );
-            promises.push(Promise.resolve());
         }
-        try {
-            await Promise.all(promises);
-            clog.log(`[${filename}] 所有分块下载完成，开始合并...`);
-        } catch (err: unknown) {
-            clog.error(`[${filename}] 分块下载过程中发生错误:`, err instanceof Error ? err.message : String(err));
-            throw err;
-        }
+        clog.log(`[${filename}] 所有分块下载完成，开始合并...`);
         const blob = new Blob(chunks);
         if (blob.size !== fileSize) {
             clog.warn(

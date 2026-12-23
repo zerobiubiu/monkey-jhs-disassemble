@@ -47,8 +47,6 @@ interface Window {
     filetreeDb: typeof import('@platform/net/gfriends').filetreeDb;
     WebDavClient: typeof import('@platform/net/webdav').WebDavClient;
     refresh: () => void;
-    cleanCache_filter_actor_actress_car_list: () => void;
-    clean_cacheSettingObj: () => void;
     loading: typeof import('@platform/ui/loading').createLoading;
     show: typeof import('@platform/ui/toast').show;
     showImageViewer: (src: string | Element, alt?: string) => void;
@@ -58,7 +56,6 @@ interface Window {
     /* eslint-enable @typescript-eslint/consistent-type-imports */
     isDetailPage: boolean;
     isListPage: boolean;
-    isFc2Page: boolean;
 }
 
 // 无 @types 的 npm 包，声明模块以允许 import（类型为 any）

@@ -214,7 +214,7 @@ export function withOpSyncBatch<T>(task: () => T): T {
 /** 落盘（仅已成功/用户取消的记录可按最旧优先自动淘汰）。 */
 function persist(): void {
     if (batchDepth > 0) return;
-    const records = load();
+    let records = load();
     if (records.length > OP_SYNC_CAPACITY) {
         const overflow = records.length - OP_SYNC_CAPACITY;
         const removable = records
@@ -222,10 +222,11 @@ function persist(): void {
             .sort((a, b) => a.updatedAt - b.updatedAt)
             .slice(0, overflow);
         const removeKeys = new Set(removable.map(recordKey));
-        cache = records.filter((r) => !removeKeys.has(recordKey(r)));
+        records = records.filter((r) => !removeKeys.has(recordKey(r)));
+        cache = records;
     }
-    const expected = JSON.stringify(load());
-    storage.write(load());
+    const expected = strictPersistenceDepth ? JSON.stringify(records) : '';
+    storage.write(records);
     if (strictPersistenceDepth) {
         const actual = storage.read();
         if (!Array.isArray(actual) || !actual.every(isStrictRecord) || JSON.stringify(actual) !== expected) {

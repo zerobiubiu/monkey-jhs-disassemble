@@ -1,21 +1,6 @@
 /**
  * DOM 操作工具（提取自 CommonUtil）。
- * 依赖全局 $（jQuery）、clog、styleBlockHtml。
  */
-import { styleBlockHtml } from '@platform/ui/style-block';
-
-/**
- * 注入 <style> 到 head（原 insertStyle）。
- * @param css CSS 文本，不含 <style> 标签时自动包裹
- */
-export function insertStyle(css: string): void {
-    if (css) {
-        if (css.indexOf('<style>') === -1) {
-            css = styleBlockHtml(css);
-        }
-        $('head').append(css);
-    }
-}
 
 /**
  * 动态注入 CSS/JS 资源到 documentElement（原 importResource）。

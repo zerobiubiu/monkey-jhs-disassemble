@@ -40,7 +40,6 @@ export async function runBootSequence(pluginManager: PluginManager): Promise<voi
         const ctx = initPageContext();
         window.isDetailPage = ctx.isDetailPage;
         window.isListPage = ctx.isListPage;
-        window.isFc2Page = ctx.isFc2Page;
         await pluginManager.processCss();
 
         // 版本化数据迁移（doc/135）：首次升级执行全部迁移，后续启动仅读版本号（~1ms）。

@@ -67,7 +67,8 @@ const LEGACY_KEY_NAMESPACES: Readonly<Record<string, PersistentNamespace>> = {
     jhs_screenShot: 'screenShot',
     jhs_actress_info: 'actressInfo',
     jhs_score_info: 'scoreInfo',
-    jhs_visit_history: 'visitHistory'
+    jhs_visit_history: 'visitHistory',
+    jhs_external_visit: 'externalVisit'
 };
 
 export function getPersistentNamespaceForLegacyKey(key: string): PersistentNamespace | undefined {

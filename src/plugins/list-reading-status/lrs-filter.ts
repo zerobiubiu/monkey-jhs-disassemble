@@ -4,6 +4,7 @@
  * 覆盖阅读状态与评分筛选（协同安全显隐）、筛选统计、芯片渲染与交互、
  * 排序+筛选联合应用、筛选状态持久化。函数以插件实例为首参，复用其筛选状态字段与 supervisor。
  */
+import { siteSelector } from '@platform/site/selectors';
 import type { ListReadingStatusPlugin } from '@plugins/list-reading-status-plugin';
 import { LRS_HIDDEN_ATTR, type FilterStats } from '@plugins/list-reading-status/domain/lrs-types';
 import { FILTER_READ_KEY, FILTER_RATING_KEY, getRating, isRead } from '@plugins/list-reading-status/lrs-storage';
@@ -50,7 +51,7 @@ export function matchesFilter(plugin: ListReadingStatusPlugin, li: Element): boo
 
 /** 应用筛选：显示/隐藏 li（协同安全 data-lrs-hidden）。对应原 L964-995。 */
 export function applyFilter(plugin: ListReadingStatusPlugin): void {
-    const ul = document.querySelector('#lists > ul');
+    const ul = document.querySelector(siteSelector('userListsUl'));
     if (!ul) return;
     const lis = ul.querySelectorAll(':scope > li');
 
@@ -103,7 +104,7 @@ export function countFilterStats(): FilterStats {
         unrated: 0,
         stars: [0, 0, 0, 0, 0]
     };
-    const ul = document.querySelector('#lists > ul');
+    const ul = document.querySelector(siteSelector('userListsUl'));
     if (!ul) return stats;
     ul.querySelectorAll(':scope > li').forEach((li: Element) => {
         const id = (li as HTMLElement).id;

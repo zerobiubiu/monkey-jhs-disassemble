@@ -5,6 +5,7 @@
 import { FILTER_ACTION, FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
 import { getCsrfToken } from '@platform/site/csrf';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { readServerReviewState } from '@plugins/detail-page-button/dpb-review-sync';
@@ -246,9 +247,7 @@ export function getVideoId(): string | null {
  * @returns reviewId 或 null
  */
 export function getReviewId(): string | null {
-    const del = document.querySelector(
-        ".review-buttons a[data-method='delete'][href*='/reviews/']"
-    );
+    const del = document.querySelector(siteSelector('detailReviewDelete'));
     if (!del) return null;
     return del.getAttribute('href')?.match(/\/reviews\/(\d+)/)?.[1] || null;
 }
@@ -326,7 +325,7 @@ export async function javdbReviewApi(plugin: DetailPageButtonPlugin, action: 'wa
     }
 
     // 同步 _lastWantState 防止 MutationObserver 误触发
-    const rb = document.querySelector('.review-buttons');
+    const rb = document.querySelector(siteSelector('detailReviewButtons'));
     if (rb && plugin._wantWatchedObserved) {
         plugin._lastWantState = plugin.detectWantWatchedState(rb);
     }

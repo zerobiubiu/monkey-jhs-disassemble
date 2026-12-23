@@ -29,7 +29,7 @@ export async function translate(
     }
     let sourceText = '';
     let carNum = '';
-    const videoTitleEl = $item.find('.video-title');
+    const videoTitleEl = $item.find(siteSelector('listTitle'));
     if (isJavdbSite) {
         sourceText = videoTitleEl
             .contents()
@@ -39,7 +39,7 @@ export async function translate(
             )
             .text()
             .trim();
-        carNum = $item.find('.video-title strong').text().trim();
+        carNum = $item.find(siteSelector('listTitleStrong')).text().trim();
     }
     let cached = plugin.cache[carNum];
     if (!cached && carNum && !plugin.translationChecked.has(carNum)) {
@@ -59,7 +59,7 @@ export async function translate(
         // 每轮 filterMovieList 都会调用本函数：标题已是译文时跳过重写，
         // 避免 40 张卡每轮各产生一条 childList mutation 并扇出到 body 观察者。
         if (videoTitleEl.attr('title') !== cached) {
-            replaceTitleTextNodes(videoTitleEl, cached);
+            replaceTitleTextNodes(videoTitleEl, cached, carNum);
             videoTitleEl.attr('title', cached);
         }
         return;
@@ -75,9 +75,9 @@ export async function translate(
                 replaceTitleTextNodes(videoTitleEl, translation, carNum);
                 videoTitleEl.attr('title', translation);
             }
-            plugin.writeQueue = plugin.writeQueue.then(() => {
+            plugin.writeQueue = plugin.writeQueue.then(async () => {
                 plugin.cache[carNum] = translation;
-                writePersistentEntry('translate', 'jhs_translate', carNum, translation);
+                await writePersistentEntry('translate', 'jhs_translate', carNum, translation);
             });
         })
         .catch((err: unknown) => {
@@ -93,10 +93,10 @@ export async function revertTranslation(_plugin: ListPagePlugin): Promise<void> 
             const $item = $(itemEl);
             const originalTitle =
                 $item.find('.box').attr('title') ||
-                $item.find('.video-title').attr('title') ||
+                $item.find(siteSelector('listTitle')).attr('title') ||
                 $item.find('img').attr('data-title');
-            const carNum = $item.find('.video-title strong').text().trim();
-            const videoTitleEl = $item.find('.video-title');
+            const carNum = $item.find(siteSelector('listTitleStrong')).text().trim();
+            const videoTitleEl = $item.find(siteSelector('listTitle'));
             replaceTitleTextNodes(videoTitleEl, originalTitle, carNum);
             videoTitleEl.removeAttr('title');
         });

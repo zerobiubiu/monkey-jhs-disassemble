@@ -2,7 +2,7 @@
  * 清单阅读进度插件 —— 数据持久化层。
  *
  * 包含 GM_setValue/getValue 读写（阅读状态/评分/最近访问）与
- * jhs IndexedDB 寄生备份（写入 + 逐字段合并恢复）。
+ * 经 `storageManager`（JAV-JHS/appData 唯一连接）的备份读写与逐字段合并恢复。
  * 模块级纯函数，不依赖插件实例状态。
  */
 
@@ -22,11 +22,7 @@ export const FILTER_READ_KEY = 'jdb:list-filter-read';
 /** 评分筛选持久化键。 */
 export const FILTER_RATING_KEY = 'jdb:list-filter-rating';
 
-/** jhs IndexedDB 库名（寄生备份）。 */
-const JHS_DB_NAME = 'JAV-JHS';
-/** jhs IndexedDB 仓库名。 */
-const JHS_STORE_NAME = 'appData';
-/** 本插件寄生备份键名。 */
+/** 本插件备份键名（写入 storageManager 管理的 JAV-JHS/appData，随导出备份一并包含）。 */
 const BACKUP_KEY = 'listReadingStatus_data';
 
 // ---------- 数据层 ----------
@@ -163,44 +159,19 @@ export function isRead(listId: string): boolean {
     return getReadSet().has(listId);
 }
 
-// ---------- IndexedDB 备份 ----------
+// ---------- IndexedDB 备份（统一走 storageManager，避免无版本号直开 IDB） ----------
 
-/** 打开 jhs 的 IndexedDB。对应原 L129-141。 */
-function openJhsDB(): Promise<IDBDatabase> {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(JHS_DB_NAME);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-        request.onupgradeneeded = (event: IDBVersionChangeEvent) => {
-            const db = (event.target as IDBOpenDBRequest).result;
-            if (!db.objectStoreNames.contains(JHS_STORE_NAME)) {
-                db.createObjectStore(JHS_STORE_NAME);
-            }
-        };
-    });
-}
-
-/** 将当前阅读状态和评分写入 IndexedDB（寄生到 jhs 备份通道）。对应原 L146-166。 */
+/** 将当前阅读状态、评分与最近访问写入 JAV-JHS/appData 备份键。 */
 export function syncToIndexedDB(): void {
-    try {
-        const data = {
-            readingStatus: [...getReadSet()],
-            ratings: getRatingMap(),
-            lastUris: getLastUriMap(),
-            _updatedAt: new Date().toISOString()
-        };
-        openJhsDB()
-            .then((db) => {
-                const tx = db.transaction(JHS_STORE_NAME, 'readwrite');
-                const store = tx.objectStore(JHS_STORE_NAME);
-                store.put(data, BACKUP_KEY);
-                tx.oncomplete = () => db.close();
-                tx.onerror = () => db.close();
-            })
-            .catch(() => {});
-    } catch {
-        // 静默失败，IndexedDB 不可用不影响核心功能
-    }
+    const data: BackupData = {
+        readingStatus: [...getReadSet()],
+        ratings: getRatingMap(),
+        lastUris: getLastUriMap(),
+        _updatedAt: new Date().toISOString()
+    };
+    storageManager.setAppData(BACKUP_KEY, data).catch((err: unknown) => {
+        clog.warn(`${LOG_PREFIX} 备份写入 IndexedDB 失败:`, err);
+    });
 }
 
 /** IndexedDB 备份数据结构。 */
@@ -211,20 +182,11 @@ interface BackupData {
     _updatedAt?: string;
 }
 
-/** 从 IndexedDB 合并恢复数据（逐字段合并策略）。对应原 L183-259。 */
+/** 从 IndexedDB 合并恢复数据（逐字段合并策略，任一字段独立可恢复）。 */
 export async function restoreFromIndexedDB(): Promise<boolean> {
     try {
-        const db = await openJhsDB();
-        const tx = db.transaction(JHS_STORE_NAME, 'readonly');
-        const store = tx.objectStore(JHS_STORE_NAME);
-        const data = await new Promise<BackupData | undefined>((resolve, reject) => {
-            const req = store.get(BACKUP_KEY);
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = reject;
-        });
-        db.close();
-
-        if (!data || !data.readingStatus) return false;
+        const data = await storageManager.getAppData<BackupData>(BACKUP_KEY);
+        if (!data || typeof data !== 'object') return false;
 
         let restored = false;
 
@@ -280,7 +242,8 @@ export async function restoreFromIndexedDB(): Promise<boolean> {
             );
         }
         return restored;
-    } catch {
+    } catch (err: unknown) {
+        clog.warn(`${LOG_PREFIX} 从 IndexedDB 恢复备份失败:`, err);
         return false;
     }
 }

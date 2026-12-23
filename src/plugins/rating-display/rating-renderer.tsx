@@ -84,7 +84,6 @@ export const RatingRenderer = {
         let el = cover.querySelector('.jhs-user-rating') as HTMLElement | null;
         // 缓存命中时元素尚未创建，自行创建
         if (!el) {
-            this.hideNativeBadge(cover as HTMLElement);
             el = document.createElement('div');
             el.className = 'jhs-user-rating';
             cover.appendChild(el);
@@ -94,19 +93,9 @@ export const RatingRenderer = {
         el.className = 'jhs-user-rating';
         el.innerHTML = '';
 
-        if (rating === 0) {
-            // 明确 0 星（网站确认已看但未评分）：显示 ★0，与 1-5 同一 is-rated 样式
+        if (typeof rating === 'number' && rating >= 0 && rating <= 5) {
+            // 明确 0-5 星（0 表示网站确认已看但未评分）：统一 is-rated 样式
             el.classList.add('is-rated');
-            el.innerHTML = jsxToString(
-                <>
-                    <span className="jhs-rd-icon">★</span>
-                    <span className="jhs-rd-num">0</span>
-                </>
-            );
-            el.title = '已看 · 0 星';
-        } else if (rating && rating >= 1 && rating <= 5) {
-            el.classList.add('is-rated');
-            // 原脚本: `<span class="jhs-rd-icon">★</span><span class="jhs-rd-num">${rating}</span>`
             el.innerHTML = jsxToString(
                 <>
                     <span className="jhs-rd-icon">★</span>

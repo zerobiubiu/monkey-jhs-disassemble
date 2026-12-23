@@ -131,7 +131,6 @@ export class Logger {
             resolvedType = 'base';
             resolvedExtra = [typeArg, ...extraArgs];
         }
-        resolvedType = LOG_TYPE_STYLES[resolvedType] ? resolvedType : 'base';
         const allParts: unknown[] = [message, ...resolvedExtra];
         let messageType: string = 'msg';
         const parts: string[] = [];

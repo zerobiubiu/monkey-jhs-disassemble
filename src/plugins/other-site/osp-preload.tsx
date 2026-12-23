@@ -16,9 +16,9 @@ import { yieldToMain } from '@platform/util/util-misc';
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { getEnabledSites } from '@plugins/other-site/osp-enabled-sites';
 import { refreshFilterBar } from '@plugins/other-site/osp-filter-bar';
-import { getItemPreloadStatus, isCacheEntryValid } from '@plugins/other-site/domain/osp-helpers';
+import { isCacheEntryValid, parseSiteSearchResult } from '@plugins/other-site/domain/osp-helpers';
 import { orderItemsByPreloadPriority } from '@plugins/other-site/domain/osp-preload-order';
-import type { SiteConfig, SiteResult } from '@plugins/other-site/domain/osp-types';
+import type { SiteConfig } from '@plugins/other-site/domain/osp-types';
 import { updatePreloadStatus } from '@plugins/other-site/osp-preload-badge';
 import {
     buildOtherSiteCacheKey,
@@ -127,8 +127,6 @@ export async function preloadListPage(plugin: OtherSitePlugin): Promise<void> {
             // 遍历启用的站点，无缓存的入队预加载
             for (const siteConfig of plugin.siteConfigs) {
                 if (!enabledSiteIds.includes(siteConfig.id)) continue;
-                if (siteConfig.condition && siteConfig.condition(siteConfig.sourceCarNum) === false)
-                    continue;
                 // 本轮已被 Cloudflare 拦截的站点跳过
                 if (plugin.blockedSiteIds.has(siteConfig.id)) continue;
                 // 有 initUrl 的站点（如 SupJav）直接显示黄色，不需要预加载
@@ -215,11 +213,10 @@ export function enqueuePreloadTask(
         plugin.preloadTasks.setStatus(key, 'requesting');
         if ($item) updatePreloadStatus(plugin, $item, siteConfig.id, 'requesting');
         refreshPreloadQueuePanel(plugin);
-        await preloadSite(plugin, carNum, siteConfig, $item);
-        // 结果（成功/失败）已由 doPreloadSite 写入徽标，据此同步注册表：
-        // 成功不留存（徽标已显示「成功匹配」），失败/无徽标宿主则留存供面板重试。
-        const badge = itemEl ? getItemPreloadStatus(itemEl) : '';
-        if (badge === 'success' || !itemEl) {
+        const outcome = await preloadSite(plugin, carNum, siteConfig, $item);
+        // 直接按预加载返回值更新任务注册表，不再回读 DOM 徽标
+        // （否则关闭徽标展示时，成功任务会被误判为 failed）。
+        if (outcome === 'success') {
             plugin.preloadTasks.remove(key);
         } else {
             plugin.preloadTasks.setStatus(key, 'failed');
@@ -306,7 +303,7 @@ async function preloadSite(
     carNum: string,
     siteConfig: SiteConfig,
     $item: JQuery<HTMLElement> | null
-): Promise<void> {
+): Promise<'success' | 'failed'> {
     const dedupeKey = `${carNum}_${siteConfig.id}`;
     const existing = plugin.inflightPreloads.get(dedupeKey);
     if (existing) {
@@ -315,7 +312,7 @@ async function preloadSite(
     const promise = doPreloadSite(plugin, carNum, siteConfig, $item);
     plugin.inflightPreloads.set(dedupeKey, promise);
     try {
-        await promise;
+        return await promise;
     } finally {
         plugin.inflightPreloads.delete(dedupeKey);
     }
@@ -331,14 +328,14 @@ async function preloadSite(
  * @param carNum 番号
  * @param siteConfig 站点配置
  * @param $item 列表页 .item 的 jQuery 对象，用于实时更新预加载状态徽标
- * @returns Promise<void>；无显式抛出
+ * @returns 'success' 表示命中并写入缓存；'failed' 表示未命中或请求失败
  */
 async function doPreloadSite(
     plugin: OtherSitePlugin,
     carNum: string,
     siteConfig: SiteConfig,
     $item: JQuery<HTMLElement> | null
-): Promise<void> {
+): Promise<'success' | 'failed'> {
     try {
         const baseUrl = await siteConfig.getBaseUrl();
         const searchUrl = siteConfig.searchPath(baseUrl, carNum);
@@ -353,35 +350,8 @@ async function doPreloadSite(
         );
         const $dom = utils.htmlTo$dom(String(htmlContent));
 
-
-        const detailHrefs: string[] = [];
-        $dom.find(siteConfig.itemSelector).each((_index: number, element: HTMLElement) => {
-            const itemEl = $(element);
-            if (
-                !siteConfig
-                    .findCarNumOrTitle(itemEl)
-                    .toLowerCase()
-                    .includes(carNum.toLowerCase())
-            ) {
-                return;
-            }
-            let href = siteConfig.getDetailPageHref(itemEl, baseUrl, carNum);
-            if (!href) {
-                throw new Error('解析href失败');
-            }
-            if (!href.includes('http')) {
-                href = baseUrl + (href.startsWith('/') ? href : '/' + href);
-            }
-            detailHrefs.push(href);
-        });
-
-        let resultData: SiteResult | null = null;
-        if (detailHrefs.length === 1) {
-            resultData = { type: 'single', url: detailHrefs[0] };
-        } else if (detailHrefs.length > 1) {
-            resultData = { type: 'multiple', url: searchUrl };
-        }
-        // 未命中（detailHrefs.length === 0）不缓存，与 handleSite 一致
+        // 未命中（返回 null）不缓存，与 handleSite 一致
+        const resultData = parseSiteSearchResult(siteConfig, $dom, baseUrl, carNum, searchUrl);
 
         if (resultData) {
             updatePreloadStatus(plugin, $item, siteConfig.id, 'success');
@@ -394,12 +364,13 @@ async function doPreloadSite(
             console.log(
                 `${PRELOAD_LOG} ✓ ${carNum} ${siteConfig.id.replace('Btn', '')} ${resultData.type === 'single' ? '命中' : '多结果'}`
             );
-        } else {
-            updatePreloadStatus(plugin, $item, siteConfig.id, 'failed');
-            console.log(
-                `${PRELOAD_LOG} ✗ ${carNum} ${siteConfig.id.replace('Btn', '')} 未命中`
-            );
+            return 'success';
         }
+        updatePreloadStatus(plugin, $item, siteConfig.id, 'failed');
+        console.log(
+            `${PRELOAD_LOG} ✗ ${carNum} ${siteConfig.id.replace('Btn', '')} 未命中`
+        );
+        return 'failed';
     } catch (error: unknown) {
         const siteName = siteConfig.id.replace('Btn', '');
         const errorMsg = String(error);
@@ -410,7 +381,7 @@ async function doPreloadSite(
             console.warn(
                 `${PRELOAD_LOG} ⚠ ${siteName} 被 Cloudflare 拦截，跳过本轮剩余任务`
             );
-            return;
+            return 'failed';
         }
         // 域名失效（被重定向）
         if (errorMsg.includes('重定向')) {
@@ -418,13 +389,14 @@ async function doPreloadSite(
             console.warn(
                 `${PRELOAD_LOG} ⚠ ${siteName} 域名失效（被重定向）: ${errorMsg.slice(0, 60)}`
             );
-            return;
+            return 'failed';
         }
         // 其他错误静默处理（不影响用户，下次打开详情页会重试）
         updatePreloadStatus(plugin, $item, siteConfig.id, 'failed');
         console.warn(
             `${PRELOAD_LOG} ✗ ${carNum} ${siteName} 失败: ${errorMsg.slice(0, 60)}`
         );
+        return 'failed';
     }
 }
 

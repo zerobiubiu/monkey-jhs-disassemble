@@ -34,7 +34,6 @@ textarea:focus-visible,
         scroll-behavior: auto !important;
     }
 
-    .jhs-load-all-btn:not(.is-docked),
     .jhs-toolbar-menu-btn,
     .movie-image-thumb,
     .list-rating-star,

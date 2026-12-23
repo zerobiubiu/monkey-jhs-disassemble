@@ -137,11 +137,10 @@ export function parseCards(_plugin: Fc2By123AvPlugin, $dom: JQuery): RankingMovi
             $a.attr('title') ||
             $el.find('.video-title, .title, h3').text().trim() ||
             '';
+        const fc2Match = title.match(/FC2[-_]?PPV[-_]?(\d+)/i);
         const number =
             $el.find('strong').text().trim() ||
-            (title.match(/FC2[-_]?PPV[-_]?(\d+)/i)
-                ? 'FC2-' + title.match(/FC2[-_]?PPV[-_]?(\d+)/i)![1]
-                : title.split(' ')[0]);
+            (fc2Match ? 'FC2-' + fc2Match[1] : title.split(' ')[0]);
         const cover =
             $el.find('img').attr('data-src') ||
             $el.find('img').attr('src') ||

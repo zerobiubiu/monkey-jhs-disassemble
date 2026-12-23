@@ -49,40 +49,53 @@ const LIST_PANEL_INIT_TIMEOUT_MS = 10000;
 const DETAIL_DOM_WAIT_TIMEOUT_MS = 15_000;
 
 /**
- * 轮询等待 #otherSiteBox 出现后创建清单面板、初始化并绑定交互。
+ * 等待 #otherSiteBox 就绪（事件优先，关闭外站时立即挂载，15s 超时兜底）后创建清单面板。
  * 对应原 L5637-5681，展示顺序只作用于克隆面板，服务端映射始终按 listId。
  * @param nav nav 容器
- * @param startTime 首次调用时间戳，用于超时判断
  */
-export function ensureListPanel(plugin: DetailPageButtonPlugin, nav: HTMLElement, startTime: number = Date.now()): void {
+export function ensureListPanel(plugin: DetailPageButtonPlugin, nav: HTMLElement): void {
     if (plugin._listPanelEnsured) return;
-    const otherSite = nav.querySelector('#otherSiteBox') as HTMLElement | null;
-    if (!otherSite) {
-        if (Date.now() - startTime > DETAIL_DOM_WAIT_TIMEOUT_MS) {
-            clog.warn('[JHS] 清单面板：等待 #otherSiteBox 超时，回退挂载到 nav');
-        } else {
-            setTimeout(() => ensureListPanel(plugin, nav, startTime), 400);
-            return;
+    const mountPanel = (): void => {
+        if (plugin._listPanelEnsured) return;
+        plugin._listPanelEnsured = true;
+        const otherSite = nav.querySelector('#otherSiteBox') as HTMLElement | null;
+        if (!nav.querySelector('.jhs-list-panel')) {
+            if (otherSite) {
+                otherSite.insertAdjacentHTML('afterend', jsxToString(<ListPanel />));
+            } else {
+                nav.insertAdjacentHTML('beforeend', jsxToString(<ListPanel />));
+            }
         }
+        const listPanel = nav.querySelector('.jhs-list-panel') as DetailListPanelElement | null;
+        if (!listPanel) return;
+        // doc/207/208：按设置初始化排序下拉默认值（「字段-方向」组合，一次性）
+        const sortSelectInit = listPanel.querySelector(
+            '.jhs-list-panel__sort-select'
+        ) as HTMLSelectElement | null;
+        if (sortSelectInit) sortSelectInit.value = plugin._listDisplayConfig.defaultSort;
+        plugin._bindListPanelControls(listPanel);
+        listPanel.__jhsRefresh = () => plugin._scheduleListPanelSync(0);
+        plugin._initListPanel();
+    };
+    if (
+        nav.querySelector('#otherSiteBox') ||
+        document.documentElement.dataset.jhsOtherSiteSettled === '1'
+    ) {
+        mountPanel();
+        return;
     }
-    plugin._listPanelEnsured = true;
-    if (!nav.querySelector('.jhs-list-panel')) {
-        if (otherSite) {
-            otherSite.insertAdjacentHTML('afterend', jsxToString(<ListPanel />));
-        } else {
-            nav.insertAdjacentHTML('beforeend', jsxToString(<ListPanel />));
-        }
-    }
-    const listPanel = nav.querySelector('.jhs-list-panel') as DetailListPanelElement | null;
-    if (!listPanel) return;
-    // doc/207/208：按设置初始化排序下拉默认值（「字段-方向」组合，一次性）
-    const sortSelectInit = listPanel.querySelector(
-        '.jhs-list-panel__sort-select'
-    ) as HTMLSelectElement | null;
-    if (sortSelectInit) sortSelectInit.value = plugin._listDisplayConfig.defaultSort;
-    plugin._bindListPanelControls(listPanel);
-    listPanel.__jhsRefresh = () => plugin._scheduleListPanelSync(0);
-    plugin._initListPanel();
+    let timer = 0;
+    const onReady = (): void => {
+        window.clearTimeout(timer);
+        document.removeEventListener('jhs:other-site-box-ready', onReady);
+        mountPanel();
+    };
+    document.addEventListener('jhs:other-site-box-ready', onReady, { once: true });
+    timer = window.setTimeout(() => {
+        document.removeEventListener('jhs:other-site-box-ready', onReady);
+        clog.warn('[JHS] 清单面板：等待 #otherSiteBox 超时，回退挂载到 nav');
+        mountPanel();
+    }, DETAIL_DOM_WAIT_TIMEOUT_MS);
 }
 
 /** 绑定搜索、排序、重试与 checkbox 委托；面板重绘不会销毁这些控件。 */

@@ -29,21 +29,26 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('附加数据校验', () => {
     it('合法 localStorage 和 GM 值写入并回读', async () => {
-        await applyBackupExtras({ ls: { jhs_sortMethod: 'score' }, gm: { 'jdb:list-rating': { a: 5 } } });
-        expect(localStorage.getItem('jhs_sortMethod')).toBe('score');
+        await applyBackupExtras({
+            ls: { jhs_videoMuted: 'true', jhs_filter_bar_order_v1: '["status","vlt"]' },
+            gm: { 'jdb:list-rating': { a: 5 }, jhs_filter_shell_expanded_v1: true }
+        });
+        expect(localStorage.getItem('jhs_videoMuted')).toBe('true');
+        expect(localStorage.getItem('jhs_filter_bar_order_v1')).toBe('["status","vlt"]');
         expect(gm.get('jdb:list-rating')).toEqual({ a: 5 });
+        expect(gm.get('jhs_filter_shell_expanded_v1')).toBe(true);
     });
     it('允许恢复空偏好值', async () => {
-        await applyBackupExtras({ ls: { jhs_sortMethod: '' } });
-        expect(localStorage.getItem('jhs_sortMethod')).toBe('');
+        await applyBackupExtras({ ls: { jhs_videoMuted: '' } });
+        expect(localStorage.getItem('jhs_videoMuted')).toBe('');
     });
     it('localStorage 写入异常不能被吞掉', async () => {
         vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('配额不足'); });
-        await expect(applyBackupExtras({ ls: { jhs_sortMethod: 'score' } })).rejects.toThrow('配额不足');
+        await expect(applyBackupExtras({ ls: { jhs_videoMuted: 'true' } })).rejects.toThrow('配额不足');
     });
     it('localStorage 静默丢写不能显示成功', async () => {
         vi.spyOn(localStorage, 'setItem').mockImplementation(() => {});
-        await expect(applyBackupExtras({ ls: { jhs_sortMethod: 'score' } })).rejects.toThrow(/恢复校验失败/);
+        await expect(applyBackupExtras({ ls: { jhs_videoMuted: 'true' } })).rejects.toThrow(/恢复校验失败/);
     });
     it('GM 写入异常不能被吞掉', async () => {
         vi.mocked(GM_setValue).mockImplementation(() => { throw new Error('GM 不可写'); });
@@ -57,6 +62,11 @@ describe('附加数据校验', () => {
         await applyBackupExtras({ ls: { jhs_visit_history: '{"/v/a":123}' } });
         expect(persistent.replaceNamespace).toHaveBeenCalledWith('visitHistory', { '/v/a': 123 });
         expect(persistent.verifyNamespaces).toHaveBeenCalledWith({ visitHistory: { '/v/a': 123 } });
+    });
+    it('旧外站访问计数恢复到 externalVisit 持久 namespace', async () => {
+        await applyBackupExtras({ ls: { jhs_external_visit: '{"ABC-1":{"total":2,"bySite":{"missav":2}}}' } });
+        expect(persistent.replaceNamespace).toHaveBeenCalledWith('externalVisit', { 'ABC-1': { total: 2, bySite: { missav: 2 } } });
+        expect(persistent.verifyNamespaces).toHaveBeenCalledWith({ externalVisit: { 'ABC-1': { total: 2, bySite: { missav: 2 } } } });
     });
     it('新版 namespace 优先，旧副本不能反向覆盖', async () => {
         await applyBackupExtras({

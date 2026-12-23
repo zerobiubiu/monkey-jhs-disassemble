@@ -57,8 +57,6 @@ import { jsxToString } from '@platform/ui/jsx-to-string';
 import { BasePlugin } from '@plugins/base-plugin';
 import { buildBlacklistTableOptions } from '@plugins/blacklist/blacklist-tabulator';
 import {
-    filterAllVideo as _filterAllVideo,
-    filterActorVideo as _filterActorVideo,
     parseAndSaveFilterInfo as _parseAndSaveFilterInfo
 } from '@plugins/blacklist/blacklist-scraper';
 import { addBlacklist as _addBlacklist } from '@plugins/blacklist/blacklist-add';
@@ -199,63 +197,6 @@ export class BlacklistPlugin extends BasePlugin {
             (await storageManager.getSetting('checkBlacklist_ruleTime')) || 8760;
         const data = await this.getTableData();
         this.tableObj = new Tabulator('#table-container', buildBlacklistTableOptions(this, data));
-    }
-
-    /**
-     * 取当前演员页 URL 的标准化形式：去除 sort_type / page 参数与多余的分页段。
-     * 对应原 L7787-7802。
-     * @returns 处理后的 URL 字符串
-     */
-    getCurrentStarUrl(): string {
-        let url = window.location.href.replace(/([&?])sort_type=[^&]+(&|$)/, '$1');
-        url = url.replace(/[&?]$/, '');
-        url = url.replace(/\?&/, '?');
-        let result = url;
-        result = result.replace(/([&?])page=\d+(&|$)/, '$1');
-        result = result.replace(/[&?]$/, '');
-        result = result.replace(/\?&/, '?');
-        result = result.replace(/\/(\d+)(?:\/(\d+))?(\?|$)/, (match, seg1, seg2, tail) =>
-            seg2 !== undefined ? `/${seg1}${tail}` : match
-        );
-        return result;
-    }
-
-    /**
-     * 从演员 URL 解析其 ID（pathname 末段，去空段后取最后一段）。
-     * 对应原 L7803-7811。
-     * @param url 演员 URL；为空时抛错
-     * @returns 末段 ID；无末段时为 undefined
-     */
-    parseUrlId(url: string): string | undefined {
-        if (!url) {
-            throw new Error('url未传入');
-        }
-        return new URL(url).pathname
-            .split('/')
-            .filter((seg: string) => seg.trim() !== '')
-            .pop();
-    }
-
-    /**
-     * 递归遍历演员作品列表页，将每个番号写入鉴定记录（屏蔽动作）。
-     * 对应原 L7812-7865。实现提取至 blacklist/blacklist-scraper 的 filterAllVideo。
-     * @param names 演员名（写入 saveCar.names）
-     * @param $dom 可选的已解析页 DOM；缺省时从当前页选择器取
-     */
-    async filterAllVideo(names: string, $dom?: JQuery): Promise<void> {
-        return _filterAllVideo(this, names, $dom);
-    }
-
-    /**
-     * 递归抓取演员番号并批量写入黑名单番号列表（用于 addBlacklist 后的屏蔽）。
-     * JavDb 站点页码超过 60 时改走 Beyond60Plugin 合并请求。对应原 L7866-7893。
-     * 实现提取至 blacklist/blacklist-scraper 的 filterActorVideo。
-     * @param name 演员名
-     * @param starId 演员 starId
-     * @param $dom 可选的已解析页 DOM；缺省时从当前页选择器取
-     */
-    async filterActorVideo(name: string, starId: string | null, $dom?: JQuery): Promise<void> {
-        return _filterActorVideo(this, name, starId, $dom);
     }
 
     /**

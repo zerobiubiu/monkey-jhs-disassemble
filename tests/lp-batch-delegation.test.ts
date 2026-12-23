@@ -217,18 +217,18 @@ describe('ensureBatchSideBar（侧栏渲染一次，停靠按钮不被冲掉）'
         const container = document.querySelector('.jhs-lp-batch-side') as HTMLElement;
         ensureBatchSideBar(container);
 
-        // 模拟 auto-page 停靠：插到组内第一位
-        const docked = document.createElement('button');
-        docked.className = 'jhs-load-all-btn is-docked';
-        docked.textContent = '加载全部';
-        container.prepend(docked);
+        // 模拟 auto-page 原生挂载到组内第一位
+        const loadAll = document.createElement('button');
+        loadAll.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
+        loadAll.textContent = '加载全部';
+        container.prepend(loadAll);
 
         ensureBatchSideBar(container);
         ensureBatchSideBar(container);
 
-        expect(container.querySelector('.jhs-load-all-btn')).toBe(docked);
-        expect(docked.isConnected).toBe(true);
-        expect(container.firstElementChild).toBe(docked); // 组内第一位
+        expect(container.querySelector('.jhs-load-all-btn')).toBe(loadAll);
+        expect(loadAll.isConnected).toBe(true);
+        expect(container.firstElementChild).toBe(loadAll); // 组内第一位
         expect(container.querySelectorAll('button')).toHaveLength(5);
     });
 
@@ -241,9 +241,9 @@ describe('ensureBatchSideBar（侧栏渲染一次，停靠按钮不被冲掉）'
         expect(container.querySelector('[data-act="request-list"]')).not.toBeNull();
     });
 
-    it('停靠按钮仍属白名单（它与选择组同容器）', () => {
+    it('原生加载全部按钮仍属白名单（它与选择组同容器）', () => {
         document.body.innerHTML =
-            '<div class="jhs-lp-batch-side"><button class="jhs-load-all-btn is-docked">加载全部</button></div>';
+            '<div class="jhs-lp-batch-side"><button class="jhs-load-all-btn jhs-lp-batch-side-btn">加载全部</button></div>';
         expect(isBatchUiControl(document.querySelector('.jhs-load-all-btn'))).toBe(true);
     });
 });

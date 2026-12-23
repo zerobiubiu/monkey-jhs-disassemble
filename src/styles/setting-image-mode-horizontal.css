@@ -7,10 +7,3 @@
     object-fit: contain !important;
     object-position: 50% 50% !important;
 }
-
-/* bus的 */
-.masonry .movie-box img {
-    min-height: auto !important;
-    object-fit: contain !important;
-    object-position: top;
-}

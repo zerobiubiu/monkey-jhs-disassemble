@@ -18,16 +18,12 @@
 // 详见各 bootstrap 模块与 `bootstrap/boot.ts` 的注释。
 //
 // 启动顺序（**不可调整**）：
-//   1. 第三方库 CDN @require 注入并挂全局（libs 副作用导入必须最先）
-//   2. 全局样式注入
-//   3. 存储/网络基础设施挂载
-//   4. 跨标签页刷新频道
-//   5. loading CSS + loading/show 挂载
-//   6. 图片查看器
-//   7. 日志控制台 + 异常捕获
-//   8. tooltip / layer 包装 / 凭证辅助
-//   9. 插件管理器创建 + 启动序列
+//   0. early-shortcuts：document-start 零 DOM 抢占快捷键捕获权与钩子代理（必须最先）
+//   1. 第三方库 CDN @require 注入并挂全局（libs 副作用导入先于业务启动）
+//   2. DOM 就绪后按序执行：全局样式 → 基础设施 → 刷新频道 → loading/show →
+//      图片查看器 → 日志控制台 → tooltip/layer/凭证 → 插件管理器与启动序列
 
+import './bootstrap/early-shortcuts';
 import '@platform/runtime/libs';
 
 import { injectGlobalCss, injectLoggerCss, injectLoadingCss, injectViewerCss } from './bootstrap/css';
@@ -45,28 +41,37 @@ import { runBootSequence } from './bootstrap/boot';
 import { setupLayerWrapper } from '@platform/ui/layer-wrapper';
 import { setupTooltip } from '@platform/ui/tooltip';
 
-// 1. 全局样式（层叠顺序即注入顺序：后注入者覆盖前者）
-injectGlobalCss();
+/** DOM 就绪后执行主体装配（兼容已加载页面直注与 document-start 早注）。 */
+function startApp(): void {
+    // 1. 全局样式（层叠顺序即注入顺序：后注入者覆盖前者）
+    injectGlobalCss();
 
-// 2–4. 存储/网络基础设施 + 跨标签页刷新频道
-mountCoreGlobals();
-mountRefreshChannel();
+    // 2–4. 存储/网络基础设施 + 跨标签页刷新频道
+    mountCoreGlobals();
+    mountRefreshChannel();
 
-// 5. loading 样式与 loading/show
-injectLoadingCss();
-mountUiGlobals();
+    // 5. loading 样式与 loading/show
+    injectLoadingCss();
+    mountUiGlobals();
 
-// 6. 图片查看器（注入 viewer 样式后挂 window.showImageViewer）
-setupImageViewer(injectViewerCss);
+    // 6. 图片查看器（注入 viewer 样式后挂 window.showImageViewer）
+    setupImageViewer(injectViewerCss);
 
-// 7. 日志控制台 + 全局异常捕获（注入 logger 样式后创建 clog）
-void setupLogger(injectLoggerCss);
+    // 7. 日志控制台 + 全局异常捕获（注入 logger 样式后创建 clog）
+    setupLogger(injectLoggerCss);
 
-// 8. tooltip / layer 包装 / 凭证辅助
-setupTooltip();
-mountCredentialHelpers();
-setupLayerWrapper();
+    // 8. tooltip / layer 包装 / 凭证辅助
+    setupTooltip();
+    mountCredentialHelpers();
+    setupLayerWrapper();
 
-// 9. 插件管理器（按站点注册）+ 启动序列
-const pluginManager = createPluginManager();
-void runBootSequence(pluginManager);
+    // 9. 插件管理器（按站点注册）+ 启动序列
+    const pluginManager = createPluginManager();
+    void runBootSequence(pluginManager);
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startApp, { once: true });
+} else {
+    startApp();
+}

@@ -12,6 +12,7 @@ import {
     getProgress,
     getSession,
     hasResumableSession,
+    hydrateSession,
     isRunning,
     onSyncChange,
     pauseSync,
@@ -90,11 +91,9 @@ export function bindFavSyncPanel(): void {
         subscribed = true;
         // 订阅引擎状态变更（跨多次打开弹窗只订阅一次，避免监听器累积）
         onSyncChange((session) => refreshUi(session));
-        // 首次打开：恢复未完成会话的显示态（保持原有行为）
+        // 首次打开：只读恢复未完成会话的显示态，不启动定时器也不触发写盘
         if (hasResumableSession()) {
-            resumeSync(Number($('#favSyncInterval').val()) || 500);
-            // 立即暂停（仅恢复状态显示，不自动执行）
-            pauseSync();
+            hydrateSession();
         }
     }
 

@@ -10,13 +10,11 @@ import type { FilterScope } from '@types-app/filter-scope';
 // 只读筛选上下文（P1-3a）：本域只认识这一个门面，不认识三个筛选域的内部结构。
 import type { OtherSitePlugin } from '@plugins/filter-surface/filter-surface.contract';
 import {
-    MISSAV_SAVED_HIDDEN_ATTR,
     MISSAV_SAVED_INDEX_EVENT,
     SITE_TAG_HIDDEN_ATTR,
     applyStatusFilter,
     buildPreloadFilterBar,
     buildStatusFilterBar,
-    destroyMissavSavedFilterScope,
     refreshScopedPreloadFilter,
     refreshSiteTagFilterBar
 } from '@plugins/filter-surface/filter-surface.contract';
@@ -88,14 +86,12 @@ export class WeeklyRecommendFilters {
     destroy(): void {
         this.supervisor.abort();
         detachFilterShell(this.scope.mount);
-        destroyMissavSavedFilterScope(this.scope);
         queryFilterItems(this.scope).forEach((item) => {
             const attributes = [
                 'data-status-tag-hidden',
                 'data-video-lists-tag-hidden',
                 'data-preload-hidden',
-                SITE_TAG_HIDDEN_ATTR,
-                MISSAV_SAVED_HIDDEN_ATTR
+                SITE_TAG_HIDDEN_ATTR
             ];
             if (!attributes.some((attribute) => item.hasAttribute(attribute))) return;
             attributes.forEach((attribute) => item.removeAttribute(attribute));

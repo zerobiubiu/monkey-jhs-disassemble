@@ -23,6 +23,7 @@
 import { FAVORITE_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
 import { featureFlags } from '@platform/runtime/feature-flags';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { withLoading } from '@kernel/util-async';
 
@@ -92,92 +93,34 @@ export class WantAndWatchedVideosPlugin extends BasePlugin {
     }
 
     /**
-     * 解析影片列表页：遍历条目提取番号/链接/发布时间并写入 JHS 库。
-     * flag 开：Set 查重 + 批量 saveCarList + 200ms 间隔；
-     * flag 关：逐条 getCar/saveCar + 1000ms ajax 翻页。
+     * 批量解析影片列表页：Set 查重 + 批量 saveCarList + gmHttp 200ms 间隔翻页。
+     * @param rootEl 可选翻页解析后的 DOM 容器
+     * @param existingCarNums 跨页复用的已有番号集合（仅首页读取一次本地库）
      */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object from $ / utils.htmlTo$dom
-    async parseMovieList(rootEl?: any): Promise<void> {
-        if (featureFlags.wantWatchBatchImport) {
-            await this.parseMovieListBatch(rootEl);
-            return;
-        }
-        let itemElements;
-        let nextPageHref: string;
-        if (rootEl) {
-            itemElements = rootEl.find(this.getSelector().itemSelector);
-            nextPageHref = rootEl.find('.pagination-next').attr('href') ?? '';
-        } else {
-            itemElements = $(this.getSelector().itemSelector);
-            nextPageHref = $('.pagination-next').attr('href') ?? '';
-        }
-        for (const rawItem of itemElements) {
-            const $item = $(rawItem);
-            const href: string = $item.find('a').attr('href') ?? '';
-            const carNum: string = $item.find('.video-title strong').text().trim();
-            const metaText: string = $item.find('.meta').text().trim();
-            if (href && carNum) {
-                try {
-                    if (await storageManager.getCar(carNum)) {
-                        show.info(`${carNum} 已存在, 跳过`);
-                        continue;
-                    }
-                    await storageManager.saveCar({
-                        carNum: carNum,
-                        url: href,
-                        names: undefined,
-                        actionType: this.type!,
-                        publishTime: metaText ?? undefined
-                    });
-                } catch (error) {
-                    clog.error(`保存失败 [${carNum}]:`, error);
-                }
-            }
-        }
-        if (nextPageHref) {
-            show.info('发现下一页，正在解析:', nextPageHref);
-            await new Promise<void>((resolve) => setTimeout(resolve, 1000));
-            $.ajax({
-                url: nextPageHref,
-                method: 'GET',
-                success: (responseHtml: string) => {
-                    const domParser = new DOMParser();
-                    const $parsedDom = $(domParser.parseFromString(responseHtml, 'text/html'));
-                    this.parseMovieList($parsedDom);
-                },
-                error: function (request: { message?: string }) {
-                    clog.error(request);
-                    show.error('加载下一页失败:' + request.message);
-                }
-            });
-        } else {
-            show.ok('导入结束!');
-            refresh();
-        }
-    }
-
-    /** 批量导入优化路径（Set 查重 + saveCarList + gmHttp 翻页）。 */
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object from $ / utils.htmlTo$dom
-    async parseMovieListBatch(rootEl?: any): Promise<void> {
+    async parseMovieList(rootEl?: any, existingCarNums?: Set<string>): Promise<void> {
         const container = rootEl || $('body');
         const movieList = container.find(this.getSelector().itemSelector);
-        const nextPageLink = container.find('.pagination-next').attr('href');
+        const nextPageLink = container.find(siteSelector('paginationNext')).attr('href');
         if (movieList.length === 0) {
             show.ok('导入结束!');
             refresh();
             return;
         }
         show.info(`正在处理第 ${this.currentPage} 页...`);
-        const allLocalCars = await storageManager.getCarList();
-        const carNumCache = new Set(
-            allLocalCars.map((c: { carNum: string }) =>
-                featureFlags.caseInsensitiveCarNum ? c.carNum.toLowerCase() : c.carNum
-            )
-        );
+        let carNumCache = existingCarNums;
+        if (!carNumCache) {
+            const allLocalCars = await storageManager.getCarList();
+            carNumCache = new Set(
+                allLocalCars.map((c: { carNum: string }) =>
+                    featureFlags.caseInsensitiveCarNum ? c.carNum.toLowerCase() : c.carNum
+                )
+            );
+        }
         const currentPageRecords: Record<string, unknown>[] = [];
         movieList.each((_i: number, element: HTMLElement) => {
             const item = $(element);
-            const carNum2 = item.find('.video-title strong').text().trim();
+            const carNum2 = item.find(siteSelector('listTitleStrong')).text().trim();
             const href = item.find('a').attr('href');
             const publishTime = item.find('.meta').text().trim();
             const key = featureFlags.caseInsensitiveCarNum
@@ -214,7 +157,7 @@ export class WantAndWatchedVideosPlugin extends BasePlugin {
         try {
             const html = await gmHttp.get(nextPageLink);
             const next$dom = utils.htmlTo$dom(String(html));
-            await this.parseMovieListBatch(next$dom);
+            await this.parseMovieList(next$dom, carNumCache);
         } catch (e) {
             clog.error('请求下一页失败', e);
             show.error('加载下一页失败');

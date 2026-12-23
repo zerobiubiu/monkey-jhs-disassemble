@@ -60,6 +60,9 @@ const GM_KEY_SYNCED_REV = 'jhs_car_status_synced_rev';
 const GM_KEY_LAST_SYNC_TIME = 'jhs_car_status_last_sync';
 
 export class CarListReaderPlugin extends BasePlugin {
+    /** car_list 领域事件退订函数。 */
+    private unsubscribeCarListChange: (() => void) | null = null;
+
     getName(): string {
         return 'CarListReaderPlugin';
     }
@@ -68,11 +71,21 @@ export class CarListReaderPlugin extends BasePlugin {
         return '';
     }
 
+    destroy(): void {
+        this.unsubscribeCarListChange?.();
+        this.unsubscribeCarListChange = null;
+        if (this.vltPublishTimer !== null) {
+            clearTimeout(this.vltPublishTimer);
+            this.vltPublishTimer = null;
+        }
+    }
+
     async handle(): Promise<void> {
         // 增量回调必须在所有帧（含 layui 详情页 iframe）注册——
         // 详情页操作（收藏/已看/屏蔽）在 iframe 中触发 saveCar，
-        // 若 callback 未注册则增量静默丢失（doc/193 root cause）。
-        storageManager.setCarListChangeCallback(
+        // 若监听器未注册则增量静默丢失（doc/193 root cause）。
+        this.unsubscribeCarListChange?.();
+        this.unsubscribeCarListChange = storageManager.addCarListChangeListener(
             (event: CarListChangeEvent) => {
                 this.pushDelta(event);
             }

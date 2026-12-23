@@ -380,6 +380,14 @@ try {
                 add('页面上下文 isListPage', window.isListPage === true, '实际=' + window.isListPage);
                 add('筛选栈已注入', !!document.querySelector('.jhs-filter-stack'));
                 add('批量侧栏已注入', !!document.querySelector('.jhs-lp-batch-side'));
+                const loadAllBtn = document.querySelector('.jhs-lp-batch-side > .jhs-load-all-btn');
+                const loadAllStyle = loadAllBtn ? getComputedStyle(loadAllBtn) : null;
+                add('加载全部按钮原生挂在左侧栏首位',
+                    !!loadAllBtn &&
+                    loadAllBtn.parentElement?.classList.contains('jhs-lp-batch-side') === true &&
+                    !loadAllBtn.classList.contains('is-docked') &&
+                    loadAllStyle?.position === 'relative',
+                    'pos=' + loadAllStyle?.position + ' cls=' + loadAllBtn?.className);
                 // 快捷键：ArrowRight 应点击分页下一页（拦截默认导航后计数）
                 let nextClicked = 0;
                 const nextLink = document.querySelector('body > section > div > nav > a.pagination-next');

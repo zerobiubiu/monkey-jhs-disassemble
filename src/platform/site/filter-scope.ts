@@ -19,8 +19,7 @@ const HIDDEN_ATTRIBUTES = [
     'data-status-tag-hidden',
     'data-video-lists-tag-hidden',
     'data-preload-hidden',
-    'data-site-tag-hidden',
-    'data-missav-saved-hidden'
+    'data-site-tag-hidden'
 ];
 
 /** 已知隐藏标记的合并结果，供同一区域的多栏筛选组成交集。 */

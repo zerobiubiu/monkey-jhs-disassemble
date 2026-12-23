@@ -23,15 +23,16 @@ import { mountScopedFilterBar, queryFilterControls } from '@platform/site/filter
 import type { FilterScope } from '@types-app/filter-scope';
 
 import { STATUS_TAG_CONFIG } from '@platform/ui/util-status-tag';
-import { collectStatusTagCounts, countNoStatusItems, NO_TAG_VALUE } from '@plugins/status-tag-filter/stf-collect';
+import { collectStatusFilterStats, NO_TAG_VALUE } from '@plugins/status-tag-filter/stf-collect';
 import { applyFilter } from '@plugins/status-tag-filter/stf-apply';
 import {
     SCORE_UNKNOWN_LABEL,
     SCORE_UNKNOWN_VALUE,
     SCORE_VALUE_PREFIX,
-    countWatchedByScore,
-    countWatchedUnknownScore,
     formatScoreLabel,
+    getItemCarNum,
+    getScore,
+    isWatchedUnknownScore,
     visibleScoreChips
 } from '@plugins/status-tag-filter/stf-score';
 
@@ -111,8 +112,15 @@ export function doBuild(mount?: ListMountPoint, scope?: FilterScope): StatusFilt
         const selectedKeys = new Set(savedStates.keys());
         const nextNodes: HTMLElement[] = [];
 
+        const stats = collectStatusFilterStats(
+            scope,
+            getItemCarNum,
+            isWatchedUnknownScore,
+            getScore
+        );
+
         // "无状态" 芯片（始终在第一位，带计数）
-        const noCount = countNoStatusItems(scope);
+        const noCount = stats.noStatusCount;
         const existingNoTag = existingMap.get(NO_TAG_VALUE);
         if (existingNoTag) {
             syncFilterChipCount(existingNoTag, noCount);
@@ -128,7 +136,7 @@ export function doBuild(mount?: ListMountPoint, scope?: FilterScope): StatusFilt
         }
 
         // 各状态标签芯片（根据页面实际内容动态生成，带计数）
-        const allCounts = collectStatusTagCounts(scope);
+        const allCounts = stats.tagCounts;
         const tagNames = new Set(Object.keys(allCounts));
         selectedKeys.forEach((value) => {
             if (value !== NO_TAG_VALUE && !value.startsWith(SCORE_VALUE_PREFIX)) tagNames.add(value);
@@ -151,7 +159,7 @@ export function doBuild(mount?: ListMountPoint, scope?: FilterScope): StatusFilt
         });
 
         // 已读 7 种子状态：未知评分 + 0–5 星（保留有计数或处于包含/排除态的档位）
-        const unknownCount = countWatchedUnknownScore(scope);
+        const unknownCount = stats.unknownScoreCount;
         if (unknownCount > 0 || selectedKeys.has(SCORE_UNKNOWN_VALUE)) {
             const existingUnknown = existingMap.get(SCORE_UNKNOWN_VALUE);
             if (existingUnknown) {
@@ -166,7 +174,7 @@ export function doBuild(mount?: ListMountPoint, scope?: FilterScope): StatusFilt
                 nextNodes.push(chip);
             }
         }
-        const scoreCounts = countWatchedByScore(scope);
+        const scoreCounts = stats.scoreCounts;
         visibleScoreChips(scoreCounts, selectedKeys).forEach((score: number) => {
             const value = `${SCORE_VALUE_PREFIX}${score}`;
             const count = scoreCounts[score] ?? 0;

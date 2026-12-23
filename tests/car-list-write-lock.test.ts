@@ -51,7 +51,7 @@ function createClient(disk: Map<string, unknown>) {
     const forage = new FakeForage(disk);
     const sm = new StorageManager(forage);
     const callback = vi.fn();
-    sm.setCarListChangeCallback(callback);
+    sm.addCarListChangeListener(callback);
     return { sm, forage, callback };
 }
 

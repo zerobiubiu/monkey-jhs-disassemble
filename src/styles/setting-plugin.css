@@ -299,11 +299,9 @@ __CSS_TEXT__
  * hover 手感、圆角各不相同，同一个弹层里出现三种按钮手感。现收敛为一套：
  *
  *   .jhs-btn                             基准（面板内主尺寸）
- *   .jhs-btn--primary/success/danger     实心语义色
- *   .jhs-btn--pink/--mint                次要实心色（缓存卡片用）
- *   .jhs-btn--neutral/--muted            中性实心色（缓存卡片用）
+ *   .jhs-btn--primary/--danger           实心语义色
+ *   .jhs-btn--mint                       次要实心色（缓存卡片用）
  *   .jhs-btn--ghost                      白底描边（次要动作/取消）
- *   .jhs-btn--danger.jhs-btn--isolated   危险动作：与常规动作拉开距离
  *   .jhs-btn--compact                    紧凑变体（快捷浮层底部）
  *
  * 几何基准取自原 `.jhs-setting-btn`（最完整的一套）。hover 统一用透明度提亮，
@@ -356,31 +354,14 @@ __CSS_TEXT__
     background: #4a73b0; /* 白字 4.81 */
 }
 
-.jhs-btn--success {
-    background: #15803d; /* 白字 5.02 */
-}
-
 .jhs-btn--danger {
     background: #dc2626; /* 白字 4.83 */
-}
-
-.jhs-btn--pink {
-    background: #be185d; /* 白字 6.04 */
 }
 
 /* 浅底变体改深色文字（白字在浅底上物理不可达 4.5） */
 .jhs-btn--mint {
     background: #85d0a3;
     color: #14532d; /* 5.01 */
-}
-
-.jhs-btn--neutral {
-    background: #b2bec0;
-    color: #1e293b; /* 7.68 */
-}
-
-.jhs-btn--muted {
-    background: #2f6f9f; /* 白字 5.39 */
 }
 
 /* 危险动作的描边变体：白底 + 红字 + 红描边。
@@ -409,11 +390,6 @@ __CSS_TEXT__
     background: #f8fafc;
     color: #475569;
     border-color: #cbd5e1;
-}
-
-/* 危险动作隔离：与相邻常规按钮拉开距离，降低误触概率 */
-.jhs-btn--isolated {
-    margin-left: auto;
 }
 
 /* 紧凑变体：快捷浮层底部两个按钮 */

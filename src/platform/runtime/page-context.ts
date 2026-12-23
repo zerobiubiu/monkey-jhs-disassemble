@@ -10,6 +10,7 @@
  * - 插件可直接 import { pageContext } 获取检测结果（无需 window 全局）
  */
 import { isJavdbSite, isMissavSite } from '@constants/site';
+import { siteSelector } from '@platform/site/selectors';
 
 /**
  * 是否为 JavDB 首页路径（`/` 或空）。
@@ -78,7 +79,7 @@ export function detectPageContext(): PageContextResult {
     // isListPage 依赖 DOM（.movie-list），需在 document-idle 后调用
     const isListPage =
         typeof $ !== 'undefined' &&
-        (($('.movie-list').length > 0) || href.includes('advanced_search'));
+        (($(siteSelector('list')).length > 0) || href.includes('advanced_search'));
     const isFc2Page =
         href.includes('advanced_search?type=3') || href.includes('advanced_search?type=100');
     // doc/47：首页（pathname 为空或 `/`）本身就是一个影片列表页（判定见 isJavdbHomePath）

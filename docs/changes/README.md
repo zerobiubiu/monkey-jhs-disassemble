@@ -16,10 +16,10 @@
 | [`01-stage/README.md`](01-stage/README.md) | 01 | 01–11 | 11 | 阶段综述（上游 doc/01–242 融合） | 上游整合期 |
 | [`02-foundation/README.md`](02-foundation/README.md) | 02 | 01–16 | 16 | 存储迁移、站点选择器与筛选基础 | v1.46.3–v1.46.17；v2.19.7、v2.19.9 |
 | [`03-preload-batch/README.md`](03-preload-batch/README.md) | 03 | 01–13 | 13 | 预加载、列表批量操作与操作同步记录 | v1.46.18–v1.47.0 |
-| [`04-refactor-cleanup/README.md`](04-refactor-cleanup/README.md) | 04 | 01–14 | 14 | 缓存失效、诊断探针、死代码清理与挂载/筛选顺序 | v1.47.1–v1.48.5 |
+| [`04-refactor-cleanup/README.md`](04-refactor-cleanup/README.md) | 04 | 01–18 | 18 | 缓存失效、诊断探针、死代码清理与挂载/筛选顺序 | v1.47.1–v1.48.5；v2.22.4–v2.22.7 |
 | [`05-audit-backup-recommend/README.md`](05-audit-backup-recommend/README.md) | 05 | 01–18 | 18 | 设计审计、备份恢复、每周推荐、批量清单与 Top250 | v1.48.5–v1.50.0 |
 | [`06-filter-stack-audit/README.md`](06-filter-stack-audit/README.md) | 06 | 01–13 | 13 | 筛选栈、MissAV 专区与全量审计修复 | v1.51.0–v1.53.8 |
-| [`07-architecture-v2/README.md`](07-architecture-v2/README.md) | 07 | 01–06 | 6 | v2.0 架构重构、快捷键、设置页与运行时性能 | v2.0.0–v2.7.4 |
+| [`07-architecture-v2/README.md`](07-architecture-v2/README.md) | 07 | 01–07 | 7 | v2.0 架构重构、快捷键、设置页与运行时性能 | v2.0.0–v2.7.4；v2.22.3 |
 | [`08-ui-redesign/README.md`](08-ui-redesign/README.md) | 08 | 01–08 | 8 | 跨站收藏、Shoelace 设置中心与筛选栈视觉 | v2.8.0–v2.9.6 |
 | [`09-filter-shell/README.md`](09-filter-shell/README.md) | 09 | 01–15 | 15 | 筛选壳层重设计与双站同步 | v2.10.0–v2.10.14 |
 | [`10-card-redesign/README.md`](10-card-redesign/README.md) | 10 | 01–33 | 33 | 视频流卡片重设计与悬停交互 | v2.11.0–v2.13.15；v2.20.4–v2.20.11；v2.22.1–v2.22.2 |

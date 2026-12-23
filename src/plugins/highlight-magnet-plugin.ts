@@ -16,6 +16,7 @@
 import { isJavdbSite } from '@constants/site';
 
 import type { PageType } from '@platform/runtime/page-context';
+import { siteSelector } from '@platform/site/selectors';
 
 import { BasePlugin } from '@plugins/base-plugin';
 
@@ -48,7 +49,7 @@ export class HighlightMagnetPlugin extends BasePlugin {
         if (!isJavdbSite) {
             return;
         }
-        const nameEls = $('#magnets-content .name');
+        const nameEls = $(siteSelector('magnetsName'));
         if (nameEls.length === 0) {
             return;
         }
@@ -72,7 +73,7 @@ export class HighlightMagnetPlugin extends BasePlugin {
             }
         });
         if (hasHighQuality) {
-            $('#magnets-content .magnet-row').not('.high-quality').hide();
+            $(siteSelector('magnetsRow')).not('.high-quality').hide();
         } else {
             $('#enable-magnets-filter').addClass('do-hide');
         }
@@ -84,7 +85,7 @@ export class HighlightMagnetPlugin extends BasePlugin {
      */
     showAll(): void {
         if (isJavdbSite) {
-            $('#magnets-content .item')
+            $(siteSelector('magnetsItem'))
                 .toArray()
                 .forEach((element: HTMLElement) => $(element).show());
         }

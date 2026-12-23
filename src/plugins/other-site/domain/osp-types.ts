@@ -14,9 +14,6 @@ export interface SiteConfig {
     getDetailPageHref: (item: any, baseUrl: string, carNum: string) => string;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object
     findCarNumOrTitle: (item: any) => string;
-    sourceCarNum?: unknown;
-    condition?: (sourceCarNum: unknown) => boolean;
     initUrl?: (carNum: string) => Promise<string> | string;
-    noHandle?: boolean;
     headers?: Record<string, string>;
 }

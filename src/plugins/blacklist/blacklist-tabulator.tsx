@@ -171,26 +171,6 @@ export function buildBlacklistTableOptions(
                             }
                         });
                     }
-                    const keywordBtn = cell.getElement().querySelector('.keyword-btn');
-                    if (keywordBtn != null) {
-                        keywordBtn.addEventListener('click', () => {
-                            const prefixCounts: Record<string, number> = rowData.carList.reduce(
-                                (acc: Record<string, number>, carItem: { carNum: string }) => {
-                                    const prefix = carItem.carNum.split('-')[0] + '-';
-                                    acc[prefix] = (acc[prefix] || 0) + 1;
-                                    return acc;
-                                },
-                                {}
-                            );
-                            const sortedPrefixes = Object.entries(prefixCounts)
-                                .map(([prefix, count]: [string, number]) => ({
-                                    prefix,
-                                    count
-                                }))
-                                .sort((a: { count: number }, b: { count: number }) => b.count - a.count);
-                            console.log(sortedPrefixes);
-                        });
-                    }
                 });
                 return jsxToString(<BlacklistActionCell />);
             }

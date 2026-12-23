@@ -14,21 +14,18 @@ import type { DiscoveredList, ListEnumeration, ListVideoEntry, ReflowGroup, Refl
 /** 日志前缀（便于控制台过滤「编号整理」）。 */
 const LOG_PREFIX = '[编号整理]';
 
-/** 调试日志：同时写浏览器控制台与脚本日志面板。 */
+/** 调试日志：写入脚本日志面板（遵守日志分层约定，不双写 console）。 */
 export function logReflow(message: string, ...extra: unknown[]): void {
-    console.log(message, ...extra);
     clog.log(message, ...extra);
 }
 
-/** 调试警告：同时写浏览器控制台与脚本日志面板。 */
+/** 调试警告：写入脚本日志面板。 */
 export function logReflowWarn(message: string, ...extra: unknown[]): void {
-    console.warn(message, ...extra);
     clog.warn(message, ...extra);
 }
 
-/** 调试错误：同时写浏览器控制台与脚本日志面板。 */
+/** 调试错误：写入脚本日志面板（`clog.error` 自带 `console.error`）。 */
 export function logReflowError(message: string, ...extra: unknown[]): void {
-    console.error(message, ...extra);
     clog.error(message, ...extra);
 }
 
@@ -105,12 +102,12 @@ export async function fetchAllUserLists(): Promise<DiscoveredList[]> {
         visited.add(url);
         const html = await fetchText(url);
         const doc = new DOMParser().parseFromString(html, 'text/html');
-        const items = doc.querySelectorAll('#lists > ul > li');
+        const items = doc.querySelectorAll(siteSelector('userListLi'));
         logReflow(`${LOG_PREFIX}[组发现] ${url} → 条目 ${items.length}`);
         items.forEach((li) => {
             // 标题链接：div.column.is-10 > a（modMyListOpenWay / list-waterfall 验证），
             // 其原始 href 为 ?id=xxx 形式，非 /lists/xxx
-            const anchor = (li.querySelector('div.column.is-10 > a') ||
+            const anchor = (li.querySelector(siteSelector('userListLink')) ||
                 li.querySelector('a')) as HTMLAnchorElement | null;
             if (!anchor) return;
             const listId = extractListId(anchor.getAttribute('href') || '');
@@ -243,7 +240,7 @@ export async function enumerateListVideos(listId: string): Promise<ListEnumerati
             );
         }
 
-        const items = doc.querySelectorAll('.movie-list .item');
+        const items = doc.querySelectorAll(siteSelector('listItem'));
         const before = entries.length;
         let validLinks = 0;
         let emptyDesignations = 0;

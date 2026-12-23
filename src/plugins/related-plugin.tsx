@@ -32,6 +32,7 @@
 import { fetchRelatedCollections as K, type RelatedCollection } from '@constants/api';
 import { YES, NO } from '@constants/status';
 
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -66,7 +67,7 @@ export class RelatedPlugin extends BasePlugin {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object from $()
     async showRelated(container: any, movieId: string): Promise<void> {
         const isExpanded = await storageManager.getSetting('enableLoadRelated', NO);
-        const target = container || $('#magnets-content');
+        const target = container || $(siteSelector('magnetsContent'));
         target.append(
             jsxToString(
                 <SectionHeader
@@ -150,7 +151,6 @@ export class RelatedPlugin extends BasePlugin {
                     moreList = await K(movieId, page, limit);
                 } catch (err: unknown) {
                     clog.error('加载更多清单失败:', err);
-                } finally {
                     loadMoreBtn.text('加载失败, 请点击重试').prop('disabled', false);
                 }
                 if (moreList) {

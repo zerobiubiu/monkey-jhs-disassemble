@@ -1,8 +1,8 @@
 # 变更档案 · v2.0 架构与运行时
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：07（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`06`（本目录自主维护，共 6 篇）
-> **主题**：v2.0 架构重构、快捷键、设置页与运行时性能（v2.0.0–v2.7.4）
+> **目录序号**：07（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`07`（本目录自主维护，共 7 篇）
+> **主题**：v2.0 架构重构、快捷键、设置页与运行时性能（v2.0.0–v2.7.4；v2.22.3）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -16,6 +16,7 @@
 | [`04-settings-icon-cache-cleanup.md`](04-settings-icon-cache-cleanup.md) | 变更 | v2.7.2 | 设置页可见 emoji 清理（按钮/缓存项/诊断/操作同步）、`SettingSection.icon` 字段删除、缓存卡 1px/6px 统一与 `.cache-grid` 窄容器单列；e2e 新增 4 项（89） |
 | [`05-performance-runtime-hotspots.md`](05-performance-runtime-hotspots.md) | 变更 | v2.7.3 | 真实站点全量性能取证后的四处治理：AutoPage 滚动改 rAF 合并 + IntersectionObserver（120 帧 119 次强制 rect → 0）、预加载失败不重试（20s → 2s）、缓存单条增量写与徽标 characterData 更新（追加记录 1075 → 795）、`getCarList` 深拷贝改数组浅拷贝（2 万条冷读 10.7 → 5.6ms、heap 59.1 → 25.5MB）；含已证伪假设与限制（清单详情页 O(n²) 未验证） |
 | [`06-batch-rating-nonblocking.md`](06-batch-rating-nonblocking.md) | 变更 | v2.7.4 | 批量已读/收藏改为本地优先：本地 car_list 写入后立即 toast，账本登记后台化，不再 await 跨标签页评价锁；op-sync 新增 `withOpSyncBatch` 批内合并落盘（账本写 40+ → 2 次），修复批内回读覆盖；实测 40 项收藏 toast 26ms；含持久化窗口与未改入口说明 |
+| [`07-shortcut-hook-priority-and-load-all-mount.md`](07-shortcut-hook-priority-and-load-all-mount.md) | 变更 | v2.22.3 | 快捷键改 `run-at: document-start` + `early-shortcuts.ts` 早注抢占、代理沙箱与主世界 `EventTarget.prototype.addEventListener` 拦截已消费 `keydown`/`keyup`、O(1) 预编译索引与 Shadow DOM `composedPath` 目标判断；「加载全部」改为经 `ensureSideBarContainer` 原生挂载进左侧栏，删除左下角浮层/轮询停靠/`.is-docked` 与错误 `order: -1` |
 
 ## 维护约定
 

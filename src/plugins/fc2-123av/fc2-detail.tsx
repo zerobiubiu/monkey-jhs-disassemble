@@ -11,6 +11,7 @@ import {
     HAS_WATCH_ACTION
 } from '@constants/status';
 
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import type { Fc2By123AvPlugin } from '@plugins/fc2-123av/fc2-by-123av-plugin';
@@ -48,7 +49,7 @@ export async function open123AvFc2Dialog(plugin: Fc2By123AvPlugin, carNum: strin
             $('#magnetSearchBtn').on('click', () => {
                 const magnetHub = plugin.getBean('MagnetHubPlugin');
                 if (magnetHub) {
-                    $('#magnets-content').empty().append(
+                    $(siteSelector('magnetsContent')).empty().append(
                         magnetHub.createMagnetHub(carNum)
                     );
                 }

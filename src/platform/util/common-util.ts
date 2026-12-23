@@ -10,7 +10,8 @@
  */
 
 import { MIME_TYPES, download } from '@platform/ui/util-download';
-import { htmlTo$dom, importResource, insertStyle, isHidden, loopDetector, rightClick, smoothScrollToTop } from '@platform/util/util-dom';
+import { injectCss } from '@platform/ui/style-injector';
+import { htmlTo$dom, importResource, isHidden, loopDetector, rightClick, smoothScrollToTop } from '@platform/util/util-dom';
 import { getNowStr, formatDate, getHourDifference, isUnnecessaryCheck } from '@kernel/util-date';
 import { closePage, getDefaultArea, getResponsiveArea, q } from '@platform/ui/util-popup';
 import { retry } from '@kernel/util-retry';
@@ -57,9 +58,9 @@ export class CommonUtil {
         return CommonUtil.instance!;
     }
 
-    // ===== DOM 工具（委托 util-dom） =====
+    // ===== DOM 工具（委托 style-injector / util-dom） =====
 
-    insertStyle = (css: string): void => insertStyle(css);
+    insertStyle = (css: string): void => injectCss(css);
 
     importResource(url: string): void {
         importResource(url);

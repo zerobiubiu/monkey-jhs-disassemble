@@ -31,6 +31,8 @@
  * 6. insertButtons：prepend 复制按钮 + appendChild JavDB 按钮
  * 7. MutationObserver：监听 document.body subtree，找到目标元素后 disconnect + insertButtons
  */
+import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { isVideoDetailPath } from '@platform/site/missav-paths';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -121,7 +123,6 @@ function showToast(message: string, duration: number = 2000): void {
  * @returns boolean，true=触发成功
  */
 function openInNewTab(url: string): boolean {
-    console.log(`${LOG} openInNewTab 触发`);
     try {
         const a = document.createElement('a');
         a.href = url;
@@ -129,11 +130,10 @@ function openInNewTab(url: string): boolean {
         a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
-        console.log(`${LOG} 执行 模拟单击 a 标签`);
         document.body.removeChild(a);
         return true;
     } catch (e) {
-        console.log(`${LOG} 单击 a 标签失败:`, e);
+        console.warn(`${LOG} 单击 a 标签失败:`, e);
         return false;
     }
 }
@@ -278,8 +278,8 @@ function insertButtons(menuBar: Element): void {
  * 此处转为类私有字段。
  */
 export class MissavQuickCopyPlugin extends BasePlugin {
-    /** 等待目标元素的 MutationObserver。 */
-    private observer: MutationObserver | null = null;
+    /** 统一管理等待工具栏的 MutationObserver。 */
+    private supervisor = new TaskSupervisor();
 
     /**
      * 返回插件名，供 PluginManager 注册去重。
@@ -300,33 +300,34 @@ export class MissavQuickCopyPlugin extends BasePlugin {
     }
 
     /**
-     * 主处理：MutationObserver 监听 document.body，找到目标工具栏后插入按钮。
-     * 对应原脚本 IIFE 末尾的 observer 逻辑。
-     *
-     * 原脚本 @match 限定 missav.ws 视频播放页（URL pathname 含 `-`）。
-     * 本项目 match 已覆盖 missav.ws/live，本插件在 handle() 内用 pathname
-     * 守卫等价原脚本 @match（仅播放页有目标选择器，非播放页 querySelector
-     * 返回 null 也不会插入）。
+     * 主处理：仅在视频播放页挂载，等待目标工具栏出现后插入按钮并立即断开观察。
      *
      * @returns Promise<void>；无显式抛出
      */
     async handle(): Promise<void> {
-        // 目标选择器匹配即插入（非播放页 querySelector 返回 null，observer 持续等待但不会命中）
+        if (!isVideoDetailPath(window.location.pathname)) return;
+
         const existing = document.querySelector(MENU_BAR_SELECTOR);
         if (existing) {
             insertButtons(existing);
             return;
         }
 
-        // 监听 DOM 变化，直到找到目标元素
-        this.observer = new MutationObserver(() => {
-            const menuBar = document.querySelector(MENU_BAR_SELECTOR);
-            if (menuBar) {
-                this.observer?.disconnect();
-                this.observer = null;
-                insertButtons(menuBar);
-            }
-        });
-        this.observer.observe(document.body, { childList: true, subtree: true });
+        const observer = this.supervisor.observe(
+            document.body,
+            () => {
+                const menuBar = document.querySelector(MENU_BAR_SELECTOR);
+                if (menuBar) {
+                    observer.disconnect();
+                    insertButtons(menuBar);
+                }
+            },
+            { childList: true, subtree: true }
+        );
+    }
+
+    /** 销毁插件：断开尚未完成的 DOM 观察器。 */
+    destroy(): void {
+        this.supervisor.abort();
     }
 }

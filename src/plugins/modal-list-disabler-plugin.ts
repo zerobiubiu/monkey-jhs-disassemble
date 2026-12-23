@@ -3,9 +3,9 @@
  * archetype/modalListDisabler.user.js
  * （原脚本整体 L1-85，独立油猴脚本 `JavDB 清单模态框禁用指定列表` v1.0）。
  *
- * 功能：监听「保存到清单」模态框（#modal-save-list）出现后，自动禁用指定编号
- * 的清单项（默认 501）。仅当复选框处于未选中态（!checked）时才禁用，已选中态
- * 不干预，保留用户取消勾选的能力。
+ * 功能：监听「保存到清单」模态框（#modal-save-list）出现后，自动禁用已满员
+ * 的清单项（JavDB 单清单容量上限 `LIST_FULL_THRESHOLD = 501`）。仅当复选框处于
+ * 未选中态（!checked）时才禁用，已选中态不干预，保留用户取消勾选的能力。
  *
  * 集成方式：作为 BasePlugin 子类注册到 PluginManager，仅在 javdb 站点注册
  * （main.tsx 的 `if (isJavdbSite)` 块）。原脚本无 GM_* API、无 CSS、无数据源、
@@ -23,19 +23,22 @@
  * 中的对应复选框也自动禁用。**正向协同，不冲突**。
  *
  * 控制流保留要点：
- * 1. TARGET_LIST_ID=501 目标清单编号（匹配 label 中 `(数字)` 格式）
- * 2. disableTargetItem 遍历容器子元素，匹配编号，仅未选中态才禁用
+ * 1. 复用 `@kernel/list-merge` 的 `LIST_FULL_THRESHOLD`（501），锚定 label 尾部 `(数字)` 格式
+ * 2. disableTargetItem 遍历容器子元素，匹配满员计数，仅未选中态才禁用
  * 3. tryDisable 查找容器并执行禁用
  * 4. MutationObserver 监听 body subtree（模态框动态插入 + 内容异步加载）
  */
+import { LIST_FULL_THRESHOLD } from '@kernel/list-merge';
+
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+
 import { BasePlugin } from '@plugins/base-plugin';
 
 /** 日志前缀。 */
 const LOG_PREFIX = '[modalListDisabler]';
 
-/** 目标清单编号（匹配 label 中 `(数字)` 格式的编号）。 */
-const TARGET_LIST_ID = 501;
+/** 模态框中清单计数后缀正则：锚定末尾，避免清单名自带 `(2024)` 等括号数字被误匹配。 */
+const TRAILING_COUNT_RE = /\((\d+)\)\s*$/;
 
 /** 模态框容器选择器。 */
 const CONTAINER_SELECTOR =
@@ -92,27 +95,28 @@ export class ModalListDisablerPlugin extends BasePlugin {
     }
 
     /**
-     * 遍历容器子元素，对未选中状态的目标复选框执行禁用。对应原 L34-52。
+     * 遍历容器子元素，对未选中状态的满员清单复选框执行禁用。对应原 L34-52。
      * 仅当复选框处于未选中态（!checked）时才禁用，已选中态不干预，
      * 保留用户取消勾选的能力。
      *
      * @param container 清单列表容器
-     * @returns 是否找到并处理了目标项
+     * @returns 是否找到并处理了满员项
      */
     private disableTargetItem(container: Element): boolean {
         let found = false;
         for (const child of Array.from(container.children)) {
             const span = child.querySelector('label > span');
             if (!span) continue;
-            const match = span.innerHTML.match(/\((\d+)\)/);
-            if (match && parseInt(match[1], 10) === TARGET_LIST_ID) {
+            const match = (span.textContent ?? '').trim().match(TRAILING_COUNT_RE);
+            const count = match ? parseInt(match[1], 10) : NaN;
+            if (count >= LIST_FULL_THRESHOLD) {
                 const input = child.querySelector(
                     'label > input'
                 ) as HTMLInputElement | null;
-                // 仅未选中态才禁用：阻止用户勾选目标清单
+                // 仅未选中态才禁用：阻止用户勾选满员清单
                 if (input && !input.disabled && !input.checked) {
                     input.disabled = true;
-                    console.log(`${LOG_PREFIX} 已禁用清单 #${TARGET_LIST_ID}`);
+                    console.log(`${LOG_PREFIX} 已禁用满员清单（${count} / 上限 ${LIST_FULL_THRESHOLD}）`);
                 }
                 found = true;
             }

@@ -46,8 +46,7 @@ export const OTHER_HIDDEN_ATTRS = [
     'data-lrs-hidden',
     'data-status-tag-hidden',
     'data-video-lists-tag-hidden',
-    'data-site-tag-hidden',
-    'data-missav-saved-hidden'
+    'data-site-tag-hidden'
 ];
 
 const CHIP_SELECTOR = '.preload-filter-chip';

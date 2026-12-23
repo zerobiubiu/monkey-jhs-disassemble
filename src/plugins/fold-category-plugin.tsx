@@ -26,6 +26,7 @@ import { currentHref } from '@constants/site';
 import { YES, NO } from '@constants/status';
 
 import type { PageType } from '@platform/runtime/page-context';
+import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -83,7 +84,7 @@ export class FoldCategoryPlugin extends BasePlugin {
                     10000,
                     true
                 );
-                $('#tags .tag-category .tag-expand').each((_index: number, expandEl: HTMLElement) => {
+                $(siteSelector('tagCategoryExpand')).each((_index: number, expandEl: HTMLElement) => {
                     if ($(expandEl).parent().hasClass('collapse')) {
                         expandEl.click();
                     }
@@ -103,12 +104,12 @@ export class FoldCategoryPlugin extends BasePlugin {
             const highlightedTags = await storageManager.getHighlightedTags();
             if (highlightedTags) {
                 highlightedTags.forEach((tagName: string) => {
-                    $(`#tags a.tag:contains(${tagName})`).addClass('highlighted');
-                    $(`.tags a.tag:contains(${tagName})`).addClass('highlighted');
+                    $(`${siteSelector('tagLink')}:contains(${tagName})`).addClass('highlighted');
+                    $(`${siteSelector('actorTagLink')}:contains(${tagName})`).addClass('highlighted');
                 });
             }
         })().then();
-        $('#tags a.tag, .tags a.tag').hover(
+        $(`${siteSelector('tagLink')}, ${siteSelector('actorTagLink')}`).hover(
             function (this: HTMLElement) {
                 const tagEl = $(this);
                 const btnEl = $(jsxToString(<HighlightButton />));
@@ -153,8 +154,8 @@ export class FoldCategoryPlugin extends BasePlugin {
      * @returns Promise<void>；若无已选分类或目标容器则提前 return，不抛出异常
      */
     async createFoldBtn(): Promise<void> {
-        let tagsEl = $('#tags');
-        const selectedTagsText = $('#tags dl div.tag.is-info')
+        let tagsEl = $(siteSelector('tags'));
+        const selectedTagsText = $(siteSelector('tagSelected'))
             .map(function (this: HTMLElement) {
                 return $(this).text().replace(/\n/g, '').replace(/ /g, '');
             })
@@ -163,13 +164,13 @@ export class FoldCategoryPlugin extends BasePlugin {
         if (!selectedTagsText) {
             return;
         }
-        $('.tabs').append(
+        $(siteSelector('tabs')).append(
             jsxToString(<FoldCategoryToolbar selectedTagsText={selectedTagsText} />)
         );
-        const sectionTitleEl = $('h2.section-title');
+        const sectionTitleEl = $(siteSelector('sectionTitle'));
         if (sectionTitleEl.length > 0) {
             sectionTitleEl.append(jsxToString(<FoldCategorySectionButton />));
-            tagsEl = $('section > div > div.box');
+            tagsEl = $(siteSelector('searchAdvancedBox'));
         }
         // jQuery 对象恒为真值：必须判长度，否则空选择器也会继续执行（doc/81 G12）
         if (!tagsEl || tagsEl.length === 0) {
