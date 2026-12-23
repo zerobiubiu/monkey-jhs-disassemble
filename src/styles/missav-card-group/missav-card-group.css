@@ -159,6 +159,40 @@
     box-shadow: 0 0 0 1.5px rgb(143 188 187 / 55%);
 }
 
+/* ---------- 折叠态组级 MissAV 收藏聚合徽标（复用 .jhs-missav-saved-badge 尺寸与圆角） ---------- */
+
+/* 存在组级聚合徽标时，隐去主卡原有收藏徽标与纯空态「—」，展开/销毁移除节点即还原 */
+.jhs-missav-card-meta:has(> .jhs-missav-group-saved-badge)
+    > .jhs-missav-saved-badge:not(.jhs-missav-group-saved-badge),
+.jhs-missav-card-meta:has(> .jhs-missav-group-saved-badge)
+    > .jhs-missav-vlt-tags:not(:has(> .jhs-missav-vlt-tag)) {
+    display: none;
+}
+
+.jhs-missav-group-saved-count {
+    margin-left: 1px;
+    padding-left: 4px;
+    border-left: 1px solid rgb(254 202 202 / 32%);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #fecaca;
+}
+
+/* 虚线模式：组内有收藏但不含暴露主卡（虚线边框 + 近透明底 + 空心心形三重区分） */
+.jhs-missav-saved-badge.jhs-missav-group-saved-badge.is-dashed {
+    border: 1px dashed rgb(241 70 104 / 68%);
+    background: rgb(241 70 104 / 6%);
+    color: #fecaca;
+}
+
+.jhs-missav-saved-badge.jhs-missav-group-saved-badge.is-dashed .jhs-missav-saved-icon {
+    color: #f14668;
+}
+
+.jhs-missav-saved-badge.jhs-missav-group-saved-badge.is-dashed .jhs-missav-group-saved-count {
+    border-left-color: rgb(241 70 104 / 42%);
+}
+
 /* ---------- 触控设备放大命中区（WCAG 2.2 目标尺寸；胶囊视觉高度保持不变） ---------- */
 @media (pointer: coarse) {
     .aspect-w-16 > .jhs-missav-group-toggle,

@@ -14,8 +14,11 @@ import { normalizeCarNum } from '@kernel/car-num';
 import { siteSelector } from '@platform/site/selectors';
 
 import {
+    DEFAULT_MISSAV_ORIGIN,
+    DETAIL_SAVED_ROW_CLASS,
     javdbCardMissavInlineTagHtml,
-    javdbCardMissavSavedBadgeHtml
+    javdbCardMissavSavedBadgeHtml,
+    javdbDetailMissavSavedRowHtml
 } from '@components/car-status-sync/javdb-missav-saved';
 
 import {
@@ -46,6 +49,10 @@ export const LEGACY_CARD_ROW_CLASS = 'jhs-javdb-missav-saved-row';
 export const LEGACY_CARD_ROW_SELECTOR = `.${LEGACY_CARD_ROW_CLASS}`;
 /** 卡片签名属性（防重复 DOM 写入）。 */
 export const CARD_SIG_ATTR = 'data-jhs-missav-saved-sig';
+/** 详情页收藏状态行选择器。 */
+export const DETAIL_SAVED_ROW_SELECTOR = `.${DETAIL_SAVED_ROW_CLASS}`;
+/** 详情页收藏状态行签名属性（防重复 DOM 写入）。 */
+export const DETAIL_SIG_ATTR = 'data-jhs-missav-saved-sig';
 
 /** 把组件 HTML 解析为单个元素。 */
 function parseElement(html: string): HTMLElement | null {
@@ -152,4 +159,75 @@ export function applyMissavSavedIndex(index: MissavSavedIndex | null): void {
     setMissavSavedFilterData(index);
     renderAllMissavSavedCards(index);
     document.dispatchEvent(new CustomEvent(MISSAV_SAVED_INDEX_EVENT, { detail: { index } }));
+}
+
+/**
+ * 读取 JavDB 详情页番号（优先语言无关剪贴板锚点，兼容 zh-TW / zh-CN / en）。
+ *
+ * @param root 查询根（默认 document）
+ */
+export function getDetailCarNum(root: ParentNode = document): string {
+    const clip = root.querySelector(siteSelector('detailMetaClipboard'));
+    const fromClip = clip?.getAttribute('data-clipboard-text')?.trim() ?? '';
+    if (fromClip) return fromClip;
+    const firstValue = root.querySelector(`${siteSelector('detailMetaFirstBlock')} .value`);
+    const fromValue = firstValue?.textContent?.trim() ?? '';
+    if (fromValue) return fromValue;
+    return root.querySelector(`${siteSelector('detailTitle')} strong`)?.textContent?.trim() ?? '';
+}
+
+/**
+ * 在 JavDB 详情页信息面板（`detailMetaPanel`）渲染 MissAV 原生收藏状态行（位于评价按钮区上方）。
+ *
+ * - 快照缺失或未就绪（`index === null || !index.ready`）：移除旧行，不误报「未收藏」；
+ * - 快照就绪但未命中：展示静默 `未收藏`；
+ * - 命中 1 个或多个变体：展示玫瑰徽标及各变体直达 MissAV 链接；
+ * - 不触碰 `#otherSiteBox` 与 `missAvBtn`，避免与外站探测结果色冲突。
+ */
+export function renderDetailMissavSaved(
+    index: MissavSavedIndex | null,
+    baseUrl: string = DEFAULT_MISSAV_ORIGIN
+): void {
+    const panel = document.querySelector<HTMLElement>(siteSelector('detailMetaPanel'));
+    if (!panel) return;
+    const existing = panel.querySelector<HTMLElement>(DETAIL_SAVED_ROW_SELECTOR);
+
+    if (!index || !index.ready) {
+        existing?.remove();
+        return;
+    }
+
+    const rawCarNum = getDetailCarNum(document);
+    if (!rawCarNum) {
+        existing?.remove();
+        return;
+    }
+    const carNum = normalizeCarNum(rawCarNum, 'upper');
+    if (!carNum) {
+        existing?.remove();
+        return;
+    }
+
+    const slugs = lookupMissavSavedSlugs(index, carNum);
+    const signature = `${index.revision}|${baseUrl}|${slugs.join(',')}`;
+    if (existing?.getAttribute(DETAIL_SIG_ATTR) === signature) return;
+
+    const variants = slugs.map((slug) => ({
+        slug,
+        label: formatMissavVariantLabel(slug, carNum)
+    }));
+    const row = parseElement(javdbDetailMissavSavedRowHtml({ variants, baseUrl }));
+    if (!row) return;
+    row.setAttribute(DETAIL_SIG_ATTR, signature);
+
+    if (existing) {
+        existing.replaceWith(row);
+        return;
+    }
+    const reviewButtons = panel.querySelector(siteSelector('detailReviewButtons'));
+    if (reviewButtons) {
+        reviewButtons.before(row);
+    } else {
+        panel.appendChild(row);
+    }
 }

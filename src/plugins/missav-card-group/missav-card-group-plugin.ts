@@ -33,6 +33,7 @@ import { isMissavSavedPage } from '@platform/site/missav-paths';
 import {
     missavGroupInlineToggleHtml,
     missavGroupMemberPillHtml,
+    missavGroupSavedBadgeHtml,
     missavGroupToggleHtml
 } from '@components/missav-card-group/missav-card-group';
 
@@ -43,7 +44,8 @@ import {
     formatGroupMemberPillLabel,
     formatGroupToggleLabel,
     formatGroupToggleTitle,
-    planMissavCardGroups
+    planMissavCardGroups,
+    summarizeGroupSaved
 } from '@plugins/missav-card-group/missav-card-group-plan';
 import type { MissavCardGroupPlan } from '@plugins/missav-card-group/missav-card-group-plan';
 
@@ -54,10 +56,11 @@ const STORAGE_KEY = 'jhs_missav_card_group_enabled';
 const TOGGLE_SEL = '.jhs-missav-group-toggle';
 const MEMBER_PILL_SEL = '.jhs-missav-group-member-pill';
 const INLINE_TOGGLE_SEL = '.jhs-missav-group-inline-toggle';
+const GROUP_SAVED_BADGE_SEL = '.jhs-missav-group-saved-badge';
 const FILTER_STACK_SEL = '.jhs-missav-filter-stack';
 /** 展开态标识（`lead` / `member`），也是我们自己的 UI 归属标记。 */
 const EXPANDED_ATTR = 'data-jhs-group-expanded';
-const SELF_UI_SEL = `${TOGGLE_SEL}, ${MEMBER_PILL_SEL}, ${INLINE_TOGGLE_SEL}`;
+const SELF_UI_SEL = `${TOGGLE_SEL}, ${MEMBER_PILL_SEL}, ${INLINE_TOGGLE_SEL}, ${GROUP_SAVED_BADGE_SEL}`;
 /** 筛选栈广播的结果变化事件（零跨域 import，只按事件名协作）。 */
 const FILTER_CHANGED_EVENT = 'jhs-missav-filter-changed';
 /** 增量重算防抖。 */
@@ -256,22 +259,42 @@ export class MissavCardGroupPlugin extends BasePlugin {
         });
     }
 
-    /** 移除本插件的按钮、角标与展开态属性。 */
+    /** 移除本插件的按钮、角标、收藏聚合徽标与展开态属性。 */
     private removeGroupArtifacts(): void {
         document.querySelectorAll<HTMLElement>(TOGGLE_SEL).forEach((el) => el.remove());
         document.querySelectorAll<HTMLElement>(MEMBER_PILL_SEL).forEach((el) => el.remove());
         document.querySelectorAll<HTMLElement>(INLINE_TOGGLE_SEL).forEach((el) => el.remove());
+        document.querySelectorAll<HTMLElement>(GROUP_SAVED_BADGE_SEL).forEach((el) => el.remove());
         document
             .querySelectorAll<HTMLElement>(`[${EXPANDED_ATTR}]`)
             .forEach((el) => el.removeAttribute(EXPANDED_ATTR));
     }
 
-    /** 折叠：隐藏全部成员（筛选已隐藏的卡片不参与）。 */
+    /** 折叠：隐藏全部成员（筛选已隐藏的卡片不参与），并在主卡同步组级收藏态。 */
     private foldPlan(plan: MissavCardGroupPlan): void {
         for (const member of plan.members) {
             setMissavCellHidden(member.cell, MSF_GROUP_FOLDED_ATTR, true);
             syncMissavCellDisplay(member.cell);
         }
+        this.renderGroupSavedBadge(plan);
+    }
+
+    /** 在折叠态主卡底部信息区注入组级 MissAV 收藏聚合徽标（`×N` 计数 / 虚线态）。 */
+    private renderGroupSavedBadge(plan: MissavCardGroupPlan): void {
+        const metaRow = plan.lead.card.querySelector<HTMLElement>(':scope > .jhs-missav-card-meta');
+        if (!metaRow) return;
+        const summary = summarizeGroupSaved(plan);
+        if (!summary.shouldRenderBadge) return;
+        metaRow.prepend(
+            renderHtmlElement(
+                missavGroupSavedBadgeHtml({
+                    dashed: summary.dashed,
+                    countLabel: summary.countLabel,
+                    title: summary.title,
+                    ariaLabel: summary.ariaLabel
+                })
+            )
+        );
     }
 
     /** 展开：成员紧随主卡并排展示，并打展开标识与静默角标。 */

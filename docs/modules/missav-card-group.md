@@ -17,6 +17,7 @@ MissAV 列表页同番号卡片折叠：同一 `div.grid` 内「番号相同 + �
 - 展开成员封面左上角静默角标 `.jhs-missav-group-member-pill`（`2/3`）；
 - 页面存在筛选栈时，栈末尾追加无框静默开关 `.jhs-missav-group-inline-toggle`；
 - 另注册油猴菜单「合并同番号：切换开 / 关」作为全局入口（首页无筛选栈时用）。
+- 折叠态主卡底部信息区聚合显示组内 MissAV 收藏状态（`.jhs-missav-group-saved-badge`）：多收藏显示 `×N`，不含暴露主卡时切换虚线模式（`.is-dashed`）；展开后移除聚合节点并还原各卡片原生状态，不改写 `data-missav-saved`。
 
 收藏页不启用，陈列顺序与筛选可见性优先。
 

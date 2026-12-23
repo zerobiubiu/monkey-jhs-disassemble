@@ -5,7 +5,7 @@
  * 覆盖：
  * 1. 列表卡片心形角标注入/更新/清除：不改 `.status-tag`、不侵入 `.jhs-vlt-tags-display`；
  * 2. 纯图标角标（无文字/计数）的 `title`/`aria-label` 变体溯源与跳转提示；
- * 3. 详情页不展示 MissAV 收藏状态（`handle()` 早退，不读 GM、不注入面板）；
+ * 3. 详情页在 `.movie-panel-info`（评价按钮上方）展示 MissAV 收藏状态行（未收藏/单变体/多变体/无快照/实时更新/不侵入 `#otherSiteBox`）；
  * 4. 筛选栏无数据不挂载、有数据时计数/包含/排除/双击单选/交集显隐；
  * 5. 索引更新（GM 变更同路径）实时刷新卡片与计数并广播事件。
  */
@@ -34,9 +34,12 @@ import {
     CARD_BADGE_ATTR,
     CARD_BADGE_SELECTOR,
     CARD_INLINE_TAG_SELECTOR,
+    DETAIL_SAVED_ROW_SELECTOR,
     LEGACY_CARD_ROW_SELECTOR,
     applyMissavSavedIndex,
-    renderAllMissavSavedCards
+    getDetailCarNum,
+    renderAllMissavSavedCards,
+    renderDetailMissavSaved
 } from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-render';
 import {
     readMissavSavedIndexFromGM,
@@ -242,32 +245,141 @@ describe('列表卡片徽标', () => {
     });
 });
 
-describe('详情页不展示 MissAV 收藏状态', () => {
-    it('详情页路径调用 handle() 直接早退：不读 GM、不向 #otherSiteBox 注入徽标或提示', async () => {
+describe('详情页展示 MissAV 收藏状态', () => {
+    /** 构造不含繁体 title 的通用详情页骨架（验证三语言兼容）。 */
+    function buildDetailPage(carNum = 'ROYD-380', withReviewButtons = true): void {
         document.body.innerHTML = `
-            <div class="movie-panel-info">
-                <div class="panel-block first-block"><a data-clipboard-text="ROYD-380">複製番號</a></div>
-                <div id="otherSiteBox" class="panel-block">
-                    <div class="site-visit-total">外部访问 共 <b>3</b> 次</div>
-                    <div style="display:flex">
-                        <a class="site-btn" data-site-id="missAvBtn">
-                            <span>missAv</span><span class="site-open-count">5</span>
-                        </a>
+            <div class="video-detail">
+                <h2 class="title is-4"><strong>${carNum}</strong></h2>
+                <nav class="panel movie-panel-info">
+                    <div class="panel-block first-block">
+                        <strong>番號:</strong>
+                        <span class="value">${carNum}</span>
+                        <a data-clipboard-text="${carNum}">Copy</a>
                     </div>
-                </div>
+                    ${withReviewButtons ? '<div class="panel-block review-buttons"><button type="button">想看</button></div>' : ''}
+                    <div id="otherSiteBox" class="panel-block">
+                        <div class="site-visit-total">外部访问 共 <b>3</b> 次</div>
+                        <div style="display:flex">
+                            <a class="site-btn" data-site-id="missAvBtn">
+                                <span>missAv</span><span class="site-open-count">5</span>
+                            </a>
+                        </div>
+                    </div>
+                </nav>
             </div>`;
-        window.history.replaceState({}, '', '/v/ROYD-380');
+        window.history.replaceState({}, '', `/v/${carNum}`);
         initPageContext();
+    }
+
+    it('快照缺失时不渲染行；快照就绪但未收藏时展示静默未收藏，不侵入 #otherSiteBox', () => {
+        buildDetailPage('ROYD-380');
+        expect(getDetailCarNum(document)).toBe('ROYD-380');
+
+        renderDetailMissavSaved(null);
+        expect(document.querySelector(DETAIL_SAVED_ROW_SELECTOR)).toBeNull();
+
+        renderDetailMissavSaved(makeIndex({}, 1));
+        const row = document.querySelector<HTMLElement>(DETAIL_SAVED_ROW_SELECTOR)!;
+        expect(row).not.toBeNull();
+        expect(row.getAttribute('data-jhs-missav-saved')).toBe('no');
+        expect(row.querySelector('.jhs-detail-missav-saved-empty')?.textContent).toBe('未收藏');
+        expect(row.nextElementSibling?.classList.contains('review-buttons')).toBe(true);
+        expect(document.querySelector('#otherSiteBox .jhs-site-missav-saved')).toBeNull();
+        expect(document.querySelector('.site-open-count')?.textContent).toBe('5');
+
+        // 快照清空/回退为 null 时移除旧行
+        renderDetailMissavSaved(null);
+        expect(document.querySelector(DETAIL_SAVED_ROW_SELECTOR)).toBeNull();
+    });
+
+    it('单变体已收藏渲染单枚直达链接（区分原版与带后缀变体）', () => {
+        buildDetailPage('ROYD-380');
+
+        // 原版：单枚链接显示 已收藏 ↗，无变体分隔
+        renderDetailMissavSaved(makeIndex({ 'ROYD-380': ['royd-380'] }, 2));
+        let link = document.querySelector<HTMLAnchorElement>('.jhs-detail-missav-saved-link.is-single')!;
+        expect(link.getAttribute('href')).toBe('https://missav.ws/cn/royd-380');
+        expect(link.textContent).toContain('已收藏');
+        expect(link.querySelector('.jhs-detail-missav-saved-variant')).toBeNull();
+
+        // 中文字幕：显示 已收藏 + 中文字幕
+        renderDetailMissavSaved(
+            makeIndex({ 'ROYD-380': ['royd-380-chinese-subtitle'] }, 3),
+            'https://mirror.example.net/'
+        );
+        link = document.querySelector<HTMLAnchorElement>('.jhs-detail-missav-saved-link.is-single')!;
+        expect(link.getAttribute('href')).toBe('https://mirror.example.net/cn/royd-380-chinese-subtitle');
+        expect(link.querySelector('.jhs-detail-missav-saved-variant')?.textContent).toBe('中文字幕');
+    });
+
+    it('多变体已收藏渲染汇总徽标 ×N 与按优先级排序的各变体直达链接', () => {
+        buildDetailPage('ROYD-380', false);
+        renderDetailMissavSaved(
+            makeIndex(
+                {
+                    'ROYD-380': ['royd-380', 'royd-380-uncensored-leak', 'royd-380-chinese-subtitle']
+                },
+                4
+            )
+        );
+
+        const row = document.querySelector<HTMLElement>(DETAIL_SAVED_ROW_SELECTOR)!;
+        expect(row.getAttribute('data-jhs-missav-saved')).toBe('yes');
+        expect(row.querySelector('.jhs-detail-missav-saved-summary')?.textContent).toContain('×3');
+        // 无 .review-buttons 时回退追加到 .movie-panel-info 末尾
+        expect(row.parentElement?.classList.contains('movie-panel-info')).toBe(true);
+
+        const links = Array.from(row.querySelectorAll<HTMLAnchorElement>('.jhs-detail-missav-saved-link'));
+        expect(links.map((a) => a.getAttribute('data-missav-slug'))).toEqual([
+            'royd-380-chinese-subtitle',
+            'royd-380-uncensored-leak',
+            'royd-380'
+        ]);
+        expect(links.map((a) => a.getAttribute('href'))).toEqual([
+            'https://missav.ws/cn/royd-380-chinese-subtitle',
+            'https://missav.ws/cn/royd-380-uncensored-leak',
+            'https://missav.ws/cn/royd-380'
+        ]);
+    });
+
+    it('插件 handle() 在详情页订阅 GM 变更、应用设置项 missAvUrl 并拒绝旧 revision 覆盖', async () => {
+        buildDetailPage('ROYD-380');
+        vi.stubGlobal('storageManager', {
+            getSetting: vi.fn(async () => 'https://custom.example.net/')
+        });
+
+        let resolveRead: (index: MissavSavedIndex | null) => void = () => undefined;
+        vi.mocked(readMissavSavedIndexFromGM).mockReturnValue(
+            new Promise<MissavSavedIndex | null>((resolve) => {
+                resolveRead = resolve;
+            })
+        );
+        let pushUpdate: ((index: MissavSavedIndex | null) => void) | null = null;
+        vi.mocked(subscribeMissavSavedGMChanges).mockImplementation((onUpdate) => {
+            pushUpdate = onUpdate;
+            return () => undefined;
+        });
 
         const plugin = new JavdbMissavSavedPlugin();
-        await plugin.handle();
+        const handling = plugin.handle();
+        expect(pushUpdate).not.toBeNull();
 
-        expect(readMissavSavedIndexFromGM).not.toHaveBeenCalled();
-        expect(subscribeMissavSavedGMChanges).not.toHaveBeenCalled();
-        expect(document.querySelector('#otherSiteBox .jhs-site-missav-saved')).toBeNull();
-        expect(document.querySelector('.jhs-detail-missav-saved-pill')).toBeNull();
-        expect(document.querySelector(CARD_BADGE_SELECTOR)).toBeNull();
-        expect(document.querySelector('.site-open-count')?.textContent).toBe('5');
+        // 挂起期间先收到 revision 2（含已收藏变体）
+        pushUpdate!(makeIndex({ 'ROYD-380': ['royd-380-chinese-subtitle'] }, 2));
+        expect(document.querySelector(DETAIL_SAVED_ROW_SELECTOR)?.getAttribute('data-jhs-missav-saved')).toBe('yes');
+
+        // 较旧的初始读取 revision 1 到达 → 忽略数据，但基址已加载完毕后刷新链接地址
+        resolveRead(makeIndex({}, 1));
+        await handling;
+
+        const link = document.querySelector<HTMLAnchorElement>('.jhs-detail-missav-saved-link.is-single')!;
+        expect(link.getAttribute('href')).toBe('https://custom.example.net/cn/royd-380-chinese-subtitle');
+
+        // 跨标签页更新为未收藏 → 实时刷新为 未收藏
+        pushUpdate!(makeIndex({}, 3));
+        expect(document.querySelector(DETAIL_SAVED_ROW_SELECTOR)?.getAttribute('data-jhs-missav-saved')).toBe('no');
+        expect(document.querySelector('.jhs-detail-missav-saved-empty')?.textContent).toBe('未收藏');
         plugin.destroy();
     });
 });
@@ -406,7 +518,7 @@ describe('插件声明面', () => {
         const plugin = new JavdbMissavSavedPlugin();
         expect(plugin.getName()).toBe('JavdbMissavSavedPlugin');
         expect(plugin.sites).toEqual(['javdb']);
-        expect(plugin.pageTypes).toEqual(['list', 'home']);
+        expect(plugin.pageTypes).toEqual(['list', 'home', 'detail']);
         expect(typeof (await plugin.initCss())).toBe('string');
         // vitest 对 `?raw` CSS 返回空串，样式内容直接读源文件校验。
         const cssFile = readFileSync('src/styles/car-status-sync/javdb-missav-saved.css', 'utf8');
@@ -414,6 +526,7 @@ describe('插件声明面', () => {
         expect(cssFile).toContain('.jhs-javdb-missav-cover-badge');
         expect(cssFile).toContain('rgb(204 15 53 / 88%)');
         expect(cssFile).toContain('.jhs-javdb-missav-inline-tag');
+        expect(cssFile).toContain('.jhs-detail-missav-saved-row');
         expect(cssFile).not.toContain('.jhs-detail-missav-saved-pill');
         expect(cssFile).not.toContain('.jhs-site-missav-saved');
         expect(cssFile).not.toContain('transition: all');

@@ -17,14 +17,16 @@ import { readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MSF_GROUP_FOLDED_ATTR } from '@platform/site/missav-grid-cell';
+import { MSF_GROUP_FOLDED_ATTR, MSF_STATUS_HIDDEN_ATTR } from '@platform/site/missav-grid-cell';
 
 import { MissavCardGroupPlugin } from '@plugins/missav-card-group/missav-card-group-plugin';
 import {
     areTitlesCompatible,
     detectMissavCardVariantPriority,
+    isMissavCardSaved,
     normalizeMissavCardTitle,
-    planMissavCardGroups
+    planMissavCardGroups,
+    summarizeGroupSaved
 } from '@plugins/missav-card-group/missav-card-group-plan';
 import { MissavVideoPreviewPlugin } from '@plugins/missav-video-preview/missav-video-preview-plugin';
 
@@ -42,13 +44,31 @@ function badge(label: string, spanClass = '', spanAttrs = '', anchorAttrs = ''):
     );
 }
 
-/** 单张卡片 HTML（封面链接 + 标题块 + 可选角标）。 */
-function cardHtml(slug: string, title: string, badges = ''): string {
+/** 单张卡片 HTML（封面链接 + 标题块 + 可选角标 + 可选底部信息区）。 */
+function cardHtml(slug: string, title: string, badges = '', meta = ''): string {
     return (
         '<div class="thumbnail group">' +
         `<div class="relative"><a href="/cn/${slug}" alt="${slug}"><img alt="${title}"></a>${badges}</div>` +
         `<div class="my-2 text-sm"><a href="/cn/${slug}">${title}</a></div>` +
+        meta +
         '</div>'
+    );
+}
+
+/** 构造模拟的卡片底部信息区 `.jhs-missav-card-meta`（与 `missav-card-meta.ts` 结构一致）。 */
+function metaHtml(slug: string, saved: boolean, hasList = false): string {
+    const badgePart = saved
+        ? '<span class="jhs-missav-saved-badge"><svg class="jhs-missav-saved-icon"></svg>MissAV</span>'
+        : '';
+    const vltPart = hasList
+        ? '<div class="jhs-missav-vlt-tags"><a class="jhs-missav-vlt-tag">清单A</a></div>'
+        : saved
+          ? ''
+          : '<div class="jhs-missav-vlt-tags"><span class="jhs-missav-vlt-empty">—</span></div>';
+    return (
+        `<div class="jhs-missav-card-meta" data-meta-sig="${slug}#${saved ? '1' : '0'}#" ` +
+        `data-missav-saved="${saved ? 'yes' : 'no'}" data-missav-slug="${slug}">` +
+        `${badgePart}${vltPart}</div>`
     );
 }
 
@@ -425,5 +445,196 @@ describe('missav-card-group.css（抵消 .aspect-w-16 > * 全幅拉伸）', () =
         expect(rule).toContain('bottom: auto;');
         expect(rule).toContain('width: auto;');
         expect(rule).toContain('max-width: max-content;');
+    });
+
+    it('存在组级收藏聚合徽标时隐去主卡原有收藏徽标与纯空态占位，并定义虚线模式', () => {
+        expect(css).toContain('.jhs-missav-card-meta:has(> .jhs-missav-group-saved-badge)');
+        expect(css).toContain('> .jhs-missav-saved-badge:not(.jhs-missav-group-saved-badge)');
+        expect(css).toContain('> .jhs-missav-vlt-tags:not(:has(> .jhs-missav-vlt-tag))');
+        const dashedRule = ruleBlock('.jhs-missav-saved-badge.jhs-missav-group-saved-badge.is-dashed {');
+        expect(dashedRule).toContain('dashed');
+    });
+});
+
+describe('折叠态 MissAV 收藏聚合显示', () => {
+    it('纯函数：无收藏/仅主卡收藏不替换；仅折叠成员收藏走虚线态；多个收藏显示 ×N', () => {
+        // 0 收藏
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-800', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-800', false)),
+            cardHtml('demo-800-leak', TITLE_A, '', metaHtml('demo-800-leak', false))
+        ]);
+        expect(summarizeGroupSaved(planMissavCardGroups(document)[0]).shouldRenderBadge).toBe(false);
+
+        // 仅主卡收藏（1 个）
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-801', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-801', true)),
+            cardHtml('demo-801-leak', TITLE_A, '', metaHtml('demo-801-leak', false))
+        ]);
+        const leadOnly = summarizeGroupSaved(planMissavCardGroups(document)[0]);
+        expect(leadOnly.totalSaved).toBe(1);
+        expect(leadOnly.leadSaved).toBe(true);
+        expect(leadOnly.shouldRenderBadge).toBe(false);
+        expect(leadOnly.dashed).toBe(false);
+
+        // 仅折叠成员收藏（1 个，主卡未收藏）→ 虚线模式、无 ×1
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-802', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-802', false)),
+            cardHtml('demo-802-leak', TITLE_A, '', metaHtml('demo-802-leak', true)),
+            cardHtml('demo-802-hd', TITLE_A, '', metaHtml('demo-802-hd', false))
+        ]);
+        const hiddenSingle = summarizeGroupSaved(planMissavCardGroups(document)[0]);
+        expect(hiddenSingle.totalSaved).toBe(1);
+        expect(hiddenSingle.leadSaved).toBe(false);
+        expect(hiddenSingle.shouldRenderBadge).toBe(true);
+        expect(hiddenSingle.dashed).toBe(true);
+        expect(hiddenSingle.countLabel).toBe('');
+
+        // 2 个收藏且主卡未收藏 → 虚线模式 + ×2
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-803', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-803', false)),
+            cardHtml('demo-803-leak', TITLE_A, '', metaHtml('demo-803-leak', true)),
+            cardHtml('demo-803-hd', TITLE_A, '', metaHtml('demo-803-hd', true))
+        ]);
+        const hiddenMulti = summarizeGroupSaved(planMissavCardGroups(document)[0]);
+        expect(hiddenMulti.totalSaved).toBe(2);
+        expect(hiddenMulti.leadSaved).toBe(false);
+        expect(hiddenMulti.dashed).toBe(true);
+        expect(hiddenMulti.countLabel).toBe('×2');
+
+        // 3 个收藏且含主卡 → 实心模式 + ×3
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-804', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-804', true)),
+            cardHtml('demo-804-leak', TITLE_A, '', metaHtml('demo-804-leak', true)),
+            cardHtml('demo-804-hd', TITLE_A, '', metaHtml('demo-804-hd', true))
+        ]);
+        const allThree = summarizeGroupSaved(planMissavCardGroups(document)[0]);
+        expect(allThree.totalSaved).toBe(3);
+        expect(allThree.leadSaved).toBe(true);
+        expect(allThree.dashed).toBe(false);
+        expect(allThree.countLabel).toBe('×3');
+    });
+
+    it('折叠成员已收藏但主卡未收藏时渲染虚线徽标，展开后各自还原，不污染 data-missav-saved', async () => {
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-810', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-810', false)),
+            cardHtml('demo-810-leak', TITLE_A, '', metaHtml('demo-810-leak', true)),
+            cardHtml('demo-810-hd', TITLE_A, '', metaHtml('demo-810-hd', false))
+        ]);
+        await startGroupPlugin();
+
+        const [cellA, cellB, cellC] = cells();
+        const leadMeta = cardOf(cellA).querySelector<HTMLElement>('.jhs-missav-card-meta')!;
+        const aggBadge = leadMeta.querySelector<HTMLElement>('.jhs-missav-group-saved-badge')!;
+        expect(aggBadge.classList.contains('is-dashed')).toBe(true);
+        expect(aggBadge.dataset.jhsGroupSavedState).toBe('dashed');
+        expect(aggBadge.querySelector('.jhs-missav-group-saved-count')).toBeNull();
+        expect(aggBadge.querySelector('svg')?.getAttribute('fill')).toBe('none');
+        expect(leadMeta.dataset.missavSaved).toBe('no');
+        expect(isMissavCardSaved(cardOf(cellA))).toBe(false);
+        expect(isMissavCardSaved(cardOf(cellB))).toBe(true);
+
+        // 展开：移除聚合徽标，各卡片显示自身原生状态
+        click(cardOf(cellA).querySelector('.jhs-missav-group-toggle')!);
+        expect(document.querySelector('.jhs-missav-group-saved-badge')).toBeNull();
+        expect(cardOf(cellA).querySelector('.jhs-missav-saved-badge')).toBeNull();
+        expect(cardOf(cellB).querySelector('.jhs-missav-saved-badge')).not.toBeNull();
+        expect(cardOf(cellC).querySelector('.jhs-missav-saved-badge')).toBeNull();
+
+        // 再收起：虚线聚合徽标恢复
+        click(cardOf(cellA).querySelector('.jhs-missav-group-toggle')!);
+        expect(
+            cardOf(cellA).querySelector('.jhs-missav-group-saved-badge.is-dashed')
+        ).not.toBeNull();
+    });
+
+    it('主卡与多个折叠成员均已收藏时显示实心 ×2 / ×3，仅主卡收藏时不额外注入聚合徽标', async () => {
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-820', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-820', true, true)),
+            cardHtml('demo-820-leak', TITLE_A, '', metaHtml('demo-820-leak', true)),
+            cardHtml('demo-820-hd', TITLE_A, '', metaHtml('demo-820-hd', true)),
+            cardHtml('demo-821', TITLE_B, badge('中文字幕', 'bg-red-800'), metaHtml('demo-821', true)),
+            cardHtml('demo-821-leak', TITLE_B, '', metaHtml('demo-821-leak', false))
+        ]);
+        await startGroupPlugin();
+
+        const [cellA, , , cellB] = cells();
+        const aggA = cardOf(cellA).querySelector<HTMLElement>('.jhs-missav-group-saved-badge')!;
+        expect(aggA.classList.contains('is-dashed')).toBe(false);
+        expect(aggA.dataset.jhsGroupSavedState).toBe('solid');
+        expect(aggA.querySelector('.jhs-missav-group-saved-count')?.textContent).toBe('×3');
+        expect(aggA.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+        // 原生清单标签保持存在
+        expect(cardOf(cellA).querySelector('.jhs-missav-vlt-tag')?.textContent).toBe('清单A');
+
+        // 仅主卡收藏的一组不额外插入聚合徽标
+        expect(cardOf(cellB).querySelector('.jhs-missav-group-saved-badge')).toBeNull();
+        expect(cardOf(cellB).querySelector('.jhs-missav-saved-badge')).not.toBeNull();
+
+        // 筛选隐藏一个已收藏成员 → 自动重算为 ×2
+        cells()[2].setAttribute(MSF_STATUS_HIDDEN_ATTR, '1');
+        document.dispatchEvent(new CustomEvent('jhs-missav-filter-changed'));
+        expect(
+            cardOf(cells()[0]).querySelector('.jhs-missav-group-saved-count')?.textContent
+        ).toBe('×2');
+
+        // 恢复该成员并隐藏原主卡 → 剩余两张已收藏成员中第一张顶替为新主卡，仍显示实心 ×2
+        cells()[2].removeAttribute(MSF_STATUS_HIDDEN_ATTR);
+        cellA.setAttribute(MSF_STATUS_HIDDEN_ATTR, '1');
+        document.dispatchEvent(new CustomEvent('jhs-missav-filter-changed'));
+        expect(
+            cardOf(cells()[1]).querySelector('.jhs-missav-group-saved-count')?.textContent
+        ).toBe('×2');
+    });
+
+    it('两个折叠成员收藏且主卡未收藏时同时显示虚线态与 ×2', async () => {
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-830', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-830', false)),
+            cardHtml('demo-830-leak', TITLE_A, '', metaHtml('demo-830-leak', true)),
+            cardHtml('demo-830-hd', TITLE_A, '', metaHtml('demo-830-hd', true))
+        ]);
+        await startGroupPlugin();
+
+        const agg = cardOf(cells()[0]).querySelector<HTMLElement>('.jhs-missav-group-saved-badge')!;
+        expect(agg.classList.contains('is-dashed')).toBe(true);
+        expect(agg.querySelector('.jhs-missav-group-saved-count')?.textContent).toBe('×2');
+
+        // 筛选隐藏一个折叠成员 → 仅剩 1 个折叠成员收藏，仍保持虚线态且移除 ×2
+        cells()[2].setAttribute(MSF_STATUS_HIDDEN_ATTR, '1');
+        document.dispatchEvent(new CustomEvent('jhs-missav-filter-changed'));
+        const updated = cardOf(cells()[0]).querySelector<HTMLElement>('.jhs-missav-group-saved-badge')!;
+        expect(updated.classList.contains('is-dashed')).toBe(true);
+        expect(updated.querySelector('.jhs-missav-group-saved-count')).toBeNull();
+    });
+
+    it('折叠成员异步更新 data-missav-saved 后自动刷新主卡聚合徽标', async () => {
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-840', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-840', false)),
+            cardHtml('demo-840-leak', TITLE_A, '', metaHtml('demo-840-leak', false))
+        ]);
+        await startGroupPlugin();
+        expect(cardOf(cells()[0]).querySelector('.jhs-missav-group-saved-badge')).toBeNull();
+
+        const memberMeta = cardOf(cells()[1]).querySelector<HTMLElement>('.jhs-missav-card-meta')!;
+        memberMeta.dataset.missavSaved = 'yes';
+        memberMeta.dataset.metaSig = 'demo-840-leak#1#';
+        await new Promise((resolve) => setTimeout(resolve, 180));
+
+        expect(
+            cardOf(cells()[0]).querySelector('.jhs-missav-group-saved-badge.is-dashed')
+        ).not.toBeNull();
+    });
+
+    it('全局展开（内联开关）移除全部组级收藏聚合徽标', async () => {
+        document.body.innerHTML =
+            '<div class="jhs-missav-filter-stack"></div>' +
+            gridHtml([
+                cardHtml('demo-850', TITLE_A, badge('中文字幕', 'bg-red-800'), metaHtml('demo-850', false)),
+                cardHtml('demo-850-leak', TITLE_A, '', metaHtml('demo-850-leak', true))
+            ]);
+        await startGroupPlugin();
+        expect(document.querySelector('.jhs-missav-group-saved-badge.is-dashed')).not.toBeNull();
+
+        click(document.querySelector('.jhs-missav-group-inline-toggle')!);
+        expect(document.querySelector('.jhs-missav-group-saved-badge')).toBeNull();
     });
 });

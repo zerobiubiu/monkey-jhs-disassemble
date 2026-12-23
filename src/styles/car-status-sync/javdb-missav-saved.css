@@ -303,6 +303,133 @@
     color: #ffd6de;
 }
 
+/* ==================== 详情页信息面板：MissAV 收藏状态行 ==================== */
+
+.jhs-detail-missav-saved-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.jhs-detail-missav-saved-row > strong {
+    flex-shrink: 0;
+}
+
+.jhs-detail-missav-saved-value {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.jhs-detail-missav-saved-empty {
+    font-size: var(--jhs-font-size-sm, 12px);
+    color: var(--jhs-color-text-secondary, #6c757d);
+    line-height: 1.4;
+}
+
+.jhs-detail-missav-saved-summary,
+.jhs-detail-missav-saved-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: var(--jhs-font-size-sm, 12px);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.jhs-detail-missav-saved-summary {
+    background: #cc0f35;
+    border: 1px solid #cc0f35;
+    color: #fff;
+    user-select: none;
+}
+
+.jhs-detail-missav-saved-count {
+    margin-left: 1px;
+    padding-left: 5px;
+    border-left: 1px solid rgb(255 255 255 / 35%);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.jhs-detail-missav-saved-link {
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    color: #be123c;
+    cursor: pointer;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease,
+        transform 150ms ease;
+}
+
+.jhs-detail-missav-saved-link:hover {
+    background: #cc0f35;
+    border-color: #cc0f35;
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+.jhs-detail-missav-saved-link:focus-visible {
+    outline: 2px solid #f14668;
+    outline-offset: 2px;
+}
+
+.jhs-detail-missav-saved-icon {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    color: currentcolor;
+}
+
+.jhs-detail-missav-saved-variant {
+    margin-left: 1px;
+    padding-left: 5px;
+    border-left: 1px solid rgb(190 18 60 / 28%);
+    font-weight: 500;
+    transition: border-color 150ms ease;
+}
+
+.jhs-detail-missav-saved-link:hover .jhs-detail-missav-saved-variant {
+    border-left-color: rgb(255 255 255 / 38%);
+}
+
+.jhs-detail-missav-saved-arrow {
+    font-size: 11px;
+    line-height: 1;
+    opacity: 0.8;
+}
+
+:root[data-theme='dark'] .jhs-detail-missav-saved-empty {
+    color: #a3a3a3;
+}
+
+:root[data-theme='dark'] .jhs-detail-missav-saved-link {
+    background: rgb(241 70 104 / 18%);
+    border-color: rgb(241 70 104 / 40%);
+    color: #ffb3c1;
+}
+
+:root[data-theme='dark'] .jhs-detail-missav-saved-link:hover {
+    background: #e11d48;
+    border-color: #e11d48;
+    color: #fff;
+}
+
+:root[data-theme='dark'] .jhs-detail-missav-saved-variant {
+    border-left-color: rgb(255 179 193 / 35%);
+}
+
 /* ==================== 窄容器单列堆叠（手机端/推荐浮层） ==================== */
 
 @container jhs-filter-stack (inline-size <= 520px) {
@@ -334,11 +461,14 @@
 @media (prefers-reduced-motion: reduce) {
     .jhs-javdb-missav-cover-badge,
     .jhs-missav-saved-filter-chip,
-    .jhs-missav-saved-filter-label {
+    .jhs-missav-saved-filter-label,
+    .jhs-detail-missav-saved-link,
+    .jhs-detail-missav-saved-variant {
         transition: none;
     }
 
-    .jhs-javdb-missav-cover-badge:hover {
+    .jhs-javdb-missav-cover-badge:hover,
+    .jhs-detail-missav-saved-link:hover {
         transform: none;
     }
 }

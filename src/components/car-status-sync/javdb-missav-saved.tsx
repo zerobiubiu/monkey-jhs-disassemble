@@ -2,8 +2,9 @@
  * JavDB 侧 MissAV 原生收藏展示组件（React 函数组件，JSX）。
  *
  * 两处 UI 共用同一套视觉语言（心形图标表态，不只靠颜色）：
- * 1. `JavdbCardMissavSavedBadge` —— 列表卡片（含瀑布流 / 每周推荐浮层）封面左下角纯心形角标；
- * 2. `JavdbMissavSavedFilterBar` —— 第五栏筛选栏（`MissAV:` 两枚三态芯片）。
+ * 1. `JavdbCardMissavSavedBadge` —— 列表卡片（含瀑布流 / 每周推荐浮层）封面左下角心形角标；
+ * 2. `JavdbMissavSavedFilterBar` —— 筛选栏（`MissAV:` 两枚三态芯片）；
+ * 3. `JavdbDetailMissavSavedRow` —— 详情页信息面板原生 `.panel-block` 收藏状态行。
  *
  * 渲染方式：返回 JSX，`.ts` 侧用同名 `*Html` 辅助函数（内部走 `jsxToString`，
  * 轻量 JSX→HTML 渲染器，不引入 react-dom/server）转字符串后注入 DOM。
@@ -33,6 +34,8 @@ export const CARD_ICON_CLASS = 'jhs-javdb-missav-cover-badge-icon';
 export const CARD_INLINE_TAG_CLASS = 'jhs-javdb-missav-inline-tag';
 /** 筛选栏芯片 class。 */
 export const FILTER_CHIP_CLASS = 'jhs-missav-saved-filter-chip';
+/** 详情页信息面板行 class。 */
+export const DETAIL_SAVED_ROW_CLASS = 'jhs-detail-missav-saved-row';
 
 /**
  * 组装徽标 `title`（列出全部变体标签与 slug，供悬停溯源）。
@@ -47,6 +50,20 @@ export function buildMissavSavedTitle(labels: readonly string[], slugs: readonly
     return `MissAV 已收藏：${labels.join('、')}（${slugs.join('、')}）`;
 }
 
+/** 单个变体跳转项。 */
+export interface MissavSavedVariantLink {
+    slug: string;
+    label: string;
+}
+
+/** 变体显示与跳转优先级：中文字幕 > 蓝标无码流出 > 其他扩展变体 > 原版。 */
+function variantPriority(slug: string, slugs: readonly string[]): number {
+    if (slug.endsWith(CHINESE_SUBTITLE_SUFFIX)) return 0;
+    if (slug.endsWith(UNCENSORED_LEAK_SUFFIX)) return 1;
+    const isPrefixOfAnother = slugs.some((other) => other !== slug && other.startsWith(`${slug}-`));
+    return isPrefixOfAnother ? 3 : 2;
+}
+
 /**
  * 选主跳转变体：中文字幕 > 蓝标无码流出 > 其他带后缀变体 > 普通原版（数组首项）。
  *
@@ -58,14 +75,7 @@ export function buildMissavSavedTitle(labels: readonly string[], slugs: readonly
  */
 export function pickPrimaryMissavSlug(slugs: readonly string[]): string {
     if (slugs.length === 0) return '';
-    const chinese = slugs.find((slug) => slug.endsWith(CHINESE_SUBTITLE_SUFFIX));
-    if (chinese) return chinese;
-    const leak = slugs.find((slug) => slug.endsWith(UNCENSORED_LEAK_SUFFIX));
-    if (leak) return leak;
-    const extended = slugs.find(
-        (slug) => !slugs.some((other) => other !== slug && other.startsWith(`${slug}-`))
-    );
-    return extended ?? slugs[0];
+    return [...slugs].sort((a, b) => variantPriority(a, slugs) - variantPriority(b, slugs))[0];
 }
 
 /**
@@ -245,7 +255,114 @@ export function javdbCardMissavInlineTagHtml(labels: readonly string[], slugs: r
     return jsxToString(<JavdbCardMissavInlineTag labels={labels} slugs={slugs} />);
 }
 
+/** 详情页 MissAV 收藏状态行属性。 */
+export interface JavdbDetailMissavSavedRowProps {
+    /** 已收藏变体列表（空数组表示快照已就绪但当前影片未收藏）。 */
+    variants: readonly MissavSavedVariantLink[];
+    /** MissAV 站点基础地址（用于拼接真实跳转链接）。 */
+    baseUrl: string;
+}
+
+/**
+ * 详情页信息面板（`detailMetaPanel`）原生 `.panel-block` 收藏状态行。
+ *
+ * - 未收藏（快照已就绪）：静默中性文本 `未收藏`；
+ * - 单变体已收藏：单枚可点击玫瑰胶囊（`已收藏` 或 `已收藏 | 变体` + `↗`）；
+ * - 多变体已收藏：1 枚实心汇总徽标（`已收藏 | ×N`）+ 各变体独立直达链接（避免重复字样）。
+ */
+export function JavdbDetailMissavSavedRow({
+    variants,
+    baseUrl
+}: JavdbDetailMissavSavedRowProps) {
+    const slugs = variants.map((item) => item.slug);
+    const ordered = [...variants].sort(
+        (a, b) => variantPriority(a.slug, slugs) - variantPriority(b.slug, slugs)
+    );
+    const isSaved = ordered.length > 0;
+
+    return (
+        <div
+            className={`panel-block ${DETAIL_SAVED_ROW_CLASS}`}
+            data-jhs-missav-saved={isSaved ? 'yes' : 'no'}
+        >
+            <strong>MissAV:</strong>
+            <span className="value jhs-detail-missav-saved-value">
+                {!isSaved ? (
+                    <span className="jhs-detail-missav-saved-empty">未收藏</span>
+                ) : ordered.length === 1 ? (
+                    (() => {
+                        const single = ordered[0];
+                        const href = buildMissavVideoUrl(baseUrl, single.slug);
+                        const title = buildBadgeTitle([single.label], [single.slug], single.slug);
+                        return (
+                            <a
+                                className="jhs-detail-missav-saved-link is-single"
+                                href={href || undefined}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-missav-slug={single.slug}
+                                title={title}
+                                aria-label={title}
+                            >
+                                <MissavSavedHeartIcon className="jhs-detail-missav-saved-icon" />
+                                <span>已收藏</span>
+                                {single.label !== '原版' ? (
+                                    <span className="jhs-detail-missav-saved-variant">
+                                        {single.label}
+                                    </span>
+                                ) : null}
+                                <span className="jhs-detail-missav-saved-arrow" aria-hidden="true">
+                                    ↗
+                                </span>
+                            </a>
+                        );
+                    })()
+                ) : (
+                    <>
+                        <span
+                            className="jhs-detail-missav-saved-summary"
+                            aria-label={`已在 MissAV 收藏 ${ordered.length} 个版本`}
+                        >
+                            <MissavSavedHeartIcon className="jhs-detail-missav-saved-icon" />
+                            <span>已收藏</span>
+                            <span className="jhs-detail-missav-saved-count">{`×${ordered.length}`}</span>
+                        </span>
+                        {ordered.map((item) => {
+                            const href = buildMissavVideoUrl(baseUrl, item.slug);
+                            const title = `在 MissAV 打开已收藏版本：${item.label}（${item.slug}）`;
+                            return (
+                                <a
+                                    className="jhs-detail-missav-saved-link"
+                                    href={href || undefined}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    data-missav-slug={item.slug}
+                                    title={title}
+                                    aria-label={title}
+                                >
+                                    <span>{item.label}</span>
+                                    <span
+                                        className="jhs-detail-missav-saved-arrow"
+                                        aria-hidden="true"
+                                    >
+                                        ↗
+                                    </span>
+                                </a>
+                            );
+                        })}
+                    </>
+                )}
+            </span>
+        </div>
+    );
+}
+
 /** 第五栏筛选栏 HTML。 */
 export function javdbMissavSavedFilterBarHtml(props: JavdbMissavSavedFilterBarProps): string {
     return jsxToString(<JavdbMissavSavedFilterBar {...props} />);
+}
+
+/** 详情页 MissAV 收藏状态行 HTML。 */
+export function javdbDetailMissavSavedRowHtml(props: JavdbDetailMissavSavedRowProps): string {
+    return jsxToString(<JavdbDetailMissavSavedRow {...props} />);
 }

@@ -306,3 +306,80 @@ export function formatGroupInlineLabel(collapsed: boolean, groupCount: number): 
 export function formatGroupInlineSignature(collapsed: boolean, groupCount: number): string {
     return `${collapsed ? '1' : '0'}:${groupCount}`;
 }
+
+/** 折叠组内 MissAV 原生收藏聚合摘要。 */
+export interface MissavGroupSavedSummary {
+    /** 组内（含主卡与折叠成员）已收藏视频总数。 */
+    totalSaved: number;
+    /** 暴露的主卡自身是否已收藏。 */
+    leadSaved: boolean;
+    /** 是否需要渲染组级聚合徽标（总数 >= 2，或主卡未收藏但折叠成员中有收藏）。 */
+    shouldRenderBadge: boolean;
+    /** 是否使用虚线模式（有收藏且不含暴露的主卡）。 */
+    dashed: boolean;
+    /** 数量后缀文案（`>= 2` 时为 `×N`，否则为空串）。 */
+    countLabel: string;
+    /** 悬停说明文案。 */
+    title: string;
+    /** 读屏标签文案。 */
+    ariaLabel: string;
+}
+
+/** 读取单张卡片的 MissAV 原生收藏态（忽略本插件注入的组级聚合徽标）。 */
+export function isMissavCardSaved(card: Element): boolean {
+    const meta = card.querySelector<HTMLElement>(':scope > .jhs-missav-card-meta');
+    if (meta?.dataset.missavSaved === 'yes') return true;
+    if (meta?.dataset.missavSaved === 'no') return false;
+    return card.querySelector('.jhs-missav-saved-badge:not(.jhs-missav-group-saved-badge)') !== null;
+}
+
+/**
+ * 计算折叠分组的 MissAV 收藏聚合显示摘要。
+ *
+ * - 组内无收藏（`totalSaved === 0`）或仅主卡自身已收藏（`leadSaved && totalSaved === 1`）
+ *   时 `shouldRenderBadge` 为 `false`，直接保留主卡原生徽标；
+ * - 组内多个版本已收藏（`totalSaved >= 2`）时显示 `×N`；
+ * - 组内有收藏但不含暴露主卡（`!leadSaved`）时置位 `dashed: true`（虚线模式）。
+ */
+export function summarizeGroupSaved(plan: MissavCardGroupPlan): MissavGroupSavedSummary {
+    const leadSaved = isMissavCardSaved(plan.lead.card);
+    const savedMembers = plan.members.filter((member) => isMissavCardSaved(member.card));
+    const totalSaved = (leadSaved ? 1 : 0) + savedMembers.length;
+    const dashed = totalSaved > 0 && !leadSaved;
+    const shouldRenderBadge = totalSaved >= 2 || dashed;
+    const countLabel = totalSaved >= 2 ? `×${totalSaved}` : '';
+
+    if (!shouldRenderBadge) {
+        return {
+            totalSaved,
+            leadSaved,
+            shouldRenderBadge,
+            dashed,
+            countLabel,
+            title: '',
+            ariaLabel: ''
+        };
+    }
+
+    const savedDetail = [
+        ...(leadSaved ? [`当前 ${plan.lead.label} ${plan.lead.slug}`] : []),
+        ...savedMembers.map((member) => `${member.label} ${member.slug}`)
+    ].join('；');
+
+    const title = dashed
+        ? `当前版本未收藏；折叠的 ${totalSaved} 个版本已在 MissAV 收藏（${savedDetail}），展开查看`
+        : `组内共 ${totalSaved} 个版本已在 MissAV 收藏（${savedDetail}），展开查看`;
+    const ariaLabel = dashed
+        ? `折叠的 ${totalSaved} 个版本已在 MissAV 收藏，当前版本未收藏`
+        : `组内共 ${totalSaved} 个版本已在 MissAV 收藏`;
+
+    return {
+        totalSaved,
+        leadSaved,
+        shouldRenderBadge,
+        dashed,
+        countLabel,
+        title,
+        ariaLabel
+    };
+}

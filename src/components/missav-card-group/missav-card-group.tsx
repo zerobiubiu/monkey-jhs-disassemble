@@ -5,7 +5,8 @@
  * `template.innerHTML` 转为节点插入 —— 插件内零硬编码 HTML（AGENTS §9.7）：
  * - `MissavGroupToggle`：主卡封面左上角的磨砂微胶囊（`+N` / `收起`），不撑高卡片；
  * - `MissavGroupMemberPill`：展开成员封面左上角的静默角标（`2/3`），纯装饰；
- * - `MissavGroupInlineToggle`：筛选栈末尾的无框静默文字开关（`已折叠 X 组` / `已全部展开`）。
+ * - `MissavGroupInlineToggle`：筛选栈末尾的无框静默文字开关（`已折叠 X 组` / `已全部展开`）；
+ * - `MissavGroupSavedBadge`：折叠态主卡底部的组级 MissAV 收藏聚合徽标（`×N` 计数 / 虚线态）。
  *
  * 文案由 `missav-card-group-plan.ts` 的纯函数生成，本文件只负责结构与语义属性。
  */
@@ -142,7 +143,83 @@ export function missavGroupMemberPillHtml(props: MissavGroupMemberPillProps): st
     return jsxToString(<MissavGroupMemberPill {...props} />);
 }
 
+/** MissAV 收藏心形路径（与 `missav-card-meta.ts` 同源）。 */
+const SAVED_HEART_PATH =
+    'M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z';
+
+/** 组级收藏心形图标（实心 = 含暴露主卡；空心描边 = 仅折叠成员已收藏）。 */
+function SavedHeartIcon({ dashed }: { dashed: boolean }) {
+    if (dashed) {
+        return (
+            <svg
+                className="jhs-missav-saved-icon"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+            >
+                <path d={SAVED_HEART_PATH} />
+            </svg>
+        );
+    }
+    return (
+        <svg
+            className="jhs-missav-saved-icon"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+            focusable="false"
+        >
+            <path fill-rule="evenodd" d={SAVED_HEART_PATH} clip-rule="evenodd" />
+        </svg>
+    );
+}
+
+/** 折叠态组级 MissAV 收藏聚合徽标属性。 */
+export interface MissavGroupSavedBadgeProps {
+    /** 是否虚线模式（组内有收藏但不含暴露主卡）。 */
+    dashed: boolean;
+    /** 数量后缀（`×2` / `×3`，单收藏时为空串）。 */
+    countLabel: string;
+    /** 悬停说明（列出组内已收藏的版本）。 */
+    title: string;
+    /** 读屏标签。 */
+    ariaLabel: string;
+}
+
+/** 渲染折叠态主卡底部的组级 MissAV 收藏聚合徽标。 */
+export function MissavGroupSavedBadge({
+    dashed,
+    countLabel,
+    title,
+    ariaLabel
+}: MissavGroupSavedBadgeProps) {
+    const className = dashed
+        ? 'jhs-missav-saved-badge jhs-missav-group-saved-badge is-dashed'
+        : 'jhs-missav-saved-badge jhs-missav-group-saved-badge';
+    return (
+        <span
+            className={className}
+            data-jhs-group-saved-state={dashed ? 'dashed' : 'solid'}
+            title={title}
+            aria-label={ariaLabel}
+        >
+            <SavedHeartIcon dashed={dashed} />
+            <span>MissAV</span>
+            {countLabel ? <span className="jhs-missav-group-saved-count">{countLabel}</span> : null}
+        </span>
+    );
+}
+
 /** 筛选栈内联开关 HTML 字符串。 */
 export function missavGroupInlineToggleHtml(props: MissavGroupInlineToggleProps): string {
     return jsxToString(<MissavGroupInlineToggle {...props} />);
+}
+
+/** 折叠态组级 MissAV 收藏聚合徽标 HTML 字符串。 */
+export function missavGroupSavedBadgeHtml(props: MissavGroupSavedBadgeProps): string {
+    return jsxToString(<MissavGroupSavedBadge {...props} />);
 }

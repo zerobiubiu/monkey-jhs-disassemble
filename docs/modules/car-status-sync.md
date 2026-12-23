@@ -41,7 +41,7 @@
 
 ### javdb-saved/
 
-JavDB 侧消费 MissAV 原生收藏镜像（只读）：列表/首页卡片心形角标渲染与第五栏筛选（详情页不展示）。
+JavDB 侧消费 MissAV 原生收藏镜像（只读）：列表/首页卡片心形角标、内联标签与筛选，以及详情页 `.movie-panel-info` 收藏状态行（单/多变体直达链接，独立于 `#otherSiteBox`）。
 
 - `javdb-saved/javdb-missav-saved-filter.ts`
 - `javdb-saved/javdb-missav-saved-plugin.ts`

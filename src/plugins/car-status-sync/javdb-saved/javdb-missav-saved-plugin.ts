@@ -1,15 +1,15 @@
 /**
- * JavdbMissavSavedPlugin —— JavDB 列表侧 MissAV 原生收藏展示与筛选插件。
+ * JavdbMissavSavedPlugin —— JavDB 侧 MissAV 原生收藏展示与筛选插件。
  *
- * 数据源：Wave 1 的 MissAV 收藏反向镜像（GM 键 `jhs_missav_saved_data`），
+ * 数据源：MissAV 收藏反向镜像（GM 键 `jhs_missav_saved_data`），
  * 只读消费，不写任何 MissAV 数据。
  *
  * 职责：
- * 1. 列表/首页：为现有与新增卡片渲染 MissAV 收藏心形角标，挂载第五栏筛选，监听瀑布流
- *    新增卡片与每周推荐浮层卡片变化；
- * 2. 跨站实时更新：订阅 GM 收藏快照变更，收到新快照后即时刷新卡片与筛选栏。
- *
- * 详情页不展示 MissAV 收藏状态（`pageTypes` 不含 `detail`，`handle()` 亦按列表语境早退）。
+ * 1. 列表/首页：为现有与新增卡片渲染 MissAV 收藏心形角标与内联标签，广播筛选更新事件，
+ *    监听瀑布流新增卡片与每周推荐浮层卡片变化；
+ * 2. 详情页：在信息面板（`detailMetaPanel`）评价按钮区上方渲染 MissAV 原生收藏状态行
+ *    （未收藏静默提示；单/多变体直接提供直达链接，不侵入 `#otherSiteBox`）；
+ * 3. 跨站实时更新：订阅 GM 收藏快照变更，收到新快照后即时刷新当前页面。
  *
  * 生命期：全部计时器/observer/事件监听/GM 订阅统一由 `TaskSupervisor` 托管，
  * `destroy()` 一次性释放。
@@ -19,6 +19,7 @@ import { WEEKLY_RECOMMEND_ITEMS_EVENT } from '@constants/weekly-recommend';
 
 import {
     isVideoListContext,
+    pageContext,
     type PageType,
     type SiteType
 } from '@platform/runtime/page-context';
@@ -37,7 +38,7 @@ import {
     buildMissavVideoUrl
 } from '@components/car-status-sync/javdb-missav-saved';
 
-import { applyMissavSavedIndex } from './javdb-missav-saved-render';
+import { applyMissavSavedIndex, renderDetailMissavSaved } from './javdb-missav-saved-render';
 
 import javdbMissavSavedCssRaw from '@styles/car-status-sync/javdb-missav-saved.css?raw';
 
@@ -68,9 +69,9 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         return ['javdb'];
     }
 
-    /** 列表页 / 首页（详情页不展示 MissAV 收藏状态）。 */
+    /** 列表页 / 首页 / 详情页（含 iframe 详情弹窗）。 */
     get pageTypes(): PageType[] {
-        return ['list', 'home'];
+        return ['list', 'home', 'detail'];
     }
 
     /** @returns javdb-missav-saved.css 全文 */
@@ -83,9 +84,15 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         this.supervisor.abort();
     }
 
-    /** 主处理：仅列表语境；订阅变更 → 首次读取（按修订号门控）→ 首轮渲染 → 接线观察器。 */
+    /** 主处理：列表语境或详情页；订阅变更 → 并发读取设置与快照（按修订号门控）→ 渲染。 */
     async handle(): Promise<void> {
-        if (!isVideoListContext()) return;
+        const isDetail = pageContext.isDetailPage;
+        if (!isDetail && !isVideoListContext()) return;
+
+        const applyIndex = (next: MissavSavedIndex | null): void => {
+            if (isDetail) renderDetailMissavSaved(next, this.missAvBaseUrl);
+            else applyMissavSavedIndex(next);
+        };
 
         // 先订阅再读取：初始化读取是异步的，期间 GM 变更不会被漏收。
         // `appliedRevision` 记录已应用到 UI 的修订号，较旧的首次读取结果直接丢弃。
@@ -96,14 +103,14 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
                 if (!next || next.revision <= appliedRevision) return;
                 appliedRevision = next.revision;
                 this.index = next;
-                applyMissavSavedIndex(next);
+                applyIndex(next);
             },
             this.supervisor.signal
         );
 
-        this.bindMissavBadgeLinks();
+        if (!isDetail) this.bindMissavBadgeLinks();
         // 设置项读取与首轮 GM 快照并发：避免 `storageManager.getSetting` 串行阻塞快照读取，
-        // 同时保证 `handle()` resolve 时 `missAvBaseUrl` 已就绪（徽标点击即可用正确基址）。
+        // 同时保证 `handle()` resolve 时 `missAvBaseUrl` 已就绪（徽标点击 / 详情直达链接均用正确基址）。
         const [, initialIndex] = await Promise.all([
             this.loadMissavBaseUrl(),
             readMissavSavedIndexFromGM()
@@ -111,13 +118,17 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         if (this.supervisor.aborted) return;
 
         const initialRevision = initialIndex?.revision ?? -1;
-        // 订阅已推送更高修订号时忽略这次较旧的读取；读取为空且尚无更新时仍需应用空索引。
+        // 订阅已推送更高修订号时忽略这次较旧的读取（详情页若基址已变化则按最新基址重绘）；
+        // 读取为空且尚无更新时仍需应用空索引。
         if (initialRevision > appliedRevision || appliedRevision < 0) {
             appliedRevision = initialRevision;
             this.index = initialIndex;
-            applyMissavSavedIndex(initialIndex);
+            applyIndex(initialIndex);
+        } else if (isDetail && this.index) {
+            renderDetailMissavSaved(this.index, this.missAvBaseUrl);
         }
 
+        if (isDetail) return;
         this.startListObserver();
         this.supervisor.addEventListener(document, WEEKLY_RECOMMEND_ITEMS_EVENT, () => {
             this.scheduleCardRender();

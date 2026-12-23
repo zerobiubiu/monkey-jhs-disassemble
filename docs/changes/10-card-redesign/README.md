@@ -1,8 +1,8 @@
 # 变更档案 · 视频流卡片重设计
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：10（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`31`（本目录自主维护，共 31 篇）
-> **主题**：视频流卡片重设计与悬停交互（v2.11.0–v2.13.15；v2.20.4–v2.20.11）
+> **目录序号**：10（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`33`（本目录自主维护，共 33 篇）
+> **主题**：视频流卡片重设计与悬停交互（v2.11.0–v2.13.15；v2.20.4–v2.20.11；v2.22.1–v2.22.2）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -40,6 +40,8 @@
 | [`29-card-bottom-row-two-line-layout.md`](29-card-bottom-row-two-line-layout.md) | 变更 / UI | v2.20.9 | 卡片底部信息行重排：左评分双行居左不截断、右时间固定列宽居中；日期改为双行小圆角徽章（色点+倒计时上行、完整日期下行），过去日期纯文本同轴居中，统一信息行高度 |
 | [`30-score-leading-space-alignment.md`](30-score-leading-space-alignment.md) | 变更 / 修复 | v2.20.10 | 修复真实站点评分文本前导 `&nbsp; ` 导致第二行首字比星级右缩进：移除 `.score > .value` 文本节点前导空白，可见文字左缘与星级严格对齐 |
 | [`31-card-bottom-row-refinement.md`](31-card-bottom-row-refinement.md) | 变更 / UI | v2.20.11 | 底部信息行精修：评分 12px 常规字重、清除左缩进并首尾去空白；徽章减重（11px SemiBold 倒计时 + 10px Normal 日期、5px 色点、柔和描边/浅底、高度约 33px）；右侧固定列宽 88px 严格居中 |
+| [`32-missav-group-saved-badge.md`](32-missav-group-saved-badge.md) | 变更 / UI | v2.22.1 | MissAV 视频流折叠组聚合显示 MissAV 收藏状态：多收藏显示 `×2`/`×3` 计数，不含暴露主卡时切换虚线模式，展开后还原各卡片原生状态且不污染筛选属性 |
+| [`33-javdb-detail-missav-saved-row.md`](33-javdb-detail-missav-saved-row.md) | 变更 / UI | v2.22.2 | JavDB 视频详情页 `.movie-panel-info` 新增 MissAV 收藏状态行（独立于 `#otherSiteBox`），区分无快照/未收藏/单变体/多变体 `×N` 直达链接，支持亮暗双主题与实时刷新 |
 
 ## 维护约定
 
