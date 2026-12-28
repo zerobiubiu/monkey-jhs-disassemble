@@ -70,9 +70,9 @@
     line-height: 1;
 }
 
-/* 与原站 `.tags.has-addons` 并排的内联 MissAV 标签（始终最右，带明显悬停可点击动效，点击直达 MissAV） */
+/* 与原站 `.tags.has-addons` 并排的内联 MissAV 标签（优先级居首，带明显悬停可点击动效，点击直达 MissAV） */
 .jhs-javdb-missav-inline-tag {
-    order: 99;
+    order: 0;
     margin-left: auto !important;
     display: inline-flex;
     align-items: center;

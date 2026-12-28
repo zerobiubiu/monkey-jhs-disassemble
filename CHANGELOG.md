@@ -9,6 +9,29 @@
 
 ---
 
+## v2.22.9
+
+**JavDB 卡片标签展示与折叠优先级调整（`MissAV > 中文 > 含磁链 > 其它`）**
+
+- `lp-card-tags.ts` 新增 `getTagDisplayPriority` / `sortTagsByPriority`，通过 flex `order` 在卡片与 `#jhs-tags-popover` 浮层统一按 `MissAV` → 中文/中字/字幕（含「含中字磁鏈」，排除「無字幕/无中字」）→ 含磁链/含磁鏈/含LTX磁鏈（排除「无磁链/無磁鏈」）→ 其它稳定排序（不改原生 DOM 顺序，不污染筛选采集）。
+- 同步将 `javdb-missav-saved.css`、`lp-card.css`、`lp-card-tags.css` 中 `.jhs-javdb-missav-inline-tag` 的 `order: 99` 改为 `order: 0`；`MissAV` 可见时 `+N` 不再重复显示玫瑰提示色。
+- [变更记录](docs/changes/10-card-redesign/35-card-tag-priority-order.md)
+
+---
+
+## v2.22.8
+
+**JavDB 卡片番号右侧标签区：动态宽度分配与 `+N` 溢出折叠**
+
+- 新增 `lp-card-tags.ts` 与 `lp-card-tags.css`（保持同行不增高）：用 CSS 变量 `--jhs-strong-max-w` / `--jhs-tags-max-w` 替代固定 `42%/58%` 切分，三阶段批处理避免布局抖动，并将折叠后的未用余量回补给番号上限（768px 窄卡与 236px 卡片均减少误截断）。
+- 超出标签通过 `data-jhs-tag-collapsed` 隐藏并收起为 `<button class="jhs-tags-more">+N</button>`（不删除原生 `.tag` DOM、不污染 `SiteTagFilterPlugin` 采集、不改变 `.tags.has-addons` 的 `position: static` 批量勾选框包含块）；含折叠 `MissAV` 标签时显示玫瑰提示态。
+- 全页懒挂载单例浮层 `#jhs-tags-popover`（悬停 / 点击固定 / 键盘 `focus-visible`、`Escape` 与外部关闭、视口边界自动翻转、浮层内 `MissAV` 点击转发原捕获阶段处理器）。
+- `lp-card.css` 微调标签间距（`3px`）、内边距（`0 4px`）与「无标签」占位防换行（`white-space: nowrap; flex-shrink: 0`）。
+- 新增 `tests/lp-card-tags.test.ts`（8 用例）。
+- [变更记录](docs/changes/10-card-redesign/34-card-inline-tag-collapse.md)
+
+---
+
 ## v2.22.7
 
 **满员清单禁用常量/正则修正与清单阅读进度 IDB 备份统一**

@@ -51,6 +51,7 @@ import {
     injectCopyCarNumButtons as _injectCopyCarNumButtons,
     injectCoverHoverZones as _injectCoverHoverZones
 } from '@plugins/list-page/lp-dom';
+import { collapseCardTags, initCardTagCollapse } from '@plugins/list-page/lp-card-tags';
 import { addJumpPageControl as _addJumpPageControl } from '@plugins/list-page/lp-jump-page';
 import { applyPublishDateTone, initPublishDates } from '@plugins/list-page/lp-publish-date';
 import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
@@ -62,6 +63,7 @@ import {
 
 import lpBatchCssRaw from '@styles/list-page/lp-batch.css?raw';
 import lpCardCssRaw from '@styles/list-page/lp-card.css?raw';
+import lpCardTagsCssRaw from '@styles/list-page/lp-card-tags.css?raw';
 import lpPublishDateCssRaw from '@styles/list-page/lp-publish-date.css?raw';
 import ratingBarCssRaw from '@styles/rating-bar.css?raw';
 import weeklyRecommendCssRaw from '@styles/list-page/weekly-recommend.css?raw';
@@ -132,7 +134,7 @@ export class ListPagePlugin extends BasePlugin {
     async initCss(): Promise<string> {
         // rating-bar.css：批量操作条与详情页快捷评分条**同构**（星 / 收藏 / 已读 / 拉黑
         // 复用同一套类名与样式契约），列表页也需注入；lp-batch.css 负责容器与选择栏。
-        return `${ratingBarCssRaw}\n${lpBatchCssRaw}\n${lpCardCssRaw}\n${lpPublishDateCssRaw}\n${weeklyRecommendCssRaw}`;
+        return `${ratingBarCssRaw}\n${lpBatchCssRaw}\n${lpCardCssRaw}\n${lpCardTagsCssRaw}\n${lpPublishDateCssRaw}\n${weeklyRecommendCssRaw}`;
     }
 
     /** 列表页主处理。对应原 L8301-8339。 */
@@ -164,6 +166,7 @@ export class ListPagePlugin extends BasePlugin {
         _fixMissingMoreTranslation();
         _injectCopyCarNumButtons();
         _injectCoverHoverZones();
+        initCardTagCollapse(this.supervisor);
         this.rememberTagExpand();
         $(this.getSelector().itemSelector + ' a').attr('target', '_blank');
         this.checkDom();
@@ -289,6 +292,7 @@ export class ListPagePlugin extends BasePlugin {
                 _injectCoverHoverZones(items);
                 applyPublishDateTone(items);
                 await _filterMovieList(this, items, false);
+                collapseCardTags(items);
             }
         }).catch((error: unknown) => clog.error('刷新推荐卡片失败:', error));
         return this.recommendationRefresh;
@@ -303,7 +307,8 @@ export class ListPagePlugin extends BasePlugin {
     async filterMovieList(itemEls: HTMLElement[]): Promise<void> {
         _injectCopyCarNumButtons(itemEls);
         _injectCoverHoverZones(itemEls);
-        return _filterMovieList(this, itemEls);
+        await _filterMovieList(this, itemEls);
+        collapseCardTags(itemEls);
     }
 
     // ── 翻译（lp-translate.ts）────────────────────────────────────────────

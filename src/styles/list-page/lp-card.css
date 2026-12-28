@@ -277,12 +277,12 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     transition: color 140ms ease;
 }
 
-/* 番号采用清晰蓝色，与标题字体体系同步；与右侧标签区按 42%/58% 留足安全间隙防重叠 */
+/* 番号采用清晰蓝色，与标题字体体系同步；宽度由 lp-card-tags.ts 动态分配，默认回退 42%/58% */
 .movie-list .item .video-title strong,
 #recommend-container .item .video-title strong {
     display: inline-block;
     vertical-align: middle;
-    max-width: calc(42% - 26px);
+    max-width: var(--jhs-strong-max-w, calc(42% - 26px));
     height: 22px;
     margin: 0 0 5px;
     font-family: inherit;
@@ -664,8 +664,8 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     flex-wrap: nowrap;
     align-items: center;
     justify-content: safe flex-end;
-    gap: 4px;
-    max-width: calc(58% - 26px);
+    gap: 3px;
+    max-width: var(--jhs-tags-max-w, calc(58% - 26px));
     height: 22px;
     min-height: 22px;
     margin: 9px 11px 0 0;
@@ -694,6 +694,8 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     font-size: 10.5px;
     font-weight: 500;
     line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
     opacity: 0.78;
     pointer-events: none;
     user-select: none;
@@ -703,7 +705,7 @@ html:not([data-theme='dark']) body:has(.movie-list) {
 #recommend-container .item > a.box > .tags.has-addons .tag {
     height: 20px;
     margin: 0;
-    padding: 0 6px;
+    padding: 0 4px;
     border-radius: 4px !important;
     font-size: 10.5px;
     line-height: 20px;
@@ -711,9 +713,10 @@ html:not([data-theme='dark']) body:has(.movie-list) {
     flex-shrink: 0;
 }
 
-/* 番号右侧紧凑单行内，MissAV 标签紧随原生标签排最右（order: 99），不再用 margin-left: auto 拉开空隙 */
+/* 番号右侧紧凑单行内，MissAV 标签优先级居首（order: 0），其余顺序由 lp-card-tags.ts 分配 */
 .movie-list .item > a.box > .tags.has-addons .jhs-javdb-missav-inline-tag,
 #recommend-container .item > a.box > .tags.has-addons .jhs-javdb-missav-inline-tag {
+    order: 0;
     margin-left: 0 !important;
 }
 

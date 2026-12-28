@@ -1,8 +1,8 @@
 # 变更档案 · 视频流卡片重设计
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：10（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`33`（本目录自主维护，共 33 篇）
-> **主题**：视频流卡片重设计与悬停交互（v2.11.0–v2.13.15；v2.20.4–v2.20.11；v2.22.1–v2.22.2）
+> **目录序号**：10（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`35`（本目录自主维护，共 35 篇）
+> **主题**：视频流卡片重设计与悬停交互（v2.11.0–v2.13.15；v2.20.4–v2.20.11；v2.22.1–v2.22.2；v2.22.8–v2.22.9）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -42,6 +42,8 @@
 | [`31-card-bottom-row-refinement.md`](31-card-bottom-row-refinement.md) | 变更 / UI | v2.20.11 | 底部信息行精修：评分 12px 常规字重、清除左缩进并首尾去空白；徽章减重（11px SemiBold 倒计时 + 10px Normal 日期、5px 色点、柔和描边/浅底、高度约 33px）；右侧固定列宽 88px 严格居中 |
 | [`32-missav-group-saved-badge.md`](32-missav-group-saved-badge.md) | 变更 / UI | v2.22.1 | MissAV 视频流折叠组聚合显示 MissAV 收藏状态：多收藏显示 `×2`/`×3` 计数，不含暴露主卡时切换虚线模式，展开后还原各卡片原生状态且不污染筛选属性 |
 | [`33-javdb-detail-missav-saved-row.md`](33-javdb-detail-missav-saved-row.md) | 变更 / UI | v2.22.2 | JavDB 视频详情页 `.movie-panel-info` 新增 MissAV 收藏状态行（独立于 `#otherSiteBox`），区分无快照/未收藏/单变体/多变体 `×N` 直达链接，支持亮暗双主题与实时刷新 |
+| [`34-card-inline-tag-collapse.md`](34-card-inline-tag-collapse.md) | 变更 / UI | v2.22.8 | JavDB 卡片番号右侧标签区保持同行不增高：动态分配宽度并回补余量、超出折叠为 `+N`（含 MissAV 玫瑰提示态），点击/悬停展开单例全部标签浮层且零污染筛选采集 |
+| [`35-card-tag-priority-order.md`](35-card-tag-priority-order.md) | 变更 / UI | v2.22.9 | 调整卡片标签展示与折叠优先级为 `MissAV > 中文 > 含磁链 > 其它`（排除否定标签，卡片与浮层 `order` 同步、DOM 采集顺序不变） |
 
 ## 维护约定
 

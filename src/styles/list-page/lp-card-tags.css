@@ -1,0 +1,148 @@
+/* 卡片番号右侧标签区：溢出折叠按钮（+N）与单例全部标签浮层（零 backdrop-filter 防滚动卡顿）。 */
+
+.movie-list .item > a.box > .tags.has-addons[data-jhs-tags-ready='true'],
+#recommend-container .item > a.box > .tags.has-addons[data-jhs-tags-ready='true'] {
+    overflow: hidden;
+}
+
+.movie-list .item > a.box > .tags.has-addons > .tag[data-jhs-tag-collapsed='true'],
+#recommend-container .item > a.box > .tags.has-addons > .tag[data-jhs-tag-collapsed='true'] {
+    display: none !important;
+}
+
+/* 独立类规则同时确保 lp-card-tags.ts 的离屏宽度探测节点与卡片内按钮度量完全一致。 */
+.jhs-tags-more {
+    order: 100;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: 20px;
+    min-width: 20px;
+    margin: 0;
+    padding: 0 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #334155;
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease;
+}
+
+.movie-list .item > a.box > .tags.has-addons > .jhs-tags-more[hidden],
+#recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more[hidden] {
+    display: none !important;
+}
+
+.movie-list .item > a.box > .tags.has-addons > .jhs-tags-more:hover,
+#recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more:hover {
+    border-color: #94a3b8;
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.movie-list .item > a.box > .tags.has-addons > .jhs-tags-more[data-has-missav='true'],
+#recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more[data-has-missav='true'] {
+    border-color: #fda4af;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.movie-list .item > a.box > .tags.has-addons > .jhs-tags-more[data-has-missav='true']:hover,
+#recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more[data-has-missav='true']:hover {
+    border-color: #fb7185;
+    background: #ffe4e6;
+    color: #9f1239;
+}
+
+.movie-list .item > a.box > .tags.has-addons > .jhs-tags-more:focus-visible,
+#recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more:focus-visible,
+.jhs-tags-popover .jhs-tags-popover-missav:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+:root[data-theme='dark'] .movie-list .item > a.box > .tags.has-addons > .jhs-tags-more,
+:root[data-theme='dark'] #recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more {
+    border-color: rgb(255 255 255 / 18%);
+    background: rgb(255 255 255 / 10%);
+    color: #e2e8f0;
+}
+
+:root[data-theme='dark'] .movie-list .item > a.box > .tags.has-addons > .jhs-tags-more:hover,
+:root[data-theme='dark'] #recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more:hover {
+    border-color: rgb(255 255 255 / 30%);
+    background: rgb(255 255 255 / 16%);
+    color: #fff;
+}
+
+:root[data-theme='dark'] .movie-list .item > a.box > .tags.has-addons > .jhs-tags-more[data-has-missav='true'],
+:root[data-theme='dark'] #recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more[data-has-missav='true'] {
+    border-color: rgb(241 70 104 / 45%);
+    background: rgb(241 70 104 / 18%);
+    color: #ffb3c1;
+}
+
+/* 单例全部标签浮层（挂载在 document.body，高于每周推荐浮层与顶栏 .navbar） */
+.jhs-tags-popover {
+    position: fixed;
+    z-index: var(--jhs-z-top);
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    max-width: min(280px, calc(100vw - 16px));
+    padding: 7px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow:
+        0 10px 24px rgb(15 23 42 / 14%),
+        0 2px 6px rgb(15 23 42 / 8%);
+}
+
+.jhs-tags-popover[hidden] {
+    display: none !important;
+}
+
+.jhs-tags-popover > .tag {
+    height: 20px;
+    margin: 0;
+    padding: 0 6px;
+    border-radius: 4px !important;
+    font-size: 11px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.jhs-tags-popover > .jhs-tags-popover-missav {
+    margin-left: 0 !important;
+    font-family: inherit;
+    order: 0;
+}
+
+:root[data-theme='dark'] .jhs-tags-popover {
+    border-color: rgb(255 255 255 / 14%);
+    background: #1a1d24;
+    box-shadow:
+        0 12px 28px rgb(0 0 0 / 50%),
+        0 2px 8px rgb(0 0 0 / 35%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .movie-list .item > a.box > .tags.has-addons > .jhs-tags-more,
+    #recommend-container .item > a.box > .tags.has-addons > .jhs-tags-more {
+        transition: none;
+    }
+}

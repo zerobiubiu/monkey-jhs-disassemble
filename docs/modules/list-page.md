@@ -4,7 +4,7 @@
 > 规范依据：3.3（分层）、4.3（公开契约）、8.1（模块声明卡）、附录 A。
 
 - **合规级别**：L3（全域，见 [全域 L3 分级决策](../decisions/full-l3-dev-frame.md)）
-- **物理规模**：25 个 TS/TSX 文件
+- **物理规模**：26 个 TS/TSX 文件
 - **公开契约**：`list-page.contract.ts`
 
 ## 1. 职责
@@ -21,6 +21,7 @@
 - `lp-batch-state.ts`
 - `lp-batch-sync.ts`
 - `lp-batch.tsx`
+- `lp-card-tags.ts`
 - `lp-dom.ts`
 - `lp-filter.tsx`
 - `lp-jump-page.tsx`
@@ -79,4 +80,5 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 - `tests/batch-lists-{execution,service,journal,composition,ui}.test.ts`、`tests/batch-task-control.test.ts`：窗口占位、排队与中断接管、陈旧快照、逐项回执、组合评价、暂停/放弃/评价修复与设置页任务投影。执行与恢复规则见[批量操作与恢复](../architecture/batch-lists-flow.md)。
 
 - `tests/lp-publish-date-tone.test.ts`：发布日期色阶与实际倒计时、双行徽章结构与旧版单行徽标迁移、评分文本前导空白清理、日期原文保留、主列表追加与重排、推荐卡片、本地跨日更新、首页列表晚到挂载及销毁。
+- `tests/lp-card-tags.test.ts`：卡片番号右侧标签区动态宽度分配、余量回补、窄卡 `+N` 折叠、无标签宽裕占位、站点标签筛选采集零污染、单例浮层与 MissAV 点击转发。
 - 其余覆盖率以 `bun run test` 全量结果为准。
