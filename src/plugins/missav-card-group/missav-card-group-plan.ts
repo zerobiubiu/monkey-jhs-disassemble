@@ -166,6 +166,14 @@ function isInlineHidden(el: Element, stop: Element): boolean {
     return false;
 }
 
+/** 仅按精确 slug 后缀判定版本优先级（用于站方角标全量错标时纠偏）。 */
+function detectSlugVariantPriority(slug: string): MissavCardVariant {
+    const lower = (slug || '').toLowerCase();
+    if (lower.includes('-chinese-subtitle')) return { priority: 2, label: '中文字幕' };
+    if (lower.includes('-uncensored')) return { priority: 1, label: '蓝标版' };
+    return { priority: 0, label: '其他版本' };
+}
+
 /**
  * 识别卡片版本优先级。
  *
@@ -194,10 +202,7 @@ export function detectMissavCardVariantPriority(card: Element, slug: string): Mi
 
     if (blue) return blue;
 
-    const lower = (slug || '').toLowerCase();
-    if (lower.includes('-chinese-subtitle')) return { priority: 2, label: '中文字幕' };
-    if (lower.includes('-uncensored')) return { priority: 1, label: '蓝标版' };
-    return { priority: 0, label: '其他版本' };
+    return detectSlugVariantPriority(slug);
 }
 
 /** 读取卡片标题原文：优先 `.my-2 a` 文本，回退封面 `img[alt]`。 */
@@ -248,7 +253,30 @@ function planGridGroups(grid: HTMLElement, gridIndex: number): MissavCardGroupPl
         const available = bucket.items.filter((member) => !hasMissavFilterHidden(member.cell));
         if (available.length < 2) continue;
 
-        const sorted = [...available].sort(
+        // 站方可能把同组所有卡片都标上红底「中文字幕」（JUQ-963 实测）：
+        // 含 `-chinese-subtitle` slug 且非中字 slug 也声称中字、或全组无 `-chinese-subtitle` 却全部 priority=2 时，
+        // 改用精确 slug 后缀排序与展示文案，防止普通版因 DOM 靠前抢占主卡。
+        const slugVariants = new Map(
+            available.map((member) => [member, detectSlugVariantPriority(member.slug)])
+        );
+        const explicitZhCount = available.filter(
+            (member) => (slugVariants.get(member)?.priority ?? 0) === 2
+        ).length;
+        const nonZhDomClaimed = available.some(
+            (member) => member.priority === 2 && (slugVariants.get(member)?.priority ?? 0) < 2
+        );
+        const useSlugPriority =
+            (explicitZhCount > 0 && nonZhDomClaimed) ||
+            (explicitZhCount === 0 && available.every((member) => member.priority === 2));
+
+        const ranked = useSlugPriority
+            ? available.map((member) => {
+                  const fallback = slugVariants.get(member)!;
+                  return { ...member, priority: fallback.priority, label: fallback.label };
+              })
+            : available;
+
+        const sorted = [...ranked].sort(
             (a, b) => b.priority - a.priority || a.order - b.order
         );
         const [lead, ...members] = sorted;

@@ -25,7 +25,8 @@
             .missav-status-filter-chips:not(:empty),
             .missav-saved-filter-chips:not(:empty),
             .missav-vlt-filter-chips:not(:empty),
-            .jhs-missav-group-inline-toggle
+            .jhs-missav-group-inline-toggle,
+            .jhs-missav-sync-saved-btn
         )
     ) {
     display: none;
@@ -290,6 +291,65 @@
     }
 }
 
+/* ---------- 筛选栈底部快捷按钮：一键补齐 MissAV 收藏缓存 ---------- */
+.jhs-missav-sync-saved-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 26px;
+    margin-top: 2px;
+    padding: 3px 11px;
+    border: 1px solid rgb(241 70 104 / 48%);
+    border-radius: 50rem;
+    background: rgb(241 70 104 / 14%);
+    color: #fecaca;
+    font-size: var(--jhs-font-size-sm);
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        color var(--jhs-transition-fast),
+        background-color var(--jhs-transition-fast),
+        border-color var(--jhs-transition-fast),
+        opacity var(--jhs-transition-fast);
+}
+
+.jhs-missav-sync-saved-btn:hover:not(:disabled) {
+    border-color: #f14668;
+    background: rgb(241 70 104 / 26%);
+    color: #fff;
+}
+
+.jhs-missav-sync-saved-btn:focus-visible {
+    outline: 2px solid #81a1c1;
+    outline-offset: 2px;
+}
+
+.jhs-missav-sync-saved-btn:disabled,
+.jhs-missav-sync-saved-btn.is-syncing {
+    opacity: 0.72;
+    cursor: progress;
+}
+
+.jhs-missav-sync-saved-icon {
+    flex-shrink: 0;
+    color: #fb7185;
+}
+
+.jhs-missav-sync-saved-btn.is-syncing .jhs-missav-sync-saved-icon {
+    animation: jhs-missav-sync-spin 0.9s linear infinite;
+}
+
+@keyframes jhs-missav-sync-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 /* 触控设备适度扩大芯片触控面积 */
 @media (pointer: coarse) {
     .missav-status-filter-chips,
@@ -303,5 +363,20 @@
     .missav-vlt-filter-chip {
         min-height: 32px;
         padding: 4px var(--jhs-space-md);
+    }
+
+    .jhs-missav-sync-saved-btn {
+        min-height: 32px;
+        padding: 4px var(--jhs-space-md);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jhs-missav-sync-saved-btn {
+        transition: none;
+    }
+
+    .jhs-missav-sync-saved-btn.is-syncing .jhs-missav-sync-saved-icon {
+        animation: none;
     }
 }

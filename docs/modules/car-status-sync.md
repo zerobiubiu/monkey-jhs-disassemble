@@ -27,6 +27,7 @@
 - `missav-card-meta.ts`
 - `missav-renderer.ts`
 - `missav-saved-db.ts`
+- `missav-saved-parse.ts`
 - `missav-saved-protocol.ts`
 - `missav-saved-sync.ts`
 - `missav-status-consume.ts`
@@ -43,7 +44,6 @@
 
 JavDB 侧消费 MissAV 原生收藏镜像（只读）：列表/首页卡片心形角标、内联标签与筛选，以及详情页 `.movie-panel-info` 收藏状态行（单/多变体直达链接，独立于 `#otherSiteBox`）。
 
-- `javdb-saved/javdb-missav-saved-filter.ts`
 - `javdb-saved/javdb-missav-saved-plugin.ts`
 - `javdb-saved/javdb-missav-saved-render.ts`
 
@@ -56,8 +56,7 @@ JavDB 侧消费 MissAV 原生收藏镜像（只读）：列表/首页卡片心�
 - `@plugins/car-status-sync/car-status-publish`：`publishFullSnapshot`
 - `@plugins/car-status-sync/car-status-publish`：`PublishFailureReason`
 - `@plugins/car-status-sync/domain/car-status-config`：`STATUS_CONFIG`
-- `@plugins/car-status-sync/javdb-saved/javdb-missav-saved-filter`：`MISSAV_SAVED_HIDDEN_ATTR`、`MISSAV_SAVED_INDEX_EVENT`、`destroyMissavSavedFilterScope`、`refreshMissavSavedFilterBar`
-- `@plugins/car-status-sync/javdb-saved/javdb-missav-saved-render`：`applyMissavSavedIndex`
+- `@plugins/car-status-sync/javdb-saved/javdb-missav-saved-render`：`MISSAV_SAVED_INDEX_EVENT`、`applyMissavSavedIndex`
 - `@plugins/car-status-sync/missav-renderer`：`isVideoPage`
 - `@plugins/car-status-sync/missav-saved-sync`：`syncAllMissavSavedPages`
 - `@plugins/car-status-sync/vlt-sync-protocol`：`publishVltSnapshot`
@@ -86,3 +85,4 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 
 - `tests/javdb-missav-saved.test.ts`
 - `tests/missav-saved-bridge.test.ts`
+- `tests/missav-vlt-and-saved.test.ts`

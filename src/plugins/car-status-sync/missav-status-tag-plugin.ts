@@ -116,8 +116,8 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
     async handle(): Promise<void> {
         logInfo('脚本启动', `页面类型: ${isVideoPage() ? '视频播放页' : '列表页'}`);
 
-        // 菜单注册已拆到 missav-sync-menus（P1-5）：刷新标签 / 强制重同步 / 收藏同步 / 诊断
-        registerMissavSyncMenus(this);
+        // 菜单与页内补齐收藏快捷方式监听已拆到 missav-sync-menus（P1-5）
+        registerMissavSyncMenus(this, this.supervisor.signal);
 
         // 2) 注册增量变更监听（实时，不锁不冷却）
         try {
@@ -381,7 +381,7 @@ export class MissavStatusTagPlugin extends BasePlugin implements MissavConsumeHo
     async triggerManualSavedSync(): Promise<void> {
         const startedAt = Date.now();
         const progressToast = show.info('正在同步 MissAV 收藏列表...', {
-            duration: 120_000,
+            duration: 300_000,
             close: false
         });
         try {

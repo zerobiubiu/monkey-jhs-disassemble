@@ -5,9 +5,9 @@
  * 按 subgrid 对齐承载三栏（各自交集生效、空栏自动隐藏）：
  * 1. `状态:`（`.missav-status-filter-bar`）—— 依据 `.missav-status-tag` 筛选 JavDB 收藏/观看/屏蔽/下载状态，
  *    以及封面右下角 `.jhs-missav-user-rating[data-score]` 的已观看星级
- * 2. `MissAV:`（`.missav-saved-filter-bar`）—— 依据 `.jhs-missav-card-meta` 筛选 MissAV 自身收藏状态；
- *    收藏同步入口只在油猴脚本菜单，筛选栏不摆放按钮
+ * 2. `MissAV:`（`.missav-saved-filter-bar`）—— 依据 `.jhs-missav-card-meta` 筛选 MissAV 自身收藏状态
  * 3. `清单:`（`.missav-vlt-filter-bar`）—— 依据 `.jhs-missav-vlt-tag` 筛选 JavDB 归属清单
+ * 收藏页（`/{lang}/saved`）底部额外提供「补齐 MissAV 收藏」快捷按钮（`.jhs-missav-sync-saved-btn`），派发事件复用油猴菜单同一同步链路。
  *
  * 三栏共享 `core/util/site/filter-chips.ts` 交互引擎：
  * - 左键单击包含（OR）/ 右键单击排除（拦截菜单）/ 左右键双击本栏独立单选；
@@ -28,7 +28,7 @@ import {
 } from '@platform/site/filter-chips';
 import { attachFilterShell, detachFilterShell } from '@platform/site/filter-shell';
 import { getMissavGridCell } from '@platform/site/missav-grid-cell';
-import { isVideoDetailPath } from '@platform/site/missav-paths';
+import { isMissavSavedPage, isVideoDetailPath } from '@platform/site/missav-paths';
 
 import { BasePlugin } from '@plugins/base-plugin';
 import { isVideoPage } from '@plugins/car-status-sync/car-status-sync.contract';
@@ -54,6 +54,10 @@ const MOUNT_SELECTOR = 'div.flex.justify-between.mb-6';
 
 /** 筛选结果变化事件：供同番号折叠等外部消费者重新选主卡（零跨域 import）。 */
 const FILTER_CHANGED_EVENT = 'jhs-missav-filter-changed';
+/** 请求全量同步 MissAV 收藏的事件名（与 `missav-sync-menus.ts` 约定，零跨域 import）。 */
+const SAVED_REQUEST_SYNC_EVENT = 'jhs-missav-saved-request-sync';
+/** 全量同步状态广播事件名（detail: `{ syncing: boolean }`）。 */
+const SAVED_SYNC_STATE_EVENT = 'jhs-missav-saved-sync-state';
 
 /** 观察器需要响应的卡片与元数据节点选择器。 */
 const RELEVANT_NODE_SEL =
@@ -137,7 +141,7 @@ export class MissavStatusFilterPlugin extends BasePlugin {
             '影片状态筛选'
         );
 
-        // 2) MissAV 原生收藏栏（同步入口只在油猴菜单，筛选栏不摆按钮）
+        // 2) MissAV 原生收藏栏（芯片区保持纯净；补齐入口独立放在筛选栈底部操作位）
         const savedRow = this.createBarRow(
             'missav-saved-filter-bar',
             'missav-saved-filter-label',
@@ -162,6 +166,10 @@ export class MissavStatusFilterPlugin extends BasePlugin {
         vltRow.bar.draggable = true;
 
         stack.append(statusRow.bar, savedRow.bar, vltRow.bar);
+        // 仅在收藏页（/{lang}/saved）挂载补齐快捷按钮，避免在其他列表页全局显示
+        if (isMissavSavedPage(location.pathname)) {
+            stack.append(this.createSyncSavedButton());
+        }
         mount.insertAdjacentElement('afterend', stack);
         applyFilterStackOrder(stack);
         bindFilterStackDragReorder(stack);
@@ -227,6 +235,59 @@ export class MissavStatusFilterPlugin extends BasePlugin {
         });
 
         this.renderAllBars();
+    }
+
+    /** 创建底部「补齐 MissAV 收藏」快捷按钮（复用事件通信，零跨域依赖）。 */
+    private createSyncSavedButton(): HTMLButtonElement {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'jhs-missav-sync-saved-btn';
+        btn.title = '全量抓取 MissAV 收藏页并写入本地缓存与 JavDB 镜像';
+        btn.setAttribute('aria-label', '一键补齐 MissAV 收藏记录到缓存');
+        btn.setAttribute('aria-busy', 'false');
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('class', 'jhs-missav-sync-saved-icon');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '13');
+        svg.setAttribute('height', '13');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const path1 = document.createElementNS(svgNS, 'path');
+        path1.setAttribute('d', 'M21 12a9 9 0 1 1-2.64-6.36');
+        const path2 = document.createElementNS(svgNS, 'path');
+        path2.setAttribute('d', 'M21 3v6h-6');
+        svg.append(path1, path2);
+
+        const label = document.createElement('span');
+        label.className = 'jhs-missav-sync-saved-label';
+        label.textContent = '补齐 MissAV 收藏';
+        btn.append(svg, label);
+
+        this.supervisor.addEventListener(btn, 'click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (btn.disabled) return;
+            document.dispatchEvent(new CustomEvent(SAVED_REQUEST_SYNC_EVENT));
+        });
+        // 阻止双击冒泡到筛选栈空白区清空全部筛选条件
+        this.supervisor.addEventListener(btn, 'dblclick', (event) => {
+            event.stopPropagation();
+        });
+        this.supervisor.addEventListener(document, SAVED_SYNC_STATE_EVENT, (event) => {
+            const syncing = Boolean((event as CustomEvent<{ syncing?: boolean }>).detail?.syncing);
+            btn.disabled = syncing;
+            btn.classList.toggle('is-syncing', syncing);
+            btn.setAttribute('aria-busy', String(syncing));
+            label.textContent = syncing ? '同步收藏中…' : '补齐 MissAV 收藏';
+        });
+
+        return btn;
     }
 
     /** 若存在计数归零且刚取消选中的残留芯片，触发单栏重建清理。 */

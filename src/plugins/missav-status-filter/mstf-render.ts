@@ -169,7 +169,7 @@ export function renderStatusChips(chips: HTMLDivElement): void {
 /**
  * 渲染「MissAV:」原生收藏筛选栏芯片（未收藏在前，已收藏去心形，与 JavDB 侧完全一致）。
  *
- * 收藏同步入口只在油猴脚本菜单（`❤️ 同步 MissAV 自身收藏`），筛选栏保持纯芯片。
+ * 芯片区保持纯净；补齐收藏快捷按钮仅在收藏页（`/{lang}/saved`）筛选栈底部挂载（`.jhs-missav-sync-saved-btn`）。
  */
 export function renderSavedChips(chips: HTMLDivElement): void {
     const savedStates = collectChipStates(chips, SAVED_CHIP_SEL, INCLUDE_CLASS);

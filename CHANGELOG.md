@@ -9,6 +9,72 @@
 
 ---
 
+## v2.22.15
+
+**MissAV 收藏全量同步改为默认严格串行，并补全 403 / 安全校验页码提示**
+
+- `src/plugins/car-status-sync/missav-saved-sync.ts`：默认并发上限从 `2` 降至 `1`（严格串行），相邻请求启动间隔与串行兜底节流从 `350ms` 升至 `1000ms`，限流退避基数从 `1500ms` 升至 `2000ms`（间隔下限 `1500ms`）；HTTP 报错附带具体页码（如 `第 12 页请求收藏页失败（HTTP 403）`），检测到 `cf-mitigated` 响应头时明确提示触发站点安全校验且不重试、不绕过、不清空本地库。
+- `src/plugins/car-status-sync/missav-status-tag-plugin.ts`：同步进度 Toast 超时从 `120s` 放宽至 `300s`，覆盖严格串行抓取多页场景。
+- `tests/missav-vlt-and-saved.test.ts`：原 12 页测试改为断言默认峰值并发严格为 `1`，并新增 `403` + `cf-mitigated` 报错带页码且不重试的回归用例。
+- [变更记录](docs/changes/08-ui-redesign/14-missav-saved-sync-strict-serial.md)
+
+---
+
+## v2.22.14
+
+**降低 MissAV 收藏全量同步并发与请求速率，防止触发站点拦截**
+
+- `src/plugins/car-status-sync/missav-saved-sync.ts`：默认并发上限从 `6` 降至 `2`，新增并发池相邻发包最小间隔 `DEFAULT_REQUEST_GAP_MS = 350`（可选参数 `requestGapMs`）消除瞬时突发；遇 `429`/`503` 立即降至串行（`RATE_LIMIT_CONCURRENCY = 1`），拉大发包/串行间隔至 `min(retryDelayMs, 800)` ms，退避基数从 `600ms` 升至 `1500ms`（线性 `1.5s / 3.0s`），串行兜底页间节流从 `60ms` 升至 `350ms`，首页与串行尾页也统一接入 `onRateLimited`。
+- `tests/missav-vlt-and-saved.test.ts`：调整原 12 页并发测试上限为 `2`，并新增发包最小间隔与命中 `429` 降为串行收敛 2 条回归用例。
+- [变更记录](docs/changes/08-ui-redesign/13-missav-saved-sync-rate-limit.md)
+
+---
+
+## v2.22.13
+
+**收窄「补齐 MissAV 收藏」快捷按钮至收藏页显示**
+
+- `missav-status-filter-plugin.ts`：仅在 `isMissavSavedPage(location.pathname)`（如 `/cn/saved`、`/en/saved`、`/dmNNN/cn/saved`）挂载 `.jhs-missav-sync-saved-btn`，其余列表页与首页不再全局显示；油猴菜单入口不变。
+- `tests/missav-status-filter-ui.test.ts` 新增非收藏列表页不渲染快捷按钮的回归断言。
+- [变更记录](docs/changes/08-ui-redesign/12-missav-saved-button-only-on-saved-page.md)
+
+---
+
+## v2.22.12
+
+**MissAV 收藏一键补齐入口改为页内快捷按钮（移除 `Alt+Shift+M` 键盘快捷键）**
+
+- `missav-sync-menus.ts` 移除 v2.22.11 引入的 `shortcutHub` 键盘快捷键（`Alt+Shift+M`）与菜单文案后缀，改为监听 `jhs-missav-saved-request-sync` 事件触发单飞 `runManualSavedSync()` 并广播 `jhs-missav-saved-sync-state`（`{ syncing }`）。
+- `missav-status-filter-plugin.ts` & `missav-status-filter.css` 在 `.jhs-missav-filter-stack` 底部新增玫瑰色 Nord 快捷按钮 `.jhs-missav-sync-saved-btn`（「补齐 MissAV 收藏」/「同步收藏中…」），`MissAV:` 芯片区保持纯净；空缓存时筛选栈依然保留可见以便随时一键恢复，阻止双击误清筛选，并经 `dev-sandbox` Chrome 实测视觉与状态切换。
+- `tests/missav-vlt-and-saved.test.ts` 与 `tests/missav-status-filter-ui.test.ts` 同步更新为快捷按钮事件桥接、防双击误清与同步状态联动回归。
+- 同步更新 `docs/architecture/missav-cross-site-flow.md` 并记录变更 [11-missav-saved-sync-quick-button.md](docs/changes/08-ui-redesign/11-missav-saved-sync-quick-button.md)。
+
+---
+
+## v2.22.11
+
+**新增 MissAV 一键补齐收藏缓存快捷键 `Alt+Shift+M`**
+
+- `missav-sync-menus.ts` 复用平台层 `shortcutHub` 注册顶层页面快捷键 `Alt+Shift+M`（`missav-sync-saved`），一键触发 `triggerManualSavedSync()` 抓取全部分页并写入本地 `missav_saved` 与跨站 GM 镜像；输入框/长按重复/输入法组合自动让路，插件卸载（`abort`）时自动卸载监听；油猴菜单同步标注快捷键提示。
+- `tests/missav-vlt-and-saved.test.ts` 新增 2 条回归用例（无键位冲突、触发/输入框放行/卸载失效）。
+- [变更记录](docs/changes/08-ui-redesign/10-missav-saved-sync-shortcut.md)
+
+---
+
+## v2.22.10
+
+**MissAV 收藏防误清库加固、跨域名镜像保护与折叠组主卡纠偏**
+
+- 新增 `missav-saved-parse.ts` 拆出收藏页纯 DOM 解析（`missav-saved-sync.ts` 709→656 行）：复用 `extractMissavCardSlug` / `missavSlugToCarNum`（防非 slug 首 `a[alt]` 漏采并保留完整 FC2 番号），归一化 `/dmNNN` 随机路径前缀，支持 `aria-label` 与 `page = current + 1` 的 SVG 无文案下一页链接。
+- `reconcileCurrentSavedPage()` 被动浏览收藏页改为仅增量 `upsertMissavSaved`（不再触发破坏性 `replaceMissavSaved`），并捕获写库异常避免未处理 rejection；`syncAllMissavSavedPages()` 增加空第 1 页（本地非空时）、并发非末页 0 卡片与串行中间空页保护，中止且不覆盖旧库。
+- `missav-saved-protocol.ts` 新增可选 `sourceOrigin` 与 `flushScheduledMissavSavedPublish()`：跨域名或未全量同步且条数更少的本地库不覆盖共享 GM 大快照；修复本源删空最后一条收藏后 `onlyIfMissingOrStale` 跳过补发空快照的死角；`writeGmValue` 失败记录告警；`observeDetailSaveButton` 写库错误告警、断连自动重绑并在卸载前冲刷待发防抖。
+- `missav-sync-menus.ts`「诊断：跨站同步消费侧」补充 `origin`、`missav_saved` 条数/元数据与 `jhs_missav_saved_data` 快照摘要。
+- `missav-card-group-plan.ts` 针对 MissAV 站方全量错标红底「中文字幕」（如 `JUQ-963` 实测）的同组卡片改为依据精确 `slug` 后缀排序与展示文案，防止普通版抢占主卡。
+- 回归测试：`tests/missav-vlt-and-saved.test.ts`、`tests/missav-saved-bridge.test.ts`、`tests/missav-card-group.test.ts` 新增 15 条用例。
+- [变更记录](docs/changes/08-ui-redesign/09-missav-saved-wipeout-guard-and-variant-priority.md)
+
+---
+
 ## v2.22.9
 
 **JavDB 卡片标签展示与折叠优先级调整（`MissAV > 中文 > 含磁链 > 其它`）**

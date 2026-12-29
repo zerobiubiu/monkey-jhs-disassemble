@@ -13,25 +13,38 @@
  * 依赖方向：本模块 → 插件实例（运行时调用其 consumeFull / consumeDeltaJournal / processAll / triggerManualSavedSync）；
  * 插件仅在 `handle()` 里调用本模块一次，不反向依赖实现细节。
  */
+import { show } from '@platform/ui/toast';
+
 import {
     GM_KEY_CAR_STATUS_DATA,
     GM_KEY_CAR_STATUS_DELTA,
     GM_KEY_CAR_STATUS_REVISION,
     MISSAV_DB_META_STORE,
+    MISSAV_DB_SAVED_STORE,
     MISSAV_DB_STORE,
+    MISSAV_SAVED_META_KEY,
     MISSAV_SYNC_META_KEY
 } from '@plugins/car-status-sync/domain/car-status-config';
 import { openLocalDB, clearAppliedRevision } from '@plugins/car-status-sync/car-status-db';
+import {
+    GM_KEY_MISSAV_SAVED_DATA,
+    GM_KEY_MISSAV_SAVED_REVISION
+} from '@plugins/car-status-sync/missav-saved-protocol';
 import { clearMissavVltRevision } from '@plugins/car-status-sync/missav-vlt-db';
 import type { CarStatusPayload } from '@plugins/car-status-sync/domain/car-status-config';
 import type { MissavStatusTagPlugin } from '@plugins/car-status-sync/missav-status-tag-plugin';
-import { show } from '@platform/ui/toast';
+
+/** 页面快捷按钮请求全量同步 MissAV 收藏的事件名（跨插件零耦合通信）。 */
+export const MISSAV_SAVED_REQUEST_SYNC_EVENT = 'jhs-missav-saved-request-sync';
+/** 全量同步状态广播事件名（detail: `{ syncing: boolean }`）。 */
+export const MISSAV_SAVED_SYNC_STATE_EVENT = 'jhs-missav-saved-sync-state';
 
 /**
- * 注册 MissAV 跨站同步相关的 GM 菜单命令。
- * @param plugin 插件实例（菜单回调复用其实例方法与内存水位）
+ * 注册 MissAV 跨站同步相关的 GM 菜单命令与页内快捷同步事件监听。
+ * @param plugin 插件实例（菜单/页内按钮回调复用其实例方法与内存水位）
+ * @param signal 插件生命周期信号（abort 时解绑事件监听）
  */
-export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
+export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin, signal?: AbortSignal): void {
     // 1) 刷新标签
     try {
         GM_registerMenuCommand('🔄 MissAV 刷新标签', () => {
@@ -64,14 +77,41 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
         /* 某些环境不支持 GM_registerMenuCommand */
     }
 
-    // 3) 手动同步 MissAV 自身收藏菜单（仅在 top frame 注册，避免 iframe 重复注册）
+    // 3) 手动同步 MissAV 自身收藏菜单与页内快捷按钮事件（仅在 top frame 注册，避免 iframe 重复注册）
     if (window.self === window.top) {
+        let manualSyncInFlight = false;
+        const dispatchSyncState = (syncing: boolean): void => {
+            document.dispatchEvent(
+                new CustomEvent(MISSAV_SAVED_SYNC_STATE_EVENT, { detail: { syncing } })
+            );
+        };
+        const runManualSavedSync = async (): Promise<void> => {
+            if (manualSyncInFlight) return;
+            manualSyncInFlight = true;
+            dispatchSyncState(true);
+            try {
+                await plugin.triggerManualSavedSync();
+            } finally {
+                manualSyncInFlight = false;
+                dispatchSyncState(false);
+            }
+        };
+
         try {
             GM_registerMenuCommand('❤️ 同步 MissAV 自身收藏', () => {
-                void plugin.triggerManualSavedSync();
+                void runManualSavedSync();
             });
         } catch {
             /* 某些环境不支持 GM_registerMenuCommand */
+        }
+        if (!signal?.aborted) {
+            document.addEventListener(
+                MISSAV_SAVED_REQUEST_SYNC_EVENT,
+                () => {
+                    void runManualSavedSync();
+                },
+                { signal }
+            );
         }
     }
 
@@ -83,9 +123,14 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
                 const data = GM_getValue(GM_KEY_CAR_STATUS_DATA) as
                     | Record<string, unknown>
                     | undefined;
+                const savedGm = GM_getValue(GM_KEY_MISSAV_SAVED_DATA) as
+                    | Record<string, unknown>
+                    | undefined;
                 const journal: unknown[] = Array.isArray(delta) ? delta : delta ? [delta] : [];
                 let syncMeta: unknown = null;
                 let carCount = -1;
+                let savedCount = -1;
+                let savedMeta: unknown = null;
                 try {
                     const db = await openLocalDB();
                     try {
@@ -101,6 +146,18 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
                             req.onsuccess = () => resolve(req.result);
                             req.onerror = () => resolve(-1);
                         });
+                        savedCount = await new Promise<number>((resolve) => {
+                            const tx = db.transaction(MISSAV_DB_SAVED_STORE, 'readonly');
+                            const req = tx.objectStore(MISSAV_DB_SAVED_STORE).count();
+                            req.onsuccess = () => resolve(req.result);
+                            req.onerror = () => resolve(-1);
+                        });
+                        savedMeta = await new Promise((resolve) => {
+                            const tx = db.transaction(MISSAV_DB_META_STORE, 'readonly');
+                            const req = tx.objectStore(MISSAV_DB_META_STORE).get(MISSAV_SAVED_META_KEY);
+                            req.onsuccess = () => resolve(req.result ?? null);
+                            req.onerror = () => resolve(null);
+                        });
                     } finally {
                         db.close();
                     }
@@ -109,6 +166,7 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
                 }
                 const info = {
                     site: 'missav',
+                    origin: window.location.origin,
                     version: GM_info.script.version,
                     gmRevision: GM_getValue(GM_KEY_CAR_STATUS_REVISION, 0),
                     journal: {
@@ -133,6 +191,20 @@ export function registerMissavSyncMenus(plugin: MissavStatusTagPlugin): void {
                               ready: data.ready
                           }
                         : null,
+                    missavSaved: {
+                        idb: { savedCount, savedMeta },
+                        gmRevision: GM_getValue(GM_KEY_MISSAV_SAVED_REVISION, 0),
+                        gmSnapshot: savedGm
+                            ? {
+                                  revision: savedGm.revision,
+                                  count: savedGm.count,
+                                  carCount: savedGm.carCount,
+                                  ts: savedGm.ts,
+                                  ready: savedGm.ready,
+                                  sourceOrigin: savedGm.sourceOrigin ?? null
+                              }
+                            : null
+                    },
                     idb: { syncMeta, carCount },
                     inMemory: plugin.getAppliedWatermarks()
                 };

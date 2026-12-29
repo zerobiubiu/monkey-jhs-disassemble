@@ -638,3 +638,43 @@ describe('折叠态 MissAV 收藏聚合显示', () => {
         expect(document.querySelector('.jhs-missav-group-saved-badge')).toBeNull();
     });
 });
+
+describe('站方全量错标「中文字幕」时按 slug 后缀纠偏主卡', () => {
+    it('JUQ-963 三张卡均带红底中文字幕角标时，优先选 -chinese-subtitle 为主卡', () => {
+        document.body.innerHTML = gridHtml([
+            cardHtml('juq-963', TITLE_A, badge('中文字幕', 'bg-red-800')),
+            cardHtml('juq-963-uncensored-leak', TITLE_A, badge('中文字幕', 'bg-red-800')),
+            cardHtml('juq-963-chinese-subtitle', TITLE_A, badge('中文字幕', 'bg-red-800'))
+        ]);
+
+        const [plan] = planMissavCardGroups(document);
+        expect(plan.lead.slug).toBe('juq-963-chinese-subtitle');
+        expect(plan.lead.label).toBe('中文字幕');
+        expect(plan.members.map((m) => ({ slug: m.slug, label: m.label }))).toEqual([
+            { slug: 'juq-963-uncensored-leak', label: '蓝标版' },
+            { slug: 'juq-963', label: '其他版本' }
+        ]);
+    });
+
+    it('无 -chinese-subtitle 后缀但全组均错标中文字幕时，优先选 -uncensored', () => {
+        document.body.innerHTML = gridHtml([
+            cardHtml('juq-964', TITLE_A, badge('中文字幕', 'bg-red-800')),
+            cardHtml('juq-964-uncensored-leak', TITLE_A, badge('中文字幕', 'bg-red-800'))
+        ]);
+
+        const [plan] = planMissavCardGroups(document);
+        expect(plan.lead.slug).toBe('juq-964-uncensored-leak');
+        expect(plan.lead.label).toBe('蓝标版');
+        expect(plan.members.map((m) => m.slug)).toEqual(['juq-964']);
+    });
+
+    it('仅单张卡带红底中文字幕角标（角标有区分度）时仍按 DOM 角标选主卡', () => {
+        document.body.innerHTML = gridHtml([
+            cardHtml('demo-965', TITLE_A),
+            cardHtml('demo-965-b', TITLE_A, badge('中文字幕', 'bg-red-800'))
+        ]);
+
+        const [plan] = planMissavCardGroups(document);
+        expect(plan.lead.slug).toBe('demo-965-b');
+    });
+});

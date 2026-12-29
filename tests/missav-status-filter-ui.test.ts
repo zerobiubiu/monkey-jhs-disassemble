@@ -94,6 +94,7 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
 
     afterEach(() => {
         document.body.innerHTML = '';
+        window.history.replaceState({}, '', '/cn/new');
         vi.clearAllTimers();
         vi.useRealTimers();
     });
@@ -259,14 +260,65 @@ describe('MissavStatusFilterPlugin UI 接线与三态交互', () => {
         }
     });
 
-    it('筛选栏不含「同步收藏」按钮（同步入口只在油猴菜单）', async () => {
+    it('非收藏列表页不渲染「补齐 MissAV 收藏」快捷按钮（仅在 /{lang}/saved 挂载）', async () => {
+        window.history.replaceState({}, '', '/cn/new');
         buildPage();
         const plugin = new MissavStatusFilterPlugin();
         try {
             await plugin.handle();
             expect(document.querySelector('.missav-saved-sync-btn')).toBeNull();
             expect(document.querySelector('.missav-saved-filter-chips button')).toBeNull();
+            expect(document.querySelector('.jhs-missav-sync-saved-btn')).toBeNull();
         } finally {
+            plugin.destroy();
+        }
+    });
+
+    it('收藏页 /{lang}/saved 筛选栈底部提供「补齐 MissAV 收藏」快捷按钮并联动同步状态', async () => {
+        window.history.replaceState({}, '', '/cn/saved');
+        buildPage();
+        const requestSpy = vi.fn();
+        document.addEventListener('jhs-missav-saved-request-sync', requestSpy);
+        const plugin = new MissavStatusFilterPlugin();
+        try {
+            await plugin.handle();
+            expect(document.querySelector('.missav-saved-sync-btn')).toBeNull();
+            expect(document.querySelector('.missav-saved-filter-chips button')).toBeNull();
+
+            const btn = document.querySelector<HTMLButtonElement>(
+                '.jhs-missav-filter-stack > .jhs-missav-sync-saved-btn'
+            )!;
+            expect(btn).not.toBeNull();
+            expect(btn.textContent).toContain('补齐 MissAV 收藏');
+
+            // 选中筛选后双击快捷按钮不得误清筛选
+            chipByValue('favorite').click();
+            expect(visibleCells()).toEqual(['c-fav-1', 'c-fav-2']);
+            leftDblClick(btn);
+            expect(chipByValue('favorite').getAttribute('aria-pressed')).toBe('true');
+
+            // 单击派发请求同步事件
+            btn.click();
+            expect(requestSpy).toHaveBeenCalledTimes(1);
+
+            // 同步状态广播切换禁用与文案
+            document.dispatchEvent(
+                new CustomEvent('jhs-missav-saved-sync-state', { detail: { syncing: true } })
+            );
+            expect(btn.disabled).toBe(true);
+            expect(btn.getAttribute('aria-busy')).toBe('true');
+            expect(btn.textContent).toContain('同步收藏中');
+            btn.click();
+            expect(requestSpy).toHaveBeenCalledTimes(1);
+
+            document.dispatchEvent(
+                new CustomEvent('jhs-missav-saved-sync-state', { detail: { syncing: false } })
+            );
+            expect(btn.disabled).toBe(false);
+            expect(btn.getAttribute('aria-busy')).toBe('false');
+            expect(btn.textContent).toContain('补齐 MissAV 收藏');
+        } finally {
+            document.removeEventListener('jhs-missav-saved-request-sync', requestSpy);
             plugin.destroy();
         }
     });

@@ -60,6 +60,8 @@ export interface MissavSavedSyncPayload {
     ts: number;
     /** 就绪标记（允许空快照合法清空 JavDB 侧旧徽标）。 */
     ready: boolean;
+    /** 发布来源站点 origin（跨域名防覆盖保护，旧载荷可缺失）。 */
+    sourceOrigin?: string;
 }
 
 /** 消费侧解压后的收藏索引。 */
@@ -70,6 +72,7 @@ export interface MissavSavedIndex {
     carCount: number;
     ts: number;
     ready: boolean;
+    sourceOrigin?: string;
 }
 
 /** 收藏反向镜像发布结果。 */
@@ -112,13 +115,18 @@ function readGmValue(key: string): unknown {
     }
 }
 
-/** 写入 GM 值（GM API 不可用时静默忽略，仅保留标签页内逻辑时钟）。 */
+function getCurrentOrigin(): string | undefined {
+    const origin = (globalThis as { location?: { origin?: unknown } }).location?.origin;
+    return typeof origin === 'string' && origin.length > 0 && origin !== 'null' ? origin : undefined;
+}
+
+/** 写入 GM 值（GM 不可用或写入失败时告警记录，不影响本地收藏同步）。 */
 function writeGmValue(key: string, value: unknown): void {
     try {
         if (typeof GM_setValue !== 'function') return;
         GM_setValue(key, value as string | number | boolean | object);
-    } catch {
-        /* 忽略：GM 存储不可用不影响本地收藏同步 */
+    } catch (err: unknown) {
+        logWarn('写入 GM 键失败', key, err instanceof Error ? err.message : String(err));
     }
 }
 
@@ -275,13 +283,10 @@ export async function publishMissavSavedSnapshot(
             return { ok: false, revision, count, carCount, skipped: true };
         }
 
+        const sourceOrigin = getCurrentOrigin();
         const payload: MissavSavedSyncPayload = {
-            data,
-            revision,
-            count,
-            carCount,
-            ts: revision,
-            ready: true
+            data, revision, count, carCount, ts: revision, ready: true,
+            ...(sourceOrigin ? { sourceOrigin } : {})
         };
         writeGmValue(GM_KEY_MISSAV_SAVED_DATA, payload);
         return { ok: true, revision, count, carCount };
@@ -290,36 +295,53 @@ export async function publishMissavSavedSnapshot(
 
 /**
  * 读取本地 `missav_saved` 全量记录与同步元数据后发布镜像。
- *
- * `onlyIfMissingOrStale` 用于启动补发布：GM 已有就绪载荷且
- * （本地无记录，或 GM 发布时间不早于本地库且条数一致）时跳过，避免无意义写入。
+ * - `onlyIfMissingOrStale`：GM 已就绪且（本地无记录且非本源刚清空，或 GM 不早于本地且条数一致）时跳过；
+ * - 跨域名防覆盖：另一域名或从未全量同步的更少本地库不覆盖共享 GM 大快照。
  */
 export async function publishMissavSavedFromLocalDB(
     options: PublishMissavSavedFromLocalOptions = {}
 ): Promise<PublishMissavSavedResult> {
     const records = await getAllMissavSavedRecords();
+    const current = readGmValue(GM_KEY_MISSAV_SAVED_DATA);
+    const hasReadyGm = isMissavSavedPayload(current) && current.ready === true;
+    const currentOrigin = getCurrentOrigin();
+    let metaLoaded = false;
+    let meta: Awaited<ReturnType<typeof readMissavSavedMeta>> = null;
+    const loadMetaOnce = async () => (metaLoaded ? meta : ((metaLoaded = true), (meta = await readMissavSavedMeta())));
 
     if (options.onlyIfMissingOrStale) {
         // 仅在启动补发布判定需要时读元数据，普通发布省去一次 IDB 打开与事务
-        const meta = await readMissavSavedMeta();
-        const current = readGmValue(GM_KEY_MISSAV_SAVED_DATA);
-        if (isMissavSavedPayload(current) && current.ready === true) {
+        const localMeta = await loadMetaOnce();
+        if (hasReadyGm) {
+            const ownedByCurrent = current.sourceOrigin ? current.sourceOrigin === currentOrigin : localMeta !== null;
+            const emptiedLocally =
+                records.length === 0 && ownedByCurrent && current.count > 0 && (localMeta?.updatedAt ?? 0) > current.ts;
             const fresh =
-                records.length === 0 ||
-                (current.ts >= (meta?.updatedAt ?? 0) && current.count === records.length);
-            if (fresh) {
-                return {
-                    ok: true,
-                    revision: current.revision,
-                    count: current.count,
-                    carCount: current.carCount,
-                    skipped: true
-                };
-            }
+                (records.length === 0 && !emptiedLocally) ||
+                (current.ts >= (localMeta?.updatedAt ?? 0) && current.count === records.length);
+            if (fresh) return { ok: true, revision: current.revision, count: current.count, carCount: current.carCount, skipped: true };
+        }
+    }
+
+    if (hasReadyGm && current.count > records.length) {
+        const differentOrigin = Boolean(current.sourceOrigin && currentOrigin && current.sourceOrigin !== currentOrigin);
+        if (differentOrigin) {
+            logWarn('检测到跨域名收藏快照来源不一致，已跳过局部覆盖', `GM(${current.sourceOrigin})=${current.count}，当前(${currentOrigin})=${records.length}`);
+            return { ok: false, revision: current.revision, count: current.count, carCount: current.carCount, skipped: true };
+        }
+        if (!current.sourceOrigin && (await loadMetaOnce())?.lastFullSyncAt == null) {
+            logWarn('当前站点尚未完成全量收藏同步，已跳过用更少本地记录覆盖既有 GM 快照', `GM=${current.count}，本地=${records.length}`);
+            return { ok: false, revision: current.revision, count: current.count, carCount: current.carCount, skipped: true };
         }
     }
 
     return publishMissavSavedSnapshot(records.map((rec) => ({ slug: rec.slug, carNum: rec.carNum })));
+}
+
+function runScheduledPublish(): void {
+    void publishMissavSavedFromLocalDB().catch((err: unknown) => {
+        logErr('收藏镜像发布失败（本地收藏不受影响）', err instanceof Error ? err.message : String(err));
+    });
 }
 
 /** 防抖调度一次本地库发布；重复调用只保留最后一次。 */
@@ -327,10 +349,16 @@ export function scheduleMissavSavedPublish(delayMs: number = DEFAULT_PUBLISH_DEL
     clearTimeout(scheduledTimer);
     scheduledTimer = setTimeout(() => {
         scheduledTimer = undefined;
-        void publishMissavSavedFromLocalDB().catch((err: unknown) => {
-            logErr('收藏镜像发布失败（本地收藏不受影响）', err instanceof Error ? err.message : String(err));
-        });
+        runScheduledPublish();
     }, Math.max(0, delayMs));
+}
+
+/** 立即冲刷待执行的防抖发布（详情页/iframe 卸载前减少同步丢失）。 */
+export function flushScheduledMissavSavedPublish(): void {
+    if (scheduledTimer === undefined) return;
+    clearTimeout(scheduledTimer);
+    scheduledTimer = undefined;
+    runScheduledPublish();
 }
 
 /** 取消尚未执行的防抖发布（测试 / 页面销毁清理用）。 */
@@ -362,7 +390,8 @@ async function toMissavSavedIndex(payload: MissavSavedSyncPayload): Promise<Miss
         count,
         carCount,
         ts: payload.ts,
-        ready: true
+        ready: true,
+        ...(typeof payload.sourceOrigin === 'string' && payload.sourceOrigin ? { sourceOrigin: payload.sourceOrigin } : {})
     };
 }
 

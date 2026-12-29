@@ -29,6 +29,7 @@ import {
     isValidSavedPageDoc,
     observeDetailSaveButton,
     readDetailSaveButtonState,
+    reconcileCurrentSavedPage,
     syncAllMissavSavedPages,
     type MissavSavedSyncProgress
 } from '@plugins/car-status-sync/missav-saved-sync';
@@ -36,6 +37,12 @@ import * as savedDb from '@plugins/car-status-sync/missav-saved-db';
 import * as savedProtocol from '@plugins/car-status-sync/missav-saved-protocol';
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import { renderCardMeta } from '@plugins/car-status-sync/missav-card-meta';
+import {
+    MISSAV_SAVED_REQUEST_SYNC_EVENT,
+    MISSAV_SAVED_SYNC_STATE_EVENT,
+    registerMissavSyncMenus
+} from '@plugins/car-status-sync/missav-sync-menus';
+import type { MissavStatusTagPlugin } from '@plugins/car-status-sync/missav-status-tag-plugin';
 import { MissavVideoPreviewPlugin } from '@plugins/missav-video-preview/missav-video-preview-plugin';
 
 const parseHtml = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
@@ -539,7 +546,7 @@ describe('syncAllMissavSavedPages（并发抓取 / 限流重试 / 中止 / 串�
         window.history.replaceState({}, '', '/cn/saved');
     });
 
-    it('并发抓取 12 页：峰值并发 >1 且 <=6，去重完整，直发快照不回查 IDB', async () => {
+    it('抓取 12 页：默认严格串行（峰值并发 1），去重完整，直发快照不回查 IDB', async () => {
         const maxPage = 12;
         const stub = stubSavedFetch((page) => {
             const suffix = 100 + page;
@@ -555,11 +562,10 @@ describe('syncAllMissavSavedPages（并发抓取 / 限流重试 / 中止 / 串�
             .mockResolvedValue({ ok: true, revision: 1, count: 24, carCount: 24 });
 
         const progress: MissavSavedSyncProgress[] = [];
-        const res = await syncAllMissavSavedPages((p) => progress.push(p));
+        const res = await syncAllMissavSavedPages((p) => progress.push(p), { requestGapMs: 0 });
 
         expect(res).toEqual({ ok: true, total: 24, pages: 12, deleted: 0 });
-        expect(stub.peak()).toBeGreaterThan(1);
-        expect(stub.peak()).toBeLessThanOrEqual(6);
+        expect(stub.peak()).toBe(1);
         expect(progress[0]).toEqual({ page: 1, totalPages: 12, collected: 2 });
         expect(progress.some((p) => p.page === 12 && p.totalPages === 12)).toBe(true);
 
@@ -573,6 +579,35 @@ describe('syncAllMissavSavedPages（并发抓取 / 限流重试 / 中止 / 串�
         expect(getAllSpy).not.toHaveBeenCalled();
         expect(publishSpy).toHaveBeenCalledTimes(1);
         expect(publishSpy.mock.calls[0][0]).toHaveLength(24);
+    });
+
+    it('并发请求发包遵循 requestGapMs 最小间隔（限流防突发拦截）', async () => {
+        const maxPage = 4;
+        const launchTimes: number[] = [];
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+            launchTimes.push(Date.now());
+            const url = new URL(String(input));
+            const page = Number(url.searchParams.get('page') ?? '1');
+            const finalUrl =
+                page === 1 ? 'https://missav.ws/cn/saved' : `https://missav.ws/cn/saved?page=${page}`;
+            return fakeResponse(finalUrl, savedPageHtml([`gap-${100 + page}`], maxPage));
+        });
+        vi.spyOn(savedDb, 'replaceMissavSaved').mockResolvedValue({ written: 4, deleted: 0 });
+        vi.spyOn(savedProtocol, 'publishMissavSavedSnapshot').mockResolvedValue({
+            ok: true,
+            revision: 1,
+            count: 4,
+            carCount: 4
+        });
+
+        const res = await syncAllMissavSavedPages(undefined, { requestGapMs: 45 });
+
+        expect(res).toEqual({ ok: true, total: 4, pages: 4, deleted: 0 });
+        expect(launchTimes).toHaveLength(4);
+        for (let i = 1; i < launchTimes.length; i++) {
+            // 留出 Windows 定时器抖动余量，仍可区分于无间隔的 0ms 突发启动
+            expect(launchTimes[i] - launchTimes[i - 1]).toBeGreaterThanOrEqual(30);
+        }
     });
 
     it('429 自适应重试与降速：同页首返 429、重试返 200 后完整成功', async () => {
@@ -596,11 +631,99 @@ describe('syncAllMissavSavedPages（并发抓取 / 限流重试 / 中止 / 串�
             carCount: 6
         });
 
-        const res = await syncAllMissavSavedPages(undefined, { retryDelayMs: 0 });
+        const res = await syncAllMissavSavedPages(undefined, { retryDelayMs: 0, requestGapMs: 0 });
 
         expect(res).toEqual({ ok: true, total: 6, pages: 6, deleted: 0 });
         expect(page3Attempts).toBe(2);
         expect(replaceSpy.mock.calls[0][0]).toHaveLength(6);
+    });
+
+    it('命中 429 后剩余并发上限立即降为 1 串行收敛', async () => {
+        const maxPage = 5;
+        const calls: number[] = [];
+        let page2Attempts = 0;
+        let inFlight = 0;
+        let sawPage4WhilePage2Retrying = false;
+        let peakAfter429 = 0;
+
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+            const url = new URL(String(input));
+            const page = Number(url.searchParams.get('page') ?? '1');
+            const finalUrl =
+                page === 1 ? 'https://missav.ws/cn/saved' : `https://missav.ws/cn/saved?page=${page}`;
+            calls.push(page);
+            inFlight++;
+            if (page >= 4) peakAfter429 = Math.max(peakAfter429, inFlight);
+            try {
+                if (page === 2) {
+                    page2Attempts++;
+                    if (page2Attempts === 1) return fakeResponse(finalUrl, '', 429);
+                    // 挂起第 2 页重试，期间若未降至串行则第 4 页会立刻补位发起
+                    await new Promise<void>((resolve) => {
+                        setTimeout(() => {
+                            sawPage4WhilePage2Retrying = calls.includes(4);
+                            resolve();
+                        }, 20);
+                    });
+                }
+                return await Promise.resolve(fakeResponse(finalUrl, savedPageHtml([`rla-${100 + page}`], maxPage)));
+            } finally {
+                inFlight--;
+            }
+        });
+        vi.spyOn(savedDb, 'replaceMissavSaved').mockResolvedValue({ written: 5, deleted: 0 });
+        vi.spyOn(savedProtocol, 'publishMissavSavedSnapshot').mockResolvedValue({
+            ok: true,
+            revision: 1,
+            count: 5,
+            carCount: 5
+        });
+
+        const res = await syncAllMissavSavedPages(undefined, {
+            concurrency: 2,
+            retryDelayMs: 0,
+            requestGapMs: 0
+        });
+
+        expect(res).toEqual({ ok: true, total: 5, pages: 5, deleted: 0 });
+        expect(page2Attempts).toBe(2);
+        expect(sawPage4WhilePage2Retrying).toBe(false);
+        expect(peakAfter429).toBe(1);
+    });
+
+    it('403 且带 cf-mitigated 时立即带页码中止：提示安全校验、不重试且不清空本地库', async () => {
+        const maxPage = 4;
+        const calls: number[] = [];
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+            const url = new URL(String(input));
+            const page = Number(url.searchParams.get('page') ?? '1');
+            const finalUrl =
+                page === 1 ? 'https://missav.ws/cn/saved' : `https://missav.ws/cn/saved?page=${page}`;
+            calls.push(page);
+            if (page === 2) {
+                return {
+                    ok: false,
+                    status: 403,
+                    url: finalUrl,
+                    headers: new Headers({ 'cf-mitigated': 'challenge' }),
+                    text: async () => '<html>Just a moment...</html>'
+                } as unknown as Response;
+            }
+            return fakeResponse(finalUrl, savedPageHtml([`cfx-${100 + page}`], maxPage));
+        });
+        const replaceSpy = vi.spyOn(savedDb, 'replaceMissavSaved');
+
+        const res = await syncAllMissavSavedPages(undefined, { requestGapMs: 0, retryDelayMs: 0 });
+
+        expect(res.ok).toBe(false);
+        if (!res.ok) {
+            expect(res.reason).toBe('http-error');
+            expect(res.message).toContain('第 2 页');
+            expect(res.message).toContain('安全校验');
+            expect(res.message).toContain('challenge');
+        }
+        expect(calls).toEqual([1, 2]);
+        expect(replaceSpy).not.toHaveBeenCalled();
     });
 
     it('中途遇未登录跳转立即中止：绝不调用 replaceMissavSaved', async () => {
@@ -617,7 +740,7 @@ describe('syncAllMissavSavedPages（并发抓取 / 限流重试 / 中止 / 串�
             .spyOn(savedProtocol, 'publishMissavSavedSnapshot')
             .mockResolvedValue({ ok: true, revision: 1, count: 0, carCount: 0 });
 
-        const res = await syncAllMissavSavedPages(undefined, { concurrency: 1 });
+        const res = await syncAllMissavSavedPages(undefined, { concurrency: 1, requestGapMs: 0 });
 
         expect(res.ok).toBe(false);
         if (!res.ok) expect(res.reason).toBe('not-logged-in');
@@ -681,5 +804,204 @@ describe('syncAllMissavSavedPages（并发抓取 / 限流重试 / 中止 / 串�
         expect(calls).toEqual([1, 2, 3]);
         expect(progress[0].totalPages).toBeUndefined();
         expect(replaceSpy.mock.calls[0][0]).toHaveLength(6);
+    });
+
+    it('第 1 页为空且本地已有收藏时中止同步，绝不清空本地库', async () => {
+        stubSavedFetch(() => fakeResponse('https://missav.ws/cn/saved', '<h1>我的影片收藏</h1><div></div>'));
+        vi.spyOn(savedDb, 'getAllMissavSavedRecords').mockResolvedValue([
+            { slug: 'existing-001', carNum: 'EXISTING-001', savedAt: 1 }
+        ]);
+        const replaceSpy = vi.spyOn(savedDb, 'replaceMissavSaved');
+        const publishSpy = vi.spyOn(savedProtocol, 'publishMissavSavedSnapshot');
+
+        const res = await syncAllMissavSavedPages();
+
+        expect(res.ok).toBe(false);
+        if (!res.ok) expect(res.reason).toBe('invalid-page');
+        expect(replaceSpy).not.toHaveBeenCalled();
+        expect(publishSpy).not.toHaveBeenCalled();
+    });
+
+    it('并发抓取时非末页返回 0 张卡片立即中止，绝不截断本地库', async () => {
+        const maxPage = 4;
+        stubSavedFetch((page) => {
+            const url = page === 1 ? 'https://missav.ws/cn/saved' : `https://missav.ws/cn/saved?page=${page}`;
+            if (page === 2) {
+                return fakeResponse(url, '<h1>我的影片收藏</h1><div></div>');
+            }
+            return fakeResponse(url, savedPageHtml([`abc-${600 + page}`], maxPage));
+        });
+        const replaceSpy = vi.spyOn(savedDb, 'replaceMissavSaved');
+
+        const res = await syncAllMissavSavedPages(undefined, { concurrency: 2, requestGapMs: 0 });
+
+        expect(res.ok).toBe(false);
+        if (!res.ok) expect(res.reason).toBe('invalid-page');
+        expect(replaceSpy).not.toHaveBeenCalled();
+    });
+
+    it('串行 rel=next 链中间页为空（仍带下一页链接）时中止且不替换本地库', async () => {
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+            const url = new URL(String(input));
+            const page = Number(url.searchParams.get('from') ?? '1');
+            const responseUrl =
+                page === 1 ? 'https://missav.ws/cn/saved' : `https://missav.ws/cn/saved?from=${page}`;
+            if (page === 2) {
+                return fakeResponse(
+                    responseUrl,
+                    '<h1>我的影片收藏</h1><nav><a rel="next" href="/cn/saved?from=3">下一页</a></nav>'
+                );
+            }
+            const next = page < 3 ? `<nav><a rel="next" href="/cn/saved?from=${page + 1}">下一页</a></nav>` : '';
+            return fakeResponse(
+                responseUrl,
+                `<h1>我的影片收藏</h1><div class="thumbnail group"><a href="/cn/abc-${700 + page}" alt="abc-${700 + page}"></a></div>${next}`
+            );
+        });
+        const replaceSpy = vi.spyOn(savedDb, 'replaceMissavSaved');
+
+        const res = await syncAllMissavSavedPages(undefined, { serialDelayMs: 0 });
+
+        expect(res.ok).toBe(false);
+        if (!res.ok) expect(res.reason).toBe('invalid-page');
+        expect(replaceSpy).not.toHaveBeenCalled();
+    });
+});
+
+describe('missav-saved-parse 与被动校对防误清回归', () => {
+    it('extractSavedItemsFromDoc 跳过非 slug 首 alt 并保留 FC2 完整番号', () => {
+        const doc = parseHtml(`
+            <div class="thumbnail group">
+                <a alt="普通中文标题" href="/cn/fc2-ppv-4955762-chinese-subtitle">封面</a>
+            </div>
+            <div class="thumbnail group">
+                <a href="javascript:;">占位</a>
+                <a href="/dm37/cn/juq-963-uncensored-leak">详情</a>
+            </div>
+        `);
+
+        expect(extractSavedItemsFromDoc(doc)).toEqual([
+            { slug: 'fc2-ppv-4955762-chinese-subtitle', carNum: 'FC2-PPV-4955762' },
+            { slug: 'juq-963-uncensored-leak', carNum: 'JUQ-963' }
+        ]);
+    });
+
+    it('兼容 /dmNNN 前缀差异与 SVG 无文案下一页链接（aria-label / page+1）', () => {
+        const docWithPrefixAndSvg = parseHtml(`
+            <nav>
+                <a href="/dm539/cn/saved?page=2"><svg></svg></a>
+                <a href="/dm539/cn/saved?page=12">12</a>
+                <a href="/dm539/ja/saved?page=99">99</a>
+            </nav>
+        `);
+        expect(extractSavedMaxPage(docWithPrefixAndSvg, 'https://missav.ws/cn/saved')).toBe(12);
+        expect(findSavedNextPageUrl(docWithPrefixAndSvg, 'https://missav.ws/cn/saved')).toBe(
+            'https://missav.ws/dm539/cn/saved?page=2'
+        );
+
+        const docWithAria = parseHtml(`
+            <nav><a href="/cn/saved?page=3" aria-label="Next page"><svg></svg></a></nav>
+        `);
+        expect(findSavedNextPageUrl(docWithAria, 'https://missav.ws/cn/saved?page=2')).toBe(
+            'https://missav.ws/cn/saved?page=3'
+        );
+    });
+
+    it('reconcileCurrentSavedPage 被动浏览永不调用 replaceMissavSaved（只增量 upsert）', async () => {
+        window.history.replaceState({}, '', '/cn/saved');
+        document.body.innerHTML = `
+            <h1>我的影片收藏</h1>
+            <div class="thumbnail group">
+                <a href="/cn/juq-963-uncensored-leak" alt="juq-963-uncensored-leak"></a>
+            </div>
+        `;
+        const replaceSpy = vi.spyOn(savedDb, 'replaceMissavSaved');
+        const upsertSpy = vi.spyOn(savedDb, 'upsertMissavSaved').mockResolvedValue(1);
+        const scheduleSpy = vi.spyOn(savedProtocol, 'scheduleMissavSavedPublish').mockImplementation(() => undefined);
+
+        await reconcileCurrentSavedPage();
+        expect(replaceSpy).not.toHaveBeenCalled();
+        expect(upsertSpy).toHaveBeenCalledWith([
+            { slug: 'juq-963-uncensored-leak', carNum: 'JUQ-963' }
+        ]);
+        expect(scheduleSpy).toHaveBeenCalledTimes(1);
+
+        // 空卡片收藏页同样不清空
+        document.body.innerHTML = '<h1>我的影片收藏</h1>';
+        await reconcileCurrentSavedPage();
+        expect(replaceSpy).not.toHaveBeenCalled();
+        expect(upsertSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('observeDetailSaveButton 写库失败不产生未捕获异常，卸载前冲刷待发防抖', async () => {
+        vi.useFakeTimers();
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(savedDb, 'upsertMissavSaved').mockRejectedValue(new Error('IDB 写入受阻'));
+        const flushSpy = vi.spyOn(savedProtocol, 'flushScheduledMissavSavedPublish').mockImplementation(() => undefined);
+
+        window.history.replaceState({}, '', '/cn/juq-963-uncensored-leak');
+        document.body.innerHTML = `
+            <button @click.prevent="toggleSave" type="button" class="inline-flex text-primary"></button>
+        `;
+        const supervisor = new TaskSupervisor();
+        try {
+            observeDetailSaveButton(supervisor);
+            await vi.waitFor(() =>
+                expect(warnSpy).toHaveBeenCalledWith(
+                    expect.stringContaining('更新本地收藏状态失败'),
+                    expect.any(String),
+                    '',
+                    'IDB 写入受阻'
+                )
+            );
+        } finally {
+            supervisor.abort();
+            vi.useRealTimers();
+        }
+        expect(flushSpy).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('MissAV 收藏补齐页内快捷方式事件桥接', () => {
+    it('派发请求事件触发手动同步、广播同步状态并防重入，abort 后失效', async () => {
+        const registeredMenus: string[] = [];
+        vi.stubGlobal('GM_registerMenuCommand', (label: string) => {
+            registeredMenus.push(label);
+        });
+        let finishSync!: () => void;
+        const triggerManualSavedSync = vi.fn(
+            () =>
+                new Promise<void>((resolve) => {
+                    finishSync = resolve;
+                })
+        );
+        const plugin = { triggerManualSavedSync } as unknown as MissavStatusTagPlugin;
+        const supervisor = new TaskSupervisor();
+        const states: boolean[] = [];
+        const onState = (e: Event): void => {
+            states.push(Boolean((e as CustomEvent<{ syncing: boolean }>).detail?.syncing));
+        };
+        document.addEventListener(MISSAV_SAVED_SYNC_STATE_EVENT, onState);
+
+        try {
+            registerMissavSyncMenus(plugin, supervisor.signal);
+            expect(registeredMenus.some((label) => label.includes('同步 MissAV 自身收藏'))).toBe(true);
+
+            // 连续派发两次：单飞防重入只触发一次
+            document.dispatchEvent(new CustomEvent(MISSAV_SAVED_REQUEST_SYNC_EVENT));
+            document.dispatchEvent(new CustomEvent(MISSAV_SAVED_REQUEST_SYNC_EVENT));
+            expect(triggerManualSavedSync).toHaveBeenCalledTimes(1);
+            expect(states).toEqual([true]);
+
+            finishSync();
+            await vi.waitFor(() => expect(states).toEqual([true, false]));
+        } finally {
+            supervisor.abort();
+            document.removeEventListener(MISSAV_SAVED_SYNC_STATE_EVENT, onState);
+        }
+
+        // abort 解绑后不再响应
+        document.dispatchEvent(new CustomEvent(MISSAV_SAVED_REQUEST_SYNC_EVENT));
+        expect(triggerManualSavedSync).toHaveBeenCalledTimes(1);
     });
 });

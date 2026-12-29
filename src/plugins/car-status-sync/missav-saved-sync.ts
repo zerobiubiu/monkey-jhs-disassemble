@@ -22,36 +22,56 @@ import {
 
 import {
     deleteMissavSaved,
+    getAllMissavSavedRecords,
     replaceMissavSaved,
     upsertMissavSaved,
     type MissavSavedItemInput
 } from '@plugins/car-status-sync/missav-saved-db';
+import {
+    MAX_SAVED_PAGES,
+    extractSavedItemsFromDoc,
+    extractSavedMaxPage,
+    findSavedNextPageUrl,
+    isValidSavedPageDoc
+} from '@plugins/car-status-sync/missav-saved-parse';
 import { createLogger } from '@plugins/car-status-sync/car-status-logger';
 import {
+    flushScheduledMissavSavedPublish,
     publishMissavSavedSnapshot,
     scheduleMissavSavedPublish
 } from '@plugins/car-status-sync/missav-saved-protocol';
 
+export {
+    MAX_SAVED_PAGES,
+    extractSavedItemsFromDoc,
+    extractSavedMaxPage,
+    findSavedNextPageUrl,
+    isValidSavedPageDoc
+};
+
 /** 同源跨帧 / 跨标签页广播频道名（连接列表父页与 iframe 详情弹窗）。 */
 export const MISSAV_SAVED_CHANNEL_NAME = 'jhs-missav-saved-sync';
 
-/** 收藏页并发抓取默认并发度（无总页数线索时退回串行链）。 */
-const SAVED_FETCH_CONCURRENCY = 6;
+/** 收藏页默认并发度：严格串行（并发 1），最大程度降低 Cloudflare 限流/403 拦截风险。 */
+const SAVED_FETCH_CONCURRENCY = 1;
 
-/** 命中限流（429/503）后自动降速到的剩余并发上限。 */
-const RATE_LIMIT_CONCURRENCY = 2;
+/** 命中限流（429/503）后保持的并发上限（严格串行）。 */
+const RATE_LIMIT_CONCURRENCY = 1;
 
 /** 单页遇限流时的最大重试次数。 */
 const RETRY_LIMIT = 2;
 
-/** 单页限流重试的默认退避基数（毫秒）。 */
-const DEFAULT_RETRY_DELAY_MS = 600;
+/** 单页限流重试的默认退避基数（毫秒，线性退避 2.0s / 4.0s）。 */
+const DEFAULT_RETRY_DELAY_MS = 2000;
 
-/** 串行兜底抓取时的页间节流间隔（毫秒，原 400ms 降至 60ms）。 */
-const SERIAL_FETCH_DELAY_MS = 60;
+/** 相邻两次分页请求的最小启动间隔（毫秒，严格串行下稳定 ≤ 1 req/s）。 */
+const DEFAULT_REQUEST_GAP_MS = 1000;
 
-/** 异常分页循环保护上限（每页 12 条，500 页约 6000 条）。 */
-const MAX_SAVED_PAGES = 500;
+/** 命中限流（429/503）后最小发包间隔 / 串行兜底间隔的下限（毫秒）。 */
+const RATE_LIMIT_REQUEST_GAP_MS = 1500;
+
+/** 串行兜底抓取时的页间节流间隔（毫秒，与主循环最小间隔对齐）。 */
+const SERIAL_FETCH_DELAY_MS = 1000;
 
 /** BroadcastChannel 广播载荷。 */
 export type MissavSavedBroadcastEvent =
@@ -79,11 +99,13 @@ type MissavSavedSyncFailure = Extract<MissavSavedSyncResult, { ok: false }>;
 
 /** 全量同步可调参数（缺省值均为生产默认，测试可显式覆盖）。 */
 export interface MissavSavedSyncOptions {
-    /** 并发抓取页数上限（默认 6；遇 429/503 自动降至 2）。 */
+    /** 抓取并发上限（默认 1 严格串行；显式传入 >1 时遇 429/503 仍会自动降至 1）。 */
     concurrency?: number;
-    /** 限流重试退避基数（毫秒，默认 600）。 */
+    /** 限流重试退避基数（毫秒，默认 2000）。 */
     retryDelayMs?: number;
-    /** 串行兜底每页之间的节流间隔（毫秒，默认 60）。 */
+    /** 相邻两次分页请求的最小启动间隔（毫秒，默认 1000）。 */
+    requestGapMs?: number;
+    /** 串行兜底每页之间的节流间隔（毫秒，默认 1000）。 */
     serialDelayMs?: number;
 }
 
@@ -137,122 +159,6 @@ export function readDetailSaveButtonState(btn: Element): boolean | null {
         if (savedHidden && !unsavedHidden) return false;
     }
     return null;
-}
-
-/** 从收藏页或列表页 DOM 提取所有视频条目的规范 slug 与标准番号（按 slug 去重）。 */
-export function extractSavedItemsFromDoc(doc: ParentNode): MissavSavedItemInput[] {
-    const seen = new Set<string>();
-    const items: MissavSavedItemInput[] = [];
-    doc.querySelectorAll<HTMLElement>('.thumbnail.group').forEach((thumb) => {
-        const altLink = thumb.querySelector<HTMLAnchorElement>('a[alt]');
-        const hrefLink = altLink ?? thumb.querySelector<HTMLAnchorElement>('a[href]');
-        const raw = altLink?.getAttribute('alt') || hrefLink?.getAttribute('href') || '';
-        const slug = extractMissavSlug(raw);
-        if (!slug || seen.has(slug)) return;
-        seen.add(slug);
-        items.push({ slug, carNum: normalizeCarNum(slug, 'path') });
-    });
-    return items;
-}
-
-/** 从收藏页 DOM 提取下一页同源绝对 URL。 */
-export function findSavedNextPageUrl(doc: Document, currentUrl: string): string | null {
-    const current = new URL(currentUrl);
-    const resolveSameOrigin = (rawHref: string | null): string | null => {
-        if (!rawHref) return null;
-        try {
-            const target = new URL(rawHref, current);
-            if (target.origin !== current.origin) return null;
-            if (target.href === current.href) return null;
-            return target.href;
-        } catch {
-            return null;
-        }
-    };
-
-    const relNext = doc.querySelector<HTMLAnchorElement>('a[rel="next"][href]');
-    const relResolved = resolveSameOrigin(relNext?.getAttribute('href') ?? null);
-    if (relResolved) return relResolved;
-
-    const pageLinks = Array.from(doc.querySelectorAll<HTMLAnchorElement>("a[href*='page=']"));
-    const nextTextLink = pageLinks.find((a) => {
-        const text = (a.textContent || '').trim();
-        return text === '下一页' || text === 'Next' || text === '下一頁' || text === '›' || text === '»';
-    });
-    return resolveSameOrigin(nextTextLink?.getAttribute('href') ?? null);
-}
-
-/**
- * 从收藏页 DOM 提取总页数（用于并发抓取）。
- *
- * 真实页面有两种线索（均已实测）：
- * 1. 桌面分页 `<nav>` 内的同源 `a[href*="page="]` 链接（含省略段，如 `2..10, 45, 46`）；
- * 2. 移动端翻页 `<form>` 内 `<input name="page">` 同容器的「/ 46」文本指示。
- *
- * 结果按 `MAX_SAVED_PAGES` 截顶；不足 2 页（无分页）返回 `null`，由串行兜底链处理。
- */
-export function extractSavedMaxPage(doc: Document, currentUrl: string): number | null {
-    let current: URL;
-    try {
-        current = new URL(currentUrl);
-    } catch {
-        return null;
-    }
-
-    let maxPage = 0;
-    const consider = (raw: string | null | undefined): void => {
-        if (!raw) return;
-        const value = Number.parseInt(raw, 10);
-        if (!Number.isFinite(value) || value < 1) return;
-        if (value > maxPage) maxPage = value;
-    };
-
-    // 桌面分页链接：仅接受同源且同 pathname 的 page 参数
-    doc.querySelectorAll<HTMLAnchorElement>('a[href*="page="]').forEach((anchor) => {
-        const href = anchor.getAttribute('href');
-        if (!href) return;
-        try {
-            const target = new URL(href, current);
-            if (target.origin !== current.origin || target.pathname !== current.pathname) return;
-            consider(target.searchParams.get('page'));
-        } catch {
-            /* 非法 href 直接跳过 */
-        }
-    });
-
-    // 移动端 `/ 46` 总数指示：只认含 page 输入框的表单或导航，避免误读其他文本
-    doc.querySelectorAll('form, nav').forEach((container) => {
-        if (!container.querySelector('input[name="page"]')) return;
-        const text = container.textContent || '';
-        for (const match of text.matchAll(/\s*\/\s*(\d+)/g)) {
-            consider(match[1]);
-        }
-    });
-
-    if (maxPage > MAX_SAVED_PAGES) maxPage = MAX_SAVED_PAGES;
-    return maxPage >= 2 ? maxPage : null;
-}
-
-/**
- * 校验抓取到的响应文档是否为有效的登录态收藏页（防止跳转登录页或风控页导致误清空本地库）。
- */
-export function isValidSavedPageDoc(doc: Document, responseUrl: string): boolean {
-    let pathname: string;
-    try {
-        pathname = new URL(responseUrl).pathname;
-    } catch {
-        return false;
-    }
-    if (!isMissavSavedPage(pathname)) return false;
-
-    // 含卡片即确定是有效的已登录收藏页
-    if (doc.querySelector('.thumbnail.group')) return true;
-
-    // 空收藏页必须存在明确的收藏页标题（且非登录/验证页）
-    const h1Text = (doc.querySelector('h1')?.textContent || '').trim();
-    if (!h1Text) return false;
-    if (/login|sign\s*in|登录|登入|just a moment|verify/i.test(h1Text)) return false;
-    return /收藏|saved|favorite|favourite|ブックマーク|お気に入り|저장/i.test(h1Text);
 }
 
 /** 发送 MissAV 收藏状态同源广播（实时通知父窗口列表页与同源标签页）。 */
@@ -342,8 +248,10 @@ async function fetchSavedPageSnapshot(
     url: string,
     signal: AbortSignal,
     retryDelayMs: number,
-    onRateLimited: () => void
+    onRateLimited: () => void,
+    pageLabel?: string
 ): Promise<MissavSavedPageOutcome> {
+    const prefix = pageLabel ?? '';
     for (let attempt = 0; ; attempt++) {
         let resp: Response;
         try {
@@ -368,7 +276,7 @@ async function fetchSavedPageSnapshot(
                 return {
                     kind: 'failed',
                     reason: 'http-error',
-                    message: `请求收藏页失败（HTTP ${resp.status}）`
+                    message: `${prefix}请求收藏页失败（HTTP ${resp.status}）`
                 };
             }
             await abortableDelay(retryDelayMs * (attempt + 1), signal);
@@ -377,10 +285,18 @@ async function fetchSavedPageSnapshot(
         }
 
         if (!resp.ok) {
+            const cfMitigated = resp.headers?.get?.('cf-mitigated')?.trim() || '';
+            if (resp.status === 403 && cfMitigated) {
+                return {
+                    kind: 'failed',
+                    reason: 'http-error',
+                    message: `${prefix}触发站点安全校验（HTTP 403，${cfMitigated}），已中止同步以保护本地记录；请刷新页面通过校验后重试，或手动翻页自动补录`
+                };
+            }
             return {
                 kind: 'failed',
                 reason: 'http-error',
-                message: `请求收藏页失败（HTTP ${resp.status}）`
+                message: `${prefix}请求收藏页失败（HTTP ${resp.status}）`
             };
         }
 
@@ -416,9 +332,9 @@ async function fetchSavedPageSnapshot(
  * 全量同步 MissAV 收藏页（`/{lang}/saved`）到本地 `missav_saved` 仓库。
  *
  * 抓取管线：
- * 1. 第 1 页解析总页数线索（桌面分页链接 / 移动端「/ N」）后，其余页并发抓取；
- * 2. 无总页数线索时退回 `rel=next` 串行链兜底（页间 60ms）；
- * 3. 遇 429/503 自动降速重试；任一页不可恢复失败立即中止，绝不清空本地数据；
+ * 1. 第 1 页解析总页数线索（桌面分页链接 / 移动端「/ N」）后，其余页默认严格串行抓取（并发 1，相邻请求启动间隔 1000ms）；
+ * 2. 无总页数线索时沿用 `rel=next` 串行链兜底（默认页间 1000ms）；
+ * 3. 遇 429/503 保持串行、拉大请求间隔（至少 1500ms，受 `retryDelayMs` 封顶）并退避重试；遇 403 `cf-mitigated` 安全校验或任一页不可恢复失败立即带页码中止，绝不绕过校验或清空本地数据；
  * 4. 完整抓取后权威替换，并直接发布刚收集的快照（不再回查 IDB）。
  */
 export function syncAllMissavSavedPages(
@@ -435,7 +351,18 @@ export function syncAllMissavSavedPages(
         const { signal } = abortController;
         const retryDelayMs = Math.max(0, options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS);
         const serialDelayMs = Math.max(0, options?.serialDelayMs ?? SERIAL_FETCH_DELAY_MS);
+        let activeGapMs = Math.max(0, options?.requestGapMs ?? DEFAULT_REQUEST_GAP_MS);
+        let activeSerialDelayMs = serialDelayMs;
+        let activeLimit = Math.max(1, options?.concurrency ?? SAVED_FETCH_CONCURRENCY);
         const visited = new Set<string>([startUrl]);
+
+        const onRateLimited = (): void => {
+            // 命中限流：剩余并发上限立即降为 1 串行，并拉大后续请求间隔
+            activeLimit = Math.min(activeLimit, RATE_LIMIT_CONCURRENCY);
+            const backoffGapMs = Math.min(retryDelayMs, RATE_LIMIT_REQUEST_GAP_MS);
+            activeGapMs = Math.max(activeGapMs, backoffGapMs);
+            activeSerialDelayMs = Math.max(activeSerialDelayMs, backoffGapMs);
+        };
 
         let fatal: MissavSavedSyncFailure | null = null;
         const failFatal = (reason: MissavSavedSyncFailure['reason'], message: string): void => {
@@ -447,7 +374,13 @@ export function syncAllMissavSavedPages(
         };
 
         // 第 1 页：串行抓取以确定总页数线索
-        const firstOutcome = await fetchSavedPageSnapshot(startUrl, signal, retryDelayMs, () => undefined);
+        const firstOutcome = await fetchSavedPageSnapshot(
+            startUrl,
+            signal,
+            retryDelayMs,
+            onRateLimited,
+            '第 1 页'
+        );
         if (firstOutcome.kind === 'failed') {
             return { ok: false, reason: firstOutcome.reason, message: firstOutcome.message };
         }
@@ -456,6 +389,18 @@ export function syncAllMissavSavedPages(
         }
 
         const first = firstOutcome.snapshot;
+        // 空第 1 页保护：本地已有记录时拒绝把 0 条当作权威全量结果（防站方改版或软风控误清库）
+        if (first.items.length === 0) {
+            const existing = await getAllMissavSavedRecords();
+            if (existing.length > 0) {
+                return {
+                    ok: false,
+                    reason: 'invalid-page',
+                    message:
+                        '第 1 页未识别到任何收藏卡片，已中止同步以保护本地记录（若确已全部取消收藏，请在详情页逐条取消）'
+                };
+            }
+        }
         mergeSnapshot(first);
         let pages = 1;
         let nextUrl: string | null = null;
@@ -464,11 +409,9 @@ export function syncAllMissavSavedPages(
         onProgress?.({ page: 1, totalPages: maxPage ?? undefined, collected: collectedBySlug.size });
 
         if (maxPage !== null && maxPage >= 2 && first.items.length > 0) {
-            // 快速并发路径：2..maxPage 由 worker 池消费
-            let activeLimit = Math.max(
-                1,
-                Math.min(options?.concurrency ?? SAVED_FETCH_CONCURRENCY, maxPage - 1)
-            );
+            // 有界 worker 池：默认严格串行（并发 1）且严格控制相邻请求启动最小间隔
+            activeLimit = Math.max(1, Math.min(activeLimit, maxPage - 1));
+            let nextLaunchAt = activeGapMs > 0 ? Date.now() + activeGapMs : 0;
             const pendingPages: number[] = [];
             for (let pageNum = 2; pageNum <= maxPage; pageNum++) pendingPages.push(pageNum);
             let completedPages = 1;
@@ -479,13 +422,23 @@ export function syncAllMissavSavedPages(
             const fetchPage = async (pageNum: number): Promise<void> => {
                 const target = new URL(first.finalUrl);
                 target.searchParams.set('page', String(pageNum));
-                const outcome = await fetchSavedPageSnapshot(target.href, signal, retryDelayMs, () => {
-                    // 命中限流：剩余并发上限动态降到 2，已在途请求自然收敛
-                    activeLimit = Math.min(activeLimit, RATE_LIMIT_CONCURRENCY);
-                });
+                const outcome = await fetchSavedPageSnapshot(
+                    target.href,
+                    signal,
+                    retryDelayMs,
+                    onRateLimited,
+                    `第 ${pageNum} 页`
+                );
                 if (outcome.kind === 'aborted') return;
                 if (outcome.kind === 'failed') {
                     failFatal(outcome.reason, outcome.message);
+                    return;
+                }
+                if (pageNum < maxPage && outcome.snapshot.items.length === 0) {
+                    failFatal(
+                        'invalid-page',
+                        `第 ${pageNum} 页未识别到收藏卡片，已中止同步以保护本地记录`
+                    );
                     return;
                 }
                 mergeSnapshot(outcome.snapshot);
@@ -496,8 +449,16 @@ export function syncAllMissavSavedPages(
 
             while (!fatal && (pendingPages.length > 0 || active.size > 0)) {
                 while (!fatal && pendingPages.length > 0 && active.size < activeLimit) {
+                    const waitMs = nextLaunchAt - Date.now();
+                    if (waitMs > 0) {
+                        await abortableDelay(waitMs, signal);
+                        if (fatal || signal.aborted) break;
+                    }
+                    // 等待期间可能因限流降速或他路补位而达到并发上限，重新核对
+                    if (active.size >= activeLimit) break;
                     const pageNum = pendingPages.shift();
                     if (pageNum === undefined) break;
+                    nextLaunchAt = activeGapMs > 0 ? Date.now() + activeGapMs : 0;
                     const tracked: Promise<void> = fetchPage(pageNum)
                         .catch((err: unknown) => {
                             failFatal(
@@ -523,7 +484,7 @@ export function syncAllMissavSavedPages(
                 nextUrl = findSavedNextPageUrl(lastSnapshot.doc, lastSnapshot.finalUrl);
             }
         } else if (maxPage === null && first.items.length > 0) {
-            // 串行兜底路径：沿用 rel=next 链（页间 60ms 节流）
+            // 串行兜底路径：沿用 rel=next 链（默认页间 1000ms 节流）
             nextUrl = firstNextUrl;
         }
 
@@ -531,20 +492,37 @@ export function syncAllMissavSavedPages(
             if (visited.has(nextUrl)) break;
             visited.add(nextUrl);
 
-            await abortableDelay(serialDelayMs, signal);
-            const outcome = await fetchSavedPageSnapshot(nextUrl, signal, retryDelayMs, () => undefined);
+            await abortableDelay(activeSerialDelayMs, signal);
+            const outcome = await fetchSavedPageSnapshot(
+                nextUrl,
+                signal,
+                retryDelayMs,
+                onRateLimited,
+                `第 ${pages + 1} 页`
+            );
             if (outcome.kind === 'aborted') break;
             if (outcome.kind === 'failed') {
                 failFatal(outcome.reason, outcome.message);
                 return fatal ?? { ok: false, reason: outcome.reason, message: outcome.message };
             }
+            const tailNextUrl = findSavedNextPageUrl(outcome.snapshot.doc, outcome.snapshot.finalUrl);
+            if (outcome.snapshot.items.length === 0 && tailNextUrl !== null) {
+                failFatal(
+                    'invalid-page',
+                    `第 ${pages + 1} 页未识别到收藏卡片，已中止同步以保护本地记录`
+                );
+                return (
+                    fatal ?? {
+                        ok: false,
+                        reason: 'invalid-page',
+                        message: `第 ${pages + 1} 页未识别到收藏卡片，已中止同步以保护本地记录`
+                    }
+                );
+            }
             mergeSnapshot(outcome.snapshot);
             pages++;
             onProgress?.({ page: pages, totalPages: maxPage ?? undefined, collected: collectedBySlug.size });
-            nextUrl =
-                outcome.snapshot.items.length > 0
-                    ? findSavedNextPageUrl(outcome.snapshot.doc, outcome.snapshot.finalUrl)
-                    : null;
+            nextUrl = outcome.snapshot.items.length > 0 ? tailNextUrl : null;
         }
 
         const allItems = Array.from(collectedBySlug.values());
@@ -583,30 +561,27 @@ export function syncAllMissavSavedPages(
 }
 
 /**
- * 在用户正在浏览 MissAV 收藏页（`/{lang}/saved`）时自动将当前页条目校对到本地库。
- * - 若当前为第 1 页且无后续分页，执行权威替换（顺带清理已取消的条目）；
- * - 否则做增量 upsert（零额外网络请求）。
+ * 在用户正在浏览 MissAV 收藏页（`/{lang}/saved`）时将当前页条目增量校对到本地库。
+ *
+ * 被动浏览永不执行 `replaceMissavSaved` 权威清空/截断：分页缺失、SVG 箭头改版或
+ * 尚未水合完成时，替换语义会把多页收藏误裁成第 1 页甚至清空整库。
+ * 取消收藏由详情页点击监听实时删除，或由手动「同步 MissAV 自身收藏」全量对账。
  */
 export async function reconcileCurrentSavedPage(): Promise<void> {
     if (!isMissavSavedPage(window.location.pathname)) return;
     if (!isValidSavedPageDoc(document, window.location.href)) return;
 
-    const items = extractSavedItemsFromDoc(document);
-    const searchParams = new URLSearchParams(window.location.search);
-    const pageNum = Number(searchParams.get('page') || '1');
-    const nextUrl = findSavedNextPageUrl(document, window.location.href);
-
-    if (pageNum === 1 && !nextUrl) {
-        const { written } = await replaceMissavSaved(items);
-        broadcastMissavSavedEvent({ type: 'saved-full-sync', count: written });
-        scheduleMissavSavedPublish();
-        return;
-    }
-
-    if (items.length > 0) {
+    try {
+        const items = extractSavedItemsFromDoc(document);
+        if (items.length === 0) return;
         await upsertMissavSaved(items);
         broadcastMissavSavedEvent({ type: 'saved-full-sync', count: items.length });
         scheduleMissavSavedPublish();
+    } catch (err: unknown) {
+        logWarn(
+            '浏览收藏页自动校对失败（本地收藏不受影响）',
+            err instanceof Error ? err.message : String(err)
+        );
     }
 }
 
@@ -630,20 +605,34 @@ export function observeDetailSaveButton(
     let lastClickAt = 0;
 
     const commitState = async (nextState: boolean, fromClick: boolean): Promise<void> => {
-        if (nextState) {
-            await upsertMissavSaved([{ slug, carNum }]);
-            broadcastMissavSavedEvent({ type: 'saved-upsert', slug, carNum });
-            onLocalChange?.(slug, true);
-            scheduleMissavSavedPublish();
-        } else if (fromClick) {
-            await deleteMissavSaved([slug]);
-            broadcastMissavSavedEvent({ type: 'saved-delete', slug });
-            onLocalChange?.(slug, false);
-            scheduleMissavSavedPublish();
+        try {
+            if (nextState) {
+                await upsertMissavSaved([{ slug, carNum }]);
+                broadcastMissavSavedEvent({ type: 'saved-upsert', slug, carNum });
+                onLocalChange?.(slug, true);
+                scheduleMissavSavedPublish();
+            } else if (fromClick) {
+                await deleteMissavSaved([slug]);
+                broadcastMissavSavedEvent({ type: 'saved-delete', slug });
+                onLocalChange?.(slug, false);
+                scheduleMissavSavedPublish();
+            }
+        } catch (err: unknown) {
+            logWarn(
+                '更新本地收藏状态失败',
+                err instanceof Error ? err.message : String(err)
+            );
         }
     };
 
     const syncFromButton = (btn: HTMLButtonElement): void => {
+        if (!btn.isConnected) {
+            const replacement = findDetailSaveButton(document);
+            if (replacement && replacement !== btn) {
+                attachButton(replacement);
+            }
+            return;
+        }
         const current = readDetailSaveButtonState(btn);
         if (current === null) return;
         const fromClick = Date.now() - lastClickAt <= 5000;
@@ -658,6 +647,14 @@ export function observeDetailSaveButton(
         lastKnownState = current;
         void commitState(current, fromClick);
     };
+
+    supervisor.signal.addEventListener(
+        'abort',
+        () => {
+            flushScheduledMissavSavedPublish();
+        },
+        { once: true }
+    );
 
     const attachButton = (btn: HTMLButtonElement): void => {
         if (observedBtn === btn) return;

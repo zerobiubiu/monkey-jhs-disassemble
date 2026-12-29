@@ -20,7 +20,7 @@
 | [`05-audit-backup-recommend/README.md`](05-audit-backup-recommend/README.md) | 05 | 01–18 | 18 | 设计审计、备份恢复、每周推荐、批量清单与 Top250 | v1.48.5–v1.50.0 |
 | [`06-filter-stack-audit/README.md`](06-filter-stack-audit/README.md) | 06 | 01–13 | 13 | 筛选栈、MissAV 专区与全量审计修复 | v1.51.0–v1.53.8 |
 | [`07-architecture-v2/README.md`](07-architecture-v2/README.md) | 07 | 01–07 | 7 | v2.0 架构重构、快捷键、设置页与运行时性能 | v2.0.0–v2.7.4；v2.22.3 |
-| [`08-ui-redesign/README.md`](08-ui-redesign/README.md) | 08 | 01–08 | 8 | 跨站收藏、Shoelace 设置中心与筛选栈视觉 | v2.8.0–v2.9.6 |
+| [`08-ui-redesign/README.md`](08-ui-redesign/README.md) | 08 | 01–14 | 14 | 跨站收藏、Shoelace 设置中心与筛选栈视觉 | v2.8.0–v2.9.6；v2.22.10–v2.22.15 |
 | [`09-filter-shell/README.md`](09-filter-shell/README.md) | 09 | 01–15 | 15 | 筛选壳层重设计与双站同步 | v2.10.0–v2.10.14 |
 | [`10-card-redesign/README.md`](10-card-redesign/README.md) | 10 | 01–35 | 35 | 视频流卡片重设计与悬停交互 | v2.11.0–v2.13.15；v2.20.4–v2.20.11；v2.22.1–v2.22.2；v2.22.8–v2.22.9 |
 | [`11-load-all-perf/README.md`](11-load-all-perf/README.md) | 11 | 01–16 | 16 | 预加载热路径与「加载全部」性能治理 | v2.13.16–v2.20.3 |

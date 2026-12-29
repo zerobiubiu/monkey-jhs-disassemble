@@ -22,6 +22,7 @@ import {
     cancelScheduledMissavSavedPublish,
     decodeMissavSavedSnapshot,
     encodeMissavSavedSnapshot,
+    flushScheduledMissavSavedPublish,
     formatMissavVariantLabel,
     isMissavSavedPayload,
     lookupMissavSavedSlugs,
@@ -441,5 +442,100 @@ describe('publishMissavSavedFromLocalDB / scheduleMissavSavedPublish', () => {
         await vi.advanceTimersByTimeAsync(60);
 
         expect(recordsSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('跨域名局部库不会覆盖另一来源更大的 GM 快照', async () => {
+        const wsPayload = await makePayload(
+            [{ slug: 'a-001' }, { slug: 'b-002' }, { slug: 'c-003' }],
+            5000
+        );
+        gm.set(GM_KEY_MISSAV_SAVED_DATA, { ...wsPayload, sourceOrigin: 'https://missav.ws' });
+        vi.stubGlobal('location', { origin: 'https://missav.live' });
+        vi.spyOn(savedDb, 'getAllMissavSavedRecords').mockResolvedValue([
+            { slug: 'only-1', carNum: 'ONLY-1', savedAt: 6000 }
+        ]);
+
+        const res = await publishMissavSavedFromLocalDB();
+
+        expect(res.ok).toBe(false);
+        expect(res.skipped).toBe(true);
+        expect((gm.get(GM_KEY_MISSAV_SAVED_DATA) as MissavSavedSyncPayload).count).toBe(3);
+    });
+
+    it('无 sourceOrigin 的旧大快照不会被从未全量同步的小本地库覆盖', async () => {
+        const legacyPayload = await makePayload([{ slug: 'a-001' }, { slug: 'b-002' }], 5000);
+        gm.set(GM_KEY_MISSAV_SAVED_DATA, legacyPayload);
+        vi.spyOn(savedDb, 'getAllMissavSavedRecords').mockResolvedValue([
+            { slug: 'only-1', carNum: 'ONLY-1', savedAt: 6000 }
+        ]);
+        vi.spyOn(savedDb, 'readMissavSavedMeta').mockResolvedValue({
+            key: 'missav_saved_meta',
+            count: 1,
+            lastFullSyncAt: null,
+            updatedAt: 6000
+        });
+
+        const res = await publishMissavSavedFromLocalDB();
+
+        expect(res.ok).toBe(false);
+        expect(res.skipped).toBe(true);
+        expect((gm.get(GM_KEY_MISSAV_SAVED_DATA) as MissavSavedSyncPayload).count).toBe(2);
+    });
+
+    it('onlyIfMissingOrStale：本源刚删空最后一条时补发空快照，未初始化站点仍跳过', async () => {
+        const ownedPayload = await makePayload([{ slug: 'last-001' }], 5000);
+        gm.set(GM_KEY_MISSAV_SAVED_DATA, { ...ownedPayload, sourceOrigin: 'https://missav.ws' });
+        vi.stubGlobal('location', { origin: 'https://missav.ws' });
+        vi.spyOn(savedDb, 'getAllMissavSavedRecords').mockResolvedValue([]);
+        vi.spyOn(savedDb, 'readMissavSavedMeta').mockResolvedValue({
+            key: 'missav_saved_meta',
+            count: 0,
+            lastFullSyncAt: 4000,
+            updatedAt: 6000
+        });
+
+        const cleared = await publishMissavSavedFromLocalDB({ onlyIfMissingOrStale: true });
+        expect(cleared.ok).toBe(true);
+        expect(cleared.skipped).toBeUndefined();
+        expect(cleared.count).toBe(0);
+        expect((gm.get(GM_KEY_MISSAV_SAVED_DATA) as MissavSavedSyncPayload).count).toBe(0);
+
+        // 换成未初始化镜像站：即使 GM 有旧记录，也不应清空
+        gm.set(GM_KEY_MISSAV_SAVED_DATA, { ...ownedPayload, sourceOrigin: 'https://missav.ws' });
+        vi.stubGlobal('location', { origin: 'https://missav.ai' });
+        const skipped = await publishMissavSavedFromLocalDB({ onlyIfMissingOrStale: true });
+        expect(skipped.ok).toBe(true);
+        expect(skipped.skipped).toBe(true);
+        expect((gm.get(GM_KEY_MISSAV_SAVED_DATA) as MissavSavedSyncPayload).count).toBe(1);
+    });
+
+    it('flushScheduledMissavSavedPublish 立即冲刷待执行防抖且不重复触发', async () => {
+        vi.useFakeTimers();
+        const recordsSpy = vi.spyOn(savedDb, 'getAllMissavSavedRecords').mockResolvedValue([]);
+
+        scheduleMissavSavedPublish(50);
+        flushScheduledMissavSavedPublish();
+        await Promise.resolve();
+        expect(recordsSpy).toHaveBeenCalledTimes(1);
+
+        await vi.advanceTimersByTimeAsync(100);
+        expect(recordsSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('GM_setValue 抛异常时记录告警而非静默吞错', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.stubGlobal('GM_setValue', () => {
+            throw new Error('quota exceeded');
+        });
+
+        await publishMissavSavedSnapshot([{ slug: 'abc-123' }]);
+
+        expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining('写入 GM 键失败'),
+            expect.any(String),
+            '',
+            expect.any(String),
+            'quota exceeded'
+        );
     });
 });
