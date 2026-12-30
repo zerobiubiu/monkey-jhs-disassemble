@@ -199,16 +199,16 @@ export function bindClick(plugin: SettingPlugin): void {
         await handleOpSyncRowAction(plugin, carNum, kind as OpSyncKind, act);
     });
     // ===== 缓存管理面板事件绑定 =====
-    // 初始化总量显示
-    refreshAllCacheStats(plugin);
-    // 清理单个缓存
-    $('.clean-btn').on('click', (event: Event) => handleCleanCache(plugin, event));
-    // 全部清理
-    $('#clean-all').on('click', () => handleCleanAllCache(plugin));
-    // 查看缓存内容
-    $('.view-btn').on('click', (event: Event) => handleViewCache(event));
-    // 导出缓存为 JSON 文件
-    $('.export-btn').on('click', (event: Event) => handleExportCache(plugin, event));
+    // 只在直接打开缓存管理或切入该面板时统计，避免打开其他设置也序列化所有缓存。
+    if ($('#tab-cache-panel').hasClass('active')) {
+        $('#saveBtn').hide();
+        refreshAllCacheStats(plugin);
+    }
+    const $cache = $('#cache-panel');
+    $cache.find('.clean-btn').on('click', (event: Event) => handleCleanCache(plugin, event));
+    $cache.find('#clean-all').on('click', () => handleCleanAllCache(plugin));
+    $cache.find('.view-btn').on('click', (event: Event) => handleViewCache(event));
+    $cache.find('.export-btn').on('click', (event: Event) => handleExportCache(plugin, event));
     const $tagNumber = $('#highlightedTagNumber');
     const $tagColor = $('#highlightedTagColor');
     const $tagLabel = $('#highlightedTagLabel');

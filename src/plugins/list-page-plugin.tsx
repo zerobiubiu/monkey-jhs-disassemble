@@ -35,6 +35,7 @@
  * 本文件保留所有公共方法签名（getBean 可达面），方法体委托至对应辅助模块。
  */
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import { hasPrimaryFilterDatasetProvider } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 import { isVideoListContext, type PageType } from '@platform/runtime/page-context';
 import { storageRevision } from '@platform/storage/storage-revision';
@@ -94,6 +95,9 @@ export class ListPagePlugin extends BasePlugin {
     private listObserverTarget: Element | null = null;
     /** 正在进行的列表全量刷新（观察器与批量结束刷新共用，避免并发全量过滤）。 */
     private listRefreshPromise: Promise<void> | null = null;
+    /** 虚拟瀑布流滚屏时合批处理的新增卡片（仅处理当帧仍挂载的新入屏节点）。 */
+    private pendingVirtualItems = new Set<HTMLElement>();
+    private virtualFlushRaf = 0;
     /** 可见性驱动的标题翻译观察器（只翻译视口附近卡牌，避免 500 卡并发请求）。 */
     private translationObserver: IntersectionObserver | null = null;
     /** 已登记待翻译的卡牌（避免每轮全量过滤重复 observe）。 */
@@ -117,6 +121,11 @@ export class ListPagePlugin extends BasePlugin {
         $(document).off('.jhsListCard');
         this.unsubscribeRefresh?.();
         this.unsubscribeRefresh = null;
+        if (this.virtualFlushRaf && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(this.virtualFlushRaf);
+            this.virtualFlushRaf = 0;
+        }
+        this.pendingVirtualItems.clear();
         this.weeklyRecommend.destroy();
         _destroyBatchToolbar();
         this.supervisor.abort();
@@ -212,10 +221,15 @@ export class ListPagePlugin extends BasePlugin {
             childList: true,
             subtree: false
         };
-        const observer = this.supervisor.observe(containerEl, async () => {
+        const observer = this.supervisor.observe(containerEl, async (mutations: MutationRecord[]) => {
             // 批量加载期间逐页 append 会触发本观察器；每次全量过滤/排序是 O(卡片数)，
             // 17 页会退化成 O(页数×卡片数)。加载期间跳过，结束时由 refreshAfterBulkLoad 统一做一次。
             if (this.isBulkLoading()) return;
+            if (hasPrimaryFilterDatasetProvider()) {
+                // 虚拟瀑布流滚屏仅按帧增量处理新增入屏卡片，跳过整页重扫/跳页控件/自动翻页/全量批量复选框
+                this.queueVirtualAddedItems(mutations, selectorConfig.itemSelector);
+                return;
+            }
             await this.refreshList();
         }, observerOptions);
         this.listObserver = observer;
@@ -237,6 +251,40 @@ export class ListPagePlugin extends BasePlugin {
             }
         }
         await this.refreshList();
+    }
+
+    /** 收集虚拟瀑布流滚屏新增的 `.item` 节点并在下一帧批量增强（跳过已挂载旧节点与移除操作）。 */
+    private queueVirtualAddedItems(mutations: MutationRecord[], itemSelector: string): void {
+        let added = false;
+        for (const mutation of mutations) {
+            for (const node of mutation.addedNodes) {
+                if (!(node instanceof HTMLElement)) continue;
+                if (node.matches(itemSelector)) {
+                    this.pendingVirtualItems.add(node);
+                    added = true;
+                }
+            }
+        }
+        if (!added || this.virtualFlushRaf) return;
+        const flush = (): void => {
+            this.virtualFlushRaf = 0;
+            if (this.supervisor.aborted) return;
+            const batch = Array.from(this.pendingVirtualItems).filter((el) => el.isConnected);
+            this.pendingVirtualItems.clear();
+            if (batch.length === 0) return;
+            const selectorConfig = this.getSelector();
+            this.replaceHdImg($(batch).find(selectorConfig.coverImgSelector));
+            $(batch).find('a').attr('target', '_blank');
+            _injectCopyCarNumButtons(batch);
+            _injectCoverHoverZones(batch);
+            // 虚拟增量路径传 trackCounts=false，避免滚屏覆盖 currentPage* 计数并刷屏 PageCountTable
+            void _filterMovieList(this, batch, false).then(() => collapseCardTags(batch));
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            this.virtualFlushRaf = requestAnimationFrame(flush);
+        } else {
+            this.supervisor.setTimeout(flush, 16);
+        }
     }
 
     /** 执行一次列表全量刷新（观察器回调与批量结束共用）。 */

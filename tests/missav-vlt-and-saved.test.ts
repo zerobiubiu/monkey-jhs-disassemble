@@ -573,8 +573,11 @@ describe('syncAllMissavSavedPages（并发抓取 / 限流重试 / 中止 / 串�
         expect(items).toHaveLength(24);
         const slugs = items.map((item) => item.slug);
         expect(new Set(slugs).size).toBe(24);
-        expect(slugs).toContain('abc-101');
-        expect(slugs).toContain('def-112');
+        expect(slugs[0]).toBe('abc-101');
+        expect(slugs[1]).toBe('def-101');
+        expect(slugs[22]).toBe('abc-112');
+        expect(slugs[23]).toBe('def-112');
+        expect(items.map((item) => item.order)).toEqual(Array.from({ length: 24 }, (_, idx) => idx));
 
         expect(getAllSpy).not.toHaveBeenCalled();
         expect(publishSpy).toHaveBeenCalledTimes(1);
@@ -1003,5 +1006,64 @@ describe('MissAV 收藏补齐页内快捷方式事件桥接', () => {
         // abort 解绑后不再响应
         document.dispatchEvent(new CustomEvent(MISSAV_SAVED_REQUEST_SYNC_EVENT));
         expect(triggerManualSavedSync).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('MissAV 收藏并发乱序完成仍保持分页顺序', () => {
+    it('第 3 页先于第 2 页完成时，最终 order 仍按页码升序 + 页内 DOM 顺序展平', async () => {
+        window.history.replaceState({}, '', '/cn/saved');
+        let releasePage2!: () => void;
+        const page2Gate = new Promise<void>((resolve) => {
+            releasePage2 = resolve;
+        });
+        const makeResp = (url: string, html: string): Response =>
+            ({ ok: true, status: 200, url, text: async () => html }) as unknown as Response;
+        const makeHtml = (slugs: string[], maxPage: number): string => {
+            const cards = slugs
+                .map(
+                    (slug) =>
+                        `<div class="thumbnail group"><a href="https://missav.ws/cn/${slug}" alt="${slug}"></a></div>`
+                )
+                .join('');
+            const nav = Array.from(
+                { length: maxPage },
+                (_, i) => `<a href="https://missav.ws/cn/saved?page=${i + 1}">${i + 1}</a>`
+            ).join('');
+            return `<h1>我的影片收藏</h1><div>${cards}</div><nav>${nav}</nav>`;
+        };
+        vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+            const url = new URL(String(input));
+            const page = Number(url.searchParams.get('page') ?? '1');
+            const finalUrl =
+                page === 1 ? 'https://missav.ws/cn/saved' : `https://missav.ws/cn/saved?page=${page}`;
+            if (page === 2) {
+                await page2Gate;
+            }
+            if (page === 3) {
+                queueMicrotask(releasePage2);
+            }
+            return makeResp(finalUrl, makeHtml([`ord-${page}01`, `ord-${page}02`], 3));
+        });
+        const replaceSpy = vi
+            .spyOn(savedDb, 'replaceMissavSaved')
+            .mockResolvedValue({ written: 6, deleted: 0 });
+        vi.spyOn(savedProtocol, 'publishMissavSavedSnapshot').mockResolvedValue({
+            ok: true,
+            revision: 1,
+            count: 6,
+            carCount: 6
+        });
+
+        const res = await syncAllMissavSavedPages(undefined, { concurrency: 2, requestGapMs: 0 });
+        expect(res).toEqual({ ok: true, total: 6, pages: 3, deleted: 0 });
+        const written = replaceSpy.mock.calls[0][0];
+        expect(written.map((item) => [item.slug, item.order])).toEqual([
+            ['ord-101', 0],
+            ['ord-102', 1],
+            ['ord-201', 2],
+            ['ord-202', 3],
+            ['ord-301', 4],
+            ['ord-302', 5]
+        ]);
     });
 });

@@ -17,7 +17,6 @@ import {
     reconcileFilterVisibility
 } from '@platform/site/filter-scope';
 import { FILTER_BAR_PRIORITY, ensureFilterStack } from '@platform/site/list-mount';
-import { siteSelector } from '@platform/site/selectors';
 
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { getItemPreloadStatus } from '@plugins/other-site/domain/osp-helpers';
@@ -154,6 +153,8 @@ export function buildFilterBar(plugin: OtherSitePlugin, scope?: FilterScope): HT
 
     // 按优先级入栈：顺序由 FILTER_BAR_PRIORITY 决定（doc/50），不再各自找邻接栏
     if (!mountScopedFilterBar(bar, FILTER_BAR_PRIORITY.preload, scope)) return null;
+    (bar as HTMLElement & { _refreshChips?: () => void; _applyFilter?: () => void })._refreshChips = refreshChips;
+    (bar as HTMLElement & { _refreshChips?: () => void; _applyFilter?: () => void })._applyFilter = () => applyPreloadFilter(scope);
     barRefreshers.set(bar, { plugin, refresh: refreshChips });
 
     // 主列表：其他筛选栏的包含/排除会改变「被其他栏隐藏」的卡片集合，本栏计数随之变化。
@@ -182,7 +183,7 @@ function collectPreloadCounts(scope?: FilterScope): Record<string, number> {
         success: 0,
         failed: 0
     };
-    const items = scope ? queryFilterItems(scope) : document.querySelectorAll(siteSelector('listItem'));
+    const items = queryFilterItems(scope);
     items.forEach((item: Element) => {
         if (OTHER_HIDDEN_ATTRS.some((a) => item.hasAttribute(a))) return;
         const st = getItemPreloadStatus(item);
@@ -217,16 +218,14 @@ function applyPreloadFilter(scope?: FilterScope): void {
     }
 
     if (!hasFilter) {
-        document.querySelectorAll(`${siteSelector('filterItem')}[${HIDDEN}]`).forEach((item: Element) => {
-            const el = item as HTMLElement;
+        queryFilterItems<HTMLElement>(undefined, `[${HIDDEN}]`).forEach((el) => {
             el.removeAttribute(HIDDEN);
             reconcileFilterVisibility(el);
         });
         return;
     }
 
-    document.querySelectorAll(siteSelector('listItem')).forEach((item: Element) => {
-        const el = item as HTMLElement;
+    queryFilterItems<HTMLElement>().forEach((el) => {
         // 协同安全：基础屏蔽与未知外部脚本隐藏的卡片不纳入管理；其他已知筛选栏由标记交集协调
         if (el.hasAttribute('data-hide') || isHiddenByUnknownScript(el)) return;
         const st = getItemPreloadStatus(el);

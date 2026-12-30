@@ -44,6 +44,8 @@ const { warn: logWarn, err: logErr } = createLogger('[MissAV 收藏]');
 export interface MissavSavedSnapshotData {
     /** 标准大写番号 → 已收藏的小写 slug 去重升序数组。 */
     byCarNum: Record<string, string[]>;
+    /** 按 `/{lang}/saved` 分页顺序去重后的标准大写番号列表（旧快照可缺省）。 */
+    order?: string[];
 }
 
 /** 写入 GM 存储的收藏反向镜像载荷。 */
@@ -67,6 +69,8 @@ export interface MissavSavedSyncPayload {
 /** 消费侧解压后的收藏索引。 */
 export interface MissavSavedIndex {
     byCarNum: Map<string, string[]>;
+    /** 按 MissAV 收藏页顺序去重的番号数组（旧快照无此字段时为空数组）。 */
+    order?: string[];
     revision: number;
     count: number;
     carCount: number;
@@ -158,12 +162,33 @@ function resolveSnapshotCarNum(carNumRaw: string | undefined, slug: string): str
  * 同一番号下的多个变体聚合去重后按 slug 字典序排序，保证载荷幂等。
  */
 export function buildMissavSavedSnapshotData(
-    records: ReadonlyArray<{ slug: string; carNum?: string }>
+    records: ReadonlyArray<{ slug: string; carNum?: string; order?: number }>
 ): { snapshot: MissavSavedSnapshotData; count: number; carCount: number } {
+    const hasExplicitOrder = records.some(
+        (rec) => rec && typeof rec.order === 'number' && Number.isFinite(rec.order)
+    );
+    const orderedRecords = hasExplicitOrder
+        ? records
+              .map((rec, index) => ({ rec, index }))
+              .sort((a, b) => {
+                  const oa =
+                      a.rec && typeof a.rec.order === 'number' && Number.isFinite(a.rec.order)
+                          ? a.rec.order
+                          : Number.POSITIVE_INFINITY;
+                  const ob =
+                      b.rec && typeof b.rec.order === 'number' && Number.isFinite(b.rec.order)
+                          ? b.rec.order
+                          : Number.POSITIVE_INFINITY;
+                  return oa !== ob ? oa - ob : a.index - b.index;
+              })
+              .map((entry) => entry.rec)
+        : records;
+
     const byCarSet = new Map<string, Set<string>>();
+    const carOrder: string[] = [];
     let count = 0;
 
-    for (const rec of records) {
+    for (const rec of orderedRecords) {
         if (!rec || typeof rec.slug !== 'string') continue;
         const slug = rec.slug.trim().toLowerCase();
         if (!slug) continue;
@@ -173,6 +198,7 @@ export function buildMissavSavedSnapshotData(
         if (!set) {
             set = new Set<string>();
             byCarSet.set(carNum, set);
+            carOrder.push(carNum);
         }
         if (set.has(slug)) continue;
         set.add(slug);
@@ -183,7 +209,11 @@ export function buildMissavSavedSnapshotData(
     for (const [carNum, set] of byCarSet) {
         byCarNum[carNum] = Array.from(set).sort();
     }
-    return { snapshot: { byCarNum }, count, carCount: byCarSet.size };
+    return {
+        snapshot: hasExplicitOrder ? { byCarNum, order: carOrder } : { byCarNum },
+        count,
+        carCount: byCarSet.size
+    };
 }
 
 /** 将快照压缩为 gzip + base64（与列存/清单快照同一套压缩实现）。 */
@@ -216,7 +246,19 @@ export function validateMissavSavedSnapshot(raw: unknown): MissavSavedSnapshotDa
         }
         byCarNum[carNum] = slugs;
     }
-    return { byCarNum };
+
+    if (raw.order === undefined) return { byCarNum };
+    if (!Array.isArray(raw.order)) return null;
+    const seen = new Set<string>();
+    const order: string[] = [];
+    for (const item of raw.order) {
+        if (typeof item !== 'string' || !item.trim()) return null;
+        const key = item.trim();
+        if (seen.has(key) || !byCarNum[key]) continue;
+        seen.add(key);
+        order.push(key);
+    }
+    return { byCarNum, order };
 }
 
 /** 校验 GM 载荷外层字段类型。 */
@@ -264,7 +306,7 @@ export function allocateMissavSavedRevision(): number {
  * `records` 为空数组时照常发布空快照（清空收藏后的同步语义）。
  */
 export async function publishMissavSavedSnapshot(
-    records: ReadonlyArray<{ slug: string; carNum?: string }>
+    records: ReadonlyArray<{ slug: string; carNum?: string; order?: number }>
 ): Promise<PublishMissavSavedResult> {
     const { snapshot, count, carCount } = buildMissavSavedSnapshotData(records);
 
@@ -335,7 +377,13 @@ export async function publishMissavSavedFromLocalDB(
         }
     }
 
-    return publishMissavSavedSnapshot(records.map((rec) => ({ slug: rec.slug, carNum: rec.carNum })));
+    return publishMissavSavedSnapshot(
+        records.map((rec) => ({
+            slug: rec.slug,
+            carNum: rec.carNum,
+            ...(rec.order !== undefined ? { order: rec.order } : {})
+        }))
+    );
 }
 
 function runScheduledPublish(): void {
@@ -386,6 +434,7 @@ async function toMissavSavedIndex(payload: MissavSavedSyncPayload): Promise<Miss
     }
     return {
         byCarNum: new Map(Object.entries(snapshot.byCarNum)),
+        ...(snapshot.order ? { order: snapshot.order } : {}),
         revision: payload.revision,
         count,
         carCount,
@@ -457,6 +506,28 @@ export function subscribeMissavSavedGMChanges(
 
     signal?.addEventListener('abort', cleanup, { once: true });
     return cleanup;
+}
+
+/**
+ * 按 MissAV 收藏页顺序返回去重后的标准番号数组。
+ * - 若快照含 `order`：先按 `order` 排列，再补齐任何不在 `order` 中的剩余键（字典序）；
+ * - 若为旧版快照（无 `order`）：直接按标准番号字典序返回。
+ */
+export function getOrderedMissavSavedCarNums(index: MissavSavedIndex | null): string[] {
+    if (!index) return [];
+    const seen = new Set<string>();
+    const result: string[] = [];
+    if (Array.isArray(index.order) && index.order.length > 0) {
+        for (const carNum of index.order) {
+            if (!index.byCarNum.has(carNum) || seen.has(carNum)) continue;
+            seen.add(carNum);
+            result.push(carNum);
+        }
+    }
+    const remaining = Array.from(index.byCarNum.keys())
+        .filter((carNum) => !seen.has(carNum))
+        .sort();
+    return [...result, ...remaining];
 }
 
 /** 按标准番号反查已收藏的 slug 列表；无命中返回空数组（返回值只读）。 */

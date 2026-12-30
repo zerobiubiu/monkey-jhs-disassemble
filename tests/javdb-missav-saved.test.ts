@@ -384,7 +384,7 @@ describe('插件声明面', () => {
         const plugin = new JavdbMissavSavedPlugin();
         expect(plugin.getName()).toBe('JavdbMissavSavedPlugin');
         expect(plugin.sites).toEqual(['javdb']);
-        expect(plugin.pageTypes).toEqual(['list', 'home', 'detail']);
+        expect(plugin.pageTypes).toEqual([]);
         expect(typeof (await plugin.initCss())).toBe('string');
         // vitest 对 `?raw` CSS 返回空串，样式内容直接读源文件校验。
         const cssFile = readFileSync('src/styles/car-status-sync/javdb-missav-saved.css', 'utf8');

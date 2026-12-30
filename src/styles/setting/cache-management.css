@@ -1,0 +1,408 @@
+/* 缓存管理：总量和每一行使用同一统计口径。条形仅辅助比较，精确数值始终保留。 */
+.jhs-settings-shell #cache-panel,
+.jhs-cache-confirm {
+    --cache-secondary: #475569;
+    --cache-action: #234f96;
+    --cache-danger: #b91c1c;
+    --cache-danger-wash: #fef2f2;
+    --cache-danger-edge: #fecaca;
+
+    font-variant-numeric: tabular-nums;
+}
+
+.jhs-settings-shell--dark #cache-panel,
+.jhs-cache-confirm--dark {
+    --cache-secondary: #cbd5e1;
+    --cache-action: #bae6fd;
+    --cache-danger: #fecaca;
+    --cache-danger-wash: rgb(220 38 38 / 16%);
+    --cache-danger-edge: rgb(254 202 202 / 35%);
+}
+
+.jhs-settings-shell:has(#tab-cache-panel.active) .jhs-set-footer:not(:has(.is-visible)) {
+    display: none;
+}
+
+.jhs-cache-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--jhs-space-sm);
+    margin-bottom: var(--jhs-space-lg);
+}
+
+#cache-total-size,
+#cache-panel .jhs-cache-note {
+    margin: 0;
+    font-size: var(--jhs-font-size-md);
+    line-height: 1.5;
+    color: var(--cache-secondary);
+}
+
+#cache-panel .jhs-setting-section {
+    margin-bottom: var(--jhs-space-md);
+}
+
+#cache-panel .jhs-setting-section-body {
+    border-radius: var(--jhs-radius-lg);
+    overflow: hidden;
+}
+
+#cache-panel .jhs-cache-table {
+    table-layout: fixed;
+    width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+    padding: 0;
+    background: var(--jhs-set-surface);
+    color: var(--jhs-set-text);
+    font-size: var(--jhs-font-size-md);
+    line-height: 1.5;
+}
+
+.jhs-cache-table :is(th, td) {
+    box-sizing: border-box;
+    border: none;
+    padding: var(--jhs-space-xs) var(--jhs-space-md);
+    vertical-align: middle;
+    color: inherit;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.jhs-cache-table th:first-child {
+    text-align: left;
+}
+
+.jhs-cache-table thead th {
+    padding-block: var(--jhs-space-sm);
+    font-weight: 600;
+    font-size: var(--jhs-font-size-sm);
+    color: var(--cache-secondary);
+    background: var(--jhs-set-sidebar);
+}
+
+.jhs-cache-table thead th:nth-child(2) {
+    width: 15%;
+}
+
+.jhs-cache-table thead th:nth-child(3) {
+    width: 29%;
+}
+
+.jhs-cache-table thead th:last-child {
+    width: 176px;
+    padding-right: var(--jhs-space-xl);
+}
+
+.jhs-cache-table .cache-item {
+    border-top: 1px solid var(--jhs-set-border);
+    transition: background-color var(--jhs-transition-fast);
+}
+
+.jhs-cache-table .cache-item:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+    background: var(--jhs-set-hover);
+}
+
+.jhs-cache-table .cache-item th {
+    font-weight: 600;
+}
+
+.jhs-cache-table .cache-count,
+.jhs-cache-table .is-empty {
+    color: var(--cache-secondary);
+}
+
+.jhs-cache-usage {
+    display: flex;
+    gap: var(--jhs-space-sm);
+    align-items: center;
+}
+
+.jhs-cache-track {
+    flex: 1;
+    height: 6px;
+    background: var(--jhs-set-border);
+    border-radius: var(--jhs-radius-sm);
+    overflow: hidden;
+}
+
+.jhs-cache-fill {
+    display: block;
+    height: 100%;
+    background: var(--jhs-set-brand);
+    border-radius: inherit;
+}
+
+.jhs-cache-usage .cache-size {
+    min-width: 72px;
+    white-space: nowrap;
+}
+
+.jhs-cache-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--jhs-space-xs);
+}
+
+#cache-panel button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 32px;
+    padding: var(--jhs-space-xs) var(--jhs-space-sm);
+    border: 1px solid transparent;
+    border-radius: var(--jhs-radius-md);
+    background: transparent;
+    color: var(--cache-action);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--jhs-transition-fast);
+}
+
+#cache-panel button:not(:disabled):is(:hover, :active, [aria-expanded='true']) {
+    background: var(--jhs-set-brand-soft);
+}
+
+#cache-panel .clean-btn {
+    margin-left: var(--jhs-space-sm);
+    color: var(--cache-danger);
+}
+
+#cache-panel #clean-all {
+    padding-inline: var(--jhs-space-md);
+    gap: var(--jhs-space-sm);
+    border-color: var(--cache-danger-edge);
+    background: var(--jhs-set-surface);
+    color: var(--cache-danger);
+    font-weight: 600;
+}
+
+#cache-panel :is(.clean-btn, #clean-all):not(:disabled):is(:hover, :active) {
+    background: var(--cache-danger-wash);
+}
+
+#cache-panel button:disabled {
+    color: var(--jhs-set-muted);
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+ #cache-panel .jhs-cache-detail td {
+     padding: 0 var(--jhs-space-md) var(--jhs-space-md);
+     text-align: left;
+ }
+
+ .jhs-cache-preview-note {
+     margin: 0 0 var(--jhs-space-sm);
+     color: var(--cache-secondary);
+     font-size: var(--jhs-font-size-sm);
+     line-height: 1.5;
+ }
+
+ .jhs-cache-preview-note:empty {
+     display: none;
+ }
+
+ .jhs-cache-detail pre {
+    margin: 0;
+    padding: var(--jhs-space-md);
+    max-height: min(36vh, 280px);
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--jhs-set-sidebar);
+    color: var(--jhs-set-text);
+    border-radius: var(--jhs-radius-sm);
+    font: var(--jhs-font-size-sm)/1.5 Consolas, Monaco, 'Andale Mono', monospace;
+}
+
+/* 窄面板中第一行读名称和容量，第二行左侧读条数、右侧操作。 */
+@container setting-content (width <= 560px) {
+    #cache-panel .jhs-cache-table,
+    #cache-panel tbody,
+    #cache-panel .jhs-cache-detail:not([hidden]),
+    #cache-panel .jhs-cache-detail td {
+        display: block;
+    }
+
+    .jhs-cache-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+
+    .jhs-cache-table .cache-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--jhs-space-xs);
+        padding: var(--jhs-space-md) var(--jhs-space-sm) var(--jhs-space-xs);
+    }
+
+    .jhs-cache-table .cache-item > * {
+        padding: 0;
+    }
+
+    .jhs-cache-table .cache-count {
+        grid-area: 2 / 1;
+        text-align: left;
+        font-size: var(--jhs-font-size-sm);
+    }
+
+    .jhs-cache-table .cache-item:not(.is-empty) .cache-count::after {
+        content: ' 条';
+    }
+
+    .jhs-cache-table .cache-item th {
+        grid-area: 1 / 1 / 2 / -1;
+        padding-right: 84px;
+    }
+
+    .jhs-cache-table .cache-item td:nth-child(3) {
+        grid-area: 1 / 2;
+        justify-self: end;
+    }
+
+    .jhs-cache-track {
+        display: none;
+    }
+
+    .jhs-cache-table .jhs-cache-actions {
+        gap: 0;
+    }
+}
+
+@media (width <= 600px) {
+    .jhs-settings-shell:has(#tab-cache-panel.active) .jhs-settings-sidebar {
+        flex-basis: 96px;
+        width: 96px;
+        padding-inline: var(--jhs-space-xs);
+    }
+
+    .jhs-settings-shell:has(#tab-cache-panel.active) .side-menu-item {
+        min-height: var(--jhs-touch-target);
+        padding-inline: var(--jhs-space-sm);
+    }
+
+    .jhs-settings-shell:has(#tab-cache-panel.active) .jhs-set-nav-icon {
+        display: none;
+    }
+
+    .jhs-settings-shell #cache-panel {
+        padding: var(--jhs-space-md) var(--jhs-space-sm);
+    }
+}
+
+/* 清理确认由 layer 依据实际尺寸居中，不继承设置页的滚动或拖动位置。 */
+.layui-layer.jhs-cache-confirm {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    width: min(420px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    background: var(--jhs-set-surface);
+    color: var(--jhs-set-text);
+    border-radius: var(--jhs-radius-lg);
+    box-shadow: var(--jhs-shadow-lg);
+    animation: none;
+}
+
+.jhs-cache-confirm .layui-layer-title {
+    flex: none;
+    height: auto;
+    padding: var(--jhs-space-lg) 48px 0 var(--jhs-space-xl);
+    color: var(--jhs-set-text);
+    font-size: var(--jhs-font-size-xl);
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: normal;
+    background: transparent;
+    border: 0;
+    cursor: default;
+}
+
+.jhs-cache-confirm--dark .layui-layer-close {
+    filter: invert(1);
+}
+
+.layui-layer-dialog.jhs-cache-confirm .layui-layer-content {
+    min-height: 0;
+    overflow: auto;
+    padding: var(--jhs-space-md) var(--jhs-space-xl) var(--jhs-space-lg);
+    color: var(--cache-secondary);
+    font-size: var(--jhs-font-size-lg);
+    line-height: 1.6;
+    word-break: normal;
+    overflow-wrap: anywhere;
+}
+
+.jhs-cache-confirm .layui-layer-content p {
+    margin: var(--jhs-space-sm) 0;
+}
+
+.jhs-cache-confirm .layui-layer-content b {
+    color: var(--jhs-set-text);
+}
+
+.jhs-cache-confirm .layui-layer-content strong {
+    color: var(--cache-danger);
+}
+
+.jhs-cache-confirm .layui-layer-btn {
+    display: flex;
+    flex: none;
+    flex-direction: row-reverse;
+    gap: var(--jhs-space-sm);
+    padding: var(--jhs-space-md) var(--jhs-space-xl);
+    border-top: 1px solid var(--jhs-set-border);
+}
+
+.jhs-cache-confirm .layui-layer-btn a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    min-width: 72px;
+    margin: 0;
+    padding: 0 var(--jhs-space-md);
+    box-sizing: border-box;
+    border-radius: var(--jhs-radius-md);
+    border: 1px solid var(--jhs-set-border);
+    background: var(--jhs-set-surface);
+    color: var(--jhs-set-text);
+    font-size: var(--jhs-font-size-md);
+    font-weight: 600;
+}
+
+.jhs-cache-confirm .layui-layer-btn .layui-layer-btn0 {
+    border-color: #b91c1c;
+    background: #b91c1c;
+    color: #fff;
+}
+
+.jhs-cache-confirm .layui-layer-btn a:hover {
+    opacity: 1;
+    filter: brightness(0.92);
+}
+
+.jhs-cache-confirm [role='button']:focus-visible,
+#cache-panel :is(button, pre):focus-visible {
+    outline: 2px solid var(--jhs-set-brand);
+    outline-offset: 2px;
+}
+
+@media (pointer: coarse), (width <= 600px) {
+    #cache-panel button,
+    .jhs-cache-confirm .layui-layer-btn a {
+        min-height: var(--jhs-touch-target);
+    }
+}

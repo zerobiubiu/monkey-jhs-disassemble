@@ -64,7 +64,7 @@ import { isVideoListContext, type PageType } from '@platform/runtime/page-contex
 import { normalizeCarNum } from '@kernel/car-num';
 import { storageRevision } from '@platform/storage/storage-revision';
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
-import { queryFilterControls } from '@platform/site/filter-scope';
+import { hasPrimaryFilterDatasetProvider, queryFilterControls } from '@platform/site/filter-scope';
 import { ensureFilterStack, findListMountPoint, type ListMountPoint } from '@platform/site/list-mount';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -307,6 +307,8 @@ export class StatusTagFilterPlugin extends BasePlugin {
         this.supervisor.observe(
             document.body,
             (mutations: MutationRecord[]) => {
+                // 虚拟瀑布流下筛选栏读取离屏全量元信息池，不响应滚屏挂载/卸载引发的 DOM 抖动
+                if (hasPrimaryFilterDatasetProvider()) return;
                 let shouldRefresh = false;
                 for (const mutation of mutations) {
                     if (mutation.type === 'attributes') {

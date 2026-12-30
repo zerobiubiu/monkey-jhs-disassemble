@@ -220,6 +220,7 @@ export function doBuild(mount?: ListMountPoint, scope?: FilterScope): StatusFilt
     else if (!mountScopedFilterBar(filterBar, FILTER_BAR_PRIORITY.status)) return undefined;
 
     filterBar._refreshChips = refreshChips;
+    (filterBar as StatusFilterBar & { _applyFilter?: () => void })._applyFilter = () => applyFilter(scope);
 
     console.log(`${LOG} 筛选栏已挂载`);
     return filterBar;

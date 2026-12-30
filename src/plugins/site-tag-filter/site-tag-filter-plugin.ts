@@ -7,7 +7,7 @@
  */
 import { isVideoListContext, type PageType } from '@platform/runtime/page-context';
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
-import { queryFilterControls } from '@platform/site/filter-scope';
+import { hasPrimaryFilterDatasetProvider, queryFilterControls } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -67,7 +67,7 @@ export class SiteTagFilterPlugin extends BasePlugin {
         refreshSiteTagFilterBar();
         this.startObserving();
         // MissAV 收藏镜像更新后，卡片底部内联 MissAV 标签可能变化，同步刷新「标签:」筛选栏。
-        this.supervisor.addEventListener(document, 'jhs:missav-saved-index-updated', () => {
+        this.supervisor.addEventListener(document, 'jhs:missav-saved-index', () => {
             clearTimeout(this.observerDebounce);
             this.observerDebounce = this.supervisor.setTimeout(() => {
                 refreshSiteTagFilterBar();
@@ -82,6 +82,8 @@ export class SiteTagFilterPlugin extends BasePlugin {
         this.supervisor.observe(
             document.body,
             (mutations: MutationRecord[]) => {
+                // 虚拟瀑布流下筛选栏读取离屏全量元信息池，不响应滚屏挂载/卸载引发的 DOM 抖动
+                if (hasPrimaryFilterDatasetProvider()) return;
                 const hasBar = queryFilterControls('.jhs-site-tag-filter-bar').length > 0;
                 let shouldRefresh = false;
 

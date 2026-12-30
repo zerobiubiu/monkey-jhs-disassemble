@@ -62,8 +62,8 @@ export async function syncStatusTagsWithCarList(): Promise<number> {
     // 反向清理：car_list 无对应状态的卡片只移除本模块管理的过期标签
     // （关键词/演员等黑名单派生标签保留，由 filterMovieList 按优先级整体重算）
     for (const item of Array.from(queryFilterItems())) {
-        // 被基础屏蔽/其他逻辑隐藏的卡片不参与（显示时由 filterMovieList）。
-        if (item.hasAttribute(JHS_HIDE_ATTR)) continue;
+        // 离屏虚拟筛选节点不进入 DOM，跳过状态标签补写；被基础屏蔽的卡片也不参与。
+        if (!item.isConnected || item.hasAttribute(JHS_HIDE_ATTR)) continue;
         if (tagConfigForStatus(getStatus(getItemCarNum(item)))?.text) continue;
         item.querySelectorAll('.status-tag').forEach((tagEl) => {
             const text = tagEl.textContent?.trim() ?? '';

@@ -47,6 +47,7 @@
  * 6. 再次点击已选中项取消选中并恢复原始顺序
  * 7. waitForContainer 用 MutationObserver 等待 body > section > div 出现
  */
+import { hasPrimaryFilterDatasetProvider } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -316,7 +317,7 @@ export class PageSortPlugin extends BasePlugin {
         const sortGuard = new MutationObserver(() => {
             // 批量加载期间逐页 append 会触发守卫；每页全量重排是 O(卡片数)，
             // 且会耗尽重试次数。加载结束后由 refreshAfterBulkLoad 统一重排一次。
-            if (this.isBulkLoading()) return;
+            if (this.isBulkLoading() || hasPrimaryFilterDatasetProvider()) return;
             if (this.activeSort && !this.isApplyingSort) {
                 if (this.sortGuardRetries >= this.MAX_GUARD_RETRIES) {
                     console.warn(

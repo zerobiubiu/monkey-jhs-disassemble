@@ -18,6 +18,7 @@
 import { WEEKLY_RECOMMEND_ITEMS_EVENT } from '@constants/weekly-recommend';
 
 import {
+    isMissavSavedListPath,
     isVideoListContext,
     pageContext,
     type PageType,
@@ -37,16 +38,29 @@ import {
     DEFAULT_MISSAV_ORIGIN,
     buildMissavVideoUrl
 } from '@components/car-status-sync/javdb-missav-saved';
+import {
+    MISSAV_SAVED_LIST_HREF,
+    missavSavedNavLinkHtml
+} from '@components/car-status-sync/missav-saved-list';
 
-import { applyMissavSavedIndex, renderDetailMissavSaved } from './javdb-missav-saved-render';
+import {
+    applyMissavSavedIndex,
+    renderAllMissavSavedCards,
+    renderDetailMissavSaved
+} from './javdb-missav-saved-render';
+import {
+    harvestMissavSavedCardsFromDom,
+    harvestMissavSavedDetailFromDom
+} from './missav-saved-list-cache';
+import { MissavSavedListPageController } from './missav-saved-list-page';
 
 import javdbMissavSavedCssRaw from '@styles/car-status-sync/javdb-missav-saved.css?raw';
 
 /** 可跳转的卡片徽标与原生标签栏内联标签选择器（只认带 slug 的节点）。 */
 const MISSAV_LINK_SELECTOR =
     '.jhs-javdb-missav-cover-badge[data-missav-slug], .jhs-javdb-missav-inline-tag[data-missav-slug]';
-/** 卡片渲染合批延迟（毫秒）。 */
-const CARD_RENDER_DELAY_MS = 80;
+/** 卡片渲染合批延迟（毫秒；不再派发 jhs:missav-saved-index 后可更快补挂入屏角标）。 */
+const CARD_RENDER_DELAY_MS = 32;
 
 /** JavDB 侧 MissAV 收藏展示/筛选插件。 */
 export class JavdbMissavSavedPlugin extends BasePlugin {
@@ -58,6 +72,8 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
     private cardRenderPending = false;
     /** MissAV 站点基础地址（设置项 `missAvUrl`，异步读取失败回退默认）。 */
     private missAvBaseUrl = DEFAULT_MISSAV_ORIGIN;
+    /** 本地虚拟「MissAV 收藏清单」页面控制器（仅 `/about?handleMissavSaved=1` 启用）。 */
+    private listPageController: MissavSavedListPageController | null = null;
 
     /** @returns 插件名 */
     getName(): string {
@@ -69,9 +85,9 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         return ['javdb'];
     }
 
-    /** 列表页 / 首页 / 详情页（含 iframe 详情弹窗）。 */
+    /** 全站运行以便在顶栏挂载「MissAV 收藏」本地清单入口；其余逻辑仍按页面语境门控。 */
     get pageTypes(): PageType[] {
-        return ['list', 'home', 'detail'];
+        return [];
     }
 
     /** @returns javdb-missav-saved.css 全文 */
@@ -81,17 +97,47 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
 
     /** 释放全部 observer / 计时器 / 事件监听 / GM 订阅。 */
     destroy(): void {
+        this.listPageController?.destroy();
+        this.listPageController = null;
         this.supervisor.abort();
     }
 
-    /** 主处理：列表语境或详情页；订阅变更 → 并发读取设置与快照（按修订号门控）→ 渲染。 */
+    /** 在主导航栏注入「MissAV 收藏」本地清单入口（幂等，仅顶层窗口）。 */
+    private mountNavEntry(): void {
+        if (window.self !== window.top) return;
+        const navStart = document.querySelector(siteSelector('navHeroStart'));
+        if (!navStart || navStart.querySelector('.jhs-msl-nav-link')) return;
+        const tpl = document.createElement('template');
+        tpl.innerHTML = missavSavedNavLinkHtml().trim();
+        const link = tpl.content.firstElementChild;
+        if (link) navStart.appendChild(link);
+    }
+
+    /** 主处理：挂载顶栏入口；列表语境/详情页/虚拟清单页分别订阅并渲染。 */
     async handle(): Promise<void> {
+        // 兼容旧书签 `/search_advanced?handleMissavSaved=1`：平滑切到免登录 `/about?handleMissavSaved=1`
+        if (
+            window.location.pathname.replace(/\/$/, '') === '/search_advanced' &&
+            new URLSearchParams(window.location.search).get('handleMissavSaved') === '1'
+        ) {
+            window.location.replace(MISSAV_SAVED_LIST_HREF);
+            return;
+        }
+        this.mountNavEntry();
+
         const isDetail = pageContext.isDetailPage;
-        if (!isDetail && !isVideoListContext()) return;
+        const isVirtualList = isMissavSavedListPath();
+        if (!isDetail && !isVideoListContext() && !isVirtualList) return;
 
         const applyIndex = (next: MissavSavedIndex | null): void => {
-            if (isDetail) renderDetailMissavSaved(next, this.missAvBaseUrl);
-            else applyMissavSavedIndex(next);
+            if (isDetail) {
+                renderDetailMissavSaved(next, this.missAvBaseUrl);
+                if (next?.ready) void harvestMissavSavedDetailFromDom(next);
+                return;
+            }
+            if (isVirtualList) this.listPageController?.updateIndex(next);
+            applyMissavSavedIndex(next);
+            if (!isVirtualList && next?.ready) void harvestMissavSavedCardsFromDom(next);
         };
 
         // 先订阅再读取：初始化读取是异步的，期间 GM 变更不会被漏收。
@@ -123,13 +169,22 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         if (initialRevision > appliedRevision || appliedRevision < 0) {
             appliedRevision = initialRevision;
             this.index = initialIndex;
-            applyIndex(initialIndex);
+            if (!isVirtualList) applyIndex(initialIndex);
         } else if (isDetail && this.index) {
             renderDetailMissavSaved(this.index, this.missAvBaseUrl);
+            if (this.index.ready) void harvestMissavSavedDetailFromDom(this.index);
         }
 
         if (isDetail) return;
         this.startListObserver();
+        if (isVirtualList) {
+            this.listPageController = new MissavSavedListPageController(
+                this.supervisor,
+                () => this.missAvBaseUrl
+            );
+            await this.listPageController.start(this.index);
+            return;
+        }
         this.supervisor.addEventListener(document, WEEKLY_RECOMMEND_ITEMS_EVENT, () => {
             this.scheduleCardRender();
         });
@@ -185,14 +240,17 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         window.open(url, '_blank', 'noopener,noreferrer');
     }
 
-    /** 列表页：合批渲染新增卡片，并重试缺失的筛选栏。 */
+    /** 列表页：合批渲染新增卡片（index 未变时不派发 `jhs:missav-saved-index`，避免误触全页强制重排与筛选栏重刷）。 */
     private scheduleCardRender(): void {
         if (this.cardRenderPending || this.supervisor.aborted) return;
         this.cardRenderPending = true;
         this.supervisor.setTimeout(() => {
             this.cardRenderPending = false;
             if (this.supervisor.aborted) return;
-            applyMissavSavedIndex(this.index);
+            renderAllMissavSavedCards(this.index);
+            if (!isMissavSavedListPath() && this.index?.ready) {
+                void harvestMissavSavedCardsFromDom(this.index);
+            }
         }, CARD_RENDER_DELAY_MS);
     }
 

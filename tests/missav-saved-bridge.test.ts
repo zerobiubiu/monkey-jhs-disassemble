@@ -24,6 +24,7 @@ import {
     encodeMissavSavedSnapshot,
     flushScheduledMissavSavedPublish,
     formatMissavVariantLabel,
+    getOrderedMissavSavedCarNums,
     isMissavSavedPayload,
     lookupMissavSavedSlugs,
     publishMissavSavedFromLocalDB,
@@ -164,6 +165,47 @@ describe('encodeMissavSavedSnapshot / decodeMissavSavedSnapshot', () => {
         expect(await decodeMissavSavedSnapshot(encoded as string)).toEqual({ byCarNum: {} });
     });
 
+    it('带 order 的快照按顺序往返，旧快照缺省 order 时按字典序兜底', async () => {
+        const { snapshot } = buildMissavSavedSnapshotData([
+            { slug: 'ccc-003', order: 2 },
+            { slug: 'aaa-001-chinese-subtitle', order: 0 },
+            { slug: 'aaa-001', order: 3 },
+            { slug: 'bbb-002', order: 1 }
+        ]);
+        expect(snapshot.order).toEqual(['AAA-001', 'BBB-002', 'CCC-003']);
+
+        const encoded = await encodeMissavSavedSnapshot(snapshot);
+        const decoded = await decodeMissavSavedSnapshot(encoded as string);
+        expect(decoded).toEqual(snapshot);
+
+        expect(
+            getOrderedMissavSavedCarNums({
+                byCarNum: new Map(Object.entries(snapshot.byCarNum)),
+                order: snapshot.order,
+                revision: 1,
+                count: 4,
+                carCount: 3,
+                ts: 1,
+                ready: true
+            })
+        ).toEqual(['AAA-001', 'BBB-002', 'CCC-003']);
+
+        // 旧快照无 order 字段 → 按标准番号字典序返回
+        expect(
+            getOrderedMissavSavedCarNums({
+                byCarNum: new Map([
+                    ['ZZZ-009', ['zzz-009']],
+                    ['AAA-001', ['aaa-001']]
+                ]),
+                revision: 1,
+                count: 2,
+                carCount: 2,
+                ts: 1,
+                ready: true
+            })
+        ).toEqual(['AAA-001', 'ZZZ-009']);
+    });
+
     it('畸形 base64 / 畸形快照一律拒收', async () => {
         expect(await decodeMissavSavedSnapshot('')).toBeNull();
         expect(await decodeMissavSavedSnapshot('@@@不是 base64@@@')).toBeNull();
@@ -191,7 +233,9 @@ describe('validateMissavSavedSnapshot', () => {
         ['空 key', { byCarNum: { '  ': ['x'] } }],
         ['值非数组', { byCarNum: { 'ROYD-380': 'royd-380' } }],
         ['空数组', { byCarNum: { 'ROYD-380': [] } }],
-        ['空 slug', { byCarNum: { 'ROYD-380': ['  '] } }]
+        ['空 slug', { byCarNum: { 'ROYD-380': ['  '] } }],
+        ['order 非数组', { byCarNum: { 'ROYD-380': ['royd-380'] }, order: 'ROYD-380' }],
+        ['order 含空项', { byCarNum: { 'ROYD-380': ['royd-380'] }, order: ['   '] }]
     ])('拒绝%s', (_label, raw) => {
         expect(validateMissavSavedSnapshot(raw)).toBeNull();
     });

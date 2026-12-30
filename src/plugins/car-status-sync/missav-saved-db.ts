@@ -22,6 +22,8 @@ import { openLocalDB } from '@plugins/car-status-sync/car-status-db';
 export interface MissavSavedItemInput {
     slug: string;
     carNum?: string;
+    /** `/{lang}/saved` 分页顺序序号（0 起，越小越靠前；缺省表示未记录顺序）。 */
+    order?: number;
 }
 
 /** 存储在 IndexedDB 中的 MissAV 收藏记录。 */
@@ -29,6 +31,8 @@ export interface StoredMissavSavedRecord {
     slug: string;
     carNum: string;
     savedAt: number;
+    /** `/{lang}/saved` 分页顺序序号（0 起，越小越靠前）。 */
+    order?: number;
 }
 
 /** 完整收藏记录（对外统一名称，供反向镜像发布使用）。 */
@@ -49,10 +53,12 @@ export async function upsertMissavSaved(items: MissavSavedItemInput[]): Promise<
     for (const item of items) {
         const slug = extractMissavSlug(item.slug);
         if (!slug) continue;
+        const order = typeof item.order === 'number' && Number.isFinite(item.order) ? item.order : undefined;
         dedup.set(slug, {
             slug,
             carNum: item.carNum ? normalizeCarNum(item.carNum, 'path') : normalizeCarNum(slug, 'path'),
-            savedAt: now
+            savedAt: now,
+            ...(order !== undefined ? { order } : {})
         });
     }
     if (dedup.size === 0) return 0;
@@ -65,25 +71,54 @@ export async function upsertMissavSaved(items: MissavSavedItemInput[]): Promise<
                 const store = tx.objectStore(MISSAV_DB_SAVED_STORE);
                 const metaStore = tx.objectStore(MISSAV_DB_META_STORE);
 
+                const updateMeta = (): void => {
+                    const countReq = store.count();
+                    const metaReq = metaStore.get(MISSAV_SAVED_META_KEY);
+                    let totalCount = dedup.size;
+                    countReq.onsuccess = () => {
+                        totalCount = countReq.result;
+                    };
+                    metaReq.onsuccess = () => {
+                        const prevMeta = metaReq.result as Partial<MissavSavedMeta> | undefined;
+                        metaStore.put({
+                            key: MISSAV_SAVED_META_KEY,
+                            count: totalCount,
+                            lastFullSyncAt:
+                                typeof prevMeta?.lastFullSyncAt === 'number'
+                                    ? prevMeta.lastFullSyncAt
+                                    : null,
+                            updatedAt: Date.now()
+                        } satisfies MissavSavedMeta);
+                    };
+                };
+
+                // 增量写入若未携带 order，保留库内既有收藏页顺序，避免浏览收藏页/详情页误抹除 order
+                let remaining = dedup.size;
+                const onWriteQueued = (): void => {
+                    remaining--;
+                    if (remaining === 0) updateMeta();
+                };
                 for (const rec of dedup.values()) {
-                    store.put(rec);
+                    if (rec.order !== undefined) {
+                        store.put(rec);
+                        onWriteQueued();
+                        continue;
+                    }
+                    const getReq = store.get(rec.slug);
+                    getReq.onsuccess = () => {
+                        const existing = getReq.result as Partial<StoredMissavSavedRecord> | undefined;
+                        if (typeof existing?.order === 'number' && Number.isFinite(existing.order)) {
+                            store.put({ ...rec, order: existing.order });
+                        } else {
+                            store.put(rec);
+                        }
+                        onWriteQueued();
+                    };
+                    getReq.onerror = () => {
+                        store.put(rec);
+                        onWriteQueued();
+                    };
                 }
-                const countReq = store.count();
-                const metaReq = metaStore.get(MISSAV_SAVED_META_KEY);
-                let totalCount = dedup.size;
-                let prevMeta: Partial<MissavSavedMeta> | undefined;
-                countReq.onsuccess = () => {
-                    totalCount = countReq.result;
-                };
-                metaReq.onsuccess = () => {
-                    prevMeta = metaReq.result as Partial<MissavSavedMeta> | undefined;
-                    metaStore.put({
-                        key: MISSAV_SAVED_META_KEY,
-                        count: totalCount,
-                        lastFullSyncAt: typeof prevMeta?.lastFullSyncAt === 'number' ? prevMeta.lastFullSyncAt : null,
-                        updatedAt: Date.now()
-                    } satisfies MissavSavedMeta);
-                };
 
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => reject(tx.error || new Error('写入 MissAV 收藏失败'));
@@ -150,10 +185,12 @@ export async function replaceMissavSaved(
     for (const item of items) {
         const slug = extractMissavSlug(item.slug);
         if (!slug) continue;
+        const order = typeof item.order === 'number' && Number.isFinite(item.order) ? item.order : undefined;
         dedup.set(slug, {
             slug,
             carNum: item.carNum ? normalizeCarNum(item.carNum, 'path') : normalizeCarNum(slug, 'path'),
-            savedAt: now
+            savedAt: now,
+            ...(order !== undefined ? { order } : {})
         });
     }
 
@@ -254,7 +291,14 @@ export async function getAllMissavSavedRecords(): Promise<MissavSavedRecord[]> {
                                 typeof row.carNum === 'string' &&
                                 typeof row.savedAt === 'number'
                         )
-                        .map((row) => ({ slug: row.slug, carNum: row.carNum, savedAt: row.savedAt }))
+                        .map((row) => ({
+                            slug: row.slug,
+                            carNum: row.carNum,
+                            savedAt: row.savedAt,
+                            ...(typeof row.order === 'number' && Number.isFinite(row.order)
+                                ? { order: row.order }
+                                : {})
+                        }))
                 );
             };
             req.onerror = () => reject(req.error || new Error('读取 MissAV 收藏记录失败'));

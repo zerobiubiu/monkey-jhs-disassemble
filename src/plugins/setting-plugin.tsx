@@ -53,10 +53,7 @@ import {
     initSimpleSettingForm
 } from '@plugins/setting/setting-form-binder';
 import {
-    getCacheStats,
-    formatSize,
     prepareCacheStats,
-    refreshCacheStats,
     refreshAllCacheStats,
     refreshPreloadCacheStats
 } from '@plugins/setting/cache-management';
@@ -81,6 +78,7 @@ import { renderOpSyncHtml, renderOpSyncSummaryHtml } from '@components/setting/o
 import { renderBatchTasksHtml, renderBatchTasksSummaryHtml } from '@components/setting/batch-task-table';
 
 import settingCssRaw from '@styles/setting-plugin.css?raw';
+import cacheCssRaw from '@styles/setting/cache-management.css?raw';
 import backToTopCssRaw from '@styles/back-to-top-button.css?raw';
 import horizontalImgCssRaw from '@styles/setting-image-mode-horizontal.css?raw';
 
@@ -109,7 +107,7 @@ export class SettingPlugin extends BasePlugin {
         {
             key: 'jhs_dmm_video',
             text: '预览视频缓存',
-            title: 'DMM 预告片画质→URL 映射（联动清理 jhs_other_site_dmm）'
+            title: 'DMM 预览视频地址，清理时会一并移除 DMM 预览伴生缓存'
         },
         {
             key: 'jhs_other_site',
@@ -133,7 +131,7 @@ export class SettingPlugin extends BasePlugin {
         },
         {
             key: 'jhs_score_info',
-            text: 'Top250|热播 评分数据',
+            text: 'Top250 与热播评分',
             title: '影片评分 HTML 快照（随备份）'
         },
         {
@@ -147,8 +145,13 @@ export class SettingPlugin extends BasePlugin {
             title: '页面访问时间记录（随备份）'
         },
         {
+            key: 'jhs_missav_saved_javdb_cache',
+            text: 'MissAV 收藏卡片缓存',
+            title: 'MissAV 收藏对应的 JavDB 卡片元数据（随浏览实时收集，随备份）'
+        },
+        {
             key: 'jdb:rating_cache_v2',
-            text: '⭐ 列表评分缓存',
+            text: '列表评分缓存',
             title: '评分显示插件缓存（随备份）'
         }
     ];
@@ -171,7 +174,7 @@ export class SettingPlugin extends BasePlugin {
                 : ((settings == null ? undefined : settings.containerColumns) ?? 4);
         const listSel = siteSelector('list');
         const cssText = `\n            section .container{\n                max-width: 1000px !important;\n                min-width: ${containerWidth}%;\n            }\n            ${listSel}, .movie-list.v{\n                grid-template-columns: repeat(${containerColumns}, minmax(0, 1fr));\n            }\n        `;
-        return `${SHOELACE_THEMES_CSS}\n${settingCssRaw.replace('__CSS_TEXT__', cssText)}\n${horizontalImgCssRaw}`;
+        return `${SHOELACE_THEMES_CSS}\n${settingCssRaw.replace('__CSS_TEXT__', cssText)}\n${cacheCssRaw}\n${horizontalImgCssRaw}`;
     }
 
     /** 取消快捷设置延迟关闭。 */
@@ -287,18 +290,7 @@ export class SettingPlugin extends BasePlugin {
             clog.warn('加载缓存统计失败:', error);
         });
         const cacheItemsHtml = this.cacheItems
-            .map((item) => {
-                const stats = getCacheStats(item.key);
-                return jsxToString(
-                    <CacheItemHtml
-                        text={item.text}
-                        cacheKey={item.key}
-                        title={item.title}
-                        size={formatSize(stats.size)}
-                        count={stats.count > 0 ? `${stats.count} 条` : '空'}
-                    />
-                );
-            })
+            .map(({ key, text, title }) => jsxToString(<CacheItemHtml cacheKey={key} text={text} title={title} />))
             .join('');
         let qualityOptionsHtml = '';
         VIDEO_QUALITY_LIST.forEach((option) => {
@@ -441,11 +433,6 @@ export class SettingPlugin extends BasePlugin {
     }
 
     // ===== 缓存管理（委托至 setting/cache-management） =====
-
-    /** 刷新单个缓存项的统计信息（大小 + 条目数）。 */
-    refreshCacheStats(cacheKey: string): void {
-        refreshCacheStats(this, cacheKey);
-    }
 
     /** 刷新预加载配置面板的缓存状态显示。 */
     refreshPreloadCacheStats(): void {

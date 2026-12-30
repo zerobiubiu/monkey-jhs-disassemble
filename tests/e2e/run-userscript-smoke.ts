@@ -654,16 +654,31 @@ try {
                 document.querySelector('#tab-cache-panel')?.click();
                 await panelDelay();
                 add('缓存面板无 emoji 图标', panelHasNoEmoji('cache-panel'));
-                const cacheItem = document.querySelector('#cache-panel .cache-item');
-                const cacheItemStyle = cacheItem ? getComputedStyle(cacheItem) : null;
-                add('缓存卡片统一边框/圆角',
-                    cacheItemStyle?.borderTopWidth === '1px' &&
-                    cacheItemStyle?.borderTopLeftRadius === '6px');
-                const cacheGrid = document.querySelector('#cache-panel .cache-grid');
-                const cacheColumns = cacheGrid
-                    ? getComputedStyle(cacheGrid).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean)
-                    : [];
-                add('窄容器缓存网格单列', cacheColumns.length === 1, 'columns=' + cacheColumns.join(' '));
+                const cachePanel = document.getElementById('cache-panel');
+                const cacheRows = Array.from(cachePanel.querySelectorAll('.cache-item'));
+                add('缓存项目的操作在面板内且不横向溢出',
+                    cacheRows.length > 0 && cachePanel.scrollWidth <= cachePanel.clientWidth + 1 &&
+                    cacheRows.every(row => {
+                        const actions = row.querySelectorAll('button');
+                        return actions.length === 3 && Array.from(actions).every(button => {
+                            const rect = button.getBoundingClientRect();
+                            return rect.width > 0 && rect.right <= cachePanel.getBoundingClientRect().right + 1;
+                        });
+                    }));
+                const cleanAll = cachePanel.querySelector('#clean-all');
+                if (cleanAll && !cleanAll.disabled) {
+                    cleanAll.click();
+                    await panelDelay();
+                    const prompt = document.querySelector('.jhs-cache-confirm');
+                    const box = prompt?.getBoundingClientRect();
+                    add('清理确认框居中并默认选中取消', !!box &&
+                        Math.abs(box.left + box.width / 2 - innerWidth / 2) <= 1 &&
+                        Math.abs(box.top + box.height / 2 - innerHeight / 2) <= 1 &&
+                        document.activeElement?.textContent === '取消');
+                    prompt?.querySelector('.layui-layer-btn1')?.click();
+                    await panelDelay();
+                    add('取消后不清空缓存也不关闭设置', cachePanel.isConnected && !cleanAll.disabled);
+                }
                 document.querySelector('#tab-backup-panel')?.click();
                 await panelDelay();
                 const backupNoEmoji = panelHasNoEmoji('backup-panel');

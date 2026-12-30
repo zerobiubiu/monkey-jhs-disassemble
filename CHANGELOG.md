@@ -9,6 +9,249 @@
 
 ---
 
+## v2.25.14
+
+**缓存管理操作文案：查看改为预览**
+
+- 缓存行操作按钮文案由「查看」改为「预览」，展开时显示「收起」，收起后恢复「预览」；内部 `view-btn` 类名与交互逻辑不变。
+- [变更记录](docs/changes/08-ui-redesign/35-cache-preview-button-label.md)
+
+---
+
+## v2.25.13
+
+**修复大缓存点击「查看」卡死：改为有界截断预览**
+
+- `src/plugins/setting/cache-management.ts` 新增 `buildCachePreview()`：查看缓存时最多取前 40 项、限制嵌套深度/键数/数组长度/字符串长度与节点预算，不再整份调用带缩进的 `JSON.stringify` 或向 `<pre>` 写入巨型文本节点。
+- 大缓存展开时在预览上方提示已截断的显示条数与总条数，完整内容继续通过「导出」下载。
+- [变更记录](docs/changes/08-ui-redesign/34-cache-preview-truncation.md)
+
+---
+
+## v2.25.12
+
+> 设置弹层保留拖拽缩放，并通过视口上限限制尺寸、在窗口缩放后重新居中。
+
+**重设计设置中的缓存管理，修复清理确认框偏离屏幕中心**
+
+- 单项和全部清理按弹窗实际尺寸居中。确认前显示清理范围、数量、占用和不可撤销的后果，默认聚焦「取消」。
+- 缓存项目改为对齐列表，可比较记录数和占用比例、就地查看和收起内容、导出 JSON。空项目不再允许误清理，批量操作与单项操作分开。
+- 修正 DMM 预览伴生缓存重复计入总量和重复清理的问题。单独清理预览视频仍联动清理伴生缓存。
+- [变更记录](docs/changes/08-ui-redesign/33-cache-management-and-centered-confirm.md)
+
+---
+
+## v2.25.11
+
+**移除清单页破坏性缓存按钮，并为全部缓存清理入口增加带后果说明的确认弹窗**
+
+- **移除「刷新可见」与「清空缓存」**：`src/components/car-status-sync/missav-saved-list.tsx`、`missav-saved-list-page.ts` 与 `javdb-missav-saved.css` 彻底删除这两个按钮、对应处理方法及 `.jhs-msl-btn-danger` 死样式，杜绝误点丢缓存。
+- **「重试未命中」加确认且仅删 `miss`**：`retryMisses()` 先确认受影响的未命中条数与执行后果（明确说明不会删除 `hit` 缓存、需按限流重新查询、不可撤销），并仅将 `missTargets` 传给 `deleteMissavSavedCacheEntries()`。
+- **设置页「缓存管理」全量确认**：`src/plugins/setting/cache-management.ts` 为单个缓存清理 `handleCleanCache()` 补上 `q()` 确认弹窗（显示条数、体积与各项专属后果，含 DMM 伴生缓存联动说明）；升级 `handleCleanAllCache()` 说明并补计 `jhs_other_site_dmm` 条目数；同步更新 `cache-panel.tsx` 顶部提示文案。
+- **测试**：更新 `tests/missav-saved-list.test.ts` 断言页面不含 `refresh-visible` / `clear-cache`，并验证 `retry-miss` 取消不删缓存、确认后带 abort 保护。
+- [变更记录](docs/changes/08-ui-redesign/32-remove-destructive-list-buttons-and-confirm-all-cache-clears.md)
+
+---
+
+## v2.25.10
+
+**隐藏旧版快照下的无效排序切换，并修复增量写入抹除收藏页 `order`**
+
+- `src/components/car-status-sync/missav-saved-list.tsx`：当 GM 快照 `jhs_missav_saved_data` 不含 `order` 字段（`hasOrderMetadata === false`）时，隐藏实际结果完全一致的「默认顺序 | 按番号」无效切换与分隔线；仅在同步拿到真实收藏页 `order` 后展示「收藏页顺序 | 按番号」。
+- `src/plugins/car-status-sync/missav-saved-db.ts`：修复 `upsertMissavSaved()` 在未传入 `order` 时直接 `store.put(rec)` 抹除既有 `order` 字段的问题——同事务内先读取既有记录并保留 `existing.order`，待全部写入入队后再统计 `meta.count`。
+- `tests/missav-saved-list.test.ts`：新增 `hasOrderMetadata` 为 `false` / `true` 时排序切换显隐回归断言。
+- [变更记录](docs/changes/08-ui-redesign/31-missav-saved-hide-noop-sort-and-preserve-order.md)
+
+---
+
+## v2.25.9
+
+**消除常规 1–3s 随机间隔导致的「限流保护」横幅闪烁与页面抖动**
+
+- `src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts`：`awaitCrossTabGates()` 对常规短间隔（`< 10s`，含默认 `1–3s`）改为静默 `sleepAbortable()`，不再每秒重建头部并反复挂载/卸载「限流保护」提示条导致下方瀑布流上下跳动；真正的冷却、分钟配额等待、`429/503` 退避及 `>= 10s` 降速间隔仍保留倒计时提示。
+- `tests/missav-saved-list.test.ts`：新增常规短间隔静默等待不挂载「限流保护」条的回归测试。
+- [变更记录](docs/changes/08-ui-redesign/30-missav-saved-no-pacing-banner-flash.md)
+
+---
+
+## v2.25.8
+
+**重设计「MissAV 收藏本地清单」页面头部 UI**
+
+- **收敛为单一紧凑控制卡**：`src/components/car-status-sync/missav-saved-list.tsx` 与 `src/styles/car-status-sync/javdb-missav-saved.css` 将原本松散的四层堆叠（标题 + 灰工具栏 + 两条大号 Bulma 横幅）重构为与筛选壳层一致的一体式圆角白底/暗色卡片（`10px` 圆角、`1px` 细边、明暗双主题 CSS 变量）。
+- **主色与操作层级统一**：去除 WCAG AA 不达标的亮青绿 `#00d1b2` 双主色冲突；排序切换升级为分段控制器（`默认顺序 | 按番号`），主操作采用 `#2563eb`（白字对比度 > 5:1），次操作采用轻描边中性按钮，「清空缓存」降为幽灵危险按钮（悬停才显现柔红底，降低误触风险）。
+- **可视化进度与结构化遥测条**：新增三段式缓存覆盖率进度条（命中绿 / 失败玫红 / 未命中灰）+ 百分比 + `tabular-nums` 圆点统计，右侧聚合「视口渲染」与限流节奏；状态提示合并为卡片底部紧贴的 `3px` 左侧彩条单行通知条（显著降低头部高度）。
+- [变更记录](docs/changes/08-ui-redesign/29-missav-saved-header-ui-redesign.md)
+
+---
+
+## v2.25.7
+
+**调整本地清单补查默认限流参数（1–3s 随机间隔、20/分上限、取消每小时上限）**
+
+- `src/plugins/car-status-sync/javdb-saved/missav-saved-list-rate-limit.ts`：`MSL_BASE_GAP_MS` / `MSL_BASE_GAP_MAX_MS` 由 `8–15s` 调整为 **`1–3s`**；`MSL_MAX_REQUESTS_PER_MINUTE` 由 `6` 调整为 **`20`**；`MSL_MAX_REQUESTS_PER_HOUR` 由 `40` 调整为 **`0`**（不设每小时上限）。其余 429/503 降速、单次长退避、连续 2 次停机冷却 10 分钟与硬拦截停止机制保持不变。
+- `tests/missav-saved-list.test.ts`：新增默认限流常量与 `computeQuotaState()` 滚动窗口断言。
+- [变更记录](docs/changes/08-ui-redesign/28-missav-saved-rate-limit-tuning.md)
+
+---
+
+## v2.25.6
+
+**JavDB 本地映射缓存改为永久有效，打开详情页自动核对刷新**
+
+- **移除 TTL 过期时间**：`src/plugins/car-status-sync/javdb-saved/missav-saved-list-cache.ts` 移除 `HIT_CACHE_TTL_MS`（30 天）、`MISS_CACHE_TTL_MS`（24 小时）与 `HARVEST_REFRESH_MS`（24 小时）；`isCacheEntryFresh()` 永久放行结构正常的 `hit` 与 `miss` 记录，仅缺失、损坏或异常（如 `hit` 缺少 `id`/非 `/v/` 路径、时间戳异常）时返回 `false` 触发补查。`missav-saved-list-page.ts` 继续实时读取 MissAV 收藏镜像（由独立同步机制维护）并直接拼接有效缓存。
+- **详情页打开即核对刷新**：`harvestMissavSavedDetailFromDom()` 每次打开对应番号详情页都会以详情页权威字段（`id`、`href`、`title`、`coverUrl`、`releaseDate`）核对并按需更新缓存，同时保留列表独有字段（评分/星级/可播标记/磁链标签）；内容一致时不重复落盘。
+- **测试**：更新 `tests/missav-saved-list.test.ts` 中 `isCacheEntryFresh` 与 `harvestMissavSavedDetailFromDom` 契约断言。
+- [变更记录](docs/changes/08-ui-redesign/27-missav-saved-permanent-cache-and-detail-reconcile.md)
+
+---
+
+## v2.25.5
+
+**扩大虚拟瀑布流保留范围、加快预取与徽标渲染，并修正 Row 5 / 封面比例细节**
+
+- **扩大保留范围**：`missav-saved-list-window.ts` 将 `MSL_OVERSCAN_ROWS` 从 `4` 提升至 `8`（上下各保留 8 行缓冲），减少快速滚轮往返销毁与重建。
+- **加速懒加载与封面预取**：`missav-saved-list.tsx` 命中卡封面 `<img>` 由 `loading="lazy"` 改为 `loading="eager" decoding="async"`（虚拟窗口已限制 DOM 数量，提前在 8 行缓冲区内并发预取解码）；`javdb-missav-saved-plugin.ts` 的 `CARD_RENDER_DELAY_MS` 从 `80ms` 收短至 `32ms`；`osp-preload-observer.ts` 虚拟模式下徽标同步防抖从 `160ms` 收短至 `80ms`。
+- **修正 v2.25.4 两处 CSS 细节**：`javdb-missav-saved.css` 将 Row 5 固定轨道从 `36px` 调整为 `38px`（匹配 `lp-card.css` 的 `padding: 18px` + `height: 20px` 无清单胶囊，消除 2px 溢出）；`.cover` 改为 `padding-top: 67%;` 与 `setting-plugin.tsx:179` 无条件注入的 `horizontalImgCssRaw` 保持一致（更正 v2.25.4 中关于「横竖图切换兼容」的表述，当前运行时恒为 67%）。
+- [变更记录](docs/changes/08-ui-redesign/26-missav-saved-overscan-and-eager-prefetch.md)
+
+---
+
+## v2.25.4
+
+**锁定虚拟清单卡片行高轨道与原站封面比例（消除异步补挂徽标撑高晃动）**
+
+- **纯 CSS 固定 Row 2–5 行轨道**：`src/styles/car-status-sync/javdb-missav-saved.css` 仅在 `#jhs-msl-list > .item > a.box` 上锁定 `grid-template-rows: auto 72px 44px 33px 36px;`，并对 `.score` 加 `min-height: 0; overflow: hidden;`，零空 DOM 占位（不触发 `vlt-tag-renderer.ts` 的早期返回守卫，也不破坏 `lp-card.css` 的 `:not(:has(> .jhs-preload-status-bar))` 分割线判断）。
+- **对齐原站 JavDB 封面比例**：`#jhs-msl-list > .item .cover` 使用 `position: relative; height: 0; padding-top: 142%;`（与 `setting-image-mode-horizontal.css` 的 `padding-top: 67% !important;` 同构无 `!important`，横竖图模式自动兼容，且不加 `overflow: hidden` 保留悬停封面放大），`#jhs-msl-list > .item .cover > img` 设 `position: absolute;`。
+- **异步图片解码**：`missav-saved-list.tsx` 命中卡封面 `<img>` 增加 `decoding="async"`；占位卡 `.jhs-msl-placeholder-box` `min-height` 调整为 `345px`。
+- [变更记录](docs/changes/08-ui-redesign/25-missav-saved-fixed-card-tracks.md)
+
+---
+
+## v2.25.3
+
+**消除虚拟瀑布流滚屏观察器风暴与停止瞬间晃动**
+
+- **滚屏期间跳过无关全量观察器**：`filter-scope.ts` 新增 `hasPrimaryFilterDatasetProvider()`。虚拟瀑布流下 `ListPagePlugin.checkDom()` 仅按 `requestAnimationFrame` 增量增强当帧仍挂载的新增 `.item` 卡片（不再全页重扫、`replaceHdImg` 全量扫描、`addJumpPageControl`、`syncBatchCheckboxes` 与 `AutoPagePlugin.checkLoad`）；`StatusTagFilterPlugin`、`SiteTagFilterPlugin`、`PageSortPlugin` 的 DOM 观察器跳过滚屏挂载/卸载引发的 150ms 延迟重刷；`OtherSitePlugin` 滚屏时不重建/重刷预加载筛选栏，且 `syncBadges()` 合批防抖 160ms。
+- **`ResizeObserver` 仅响应宽度变化**：`lp-card-tags.ts` 记录容器宽度，忽略纵向滚屏或虚拟 `paddingTop`/`paddingBottom` 引发的纯高度变动，杜绝滚屏时反复触发整页标签折叠强制重排。
+- **筛选集合未变时禁止重建视口 DOM**：`missav-saved-list-window.ts` 新增 `areCarListsEqual()`，`missav-saved-list-page.ts` 的 `onVisibilityChange` 在可见番号列表未变化时直接返回，防止整窗口节点与封面图片被销毁重挂导致停滚瞬间晃动。
+- **修复滚屏增量过滤与事件绕过**：`queueVirtualAddedItems()` 改传 `trackCounts=false`（不覆盖 `currentPage*` 计数与不刷 `PageCountTable`）；`lp-filter.tsx` 在虚拟瀑布流下不直接对已挂载卡片写 `display:none`（防网格空格洞）；`JavdbMissavSavedPlugin.scheduleCardRender()` 改调 `renderAllMissavSavedCards()`（仅真实 `applyIndex` 变更才派发 `jhs:missav-saved-index`，堵住绕过防线的 `scheduleCollapseAll(true)` 全页强制重排与 `SiteTagFilterPlugin` / `weekly-recommend-filters` 延迟重刷）。
+- [变更记录](docs/changes/08-ui-redesign/24-missav-saved-waterfall-observer-storm-fix.md)
+
+---
+
+## v2.25.2
+
+**消除虚拟瀑布流滚动跳动与行高抖动**
+
+- **移除冲突的 `content-visibility: auto` 并禁用浏览器滚动锚定**：`src/styles/car-status-sync/javdb-missav-saved.css` 为 `#jhs-msl-list` 启用 `overflow-anchor: none`，移除与虚拟 `paddingTop`/`paddingBottom` 冲突的 `content-visibility: auto; contain-intrinsic-size: auto 360px;`；占位卡 `min-height` 从 `168px` 升至 `300px`，减少占位→命中卡片高度跳变。
+- **行高中位数校准、锁定与滚动位置补偿**：`missav-saved-list-window.ts` 将 `MSL_OVERSCAN_ROWS` 从 `2` 升至 `4`，`measureListLayout()` 改为多行行高中位数；`missav-saved-list-page.ts` 在校准到真实 `.item` 卡片后锁定 `rowHeight`/`cols`（仅 `resize` 解锁），并在校准引起 `paddingTop` 变化时以 `window.scrollBy(0, deltaY)` 锚定当前视口。
+- **滚动帧零 header 重建**：`missav-saved-list.tsx` 为 `视口渲染 X/N` 增加 `.jhs-msl-stat-rendered` 标记，`syncVisibleWindow()` 滚屏时仅就地更新文本节点与状态条 `textContent`，不再重建整个 `header.innerHTML`。
+- **测试**：同步更新 `tests/missav-saved-list.test.ts` 的 overscan 窗口断言，并新增滚屏不重建 header 按钮 DOM 的回归断言。
+- [变更记录](docs/changes/08-ui-redesign/23-missav-saved-waterfall-scroll-jitter-fix.md)
+
+---
+
+## v2.25.1
+
+**修复虚拟瀑布流模式下「清单 / 标签」筛选芯片丢失来源配色**
+
+- **清单芯片色彩透传与补绘**：`missav-saved-list-filter-index.ts` 在离屏 `.jhs-vlt-tag-link` 节点保留 `VltDb` 返回的 `data-jhs-chip-bg` / `data-jhs-chip-text`；`src/plugins/video-lists-tag/ui/vlt-filter-bar.ts` 提取 `applyVltChipToneFromSources()` 按 `tagsCache → 文档 DOM → 离屏筛选池` 回退取色，并对尚未着色的既有芯片执行补绘。
+- **原生标签芯片 Bulma 色彩回退**：`src/plugins/site-tag-filter/stgf-ui.ts` 新增 `resolveSiteTagTone()` 与 `BULMA_TAG_TONES` / `BULMA_TAG_LIGHT_TONES`；当卡片未挂载在当前视口（无法通过 `getComputedStyle` 采样）时，读取离屏筛选池的 Bulma 类（如 `is-warning` / `is-success` / `is-info` / `is-danger.is-light`）忠实还原配色。
+- **测试**：`tests/missav-saved-list.test.ts` 新增离屏标签芯片 Bulma 色彩回退与 `vlt-filter-bar` 离屏清单配色补绘验证。
+- [变更记录](docs/changes/08-ui-redesign/22-missav-saved-list-filter-chip-colors.md)
+
+---
+
+## v2.25.0
+
+**虚拟瀑布流接入全量离屏筛选元信息池，四根筛选栏直接统计并过滤全量集合**
+
+- **全局离屏筛选数据集钩子**：`src/platform/site/filter-scope.ts` 新增 `FilterDatasetProvider` / `setPrimaryFilterDatasetProvider()`，`queryFilterItems()` 在注册时优先返回全量离屏节点（`reconcileFilterVisibility()` 通过微任务合并回调）；普通 JavDB 页面零影响。
+- **全量离屏元信息池**：新增 `src/plugins/car-status-sync/javdb-saved/missav-saved-list-filter-index.ts`，聚合 `car_list`（状态）、`VltDb`（所属清单，复用既有白名单契约）、`missavSavedJavdb` 缓存（原生标签 + `MissAV`）、`otherSite` 缓存（预加载状态），构建永不进入 `document`、无图片无布局的轻量 stub 池，刷新时保留既有 `data-*-hidden` 筛选标记。
+- **虚拟瀑布流全量筛选联动**：`missav-saved-list-page.ts` 基于 `filteredCars` 渲染视口窗口与统计总数（筛选后无网格空洞，屏外条目仍不渲染 DOM）；`osp-filter-bar.ts` 收口至 `queryFilterItems()`、`stf-render.ts` 跳过离屏节点补写；修复 `site-tag-filter-plugin.ts` 监听 `jhs:missav-saved-index` 事件名不一致问题。
+- **测试**：`tests/missav-saved-list.test.ts` 新增 120 条仅渲染首屏 20 条 DOM 时，标签/状态筛选栏仍读到全量 120/60/2 计数并即时重排瀑布流为 60 条的回归用例。
+- [变更记录](docs/changes/08-ui-redesign/21-missav-saved-list-full-dataset-filter-index.md)
+
+---
+
+## v2.24.1
+
+**本地「MissAV 收藏清单」切换至免登录轻量宿主路径 `/about?handleMissavSaved=1`**
+
+- **消除登录拦截**：原借用的 `/search_advanced?handleMissavSaved=1` 在未登录时会被 JavDB 服务端直接返回 `HTTP 401`（无页面骨架，脚本无法接管）。经实测 `/about?handleMissavSaved=1` 免登录返回 `HTTP 200`（仅 `34.9KB`，无图无卡，自带完整导航栏与 `section.section > div.container`），现将宿主路径切换至该路由。
+- **精确匹配与旧书签兼容**：`src/platform/runtime/page-context.ts` 新增 `MISSAV_SAVED_LIST_PATH = '/about'` 并精确匹配 `?handleMissavSaved=1`（不影响普通 `/about`）；`JavdbMissavSavedPlugin` 若在已登录态遇旧书签 `/search_advanced?handleMissavSaved=1`，自动 `location.replace('/about?handleMissavSaved=1')`。
+- **文档与测试**：同步 `missav-saved-list.tsx`、`missav-saved-list-page.ts`、`plugin-catalog.md` 与 `tests/missav-saved-list.test.ts`。
+- [变更记录](docs/changes/08-ui-redesign/20-missav-saved-list-public-host-route.md)
+
+---
+
+## v2.24.0
+
+**「MissAV 收藏清单」升级为无分页虚拟懒加载瀑布流、恢复慢速随机自动补查并加固跨标签页限流保护**
+
+- **无分页虚拟懒加载瀑布流**：`src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts` 与 `src/components/car-status-sync/missav-saved-list.tsx` 移除分页栏，改为全量元数据驻留内存、按视口窗口（含上下 overscan 2 行）增量挂载/回收卡片 DOM（`paddingTop`/`paddingBottom` 撑开真实滚动高度，未入屏条目不渲染 DOM，已挂载节点复用不重载图片）；`javdb-missav-saved.css` 为挂载卡片增加 `content-visibility: auto` 与瀑布流状态条样式。
+- **恢复自动补查（保留慢速随机防封号策略）**：`start()` 与 `updateIndex()` 恢复自动启动串行补查（视口内未缓存条目优先），继续严格执行单次随机 **`8–15s`** 间隔、滚动配额 **`6 次/分`** 与 **`40 次/时`**、429 单次长退避与连续 2 次停机冷却 10 分钟；工具栏「刷新可见」仅刷新当前视口窗口缓存。
+- **跨标签页并发限流加固**：`runSerial` 抽离 `awaitCrossTabGates()`，等待结束后复查 `localStorage` 中可能被其他标签页更新的 `MSL_COOLDOWN_UNTIL_KEY`、`computeQuotaState` 与 `MSL_NEXT_LAUNCH_AT_KEY`，且仅在冷却确已到期时清零，避免双开标签页抹掉冷却或突破限流。
+- **测试**：更新 `tests/missav-saved-list.test.ts` 覆盖无分页虚拟窗口懒挂载、屏外节点不进 DOM、滚动切换回收、自动开跑慢速随机补查与跨标签冷却不误清零。
+- [变更记录](docs/changes/08-ui-redesign/19-missav-saved-list-virtual-waterfall.md)
+
+---
+
+## v2.23.3
+
+**大幅收紧「MissAV 收藏清单」请求频次：取消波浪连发与自动开跑，改为随机慢速间隔 + 滚动配额**
+
+- **打开页面零自动请求**：`src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts` 在 `start()` 与 `updateIndex()` 改为 `rebuildPageView(false)`，打开「MissAV 收藏」只渲染已缓存影片；只有用户显式点击「开始补查」才发起查询。
+- **取消「请求一波歇一波」**：移除 `batchSize` / `batchPauseMs` 批间休息模式，改为每一条请求之间独立均匀随机间隔（默认 **`8–15s`**，平均约 5 次/分钟），并将 `nextLaunchAt` 持久化至 `localStorage`（`jhs_msl_next_launch_at`），跨刷新/跨翻页依然等待剩余间隔。
+- **滚动时间窗硬配额**：`missav-saved-list-rate-limit.ts` 新增 `jhs_msl_request_log`，默认近 1 分钟 ≤ **`6` 次**（达上限自动等窗口滑过）、近 1 小时 ≤ **`40` 次**（达上限立即停机保护账号）。
+- **更保守的 429 停机保护**：`429`/`503` 默认仅自动重试 **1 次**（`60s + 0~30s` 随机退避，间隔按 `×1.8` 升档、最高 `30–60s`）；连续 **2 次**触发限流即停机并进入 **`10 分钟`** 冷却保护（`MSL_STOP_COOLDOWN_MS`）。
+- **UI 透明化**：`missav-saved-list.tsx` 展示 `串行 · 随机 8–15s · 近1分 X/6 · 近1时 Y/40`，并明确提示未自动发请求。
+- **测试**：更新 `tests/missav-saved-list.test.ts` 覆盖打开页零自动请求、每条随机间隔与跨刷新持久 `nextLaunchAt`、每小时硬配额停机、保守 429 单次重试与 2 次停机冷却。
+- [变更记录](docs/changes/08-ui-redesign/18-missav-saved-list-smooth-random-rate-limit.md)
+
+---
+
+## v2.23.2
+
+**「MissAV 收藏卡片缓存」改为随浏览实时收集、接入持久数据备份与设置中心缓存管理**
+
+- **接入统一持久数据备份**：`src/platform/storage/persistent-data-store-core.ts` 新增懒加载命名空间 `missavSavedJavdb`（兼容键 `jhs_missav_saved_javdb_cache`），自动随 WebDAV / Git / 本地 JSON 备份与恢复；`src/platform/storage/backup-extra-storage.ts` 同步登记兼容键。
+- **实时收集与一次性旧库迁移**：`src/plugins/car-status-sync/javdb-saved/missav-saved-list-cache.ts` 从独立 IDB `JAV-JHS-MissavSavedCache` 迁入 `missavSavedJavdb`（首次读取自动无损迁入并删除旧库）；新增 `harvestMissavSavedCardsFromDom()` 与 `harvestMissavSavedDetailFromDom()`，浏览任意 JavDB 列表/首页/搜索/榜单/推荐/详情页时自动收集命中的 MissAV 收藏番号元数据（内存签名去重、批量懒查比对、`miss→hit` 自动升级、详情不覆盖更完整列表字段）。
+- **剥离扩展注入污染**：`missav-saved-list-search.ts` 导出 `parseMovieItem()`，采集标题与标签时自动排除复制按钮、`status-tag`、`.jhs-javdb-missav-inline-tag` 与 `.jhs-status-tags`。
+- **接入设置页「缓存管理」**：`src/plugins/setting-plugin.tsx` 与 `src/plugins/setting/cache-management.ts` 新增「MissAV 收藏卡片缓存」（支持统计条目与体积、查看 JSON、导出与清理）。
+- **测试**：`tests/missav-saved-list.test.ts` 新增备份清单/设置缓存统计、实时采集去重升级与详情页不覆写完整列表字段回归用例。
+- [变更记录](docs/changes/08-ui-redesign/17-missav-saved-continuous-cache-and-backup.md)
+
+---
+
+## v2.23.1
+
+**加固本地「MissAV 收藏清单」限流保护与自动重试机制，防止触发 HTTP 429 与风控**
+
+- **消除隐藏快重试**：`src/plugins/car-status-sync/javdb-saved/missav-saved-list-search.ts` 改为单次同源 `fetch`（支持 `AbortSignal`），不再复用 `fetchJavdbPageHtml` 内置 400ms/800ms 3 次快重试；新增 `parseRetryAfterMs()`（兼容秒数与 HTTP 日期），将 `429`/`503` 单独判为 `rate-limited`，将 `403`/`401`/`cf-mitigated`/CF 挑战/登录页/未识别 HTML 判为硬拦截 `blocked`（零自动重试）。
+- **严格串行 + 抖动 + 批间休息 + 自适应降速**：`src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts` 并发上限从 `2` 降至 `1`（严格串行），基础间隔从 `600ms` 升至 `1800ms + 0~700ms` 随机抖动；每 10 次请求强制批间休息 `6~8s`；命中 `429`/`503` 后间隔按 `×1.5` 升档（上限 `8s`），连续成功 10 次才按 `×0.85` 缓慢恢复。
+- **自动退避重试与账号保护停机**：无 `Retry-After` 时按 `15s → 30s → 60s`（加抖动）倒计时自动重试；服务端 `Retry-After` 超过 `180s` 或连续 4 次限流零成功则自动暂停；瞬时网络/5xx 最多自动重试 2 次（`4s → 10s`）。冷却截止时间与当前间隔持久化于 `localStorage`（`jhs_msl_cooldown_until` / `jhs_msl_gap_ms`），刷新页面也继续遵守冷却。
+- **状态可见性**：`src/components/car-status-sync/missav-saved-list.tsx` 与 `javdb-missav-saved.css` 新增实时倒计时提示条与 `串行 · 间隔 X.Xs` 指示。
+- **测试**：扩充 `tests/missav-saved-list.test.ts` 覆盖单次 `fetch`、`Retry-After`、自动重试成功与降速、连续 429 自动暂停、超长 `Retry-After` 暂停、硬拦截零重试、严格串行并发 1、批间休息与冷却倒计时中止。
+- [变更记录](docs/changes/08-ui-redesign/16-missav-saved-list-rate-limit-and-retry.md)
+
+---
+
+## v2.23.0
+
+**新增本地「MissAV 收藏清单」虚拟列表页（仅本地，不写入 JavDB 服务端）**
+
+- **接口探测结论**：`jdforrepam.com` 的 `/api/v2/search` 与 `/api/v2/movies/search` 均存在但未带 App JWT 返回 `JWTVerificationError`（其余 `/v1/search` 等返回 404）；网页同源 `/search?q=<番号>&f=all` 免 App 登录直返 HTTP 200 与标准卡片 HTML，故一期采用同源网页搜索通道。
+- **跨站分页顺序透传**：`missav-saved-db.ts`、`missav-saved-sync.ts`、`missav-saved-protocol.ts` 新增可选 `order` 字段（按页码升序 + 页内 DOM 顺序展平，避免并发乱序；兼容旧版无 `order` 快照按字典序兜底）。
+- **精确路由放行与同步建容器**：`src/platform/runtime/page-context.ts` 新增 `isMissavSavedListPath()`，仅精确放行 `/search_advanced?handleMissavSaved=1` 为 `list` 语境（不影响 Top250 / 热播）；`src/bootstrap/boot.ts` 在并发启动列表插件前同步挂载宿主骨架。
+- **本地反查、独立缓存与虚拟列表页**：新增 `missav-saved-list-search.ts`（精确番号匹配、多版本偏好中字、403/429/503/CF/登录熔断）、`missav-saved-list-cache.ts`（独立 IDB `JAV-JHS-MissavSavedCache`，命中 30 天 / 未命中 24 小时，隔离 `vlt_inventory` 与备份）、`missav-saved-list-page.ts`（40 条/页、并发 2、间隔 600ms、占位卡隔离、单条重试/重试未命中/刷新本页/清空缓存）与 `src/components/car-status-sync/missav-saved-list.tsx`。
+- **顶栏入口**：`JavdbMissavSavedPlugin` 改为全站运行（`pageTypes = []`），在 JavDB 主导航注入「MissAV 收藏」入口；`src/platform/site/selectors.ts` 补入 `listScoreStars` 选择器；`src/styles/car-status-sync/javdb-missav-saved.css` 补充明暗双主题样式。
+- **测试**：新增 `tests/missav-saved-list.test.ts`，补充 `tests/missav-saved-bridge.test.ts`、`tests/missav-vlt-and-saved.test.ts` 顺序与乱序回归用例，同步 `tests/javdb-missav-saved.test.ts` 的 `pageTypes` 断言。
+- [变更记录](docs/changes/08-ui-redesign/15-missav-saved-local-list-page.md)
+
+---
+
 ## v2.22.15
 
 **MissAV 收藏全量同步改为默认严格串行，并补全 403 / 安全校验页码提示**

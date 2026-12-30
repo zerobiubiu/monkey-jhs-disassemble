@@ -32,7 +32,7 @@ import { PanelIcon, type PanelIconName } from '@components/setting/panel-icon';
 export interface SettingDialogProps {
     /** 当前激活面板名（默认 backup-panel），控制侧栏 active 类与各面板 display。 */
     panelName: string;
-    /** 缓存项 HTML（预拼接，含清理/查看按钮），注入 cache-panel 网格。 */
+    /** 缓存管理表格中的内容行与预览行。 */
     cacheItemsHtml: string;
     /** 画质选项 HTML（预拼接 option 串），注入 videoQuality 下拉。 */
     qualityOptionsHtml: string;

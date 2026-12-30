@@ -83,7 +83,7 @@
 | MissavAutoPagePlugin | MissAV 列表页瀑布流：点击加载下一页 + 加载全部 + 回到顶部；修复懒加载封面（data-src→src）；视频页守卫 |
 | MissavStatusFilterPlugin | MissAV 多栏筛选栈（状态 / MissAV 原生收藏 / JavDB 归属清单）：复用共享三态引擎（左键包含/右键排除/各栏独立双击单选/栈空白区双击全清，三栏独立标记求交集）；Nord 暗色无背板 subgrid 透贴样式与窄屏自适应；cell 级显隐（收藏同步入口只在油猴菜单，栏内不摆按钮） |
 | MissavCardGroupPlugin | MissAV 同番号卡片折叠：同一网格内番号相同且标题兼容的版本按优先级保留主卡，其余折叠为「同番号 +N · 展开」，展开后紧随主卡并排对比；控件全部嵌在封面左上角叠层胶囊（主卡 `+N`/`收起`、成员 `2/3` 静默角标），筛选栈末尾追加无框内联静默开关，另提供油猴菜单「合并同番号：切换开/关」；收藏页不启用 |
-| JavdbMissavSavedPlugin | JavDB 列表/首页只读消费 MissAV 原生收藏镜像：封面左下角低亮度半透明心形角标（点击直达 MissAV 详情页，详情页不展示）与第五栏「MissAV 收藏」筛选；跨站快照更新后即时重渲染并广播给每周推荐浮层 |
+| JavdbMissavSavedPlugin | JavDB 全站顶栏挂载「MissAV 收藏」本地清单入口并驱动 `/about?handleMissavSaved=1` 免登录虚拟瀑布流页（按 MissAV 收藏页顺序反查 JavDB 并渲染原生卡片流，持久缓存随备份不写 `vlt_inventory`）；列表/首页/详情页只读消费 MissAV 原生收藏镜像（封面心形角标、内联标签与详情状态行） |
 | MissavVideoPreviewPlugin | MissAV 视频流 iframe 详情弹窗：捕获阶段拦截 + 修饰键保留原生新标签 + 放行状态徽标与卡片底部独立信息区 + 可嵌套弹窗 |
 
 ## 2. 共享基座 `src/kernel/` + `src/platform/`

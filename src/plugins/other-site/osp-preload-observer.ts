@@ -1,3 +1,4 @@
+import { hasPrimaryFilterDatasetProvider } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
@@ -72,10 +73,23 @@ export function observePreloadLists(
     syncBadges: () => void,
     preload: () => Promise<void>
 ): void {
+    let virtualBadgeTimer: number | undefined;
     const schedule = (): void => {
         // 批量加载期间逐页 append 会触发；syncAllBadges 会扫描全部卡片，
         // 17 页退化成 O(页数×卡片数)。加载结束后由 refreshAfterBulkLoad 统一补一次。
         if (plugin.isBulkLoading()) return;
+        if (hasPrimaryFilterDatasetProvider()) {
+            // 虚拟瀑布流下筛选栏由离屏全量池驱动，滚动时不重刷筛选栏，徽标同步合批防抖 80ms 加速显现
+            clearTimeout(virtualBadgeTimer);
+            virtualBadgeTimer = plugin.supervisor.setTimeout(() => {
+                syncBadges();
+                clearTimeout(plugin.preloadDebounce);
+                plugin.preloadDebounce = plugin.supervisor.setTimeout(() => {
+                    preload().catch((error: unknown) => clog.error('预加载调度失败:', error));
+                }, plugin.preloadDebounceMs);
+            }, 80);
+            return;
+        }
         syncBadges();
         ensureFilterBar(plugin);
         refreshFilterBar(plugin);

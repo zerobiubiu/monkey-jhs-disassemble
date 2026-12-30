@@ -201,6 +201,8 @@ export const SITE_SELECTORS = {
     listCover: { current: '.cover' },
     /** 列表卡片评分。 */
     listScore: { current: '.score' },
+    /** 列表卡片评分星级容器。 */
+    listScoreStars: { current: '.score-stars' },
     /** 列表卡片日期。 */
     listMeta: { current: '.meta' },
     /** 列表卡片标签组。 */

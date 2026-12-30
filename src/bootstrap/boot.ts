@@ -23,10 +23,11 @@ import {
     persistentDataStore
 } from '@platform/storage/persistent-data-store';
 import { migratePersistentData } from '@platform/storage/persistent-data-migration';
-import { initPageContext } from '@platform/runtime/page-context';
+import { initPageContext, isMissavSavedListPath } from '@platform/runtime/page-context';
 import { registerDiagnosticsMenu } from '@platform/ui/diagnostics/plugin-diagnostics';
 import { show } from '@platform/ui/toast';
 import { isJavdbSite } from '@constants/site';
+import { ensureMissavSavedListShell } from '@plugins/car-status-sync/javdb-saved/missav-saved-list-page';
 import type { PluginManager } from '@plugins/plugin-manager';
 
 /**
@@ -40,6 +41,10 @@ export async function runBootSequence(pluginManager: PluginManager): Promise<voi
         const ctx = initPageContext();
         window.isDetailPage = ctx.isDetailPage;
         window.isListPage = ctx.isListPage;
+        // 虚拟「MissAV 收藏清单」页须在并发启动列表插件前同步建好影片列表容器
+        if (isJavdbSite && isMissavSavedListPath()) {
+            ensureMissavSavedListShell();
+        }
         await pluginManager.processCss();
 
         // 版本化数据迁移（doc/135）：首次升级执行全部迁移，后续启动仅读版本号（~1ms）。

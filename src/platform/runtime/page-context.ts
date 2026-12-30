@@ -24,6 +24,22 @@ export function isJavdbHomePath(pathname: string = window.location.pathname): bo
     return pathname === '/' || pathname === '';
 }
 
+/** 本地「MissAV 收藏清单」虚拟列表的公开轻量宿主路径（实测未登录返回 HTTP 200 / 34.9KB，不触发登录）。 */
+export const MISSAV_SAVED_LIST_PATH = '/about';
+
+/**
+ * 是否为本地「MissAV 收藏清单」虚拟列表路由（`/about?handleMissavSaved=1`）。
+ *
+ * 仅精确放行该查询参数，不影响正常 `/about` 页面，也不再借用需登录的 `/search_advanced`。
+ */
+export function isMissavSavedListPath(
+    pathname: string = window.location.pathname,
+    search: string = window.location.search
+): boolean {
+    if (pathname.replace(/\/$/, '') !== MISSAV_SAVED_LIST_PATH) return false;
+    return new URLSearchParams(search).get('handleMissavSaved') === '1';
+}
+
 /** 页面类型枚举。`home` = JavDB 首页（`/`，站点文档列为影片列表页；列表容器可能未检出）。 */
 export type PageType = 'detail' | 'list' | 'fc2' | 'home' | 'unknown';
 
@@ -76,14 +92,17 @@ export interface PageContextResult {
 export function detectPageContext(): PageContextResult {
     const href = window.location.href;
     const isDetailPage = href.split('?')[0].includes('/v/');
-    // isListPage 依赖 DOM（.movie-list），需在 document-idle 后调用
+    const pathname = window.location.pathname;
+    const isMissavSavedList = isJavdbSite && isMissavSavedListPath(pathname, window.location.search);
+    // isListPage 依赖 DOM（.movie-list），需在 document-idle 后调用；
+    // 本地 MissAV 收藏清单路由按 URL 确定性放行，确保列表插件在异步填卡前即挂载监听。
     const isListPage =
-        typeof $ !== 'undefined' &&
-        (($(siteSelector('list')).length > 0) || href.includes('advanced_search'));
+        isMissavSavedList ||
+        (typeof $ !== 'undefined' &&
+            (($(siteSelector('list')).length > 0) || href.includes('advanced_search')));
     const isFc2Page =
         href.includes('advanced_search?type=3') || href.includes('advanced_search?type=100');
     // doc/47：首页（pathname 为空或 `/`）本身就是一个影片列表页（判定见 isJavdbHomePath）
-    const pathname = window.location.pathname;
     const isHomePage = isJavdbSite && isJavdbHomePath(pathname);
 
     const site: SiteType = isJavdbSite ? 'javdb' : isMissavSite ? 'missav' : 'unknown';

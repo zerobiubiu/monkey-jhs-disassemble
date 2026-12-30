@@ -23,6 +23,7 @@ export type PersistentNamespace =
     | 'scoreInfo'
     | 'visitHistory'
     | 'externalVisit'
+    | 'missavSavedJavdb'
     | 'syncSession'
     | 'vltPending'
     | 'carSyncIntent'
@@ -39,6 +40,7 @@ export const PERSISTENT_DATA_NAMESPACES: readonly PersistentNamespace[] = [
     'scoreInfo',
     'visitHistory',
     'externalVisit',
+    'missavSavedJavdb',
     'syncSession',
     'vltPending',
     'carSyncIntent',
@@ -56,7 +58,8 @@ export const LAZY_PERSISTENT_NAMESPACES: readonly PersistentNamespace[] = [
     'otherSite',
     'otherSiteDmm',
     'screenShot',
-    'visitHistory'
+    'visitHistory',
+    'missavSavedJavdb'
 ];
 
 const LEGACY_KEY_NAMESPACES: Readonly<Record<string, PersistentNamespace>> = {
@@ -68,7 +71,8 @@ const LEGACY_KEY_NAMESPACES: Readonly<Record<string, PersistentNamespace>> = {
     jhs_actress_info: 'actressInfo',
     jhs_score_info: 'scoreInfo',
     jhs_visit_history: 'visitHistory',
-    jhs_external_visit: 'externalVisit'
+    jhs_external_visit: 'externalVisit',
+    jhs_missav_saved_javdb_cache: 'missavSavedJavdb'
 };
 
 export function getPersistentNamespaceForLegacyKey(key: string): PersistentNamespace | undefined {

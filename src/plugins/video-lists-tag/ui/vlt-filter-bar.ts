@@ -14,7 +14,11 @@ import {
     syncFilterChipCount,
     type ChipFilterState
 } from '@platform/site/filter-chips';
-import { queryFilterControls, mountScopedFilterBar } from '@platform/site/filter-scope';
+import {
+    mountScopedFilterBar,
+    queryFilterControls,
+    queryFilterItems
+} from '@platform/site/filter-scope';
 import { FILTER_BAR_PRIORITY, ensureFilterStack } from '@platform/site/list-mount';
 
 import type { VltTags } from '@plugins/video-lists-tag/ui/vlt-tags';
@@ -34,6 +38,7 @@ const INCLUDE_CLASS = 'jhs-vlt-active';
 /** DOM 扩展：筛选栏挂载 refreshChips 闭包。 */
 interface FilterBarEl extends HTMLDivElement {
     _refreshChips?: () => void;
+    _applyFilter?: () => void;
 }
 
 /**
@@ -58,6 +63,38 @@ export function createFilterChip(
     if (count !== undefined) chip.dataset.count = String(count);
     initFilterChip(chip, { includeClass: INCLUDE_CLASS, initialState: state });
     return chip;
+}
+
+/** 为清单芯片补齐来源色彩（优先 tagsCache → 文档 DOM → 离屏全量筛选池 data-jhs-chip-*）。 */
+function applyVltChipToneFromSources(chip: HTMLElement, plugin: VltTags, tagName: string): void {
+    const styled = Object.values(plugin.getTagsCache() ?? {})
+        .flat()
+        .find((entry) => entry.name === tagName && entry.style?.bg && entry.style.text);
+    if (styled?.style) {
+        applyChipTone(chip, styled.style.bg, styled.style.text);
+        return;
+    }
+    const link = [...document.querySelectorAll('.jhs-vlt-tag-link')].find(
+        (el) => (el.textContent?.trim() ?? '') === tagName
+    );
+    if (link) {
+        const painted = getComputedStyle(link);
+        if (painted.backgroundColor && painted.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+            applyChipTone(chip, painted.backgroundColor, painted.color);
+            return;
+        }
+    }
+    for (const item of queryFilterItems(plugin.filterScope)) {
+        const stubLink = [...item.querySelectorAll<HTMLElement>('.jhs-vlt-tag-link')].find(
+            (el) => (el.textContent?.trim() ?? '') === tagName
+        );
+        const bg = stubLink?.dataset.jhsChipBg;
+        const text = stubLink?.dataset.jhsChipText;
+        if (bg && text) {
+            applyChipTone(chip, bg, text);
+            return;
+        }
+    }
 }
 
 /**
@@ -101,6 +138,9 @@ export function refreshChips(plugin: VltTags, chipsContainer: HTMLElement): void
         const existing = existingMap.get(tagName);
         if (existing) {
             syncFilterChipCount(existing, count);
+            if (!existing.style.getPropertyValue('--jhs-chip-border')) {
+                applyVltChipToneFromSources(existing, plugin, tagName);
+            }
             nextNodes.push(existing);
             return;
         }
@@ -108,22 +148,7 @@ export function refreshChips(plugin: VltTags, chipsContainer: HTMLElement): void
             count,
             state: savedStates.get(tagName) ?? 'none'
         });
-        const styled = Object.values(plugin.getTagsCache() ?? {})
-            .flat()
-            .find((entry) => entry.name === tagName && entry.style?.bg && entry.style.text);
-        if (styled?.style) {
-            applyChipTone(chip, styled.style.bg, styled.style.text);
-        } else {
-            const link = [...document.querySelectorAll('.jhs-vlt-tag-link')].find(
-                (el) => (el.textContent?.trim() ?? '') === tagName
-            );
-            if (link) {
-                const painted = getComputedStyle(link);
-                if (painted.backgroundColor && painted.backgroundColor !== 'rgba(0, 0, 0, 0)') {
-                    applyChipTone(chip, painted.backgroundColor, painted.color);
-                }
-            }
-        }
+        applyVltChipToneFromSources(chip, plugin, tagName);
         nextNodes.push(chip);
     });
 
@@ -178,6 +203,7 @@ export function buildFilterBar(plugin: VltTags): void {
     mountScopedFilterBar(filterBar, FILTER_BAR_PRIORITY.vlt, plugin.filterScope);
 
     filterBar._refreshChips = boundRefreshChips;
+    filterBar._applyFilter = () => applyFilter(plugin);
 }
 
 /**

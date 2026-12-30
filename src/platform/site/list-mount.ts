@@ -166,8 +166,18 @@ export function placeFilterBar(container: HTMLElement, bar: HTMLElement, priorit
     applyFilterStackOrder(container);
 }
 
+let mainListCountProvider: (() => { visible: number; total: number }) | null = null;
+
+/** 注入或清除主列表全量计数提供器（供虚拟瀑布流筛选壳层摘要读取全量而非视口 DOM）。 */
+export function setMainListCountProvider(
+    provider: (() => { visible: number; total: number }) | null
+): void {
+    mainListCountProvider = provider;
+}
+
 /** 统计主列表卡片总数与当前可见数（排除推荐浮层等局部作用域卡片）。 */
-function countMainListItems(): { visible: number; total: number } {
+export function countMainListItems(): { visible: number; total: number } {
+    if (mainListCountProvider) return mainListCountProvider();
     const items = document.querySelectorAll<HTMLElement>(
         `${siteSelector('filterItem')}:not([data-jhs-filter-scope], [data-jhs-filter-scope] *)`
     );

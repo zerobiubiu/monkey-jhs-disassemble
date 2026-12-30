@@ -1,8 +1,8 @@
 # 变更档案 · UI 重设计与跨站收藏
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`14`（本目录自主维护，共 14 篇）
-> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.22.15）
+> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`35`（本目录自主维护，共 35 篇）
+> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.25.14）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -23,6 +23,27 @@
 | [`12-missav-saved-button-only-on-saved-page.md`](12-missav-saved-button-only-on-saved-page.md) | 变更 | v2.22.13 | 将 `.jhs-missav-sync-saved-btn` 收窄至仅在 `/{lang}/saved` 收藏页挂载，其余列表页与首页不显示 |
 | [`13-missav-saved-sync-rate-limit.md`](13-missav-saved-sync-rate-limit.md) | 变更 | v2.22.14 | 收紧 MissAV 收藏全量同步并发（6→2）、发包最小间隔（0→350ms）、429 降速（→串行 1 / 间隔≥800ms / 退避 1.5s）及串行节流（60→350ms） |
 | [`14-missav-saved-sync-strict-serial.md`](14-missav-saved-sync-strict-serial.md) | 变更 | v2.22.15 | 改为默认严格串行（并发 1 / 间隔 1000ms / 退避 2s），HTTP 失败带页码，识别 `403` `cf-mitigated` 并放宽进度 Toast 至 `300s` |
+| [`15-missav-saved-local-list-page.md`](15-missav-saved-local-list-page.md) | 变更 | v2.23.0 | 新增仅本地「MissAV 收藏清单」虚拟列表页（`/search_advanced?handleMissavSaved=1`）：透传 `/{lang}/saved` 分页顺序、精确放行 `page-context`、独立 IDB 搜索缓存与限速熔断、原生卡片流直达详情页 |
+| [`16-missav-saved-list-rate-limit-and-retry.md`](16-missav-saved-list-rate-limit-and-retry.md) | 变更 / 修复 | v2.23.1 | 消除 429 隐藏快重试，改为严格串行（并发 1 / 1.8–2.5s 抖动 / 批间休息 6–8s）、自适应降速、`Retry-After` 与指数退避自动重试及跨刷新冷却持久化 |
+| [`17-missav-saved-continuous-cache-and-backup.md`](17-missav-saved-continuous-cache-and-backup.md) | 变更 | v2.23.2 | 「MissAV 收藏卡片缓存」迁入持久数据 `missavSavedJavdb`（自动随备份同步）、浏览 JavDB 各页实时收集命中卡片并一次性迁移旧库、接入设置页「缓存管理」 |
+| [`18-missav-saved-list-smooth-random-rate-limit.md`](18-missav-saved-list-smooth-random-rate-limit.md) | 变更 / 修复 | v2.23.3 | 取消自动开跑与批间休息波浪模式，改为每条独立随机 8–15s（跨刷新持久 `nextLaunchAt`）、滚动配额 6/分与 40/时、429 单次长退避与 2 次停机冷却 10 分钟 |
+| [`19-missav-saved-list-virtual-waterfall.md`](19-missav-saved-list-virtual-waterfall.md) | 变更 / 修复 | v2.24.0 | 改为无分页虚拟懒加载瀑布流（视口窗口按需挂载/回收 DOM）、恢复慢速随机自动补查（视口优先），并修复 `runSerial` 跨标签冷却复查与误清零 |
+| [`20-missav-saved-list-public-host-route.md`](20-missav-saved-list-public-host-route.md) | 修复 | v2.24.1 | 宿主路径从需登录的 `/search_advanced?handleMissavSaved=1` 切至免登录轻量 `/about?handleMissavSaved=1`（34.9KB `HTTP 200`），旧书签自动重定向 |
+| [`21-missav-saved-list-full-dataset-filter-index.md`](21-missav-saved-list-full-dataset-filter-index.md) | 变更 | v2.25.0 | 新增全量离屏筛选元信息池（`FilterDatasetProvider`），四根宿主筛选栏直接读取并过滤全量集合，虚拟瀑布流仅渲染过滤后的视口窗口 |
+| [`22-missav-saved-list-filter-chip-colors.md`](22-missav-saved-list-filter-chip-colors.md) | 修复 | v2.25.1 | 修复虚拟瀑布流下未入屏卡片对应的「清单 / 标签」筛选芯片丢失来源配色（透传 `data-jhs-chip-bg/text` + Bulma 类配色回退 + 既有芯片补绘） |
+| [`23-missav-saved-waterfall-scroll-jitter-fix.md`](23-missav-saved-waterfall-scroll-jitter-fix.md) | 修复 | v2.25.2 | 消除虚拟瀑布流滚动跳动（`overflow-anchor: none`、移除 `content-visibility: auto`、占位高度对齐、行高中位数锁定与 `scrollBy` 补偿、overscan `2→4`、滚屏不重建 header DOM） |
+| [`24-missav-saved-waterfall-observer-storm-fix.md`](24-missav-saved-waterfall-observer-storm-fix.md) | 修复 | v2.25.3 | 消除虚拟瀑布流滚屏观察器风暴与停滚晃动（`hasPrimaryFilterDatasetProvider()` 屏蔽冗余全量观察器、`ResizeObserver` 忽略纯高度变化、`areCarListsEqual` 阻断无变化整窗重建） |
+| [`25-missav-saved-fixed-card-tracks.md`](25-missav-saved-fixed-card-tracks.md) | 修复 | v2.25.4 | 锁定虚拟清单卡片 Row 2–5 固定行轨道与原站封面比例（`padding-top: 142%` 兼容横图 `67% !important`、保留悬停放大、零空 DOM 占位、`img decoding="async"`） |
+| [`26-missav-saved-overscan-and-eager-prefetch.md`](26-missav-saved-overscan-and-eager-prefetch.md) | 优化 / 修复 | v2.25.5 | 扩大保留范围（overscan `4→8`）、封面 `loading="eager" decoding="async"` 提前预取与徽标合批加速（32ms/80ms）；修正 Row 5 `38px` 与 `.cover` `67%` 比例说明 |
+| [`27-missav-saved-permanent-cache-and-detail-reconcile.md`](27-missav-saved-permanent-cache-and-detail-reconcile.md) | 变更 | v2.25.6 | JavDB 本地映射缓存改为永久有效（移除 30 天 / 24 小时 TTL），仅异常/缺失时补查；每次打开详情页自动核对刷新详情字段并保留列表评分/标签 |
+| [`28-missav-saved-rate-limit-tuning.md`](28-missav-saved-rate-limit-tuning.md) | 变更 | v2.25.7 | 调整默认限流参数为 `1–3s` 随机间隔、`20 次/分` 上限、取消每小时上限（保留 429/503 降速与 10 分钟冷却保护） |
+| [`29-missav-saved-header-ui-redesign.md`](29-missav-saved-header-ui-redesign.md) | 优化 | v2.25.8 | 重设计本地清单页头部 UI 为一体式紧凑控制卡（分段排序、#2563eb 主色、幽灵危险按钮、三段缓存进度条、3px 左彩条单行提示条、明暗主题） |
+| [`30-missav-saved-no-pacing-banner-flash.md`](30-missav-saved-no-pacing-banner-flash.md) | 修复 | v2.25.9 | 常规短间隔（`<10s`）改为静默等待，消除「限流保护」提示条每 2 秒显隐闪烁与顶动下方瀑布流 |
+| [`31-missav-saved-hide-noop-sort-and-preserve-order.md`](31-missav-saved-hide-noop-sort-and-preserve-order.md) | 修复 | v2.25.10 | 隐藏旧版快照（无 `order`）下无意义的「默认顺序/按番号」切换，并修复 `upsertMissavSaved()` 增量写入抹除既有 `order` |
+| [`32-remove-destructive-list-buttons-and-confirm-all-cache-clears.md`](32-remove-destructive-list-buttons-and-confirm-all-cache-clears.md) | 修复 / 安全 | v2.25.11 | 移除清单页「刷新可见」「清空缓存」按钮；为「重试未命中」与设置页全部单/全量缓存清理补上带条数、体积与后果说明的确认弹窗 |
+| [`33-cache-management-and-centered-confirm.md`](33-cache-management-and-centered-confirm.md) | 优化 / 修复 | v2.25.12 | 缓存管理改为可比较占用的列表，清理确认居中并优先取消，修正 DMM 伴生缓存重复统计 |
+| [`34-cache-preview-truncation.md`](34-cache-preview-truncation.md) | 修复 | v2.25.13 | 大缓存查看改为有界截断预览并提示导出，避免全量格式化 JSON 卡死设置页 |
+| [`35-cache-preview-button-label.md`](35-cache-preview-button-label.md) | 文案 | v2.25.14 | 缓存管理操作文案「查看」改为「预览」，展开/收起文案保持同步 |
 
 ## 替代与废弃说明
 

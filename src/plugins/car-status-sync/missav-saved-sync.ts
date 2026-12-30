@@ -346,7 +346,10 @@ export function syncAllMissavSavedPages(
     }
     const runSync = async (): Promise<MissavSavedSyncResult> => {
         const startUrl = buildMissavSavedUrl(window.location.origin, window.location.pathname);
-        const collectedBySlug = new Map<string, MissavSavedItemInput>();
+        const pagesByNum = new Map<number, MissavSavedItemInput[]>();
+        const tailPages: MissavSavedItemInput[][] = [];
+        let collectedCount = 0;
+        const collectedSlugs = new Set<string>();
         const abortController = new AbortController();
         const { signal } = abortController;
         const retryDelayMs = Math.max(0, options?.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS);
@@ -369,8 +372,18 @@ export function syncAllMissavSavedPages(
             if (!fatal) fatal = { ok: false, reason, message };
             abortController.abort();
         };
-        const mergeSnapshot = (snapshot: MissavSavedPageSnapshot): void => {
-            for (const item of snapshot.items) collectedBySlug.set(item.slug, item);
+        const recordPageSnapshot = (snapshot: MissavSavedPageSnapshot, pageNum?: number): void => {
+            if (pageNum !== undefined) {
+                pagesByNum.set(pageNum, snapshot.items);
+            } else {
+                tailPages.push(snapshot.items);
+            }
+            for (const item of snapshot.items) {
+                if (!collectedSlugs.has(item.slug)) {
+                    collectedSlugs.add(item.slug);
+                    collectedCount++;
+                }
+            }
         };
 
         // 第 1 页：串行抓取以确定总页数线索
@@ -401,12 +414,12 @@ export function syncAllMissavSavedPages(
                 };
             }
         }
-        mergeSnapshot(first);
+        recordPageSnapshot(first, 1);
         let pages = 1;
         let nextUrl: string | null = null;
         const maxPage = extractSavedMaxPage(first.doc, first.finalUrl);
         const firstNextUrl = findSavedNextPageUrl(first.doc, first.finalUrl);
-        onProgress?.({ page: 1, totalPages: maxPage ?? undefined, collected: collectedBySlug.size });
+        onProgress?.({ page: 1, totalPages: maxPage ?? undefined, collected: collectedCount });
 
         if (maxPage !== null && maxPage >= 2 && first.items.length > 0) {
             // 有界 worker 池：默认严格串行（并发 1）且严格控制相邻请求启动最小间隔
@@ -441,10 +454,10 @@ export function syncAllMissavSavedPages(
                     );
                     return;
                 }
-                mergeSnapshot(outcome.snapshot);
+                recordPageSnapshot(outcome.snapshot, pageNum);
                 completedPages++;
                 if (pageNum === maxPage) tailState.last = outcome.snapshot;
-                onProgress?.({ page: completedPages, totalPages: maxPage, collected: collectedBySlug.size });
+                onProgress?.({ page: completedPages, totalPages: maxPage, collected: collectedCount });
             };
 
             while (!fatal && (pendingPages.length > 0 || active.size > 0)) {
@@ -519,13 +532,28 @@ export function syncAllMissavSavedPages(
                     }
                 );
             }
-            mergeSnapshot(outcome.snapshot);
+            recordPageSnapshot(outcome.snapshot);
             pages++;
-            onProgress?.({ page: pages, totalPages: maxPage ?? undefined, collected: collectedBySlug.size });
+            onProgress?.({ page: pages, totalPages: maxPage ?? undefined, collected: collectedCount });
             nextUrl = outcome.snapshot.items.length > 0 ? tailNextUrl : null;
         }
 
-        const allItems = Array.from(collectedBySlug.values());
+        // 按页码升序 + 页内 DOM 顺序展平并赋予连续序号，避免并发完成顺序打乱收藏页排列。
+        const orderedBySlug = new Map<string, MissavSavedItemInput>();
+        const sortedPageNums = Array.from(pagesByNum.keys()).sort((a, b) => a - b);
+        const appendInOrder = (items: MissavSavedItemInput[]): void => {
+            for (const item of items) {
+                if (orderedBySlug.has(item.slug)) continue;
+                orderedBySlug.set(item.slug, { ...item, order: orderedBySlug.size });
+            }
+        };
+        for (const pageNum of sortedPageNums) {
+            appendInOrder(pagesByNum.get(pageNum) ?? []);
+        }
+        for (const items of tailPages) {
+            appendInOrder(items);
+        }
+        const allItems = Array.from(orderedBySlug.values());
         const { written, deleted } = await replaceMissavSaved(allItems);
         broadcastMissavSavedEvent({ type: 'saved-full-sync', count: written });
         try {

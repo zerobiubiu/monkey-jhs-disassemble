@@ -157,6 +157,7 @@ const moreButtonMeta = new WeakMap<HTMLButtonElement, MoreButtonMeta>();
 let activeSupervisor: TaskSupervisor | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let observedContainers = new WeakSet<Element>();
+let observedWidths = new WeakMap<Element, number>();
 let scheduledRaf = 0;
 
 let popoverEl: HTMLElement | null = null;
@@ -560,6 +561,7 @@ function cleanup(): void {
     resizeObserver?.disconnect();
     resizeObserver = null;
     observedContainers = new WeakSet<Element>();
+    observedWidths = new WeakMap<Element, number>();
     activeSupervisor = null;
 }
 
@@ -575,7 +577,17 @@ export function initCardTagCollapse(supervisor: TaskSupervisor): void {
     activeSupervisor = supervisor;
 
     if (typeof ResizeObserver === 'function') {
-        resizeObserver = new ResizeObserver(() => scheduleCollapseAll());
+        // 仅在容器宽度变化时重算标签折叠；忽略纵向滚屏/虚拟 paddingTop 引起的纯高度变动
+        resizeObserver = new ResizeObserver((entries) => {
+            let widthChanged = false;
+            for (const entry of entries) {
+                const nextW = Math.round(entry.contentRect.width);
+                if (observedWidths.get(entry.target) === nextW) continue;
+                observedWidths.set(entry.target, nextW);
+                widthChanged = true;
+            }
+            if (widthChanged) scheduleCollapseAll();
+        });
         document.querySelectorAll(LIST_CONTAINER_SELECTOR()).forEach((el) => {
             observedContainers.add(el);
             resizeObserver?.observe(el);

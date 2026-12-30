@@ -16,7 +16,11 @@ import {
     applyChipTone,
     type ChipFilterState
 } from '@platform/site/filter-chips';
-import { mountScopedFilterBar, queryFilterControls } from '@platform/site/filter-scope';
+import {
+    mountScopedFilterBar,
+    queryFilterControls,
+    queryFilterItems
+} from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 import { FILTER_BAR_PRIORITY, ensureFilterStack } from '@platform/site/list-mount';
 
@@ -30,9 +34,56 @@ import {
 const CHIP_SELECTOR = '.jhs-site-tag-filter-chip';
 const INCLUDE_CLASS = 'active';
 
+/** Bulma 0.9 标准标签配色回退表（离屏节点无法 getComputedStyle 时按 class 解析）。 */
+const BULMA_TAG_TONES: Readonly<Record<string, readonly [string, string]>> = {
+    'is-warning': ['#ffe08a', 'rgba(0, 0, 0, 0.7)'],
+    'is-success': ['#48c78e', '#ffffff'],
+    'is-info': ['#3e8ed0', '#ffffff'],
+    'is-link': ['#485fc7', '#ffffff'],
+    'is-primary': ['#00d1b2', '#ffffff'],
+    'is-danger': ['#f14668', '#ffffff'],
+    'is-dark': ['#363636', '#ffffff']
+};
+
+const BULMA_TAG_LIGHT_TONES: Readonly<Record<string, readonly [string, string]>> = {
+    'is-warning': ['#fffaeb', '#946c00'],
+    'is-success': ['#effaf5', '#257953'],
+    'is-info': ['#eff5fb', '#296fa8'],
+    'is-link': ['#eff1fa', '#3850b7'],
+    'is-primary': ['#ebfffc', '#00947e'],
+    'is-danger': ['#feecf0', '#cc0f35']
+};
+
+/** 从文档内可见标签或离屏筛选池标签的 Bulma 类解析芯片来源配色。 */
+function resolveSiteTagTone(labelText: string, scope?: FilterScope): readonly [string, string] | null {
+    const match = [...document.querySelectorAll(siteSelector('listNativeTag'))].find(
+        (el) => (el.textContent?.trim() ?? '') === labelText
+    );
+    if (match) {
+        const painted = getComputedStyle(match);
+        if (painted.backgroundColor && painted.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+            return [painted.backgroundColor, painted.color];
+        }
+    }
+    const nativeTagSel = siteSelector('listNativeTag');
+    for (const item of queryFilterItems(scope)) {
+        const stubTag = [...item.querySelectorAll(nativeTagSel)].find(
+            (el) => (el.textContent?.trim() ?? '') === labelText
+        );
+        if (!stubTag) continue;
+        const isLight = stubTag.classList.contains('is-light');
+        const table = isLight ? BULMA_TAG_LIGHT_TONES : BULMA_TAG_TONES;
+        for (const [cls, tone] of Object.entries(table)) {
+            if (stubTag.classList.contains(cls)) return tone;
+        }
+    }
+    return null;
+}
+
 /** 筛选栏 DOM 扩展：挂载实时刷新闭包。 */
 export interface SiteTagFilterBar extends HTMLDivElement {
     _refreshChips: () => void;
+    _applyFilter?: () => void;
 }
 
 /**
@@ -45,9 +96,9 @@ export interface SiteTagFilterBar extends HTMLDivElement {
 export function createSiteTagChip(
     labelText: string,
     value: string,
-    opts: { isNoTag?: boolean; count: number; state?: ChipFilterState }
+    opts: { isNoTag?: boolean; count: number; state?: ChipFilterState; scope?: FilterScope }
 ): HTMLButtonElement {
-    const { isNoTag = false, count, state = 'none' } = opts;
+    const { isNoTag = false, count, state = 'none', scope } = opts;
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'jhs-site-tag-filter-chip';
@@ -57,15 +108,8 @@ export function createSiteTagChip(
     chip.textContent = `${labelText} ${count}`;
     initFilterChip(chip, { includeClass: INCLUDE_CLASS, initialState: state });
     if (!isNoTag) {
-        const match = [...document.querySelectorAll(siteSelector('listNativeTag'))].find(
-            (el) => (el.textContent?.trim() ?? '') === labelText
-        );
-        if (match) {
-            const painted = getComputedStyle(match);
-            if (painted.backgroundColor && painted.backgroundColor !== 'rgba(0, 0, 0, 0)') {
-                applyChipTone(chip, painted.backgroundColor, painted.color);
-            }
-        }
+        const tone = resolveSiteTagTone(labelText, scope);
+        if (tone) applyChipTone(chip, tone[0], tone[1]);
     }
     return chip;
 }
@@ -130,7 +174,8 @@ export function buildSiteTagFilterBar(scope?: FilterScope): SiteTagFilterBar | u
             fragment.appendChild(
                 createSiteTagChip(tagName, tagName, {
                     count: allCounts[tagName] ?? 0,
-                    state: savedStates.get(tagName) ?? 'none'
+                    state: savedStates.get(tagName) ?? 'none',
+                    scope
                 })
             );
         });
@@ -154,6 +199,7 @@ export function buildSiteTagFilterBar(scope?: FilterScope): SiteTagFilterBar | u
     refreshChips();
     if (!mountScopedFilterBar(filterBar, FILTER_BAR_PRIORITY.siteTag, scope)) return undefined;
     filterBar._refreshChips = refreshChips;
+    filterBar._applyFilter = () => applySiteTagFilter(scope);
     return filterBar;
 }
 

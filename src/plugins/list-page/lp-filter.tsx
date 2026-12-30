@@ -18,7 +18,7 @@ import {
 
 import { featureFlags } from '@platform/runtime/feature-flags';
 import { jsxToString } from '@platform/ui/jsx-to-string';
-import { reconcileFilterVisibility } from '@platform/site/filter-scope';
+import { hasPrimaryFilterDatasetProvider, reconcileFilterVisibility } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 import {
     STATUS_TAG_CONFIG,
@@ -214,7 +214,8 @@ export async function filterMovieList(plugin: ListPagePlugin, itemEls: HTMLEleme
             return title.includes(keyword) || carNum.startsWith(keyword);
         });
         const hasKeywordMatch = !!matchedKeyword;
-        if (!isSearchOrUserPage) {
+        // 虚拟瀑布流下显隐与网格序列由离屏全量筛选池统一裁决，禁止对已挂载视口卡片写 display:none 挖空格洞
+        if (!isSearchOrUserPage && !hasPrimaryFilterDatasetProvider()) {
             let shouldHide =
                 (showFavoriteItem === NO && isFavorite) ||
                 (showHasWatchItem === NO && isHasWatch) ||

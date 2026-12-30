@@ -26,6 +26,7 @@ export const BACKUP_LOCAL_STORAGE_KEYS: readonly string[] = [
     'jhs_screenShot', // javstore 截图墙
     'jhs_visit_history', // 访问记录
     'jhs_external_visit', // 外站点击统计（新版已迁入 persistentData.externalVisit，保留旧键兼容）
+    'jhs_missav_saved_javdb_cache', // MissAV 收藏对应的 JavDB 卡片元数据（随持久数据备份）
     'jdb:rating_cache_v2', // 列表评分缓存（永久）
 
     // —— 用户偏好（跨设备希望保留）——

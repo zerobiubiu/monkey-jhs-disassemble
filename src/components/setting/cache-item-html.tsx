@@ -1,88 +1,47 @@
-/**
- * CacheItemHtml —— 缓存管理面板卡片（React 函数组件，JSX）。
- *
- * 提取自 src/plugins/setting-plugin.ts 的 openSettingDialog。每个缓存项产出
- * `<div class="cache-item">` 含标题 + 统计信息（大小/条目数）+ 清理/查看/导出
- * 按钮（data-key），由调用方循环拼接为 cacheItemsHtml 后注入 SettingDialog
- * 的 cache-panel。
- *
- * class：cache-item + jhs-btn jhs-btn--{色} {clean,view,export}-btn、data-key；
- * 卡片边框/圆角/内边距由 .cache-item 统一提供；text / cacheKey / title / size / count
- * 通过 props 注入。
- *
- * 注：原 prop 名 `key` 与 React 保留 prop `key` 冲突（JSX transform 会将
- * `key={...}` 提取到 element.key 而非 props），故重命名为 `cacheKey`。
- * 输出的 `data-key` 属性值不变，DOM 等价。
- *
- * 渲染方式：本组件返回 JSX（React 元素）。供 openSettingDialog 循环消费时，
- * 需先用 `jsxToString` 转为 HTML 字符串后拼接：
- *   `jsxToString(<CacheItemHtml text={...} cacheKey={...} ... />)`
- */
-
-/** CacheItemHtml 的属性。 */
+/** 缓存列表的一组数据行和可展开的预览。统计就绪前不允许操作。 */
 export interface CacheItemHtmlProps {
-    /** 缓存项标题（如 "预览视频缓存"）。 */
     text: string;
-    /** localStorage 键（data-key + data-cache-key）；原 `key` prop 因与 React 保留 prop 冲突而改名。 */
     cacheKey: string;
-    /** 清理按钮 title 提示。 */
     title: string;
-    /** 已格式化的大小字符串（如 "1.2 KB"）。 */
-    size: string;
-    /** 已格式化的条目数字符串（如 "42 条"）。 */
-    count: string;
 }
 
-/**
- * 渲染单个缓存项卡片的 JSX。
- * @returns cache-item JSX，经 jsxToString 转 HTML 字符串后供循环拼接注入 SettingDialog。
- */
-export function CacheItemHtml({ text, cacheKey, title, size, count }: CacheItemHtmlProps) {
+export function CacheItemHtml({ text, cacheKey, title }: CacheItemHtmlProps) {
+    const detailId = `jhs-cache-detail-${cacheKey}`;
     return (
-        <div className="cache-item" data-cache-key={cacheKey}>
-            <div className="cache-item-title">{text}</div>
-            <div style={{ fontSize: '12px', color: 'var(--jhs-color-text-secondary)', marginBottom: '8px' }}>
-                <span className="cache-size">{size}</span>
-                {' · '}
-                <span className="cache-count">{count}</span>
-            </div>
-            <div style={{ display: 'flex', gap: '6px' }}>
-                <a
-                    className="jhs-btn jhs-btn--danger-ghost clean-btn"
-                    data-key={cacheKey}
-                    style={{
-                        flex: 1,
-                        textAlign: 'center',
-                        fontSize: '13px'
-                    }}
-                    title={title}
-                >
-                    <span>清理</span>
-                </a>
-                <a
-                    className="jhs-btn jhs-btn--ghost view-btn"
-                    data-key={cacheKey}
-                    style={{
-                        flex: 1,
-                        textAlign: 'center',
-                        fontSize: '13px'
-                    }}
-                >
-                    <span>查看</span>
-                </a>
-                <a
-                    className="jhs-btn jhs-btn--mint export-btn"
-                    data-key={cacheKey}
-                    style={{
-                        flex: 1,
-                        textAlign: 'center',
-                        fontSize: '13px'
-                    }}
-                    title="导出为 JSON 文件"
-                >
-                    <span>导出</span>
-                </a>
-            </div>
-        </div>
+        <>
+            <tr className="cache-item" data-cache-key={cacheKey}>
+                <th scope="row" title={title}>{text}</th>
+                <td className="cache-count" />
+                <td>
+                    <div className="jhs-cache-usage">
+                        <span className="jhs-cache-track" aria-hidden="true">
+                            <span className="jhs-cache-fill" />
+                        </span>
+                        <span className="cache-size" />
+                    </div>
+                </td>
+                <td>
+                    <div className="jhs-cache-actions" role="group" aria-label={text}>
+                        <button type="button" className="view-btn" data-key={cacheKey}
+                            aria-controls={detailId} aria-expanded="false" disabled>
+                            预览
+                        </button>
+                        <button type="button" className="export-btn" data-key={cacheKey}
+                            title="导出为 JSON 文件" disabled>
+                            导出
+                        </button>
+                        <button type="button" className="clean-btn" data-key={cacheKey} disabled>
+                            清理
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            <tr id={detailId} className="jhs-cache-detail" hidden>
+                <td colSpan={4}>
+                    <p className="jhs-cache-preview-note" />
+                    <pre className="jhs-scrollbar" tabIndex={0} aria-label={`${text}内容`} />
+                </td>
+            </tr>
+        </>
     );
 }

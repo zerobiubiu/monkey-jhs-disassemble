@@ -277,16 +277,10 @@ export function clearPersistentPrefix(
 }
 
 /** 清理整个 namespace 及其兼容 localStorage key。 */
-export function clearPersistentNamespace(
+export async function clearPersistentNamespace(
     namespace: PersistentNamespace,
     legacyKey: string
-): void {
-    if (persistentDataStore.isActive) {
-        void persistentDataStore.clearNamespace(namespace).catch(reportPersistenceError);
-    }
-    try {
-        localStorage.removeItem(legacyKey);
-    } catch (error) {
-        reportPersistenceError(error);
-    }
+): Promise<void> {
+    if (persistentDataStore.isActive) await persistentDataStore.clearNamespace(namespace);
+    localStorage.removeItem(legacyKey);
 }

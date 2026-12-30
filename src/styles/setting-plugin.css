@@ -5,39 +5,6 @@ __CSS_TEXT__
     content: none !important;
 }
 
-#cache-data-display pre {
-    font-family: Consolas, Monaco, 'Andale Mono', monospace;
-    white-space: pre-wrap;
-    overflow-wrap: break-word;
-    line-height: 1.5;
-    color: #333;
-    border: 1px solid #ddd;
-}
-
-.cache-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 15px;
-}
-
-.cache-item {
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    background: #fff;
-    padding: 12px;
-    transition: border-color 0.15s ease;
-}
-
-.cache-item:hover {
-    border-color: #cbd5e1;
-}
-
-.cache-item-title {
-    font-weight: 600;
-    font-size: 13px;
-    margin-bottom: 4px;
-}
-
 .tooltip-icon {
     display: inline-block;
     width: 16px;
@@ -98,10 +65,6 @@ __CSS_TEXT__
         grid-template-columns: minmax(0, 1fr);
         align-items: start;
         gap: 6px;
-    }
-
-    .cache-grid {
-        grid-template-columns: 1fr;
     }
 }
 
@@ -1599,7 +1562,8 @@ input[type='checkbox']:disabled {
  * Shoelace 主题变量由 `platform/ui/shoelace/setup.ts` 注入，作用域同为壳层。
  * ========================================================================== */
 
-.jhs-settings-shell {
+.jhs-settings-shell,
+.jhs-cache-confirm {
     --jhs-set-bg: #f8fafc;
     --jhs-set-sidebar: #f1f5f9;
     --jhs-set-surface: #fff;
@@ -1611,7 +1575,9 @@ input[type='checkbox']:disabled {
     --jhs-set-brand-bar: #5d87c2;
     --jhs-set-hover: rgb(93, 135, 194, 0.06);
     --jhs-set-hit: rgb(245, 158, 11, 0.12);
+}
 
+.jhs-settings-shell {
     display: flex;
     height: 100%;
     min-height: 0;
@@ -1620,7 +1586,8 @@ input[type='checkbox']:disabled {
     font-size: 13px;
 }
 
-.jhs-settings-shell--dark {
+.jhs-settings-shell--dark,
+.jhs-cache-confirm--dark {
     --jhs-set-bg: #161922;
     --jhs-set-sidebar: #1b202c;
     --jhs-set-surface: #222836;
@@ -2057,46 +2024,7 @@ input[type='checkbox']:disabled {
     min-width: 0;
 }
 
-.jhs-set-cache-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.jhs-set-cache-total {
-    color: var(--jhs-set-muted);
-    font-size: 12.5px;
-}
-
-.jhs-set-cache-display {
-    display: none;
-    margin-top: 4px;
-}
-
-.jhs-settings-shell #cache-data-display pre {
-    padding: 10px;
-    border-radius: 6px;
-    background: var(--jhs-set-sidebar);
-    color: var(--jhs-set-text);
-    max-height: 400px;
-    overflow: auto;
-}
-
-/* 缓存卡片 / 操作同步表格跟随双主题 */
-.jhs-settings-shell .cache-item {
-    background: var(--jhs-set-surface);
-    border-color: var(--jhs-set-border);
-}
-
-.jhs-settings-shell .cache-item:hover {
-    border-color: var(--jhs-set-brand);
-}
-
-.jhs-settings-shell .cache-item-title {
-    color: var(--jhs-set-text);
-}
-
+/* 操作同步表格跟随双主题 */
 .jhs-settings-shell .op-sync-summary {
     background: var(--jhs-set-brand-soft);
     color: var(--jhs-set-text);
@@ -2317,6 +2245,10 @@ input[type='checkbox']:disabled {
 
 /* ---------- layer 外壳：圆角与暗色标题栏（只作用于设置弹层） ---------- */
 .layui-layer.jhs-settings-layer {
+    /* 保留 layer 初始 inline 尺寸与右下角缩放；视口缩小时限制最大尺寸并重新居中。 */
+    box-sizing: border-box;
+    max-width: min(960px, 92vw);
+    max-height: min(700px, 86dvh);
     overflow: hidden;
     border-radius: 12px;
     box-shadow: 0 18px 50px rgb(15, 23, 42, 0.28);
@@ -2335,7 +2267,10 @@ input[type='checkbox']:disabled {
 }
 
 .jhs-settings-layer .layui-layer-content {
+    box-sizing: border-box;
+    height: calc(100% - 40px) !important;
     padding: 0;
+    overflow: hidden;
 }
 
 .jhs-settings-layer.jhs-settings-layer--dark {
