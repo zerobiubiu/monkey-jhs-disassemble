@@ -1,8 +1,8 @@
 # 变更档案 · UI 重设计与跨站收藏
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`35`（本目录自主维护，共 35 篇）
-> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.25.14）
+> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`36`（本目录自主维护，共 36 篇）
+> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.25.15）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -44,6 +44,7 @@
 | [`33-cache-management-and-centered-confirm.md`](33-cache-management-and-centered-confirm.md) | 优化 / 修复 | v2.25.12 | 缓存管理改为可比较占用的列表，清理确认居中并优先取消，修正 DMM 伴生缓存重复统计 |
 | [`34-cache-preview-truncation.md`](34-cache-preview-truncation.md) | 修复 | v2.25.13 | 大缓存查看改为有界截断预览并提示导出，避免全量格式化 JSON 卡死设置页 |
 | [`35-cache-preview-button-label.md`](35-cache-preview-button-label.md) | 文案 | v2.25.14 | 缓存管理操作文案「查看」改为「预览」，展开/收起文案保持同步 |
+| [`36-fix-preload-filter-main-scope.md`](36-fix-preload-filter-main-scope.md) | 修复 | v2.25.15 | 修复主栏预加载筛选在无离屏全量池时回落 `filterItem` 误计 `.movie-list` 外卡片导致的 CI 失败 |
 
 ## 替代与废弃说明
 

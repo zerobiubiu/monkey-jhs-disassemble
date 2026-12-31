@@ -10,6 +10,7 @@ import {
     readFilterSelections
 } from '@platform/site/filter-chips';
 import {
+    hasPrimaryFilterDatasetProvider,
     isHiddenByUnknownScript,
     mountScopedFilterBar,
     queryFilterControls,
@@ -17,6 +18,7 @@ import {
     reconcileFilterVisibility
 } from '@platform/site/filter-scope';
 import { FILTER_BAR_PRIORITY, ensureFilterStack } from '@platform/site/list-mount';
+import { siteSelector } from '@platform/site/selectors';
 
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { getItemPreloadStatus } from '@plugins/other-site/domain/osp-helpers';
@@ -183,7 +185,11 @@ function collectPreloadCounts(scope?: FilterScope): Record<string, number> {
         success: 0,
         failed: 0
     };
-    const items = queryFilterItems(scope);
+    // 无 scope 且未挂载离屏全量筛选池时保留 listItem 语义，避免把 .movie-list 外的裸 .item 计入主栏。
+    const items =
+        scope || hasPrimaryFilterDatasetProvider()
+            ? queryFilterItems(scope)
+            : document.querySelectorAll(siteSelector('listItem'));
     items.forEach((item: Element) => {
         if (OTHER_HIDDEN_ATTRS.some((a) => item.hasAttribute(a))) return;
         const st = getItemPreloadStatus(item);
@@ -225,7 +231,10 @@ function applyPreloadFilter(scope?: FilterScope): void {
         return;
     }
 
-    queryFilterItems<HTMLElement>().forEach((el) => {
+    const items = hasPrimaryFilterDatasetProvider()
+        ? queryFilterItems<HTMLElement>()
+        : document.querySelectorAll<HTMLElement>(siteSelector('listItem'));
+    items.forEach((el) => {
         // 协同安全：基础屏蔽与未知外部脚本隐藏的卡片不纳入管理；其他已知筛选栏由标记交集协调
         if (el.hasAttribute('data-hide') || isHiddenByUnknownScript(el)) return;
         const st = getItemPreloadStatus(el);

@@ -9,6 +9,15 @@
 
 ---
 
+## v2.25.15
+
+**修复主栏预加载筛选误计入 `.movie-list` 外卡片导致的 CI 失败**
+
+- `src/plugins/other-site/osp-filter-bar.ts`：`collectPreloadCounts()` 与 `applyPreloadFilter()` 在无 `scope` 且未挂载离屏全量筛选池（`hasPrimaryFilterDatasetProvider()` 为 `false`）时恢复 `siteSelector('listItem')` 范围，避免把 `.movie-list` 外的裸 `.item` 节点计入主栏筛选计数或误加隐藏标记。
+- [变更记录](docs/changes/08-ui-redesign/36-fix-preload-filter-main-scope.md)
+
+---
+
 ## v2.25.14
 
 **缓存管理操作文案：查看改为预览**
