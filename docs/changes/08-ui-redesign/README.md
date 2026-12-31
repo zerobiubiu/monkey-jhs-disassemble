@@ -1,8 +1,8 @@
 # 变更档案 · UI 重设计与跨站收藏
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`36`（本目录自主维护，共 36 篇）
-> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.25.15）
+> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`45`（本目录自主维护，共 45 篇）
+> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.25.24）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -45,6 +45,15 @@
 | [`34-cache-preview-truncation.md`](34-cache-preview-truncation.md) | 修复 | v2.25.13 | 大缓存查看改为有界截断预览并提示导出，避免全量格式化 JSON 卡死设置页 |
 | [`35-cache-preview-button-label.md`](35-cache-preview-button-label.md) | 文案 | v2.25.14 | 缓存管理操作文案「查看」改为「预览」，展开/收起文案保持同步 |
 | [`36-fix-preload-filter-main-scope.md`](36-fix-preload-filter-main-scope.md) | 修复 | v2.25.15 | 修复主栏预加载筛选在无离屏全量池时回落 `filterItem` 误计 `.movie-list` 外卡片导致的 CI 失败 |
+| [`37-missav-saved-fixed-minute-window.md`](37-missav-saved-fixed-minute-window.md) | 修复 / 优化 | v2.25.16 | 本地「MissAV 收藏清单」每分钟限流改为从首条查询计时的固定 60s 窗口，满 20 次暂停至到期整轮重置，消除反复每 2s 闪烁提示 |
+| [`38-missav-saved-floating-notices-and-remove-order-hint.md`](38-missav-saved-floating-notices-and-remove-order-hint.md) | 优化 / 修复 | v2.25.17 | 移除旧版快照顺序提示条，将暂停/限流通知迁至左下角悬浮栈（可关闭警示、不透明亮暗色）以消除布局抖动 |
+| [`39-missav-saved-page-sort-bar.md`](39-missav-saved-page-sort-bar.md) | 变更 / 优化 | v2.25.18 | 在本地「MissAV 收藏清单」接入 6 项全量排序栏（复用 `@kernel/util-sort`，无重复 `.toolbar`，再次点击恢复基础顺序） |
+| [`40-missav-saved-scheme-a-batch-bridge-concurrency-and-progress.md`](40-missav-saved-scheme-a-batch-bridge-concurrency-and-progress.md) | 变更 / 修复 | v2.25.19 | 落地头部方案 A、修复虚拟列表选择并完善占位卡结构、批量暂停/顺手补查/恢复、全站跨标签并发槽位池与左侧「查询进度」浮层表 |
+| [`41-missav-saved-divider-javdb-blue.md`](41-missav-saved-divider-javdb-blue.md) | 优化 | v2.25.20 | 头部分割线 `.jhs-msl-divider` 改为 JavDB 蓝 `var(--jhs-msl-accent)`（`#3e8ed0`） |
+| [`42-preload-queue-panel-redesign-and-skip-on-missav-saved.md`](42-preload-queue-panel-redesign-and-skip-on-missav-saved.md) | 优化 / 变更 | v2.25.21 | 重设计「预加载请求列表」浮层（双段表头/圆点统计/明暗主题/空态 SVG/Escape 关闭）；本地清单页跳过外站预加载、缓存读取与左侧「请求列表」按钮 |
+| [`43-sync-sidebar-mount-before-async.md`](43-sync-sidebar-mount-before-async.md) | 修复 | v2.25.22 | 消除左侧常驻操作栏先出现「加载全部」再弹出其余按钮的异步竞态，三类按钮全部提前到首个 `await` 前同步同轮挂载 |
+| [`44-side-bar-button-registry.md`](44-side-bar-button-registry.md) | 架构重构 / 变更 | v2.25.23 | 重构左侧常驻操作栏为独立申报制注册中心 `side-bar-registry.ts`，全量迁移 5 个插件并消除 `other-site -> list-page` 跨域边 |
+| [`45-side-bar-unified-styles.md`](45-side-bar-unified-styles.md) | 重构 / 优化 | v2.25.24 | 左侧按钮栏统一样式收归 `styles/site/side-bar-registry.css` 并由注册中心独立懒注入，清理各页面 CSS 中的侧栏宽距与状态覆盖 |
 
 ## 替代与废弃说明
 

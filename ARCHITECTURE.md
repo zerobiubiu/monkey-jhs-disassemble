@@ -131,6 +131,8 @@ src/
 CSS 文件通过 `?raw` import 为字符串，由 `initCss()` 返回 → `processCss()` → `utils.insertStyle()` 注入。
 顶层 CSS 由 `main.tsx` 的 `injectCss()` 直接注入（最先 `design-tokens.css` 设计令牌 →
 `accessibility.css` 无障碍样式 → `filter-chip-base.css` 筛选芯片共享基础）。
+独立平台服务可自带样式按需幂等懒注入（如 `platform/site/side-bar-registry.ts` 注入
+`src/styles/site/side-bar-registry.css`，确保跨页面左侧按钮栏外观不受各业务 CSS 干扰）。
 所有 CSS 已清理 `transition: all` 反模式，使用具体过渡属性。
 
 ### 3.7 全局类型 `src/types/`

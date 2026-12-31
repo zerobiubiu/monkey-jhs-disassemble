@@ -155,6 +155,14 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         );
 
         if (!isDetail) this.bindMissavBadgeLinks();
+        if (isVirtualList) {
+            // 与 ListPagePlugin 左侧选择栏同一同步时机挂载「查询进度」，避免等待 GM/设置读取后晚到闪入
+            this.listPageController = new MissavSavedListPageController(
+                this.supervisor,
+                () => this.missAvBaseUrl
+            );
+            this.listPageController.mountProgressButton();
+        }
         // 设置项读取与首轮 GM 快照并发：避免 `storageManager.getSetting` 串行阻塞快照读取，
         // 同时保证 `handle()` resolve 时 `missAvBaseUrl` 已就绪（徽标点击 / 详情直达链接均用正确基址）。
         const [, initialIndex] = await Promise.all([
@@ -178,7 +186,7 @@ export class JavdbMissavSavedPlugin extends BasePlugin {
         if (isDetail) return;
         this.startListObserver();
         if (isVirtualList) {
-            this.listPageController = new MissavSavedListPageController(
+            this.listPageController ??= new MissavSavedListPageController(
                 this.supervisor,
                 () => this.missAvBaseUrl
             );

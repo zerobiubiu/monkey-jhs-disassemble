@@ -1,8 +1,10 @@
 /** 列表页评价后台队列及批量清单操作前的阻塞式补同步。 */
+import { DEFAULT_BATCH_OPERATION_CONCURRENCY, normalizeBatchOperationConcurrency } from '@constants/batch-operations';
 import { FAVORITE_ACTION, FILTER_ACTION, HAS_WATCH_ACTION } from '@constants/status';
 
 import { normalizeCarNum } from '@kernel/car-num';
 import { siteSelector } from '@platform/site/selectors';
+import { withBatchConcurrencySlot } from '@platform/sync/batch-concurrency';
 
 import { readServerReviewState } from '@plugins/detail-page-button/detail-page-button.contract';
 import {
@@ -162,7 +164,18 @@ async function pushEntry(entry: BatchPushEntry, signal?: AbortSignal): Promise<'
     return 'confirmed';
 }
 
-/** 网络按影片互斥；短账本锁内重读、校验意图并写回，绝不跨网络持有全局锁。 */
+async function readBatchConcurrency(): Promise<number> {
+    try {
+        if (typeof storageManager === 'undefined' || typeof storageManager?.getSetting !== 'function') {
+            return DEFAULT_BATCH_OPERATION_CONCURRENCY;
+        }
+        return normalizeBatchOperationConcurrency(await storageManager.getSetting('batchOperationConcurrency'));
+    } catch {
+        return DEFAULT_BATCH_OPERATION_CONCURRENCY;
+    }
+}
+
+/** 网络按影片互斥 + 全站跨标签并发槽位限流；短账本锁内重读、校验意图并写回，绝不跨网络持有全局锁。 */
 async function executeEntry(entry: BatchPushEntry, checkLocal: boolean, signal?: AbortSignal): Promise<'success' | 'failed' | 'skipped' | 'stopped'> {
     return withRatingVideoLock(entry.videoId, async () => {
         if (signal?.aborted) return 'stopped';
@@ -186,8 +199,17 @@ async function executeEntry(entry: BatchPushEntry, checkLocal: boolean, signal?:
             return !!setOpSyncState(record.carNum, record.kind, 'running', patch);
         });
         if (!started) return signal?.aborted ? 'stopped' : 'skipped';
+        let slotAcquired = false;
         try {
-            const pushed = await pushEntry(entry, signal);
+            const concurrency = await readBatchConcurrency();
+            const pushed = await withBatchConcurrencySlot(
+                concurrency,
+                () => {
+                    slotAcquired = true;
+                    return pushEntry(entry, signal);
+                },
+                signal
+            );
             return await persist(() => {
                 if (pushed === 'stopped') {
                     if (currentRecord(entry)) setOpSyncState(record.carNum, record.kind, 'pending', { ...patch, error: '' });
@@ -197,6 +219,12 @@ async function executeEntry(entry: BatchPushEntry, checkLocal: boolean, signal?:
                 return setOpSyncState(record.carNum, record.kind, 'success', { ...patch, error: '' }) ? 'success' : 'skipped';
             });
         } catch (error: unknown) {
+            if (!slotAcquired && signal?.aborted) {
+                return await persist(() => {
+                    if (currentRecord(entry)) setOpSyncState(record.carNum, record.kind, 'pending', { ...patch, error: '' });
+                    return 'stopped';
+                });
+            }
             entry.attempts++;
             const reason = error instanceof Error ? error.message : String(error);
             const updated = await persist(() => {

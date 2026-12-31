@@ -15,7 +15,10 @@ const state = vi.hoisted(() => ({
     cache: {} as Record<string, unknown>,
     cacheReadCalls: 0
 }));
-vi.mock('@platform/runtime/page-context', () => ({ pageContext: { isHomePage: true } }));
+vi.mock('@platform/runtime/page-context', () => ({
+    pageContext: { isHomePage: true },
+    isMissavSavedListPath: () => false
+}));
 vi.mock('@platform/storage/persistent-data-store', () => ({
     readPersistentEntry: async (_namespace: string, entryKey: string) => state.cache[entryKey],
     readPersistentEntries: async (

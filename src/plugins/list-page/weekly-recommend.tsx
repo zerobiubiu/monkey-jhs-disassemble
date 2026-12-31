@@ -3,9 +3,13 @@ import { WEEKLY_RECOMMEND_ITEMS_EVENT, WEEKLY_RECOMMEND_VISIBILITY_EVENT } from 
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { pageContext } from '@platform/runtime/page-context';
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import {
+    SIDE_BAR_ORDER,
+    registerSideBarButton,
+    type SideBarButtonHandle
+} from '@platform/site/side-bar-registry';
 import { siteSelector } from '@platform/site/selectors';
 
-import { ensureBatchSideBarContainer } from '@plugins/list-page/lp-batch';
 import { WeeklyRecommendFilters } from '@plugins/list-page/weekly-recommend-filters';
 import type { OtherSitePlugin } from '@plugins/other-site/other-site.contract';
 
@@ -17,6 +21,7 @@ export class WeeklyRecommendController {
     private anchor: Comment | null = null;
     private nodes: Node[] = [];
     private entry: HTMLElement | null = null;
+    private entryHandle: SideBarButtonHandle | null = null;
     private panel: HTMLElement | null = null;
     private toggle: HTMLButtonElement | null = null;
     private waiting = false;
@@ -63,19 +68,43 @@ export class WeeklyRecommendController {
 
         const template = document.createElement('template');
         template.innerHTML = jsxToString(<WeeklyRecommendPanel />);
-        const entry = template.content.querySelector<HTMLButtonElement>('.jhs-weekly-recommend-entry')!;
         const panel = template.content.querySelector<HTMLElement>('.jhs-weekly-recommend-panel')!;
-        const toggle = entry;
         const closeButton = panel.querySelector<HTMLButtonElement>('.jhs-weekly-recommend-close')!;
         const anchor = document.createComment('jhs-weekly-recommend-origin');
         heading.before(anchor);
-        ensureBatchSideBarContainer().prepend(entry);
         document.body.appendChild(panel);
         panel.querySelector('#jhs-weekly-recommend-title')!.appendChild(heading);
         panel.querySelector('.jhs-weekly-recommend-content')!.append(...nodes.slice(1));
+        const entryHandle = registerSideBarButton({
+            id: 'weekly-recommend',
+            order: SIDE_BAR_ORDER.weeklyRecommend,
+            group: 'page',
+            label: '每周推荐',
+            className: 'jhs-weekly-recommend-toggle jhs-weekly-recommend-entry',
+            attrs: {
+                'aria-controls': 'jhs-weekly-recommend-panel',
+                'aria-expanded': 'false',
+                'aria-haspopup': 'dialog'
+            },
+            onClick: () => {
+                if (panel.hidden) {
+                    panel.hidden = false;
+                    entryHandle.update({ attrs: { 'aria-expanded': 'true' } });
+                    closeButton.focus({ preventScroll: true });
+                    this.filters?.refresh();
+                    this.onItemsChanged?.();
+                    document.dispatchEvent(new Event(WEEKLY_RECOMMEND_VISIBILITY_EVENT));
+                } else {
+                    this.close(true);
+                }
+            }
+        });
+        const entry = entryHandle.element;
+        const toggle = entry;
         this.nodes = nodes;
         this.anchor = anchor;
         this.entry = entry;
+        this.entryHandle = entryHandle;
         this.panel = panel;
         this.toggle = toggle;
         this.hideUpdateTime(heading);
@@ -86,19 +115,6 @@ export class WeeklyRecommendController {
             mount: panel.querySelector<HTMLElement>('.jhs-weekly-recommend-filters')!
         }, this.getOtherSite);
         this.filters.init();
-
-        this.supervisor.addEventListener(toggle, 'click', () => {
-            if (panel.hidden) {
-                panel.hidden = false;
-                toggle.setAttribute('aria-expanded', 'true');
-                closeButton.focus({ preventScroll: true });
-                this.filters?.refresh();
-                this.onItemsChanged?.();
-                document.dispatchEvent(new Event(WEEKLY_RECOMMEND_VISIBILITY_EVENT));
-            } else {
-                this.close(true);
-            }
-        });
         this.supervisor.addEventListener(closeButton, 'click', () => this.close(true));
         this.supervisor.addEventListener(document, 'pointerdown', (event: Event) => {
             if (panel.hidden || !(event.target instanceof Node)) return;
@@ -164,7 +180,7 @@ export class WeeklyRecommendController {
     private close(restoreFocus: boolean): void {
         if (!this.panel || this.panel.hidden) return;
         this.panel.hidden = true;
-        this.toggle?.setAttribute('aria-expanded', 'false');
+        this.entryHandle?.update({ attrs: { 'aria-expanded': 'false' } });
         document.dispatchEvent(new Event(WEEKLY_RECOMMEND_VISIBILITY_EVENT));
         if (restoreFocus || this.panel.contains(document.activeElement)) {
             this.toggle?.focus({ preventScroll: true });
@@ -185,8 +201,8 @@ export class WeeklyRecommendController {
             this.anchor.replaceWith(fragment);
         }
         this.panel?.remove();
-        this.entry?.remove();
+        this.entryHandle?.dispose();
         this.nodes = [];
-        this.panel = this.entry = this.anchor = this.toggle = null;
+        this.panel = this.entry = this.entryHandle = this.anchor = this.toggle = null;
     }
 }

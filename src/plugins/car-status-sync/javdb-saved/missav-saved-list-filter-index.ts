@@ -30,7 +30,6 @@ import {
     setPrimaryFilterDatasetProvider
 } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
-import { readPersistentEntries } from '@platform/storage/persistent-data-store';
 import { escapeAttr, escapeText } from '@platform/ui/jsx-to-string';
 
 import { MISSAV_SAVED_INDEX_EVENT } from '@plugins/car-status-sync/javdb-saved/javdb-missav-saved-render';
@@ -48,7 +47,6 @@ const HIDDEN_MARKERS = [
 ] as const;
 
 const CLS_VIDEO_TITLE = siteSelector('listTitle').replace(/^\./, '');
-const OTHER_SITE_KEY = 'jhs_other_site';
 
 interface RefreshableFilterBar extends Element {
     _refreshChips?: () => void;
@@ -77,8 +75,7 @@ function buildStubInnerHtml(
     carNum: string,
     statusLabel: string,
     listTags: readonly ListTagInfo[],
-    cacheEntry: MissavSavedJavdbCacheEntry | undefined,
-    preloadStatus: string
+    cacheEntry: MissavSavedJavdbCacheEntry | undefined
 ): string {
     const parts: string[] = [`<div class="${escapeAttr(CLS_VIDEO_TITLE)}"><strong>${escapeText(carNum)}</strong></div>`];
     if (statusLabel) {
@@ -98,18 +95,13 @@ function buildStubInnerHtml(
     parts.push(
         `<div class="tags has-addons">${tagSpans}<span class="tag is-danger is-light jhs-javdb-missav-inline-tag">MissAV</span></div>`
     );
-    if (preloadStatus === 'success' || preloadStatus === 'failed') {
-        parts.push(
-            `<div class="jhs-preload-status"><span class="jhs-ps-badge jhs-ps-${preloadStatus}"></span></div>`
-        );
-    }
     return parts.join('');
 }
 
 /** 通知主筛选栈内所有已挂载的筛选栏重算（可选先重应用当前筛选标记以覆盖新增/更新节点）。 */
 function notifyFilterBarsRefresh(reapply: boolean): void {
     const bars = document.querySelectorAll<RefreshableFilterBar>(
-        '.jhs-vlt-filter-bar, .jhs-site-tag-filter-bar, .status-tag-filter-bar, .preload-filter-bar'
+        '.jhs-vlt-filter-bar, .jhs-site-tag-filter-bar, .status-tag-filter-bar'
     );
     if (reapply) {
         bars.forEach((bar) => {
@@ -134,7 +126,6 @@ export class MissavSavedListFilterIndex {
     private orderedStubs: HTMLElement[] = [];
     private statusByCar = new Map<string, CarStatusInfo>();
     private listTagsByCar = new Map<string, ListTagInfo[]>();
-    private preloadByCar = new Map<string, string>();
     private metadataLoaded = false;
 
     constructor(private readonly onVisibilityChange: () => void) {}
@@ -163,11 +154,10 @@ export class MissavSavedListFilterIndex {
         this.orderedStubs = [];
     }
 
-    /** 一次性读取 `car_list`、清单归属与外站预加载缓存（后续仅在缓存命中时增量刷新 stub）。 */
+    /** 一次性读取 `car_list` 与清单归属（MissAV 收藏页条目必存在，跳过外站预加载缓存读取以减小开销）。 */
     async loadExternalMetadata(orderedCars: readonly string[]): Promise<void> {
         const nextStatus = new Map<string, CarStatusInfo>();
         const nextLists = new Map<string, ListTagInfo[]>();
-        const nextPreload = new Map<string, string>();
 
         if (typeof storageManager !== 'undefined' && typeof storageManager?.getCarList === 'function') {
             try {
@@ -201,23 +191,8 @@ export class MissavSavedListFilterIndex {
             }
         }
 
-        if (orderedCars.length > 0) {
-            try {
-                const keys = orderedCars.map((carNum) => `${carNum}_missAv`);
-                const entries = await readPersistentEntries<unknown>('otherSite', keys, OTHER_SITE_KEY);
-                for (const carNum of orderedCars) {
-                    const val = entries[`${carNum}_missAv`];
-                    if (val === undefined) continue;
-                    nextPreload.set(carNum, val ? 'success' : 'failed');
-                }
-            } catch {
-                /* 预加载缓存不可用时降级为空 */
-            }
-        }
-
         this.statusByCar = nextStatus;
         this.listTagsByCar = nextLists;
-        this.preloadByCar = nextPreload;
         this.metadataLoaded = true;
     }
 
@@ -246,8 +221,7 @@ export class MissavSavedListFilterIndex {
                 carNum,
                 this.statusByCar.get(carNum)?.label ?? '',
                 this.listTagsByCar.get(carNum) ?? [],
-                cache.get(carNum),
-                this.preloadByCar.get(carNum) ?? ''
+                cache.get(carNum)
             );
             for (const attr of preservedMarks) stub.setAttribute(attr, '');
             stub.style.display = hasFilterHiddenMarker(stub) ? 'none' : '';
@@ -270,8 +244,7 @@ export class MissavSavedListFilterIndex {
             carNum,
             this.statusByCar.get(carNum)?.label ?? '',
             this.listTagsByCar.get(carNum) ?? [],
-            entry,
-            this.preloadByCar.get(carNum) ?? ''
+            entry
         );
         stub.style.display = hasFilterHiddenMarker(stub) ? 'none' : '';
         notifyFilterBarsRefresh(true);

@@ -4,7 +4,7 @@
 > 规范依据：3.3（分层）、4.3（公开契约）、8.1（模块声明卡）、附录 A。
 
 - **合规级别**：L3（全域，见 [全域 L3 分级决策](../decisions/full-l3-dev-frame.md)）
-- **物理规模**：22 个 TS/TSX 文件
+- **物理规模**：30 个 TS/TSX 文件
 - **公开契约**：`car-status-sync.contract.ts`
 
 ## 1. 职责
@@ -46,6 +46,14 @@ JavDB 侧消费 MissAV 原生收藏镜像（只读）：列表/首页卡片心�
 
 - `javdb-saved/javdb-missav-saved-plugin.ts`
 - `javdb-saved/javdb-missav-saved-render.ts`
+- `javdb-saved/missav-saved-list-cache.ts`
+- `javdb-saved/missav-saved-list-filter-index.ts`
+- `javdb-saved/missav-saved-list-page.ts`
+- `javdb-saved/missav-saved-list-progress.ts`
+- `javdb-saved/missav-saved-list-queue.ts`
+- `javdb-saved/missav-saved-list-rate-limit.ts`
+- `javdb-saved/missav-saved-list-search.ts`
+- `javdb-saved/missav-saved-list-window.ts`
 
 ## 3. 公开契约（跨域唯一入口）
 
@@ -84,5 +92,7 @@ GM 存储无事务、无唯一约束的缺口已在该文档登记，本域不�
 ## 6. 相关测试
 
 - `tests/javdb-missav-saved.test.ts`
+- `tests/batch-concurrency-and-bridge.test.ts`
 - `tests/missav-saved-bridge.test.ts`
+- `tests/missav-saved-list.test.ts`
 - `tests/missav-vlt-and-saved.test.ts`

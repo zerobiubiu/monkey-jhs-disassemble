@@ -1,0 +1,267 @@
+/**
+ * 左侧常驻操作栏注册中心统一样式（由 `platform/site/side-bar-registry.ts` 独立注入）。
+ *
+ * 目标：所有页面的左侧按钮尺寸、列宽、间距、交互态、语义状态与响应式布局
+ * 均由本文件唯一定义，不受各业务页面 CSS（list-page / auto-page / weekly-recommend /
+ * javdb-missav-saved）影响。
+ */
+
+@keyframes jhs-load-all-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ========== 容器：固定左中、统一列宽与均匀间距 ========== */
+
+.jhs-lp-batch-side {
+    position: fixed;
+    z-index: var(--jhs-z-page);
+    top: 50%;
+    left: var(--jhs-space-sm);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--jhs-space-xs);
+    min-width: 100px;
+    transform: translateY(-50%);
+}
+
+/* ========== 基础按钮：跨页面尺寸/字号/圆角/边框完全一致 ========== */
+
+.jhs-lp-batch-side-btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--jhs-color-border);
+    border-radius: var(--jhs-radius-sm);
+    background-color: var(--jhs-color-bg);
+    color: var(--jhs-color-text-secondary);
+    font-size: var(--jhs-font-size-sm);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color var(--jhs-transition-fast),
+        border-color var(--jhs-transition-fast),
+        color var(--jhs-transition-fast),
+        box-shadow var(--jhs-transition-fast),
+        opacity var(--jhs-transition-fast);
+}
+
+.jhs-lp-batch-side-btn:hover:not([disabled]) {
+    border-color: var(--jhs-color-primary);
+    background-color: var(--jhs-color-primary-light);
+    color: var(--jhs-color-primary);
+}
+
+.jhs-lp-batch-side-btn:active:not([disabled]) {
+    transform: scale(0.97);
+}
+
+.jhs-lp-batch-side-btn:focus-visible {
+    outline: 2px solid var(--jhs-color-primary);
+    outline-offset: 2px;
+}
+
+.jhs-lp-batch-side-btn[disabled] {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* 通用激活 / 展开态（供进度表按钮与推荐入口等开关类按钮复用） */
+.jhs-lp-batch-side-btn[aria-expanded='true'] {
+    border-color: var(--jhs-color-primary);
+    background-color: var(--jhs-color-primary-light);
+    color: var(--jhs-color-primary);
+}
+
+.jhs-lp-batch-side-btn.is-active {
+    border-color: #3e8ed0;
+    background-color: #3e8ed0;
+    color: #fff;
+}
+
+/* ========== 主动作语义态（加载全部：idle / loading / working / success / partial / error） ========== */
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn {
+    position: relative;
+    flex: 0 0 auto;
+    gap: 5px;
+    overflow: hidden;
+    border-color: var(--jhs-color-primary-hover);
+    background-color: var(--jhs-color-primary-hover);
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn::before {
+    content: '↓';
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='loading']::before,
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='working']::before {
+    content: '';
+    width: 11px;
+    height: 11px;
+    border: 2px solid currentcolor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: jhs-load-all-spin 0.8s linear infinite;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='success']::before {
+    content: '✓';
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='partial']::before {
+    content: '!';
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='error']::before {
+    content: '↻';
+    font-size: 14px;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='idle']:hover:not(:disabled),
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='loading']:hover:not(:disabled) {
+    border-color: #3f5f8f;
+    background-color: #3f5f8f;
+    color: #fff;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='success'] {
+    border-color: #64bb69;
+    background-color: #edf7ee;
+    color: #2f6b33;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='partial'] {
+    border-color: #d7a80c;
+    background-color: #fff8e1;
+    color: #7a5b00;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='error'] {
+    border-color: #de3333;
+    background-color: #fdecec;
+    color: #9b1c1c;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='success']:hover:not(:disabled) {
+    background-color: #e2f2e4;
+    color: #245228;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='partial']:hover:not(:disabled) {
+    background-color: #fff1c2;
+    color: #5f4700;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='error']:hover:not(:disabled) {
+    background-color: #fbdcdc;
+    color: #7f1616;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn.jhs-load-all-disabled {
+    opacity: 1;
+    cursor: progress;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='success']:disabled,
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='partial']:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='error']:disabled {
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+.jhs-lp-batch-side-btn.jhs-load-all-btn.jhs-load-all-fadeout,
+.jhs-lp-batch-side-btn.jhs-load-all-btn.jhs-load-all-fadeout:disabled {
+    opacity: 0;
+    pointer-events: none;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='success'] {
+    border-color: rgb(100 187 105 / 55%);
+    background-color: rgb(100 187 105 / 16%);
+    color: #a7e6aa;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='partial'] {
+    border-color: rgb(215 168 12 / 60%);
+    background-color: rgb(215 168 12 / 16%);
+    color: #ffd66b;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='error'] {
+    border-color: rgb(222 51 51 / 58%);
+    background-color: rgb(222 51 51 / 16%);
+    color: #ff9b9b;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='success']:hover:not(:disabled) {
+    border-color: rgb(100 187 105 / 70%);
+    background-color: rgb(100 187 105 / 24%);
+    color: #b9f0bc;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='partial']:hover:not(:disabled) {
+    border-color: rgb(215 168 12 / 75%);
+    background-color: rgb(215 168 12 / 24%);
+    color: #ffe08a;
+}
+
+:root[data-theme='dark'] .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='error']:hover:not(:disabled) {
+    border-color: rgb(222 51 51 / 72%);
+    background-color: rgb(222 51 51 / 24%);
+    color: #ffb3b3;
+}
+
+/* ========== 响应式（≤768px：转为底部横排滚动） ========== */
+
+@media (width <= 768px) {
+    .jhs-lp-batch-side {
+        top: auto;
+        right: var(--jhs-space-sm);
+        bottom: var(--jhs-space-sm);
+        left: var(--jhs-space-sm);
+        flex-direction: row;
+        align-items: center;
+        min-width: 0;
+        max-width: calc(100vw - 16px);
+        overflow-x: auto;
+        transform: none;
+        scrollbar-width: thin;
+    }
+
+    .jhs-lp-batch-side-btn {
+        width: auto;
+        min-height: var(--jhs-touch-target);
+        flex: 0 0 auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jhs-lp-batch-side-btn {
+        transition: none;
+    }
+
+    .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='loading']::before,
+    .jhs-lp-batch-side-btn.jhs-load-all-btn[data-state='working']::before {
+        animation: none;
+        border-right-color: currentcolor;
+    }
+}

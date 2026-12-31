@@ -25,6 +25,7 @@
 import { currentHref, isJavdbSite } from '@constants/site';
 
 import type { PageType } from '@platform/runtime/page-context';
+import type { SideBarButtonHandle } from '@platform/site/side-bar-registry';
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import { PaginationStateMachine } from '@kernel/pagination-state';
 
@@ -33,6 +34,7 @@ import { loadNextPage } from '@plugins/auto-page/ap-fetch';
 import {
     checkLoad,
     checkScrollPosition,
+    hideLoadAllBtn,
     loadAllPages,
     setLoadMode,
     setState,
@@ -68,8 +70,10 @@ export class AutoPagePlugin extends BasePlugin {
     nextUrl: string | null | undefined = undefined;
     /** 分页状态机：统一管理 hasMore/isLoading/phase 状态转换。 */
     pagination = new PaginationStateMachine();
-    /** 「加载全部」按钮节点（有下一页时直接挂载在左侧常驻竖排栏）。 */
+    /** 「加载全部」按钮节点（指向侧栏注册表创建的节点）。 */
     loadAllBtn: HTMLButtonElement | null = null;
+    /** 「加载全部」按钮注册句柄。 */
+    loadAllBtnHandle: SideBarButtonHandle | null = null;
     /** 是否正在自动加载全部后续页（防重入）。 */
     isLoadingAll = false;
     /**
@@ -111,6 +115,7 @@ export class AutoPagePlugin extends BasePlugin {
             window.cancelAnimationFrame(this.scrollFrame);
             this.scrollFrame = null;
         }
+        hideLoadAllBtn(this);
         this.supervisor.abort();
     }
 
@@ -194,7 +199,7 @@ export class AutoPagePlugin extends BasePlugin {
      * @returns Promise<void>；容器缺失时打印错误并返回，不抛出
      */
     async waterfall(): Promise<void> {
-        if (await this.shouldDisablePaging()) {
+        if (this.isPagingDisabled()) {
             return;
         }
         const selectorConfig = this.getSelector();
@@ -236,18 +241,18 @@ export class AutoPagePlugin extends BasePlugin {
         );
         this.nextUrl = nextLinkEl == null ? undefined : nextLinkEl.href;
         this.pagination.init(!!this.nextUrl);
+        // 与 ListPagePlugin 左侧选择栏同一同步时机挂载「加载全部」，不等待异步设置读取
+        if (!this.pagination.hasMore) {
+            this.setState('waterfall-no-more', '已经到底了');
+        } else {
+            this.showLoadAllBtn();
+        }
         // 瀑布流常开；触底方式由 autoPageLoadMode 控制
         const mode = await storageManager.getSetting('autoPageLoadMode', 'auto');
         this.loadMode = mode === 'click' ? 'click' : 'auto';
         this.supervisor.setTimeout(() => {
             this.checkLoad();
         }, 1000);
-        if (!this.pagination.hasMore) {
-            this.setState('waterfall-no-more', '已经到底了');
-        } else {
-            // 有下一页时始终显示「加载全部」
-            this.showLoadAllBtn();
-        }
     }
 
     /**
@@ -303,13 +308,8 @@ export class AutoPagePlugin extends BasePlugin {
         setState(this, stateClass, text);
     }
 
-    /**
-     * 判定是否禁用瀑布流：非列表页直接禁用；URL 命中搜索/播放/已观看/高级
-     * 搜索等路径时禁用。对应原 L9261-9274。
-     *
-     * @returns Promise<boolean>，true 表示禁用
-     */
-    async shouldDisablePaging(): Promise<boolean> {
+    /** 同步判定是否禁用瀑布流（供 waterfall 首帧零 await 决定是否挂载「加载全部」）。 */
+    isPagingDisabled(): boolean {
         if (!window.isListPage) {
             return true;
         }
@@ -321,5 +321,15 @@ export class AutoPagePlugin extends BasePlugin {
             '/watched_videos',
             '/search_advanced?type=100'
         ].some((pattern) => currentHref.includes(pattern));
+    }
+
+    /**
+     * 判定是否禁用瀑布流：非列表页直接禁用；URL 命中搜索/播放/已观看/高级
+     * 搜索等路径时禁用。对应原 L9261-9274。
+     *
+     * @returns Promise<boolean>，true 表示禁用
+     */
+    async shouldDisablePaging(): Promise<boolean> {
+        return this.isPagingDisabled();
     }
 }

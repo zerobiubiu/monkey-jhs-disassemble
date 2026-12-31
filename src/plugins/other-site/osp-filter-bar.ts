@@ -22,8 +22,6 @@ import { siteSelector } from '@platform/site/selectors';
 
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import { getItemPreloadStatus } from '@plugins/other-site/domain/osp-helpers';
-import { PRELOAD_QUEUE_TOGGLE_EVENT } from '@plugins/list-page/list-page.contract';
-import { togglePreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
 
 /**
  * 筛选栏芯片定义（固定 4 档：排队中/请求中/成功匹配/匹配失败）。
@@ -55,7 +53,6 @@ const INCLUDE_CLASS = 'active';
 
 /** 每个 DOM 筛选栏保留自己的刷新闭包，不共享选中状态或防抖计时器。 */
 const barRefreshers = new WeakMap<Element, { plugin: OtherSitePlugin; refresh: () => void }>();
-const queueToggleBound = new WeakSet<OtherSitePlugin>();
 
 /**
  * 初始化预加载筛选栏：立即尝试挂载，挂载目标未就绪则用 observer 重试。
@@ -108,14 +105,6 @@ export function buildFilterBar(plugin: OtherSitePlugin, scope?: FilterScope): HT
     const chipsContainer = document.createElement('div');
     chipsContainer.className = 'preload-filter-chips';
     bar.appendChild(chipsContainer);
-
-    // 「请求列表」入口已移至左侧常驻竖排选择组（doc/33）：经自定义事件开关面板
-    if (!scope && !queueToggleBound.has(plugin)) {
-        plugin.supervisor.addEventListener(document, PRELOAD_QUEUE_TOGGLE_EVENT, () => {
-            togglePreloadQueuePanel(plugin);
-        });
-        queueToggleBound.add(plugin);
-    }
 
     const refreshChips = (): void => {
         const savedStates = collectChipStates(chipsContainer, CHIP_SELECTOR, INCLUDE_CLASS);

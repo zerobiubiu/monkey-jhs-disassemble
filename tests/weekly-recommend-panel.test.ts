@@ -7,11 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WEEKLY_RECOMMEND_VISIBILITY_EVENT } from '@constants/weekly-recommend';
 import { pageContext } from '@platform/runtime/page-context';
-import { mountLoadAllBtn } from '@plugins/auto-page/ap-scroll';
-import { ensureBatchSideBar, ensureBatchSideBarContainer } from '@plugins/list-page/lp-batch';
+import {
+    SIDE_BAR_ORDER,
+    registerSideBarButton,
+    resetSideBarRegistryForTest
+} from '@platform/site/side-bar-registry';
 import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
 
-vi.mock('@platform/runtime/page-context', () => ({ pageContext: { isHomePage: true } }));
+vi.mock('@platform/runtime/page-context', () => ({
+    pageContext: { isHomePage: true },
+    isMissavSavedListPath: () => false
+}));
 
 const controllers: WeeklyRecommendController[] = [];
 
@@ -145,32 +151,44 @@ describe('每周推荐入口：复用常驻批量侧栏', () => {
         expect(document.querySelectorAll('body > .jhs-lp-batch-side')).toHaveLength(1);
     });
 
-    it('复用已有侧栏并保留其按钮身份和监听，不重新渲染已有选择组', () => {
+    it('复用已有侧栏并保留其他已申报按钮的身份和监听', () => {
         mountFixture();
-        const side = document.createElement('div');
-        side.className = 'jhs-lp-batch-side';
-        document.body.appendChild(side);
-        ensureBatchSideBar(side);
-        const requestList = side.querySelector<HTMLButtonElement>('[data-act="request-list"]')!;
         const listener = vi.fn();
-        requestList.addEventListener('click', listener);
+        const req = registerSideBarButton({
+            id: 'request-list',
+            order: SIDE_BAR_ORDER.requestList,
+            act: 'request-list',
+            label: '请求列表',
+            onClick: listener
+        });
         createController().init();
+        const side = document.querySelector<HTMLElement>('.jhs-lp-batch-side')!;
 
         expect(controls().toggle.parentElement).toBe(side);
-        expect(side.querySelector('[data-act="request-list"]')).toBe(requestList);
+        expect(side.querySelector('[data-act="request-list"]')).toBe(req.element);
         expect(document.querySelectorAll('.jhs-lp-batch-side')).toHaveLength(1);
-        requestList.click();
+        req.element.click();
         expect(listener).toHaveBeenCalledOnce();
+        req.dispose();
     });
 
-    it('侧栏刷新保持推荐入口的节点身份、首位和开关监听', () => {
+    it('重复申报其他按钮仍保持推荐入口的节点身份、首位和开关监听', () => {
         mountFixture();
         createController().init();
         const { toggle, panel } = controls();
         const side = toggle.parentElement!;
-        ensureBatchSideBar(side);
-        ensureBatchSideBar(side);
-        expect(ensureBatchSideBarContainer()).toBe(side);
+        const sel = registerSideBarButton({
+            id: 'select-all',
+            order: SIDE_BAR_ORDER.selectAll,
+            act: 'select-all',
+            label: '全选'
+        });
+        registerSideBarButton({
+            id: 'select-all',
+            order: SIDE_BAR_ORDER.selectAll,
+            act: 'select-all',
+            label: '全选'
+        });
 
         expect(side.firstElementChild).toBe(toggle);
         expect(side.querySelectorAll('.jhs-weekly-recommend-toggle')).toHaveLength(1);
@@ -178,44 +196,68 @@ describe('每周推荐入口：复用常驻批量侧栏', () => {
         expect(panel.hidden).toBe(false);
         toggle.click();
         expect(panel.hidden).toBe(true);
+        sel.dispose();
     });
 
-    it('加载全部晚到时直接挂载在推荐按钮之后，刷新后仍保持第一、第二顺序', () => {
+    it('加载全部晚到时按 SIDE_BAR_ORDER 落位在推荐按钮之后，重复申报仍保持顺序', () => {
         mountFixture();
         createController().init();
         const { toggle } = controls();
         const side = toggle.parentElement!;
-        const loadAll = document.createElement('button');
-        loadAll.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
-        loadAll.textContent = '加载全部';
+        const loadAll = registerSideBarButton({
+            id: 'load-all',
+            order: SIDE_BAR_ORDER.loadAll,
+            className: 'jhs-load-all-btn',
+            label: '加载全部'
+        });
+        registerSideBarButton({
+            id: 'select-all',
+            order: SIDE_BAR_ORDER.selectAll,
+            act: 'select-all',
+            label: '全选'
+        });
+        registerSideBarButton({
+            id: 'load-all',
+            order: SIDE_BAR_ORDER.loadAll,
+            className: 'jhs-load-all-btn',
+            label: '加载全部'
+        });
 
-        mountLoadAllBtn(loadAll);
-        ensureBatchSideBar(side);
-        mountLoadAllBtn(loadAll);
-
-        expect(loadAll.parentElement).toBe(side);
+        expect(loadAll.element.parentElement).toBe(side);
         expect(side.firstElementChild).toBe(toggle);
-        expect(side.children[1]).toBe(loadAll);
+        expect(side.children[1]).toBe(loadAll.element);
         expect(document.querySelectorAll('.jhs-lp-batch-side')).toHaveLength(1);
+        resetSideBarRegistryForTest();
     });
 
-    it('加载全部先挂载时，推荐随后挂载仍插到它前面', () => {
+    it('加载全部先申报时，推荐随后申报仍按权重排到它前面', () => {
         mountFixture();
-        const loadAll = document.createElement('button');
-        loadAll.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
-        const side = mountLoadAllBtn(loadAll);
-        expect(side.firstElementChild).toBe(loadAll);
+        const loadAll = registerSideBarButton({
+            id: 'load-all',
+            order: SIDE_BAR_ORDER.loadAll,
+            className: 'jhs-load-all-btn',
+            label: '加载全部'
+        });
+        const side = loadAll.element.parentElement!;
+        expect(side.firstElementChild).toBe(loadAll.element);
 
         createController().init();
 
         expect(side.firstElementChild).toBe(controls().toggle);
-        expect(side.children[1]).toBe(loadAll);
+        expect(side.children[1]).toBe(loadAll.element);
         expect(document.querySelectorAll('.jhs-lp-batch-side')).toHaveLength(1);
+        resetSideBarRegistryForTest();
     });
 
-    it('非首页保留现有侧栏，不插入每周推荐按钮', () => {
+    it('非首页保留现有侧栏，不申报每周推荐按钮', () => {
         mountFixture();
-        const side = ensureBatchSideBarContainer();
+        const sel = registerSideBarButton({
+            id: 'select-all',
+            order: SIDE_BAR_ORDER.selectAll,
+            act: 'select-all',
+            label: '全选'
+        });
+        const side = sel.element.parentElement!;
         const originalButtons = [...side.children];
         pageContext.isHomePage = false;
         createController().init();
@@ -223,6 +265,7 @@ describe('每周推荐入口：复用常驻批量侧栏', () => {
         expect([...side.children]).toEqual(originalButtons);
         expect(document.querySelector('.jhs-weekly-recommend-toggle')).toBeNull();
         expect(document.getElementById('jhs-weekly-recommend-panel')).toBeNull();
+        resetSideBarRegistryForTest();
     });
 });
 

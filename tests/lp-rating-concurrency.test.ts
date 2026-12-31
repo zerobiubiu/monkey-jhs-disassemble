@@ -41,9 +41,24 @@ beforeEach(() => {
     vi.useFakeTimers();
     contexts = []; disk = []; local.clear(); server.clear();
     const locks = new Map<string, Promise<unknown>>();
+    const held = new Set<string>();
     vi.stubGlobal('navigator', { locks: {
-        request: <T>(name: string, _options: unknown, task: () => Promise<T>) => {
-            const run = (locks.get(name) ?? Promise.resolve()).then(task);
+        request: <T>(
+            name: string,
+            options: { ifAvailable?: boolean } | undefined,
+            task: (lock: { name: string } | null) => Promise<T>
+        ) => {
+            if (options?.ifAvailable && held.has(name)) {
+                return task(null);
+            }
+            const run = (locks.get(name) ?? Promise.resolve()).then(async () => {
+                held.add(name);
+                try {
+                    return await task({ name });
+                } finally {
+                    held.delete(name);
+                }
+            });
             locks.set(name, run.then(() => {}, () => {}));
             return run;
         }

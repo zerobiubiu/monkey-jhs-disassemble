@@ -8,8 +8,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import $ from 'jquery';
-import { destroyBatchToolbar, ensureBatchSideBar, initBatchToolbar, isBatchUiControl } from '@plugins/list-page/lp-batch';
-import { ensureBatchSideSlot } from '@plugins/list-page/lp-batch';
+import { resetSideBarRegistryForTest } from '@platform/site/side-bar-registry';
+import { destroyBatchToolbar, initBatchToolbar, isBatchUiControl } from '@plugins/list-page/lp-batch';
 import { createShortcutActions } from '@plugins/shortcuts/shortcut-actions';
 import type { ListPagePlugin } from '@plugins/list-page-plugin';
 import type { ShortcutPlugin } from '@plugins/shortcuts/shortcut-plugin';
@@ -125,6 +125,7 @@ describe('全选后再次全选：先取消再全选刷新（DOM 委托 + 快捷
 
     afterEach(() => {
         destroyBatchToolbar();
+        resetSideBarRegistryForTest();
         document.body.innerHTML = '';
     });
 
@@ -198,47 +199,38 @@ describe('全选后再次全选：先取消再全选刷新（DOM 委托 + 快捷
     });
 });
 
-describe('ensureBatchSideBar（侧栏渲染一次，停靠按钮不被冲掉）', () => {
-    it('首次渲染写入选择组四键，且仅渲染一次（重复调用不重建）', () => {
-        document.body.innerHTML = '<div class="jhs-lp-batch-side"></div>';
-        const container = document.querySelector('.jhs-lp-batch-side') as HTMLElement;
-        ensureBatchSideBar(container);
-        const clearBtn = container.querySelector('[data-act="clear"]') as HTMLButtonElement;
-        expect(container.querySelector('[data-act="request-list"]')).not.toBeNull();
-        expect(container.querySelectorAll('button')).toHaveLength(4);
-        expect(clearBtn.disabled).toBe(true); // 无选择
+describe('lp-batch 侧栏申报（注册中心幂等、与外部停靠按钮互不干扰）', () => {
+    const emptyListPlugin = () =>
+        ({
+            getSelector: () => ({ itemSelector: '.movie-list .item' }),
+            findCarNumAndHref: () => ({ carNum: '', url: '', publishTime: '' })
+        }) as unknown as ListPagePlugin;
 
-        ensureBatchSideBar(container);
-        expect(container.querySelectorAll('button')).toHaveLength(4); // 没重建
+    afterEach(() => {
+        destroyBatchToolbar();
+        resetSideBarRegistryForTest();
+        document.body.innerHTML = '';
     });
 
-    it('停靠在组内第一位的按钮（加载全部）在多次刷新后仍存活且仍在首位', () => {
-        document.body.innerHTML = '<div class="jhs-lp-batch-side"></div>';
+    it('initBatchToolbar 仅申报全选/反选/清空三键，不重复创建也不包含 request-list', () => {
+        document.body.innerHTML = '<div class="movie-list"></div>';
+        initBatchToolbar(emptyListPlugin());
+        initBatchToolbar(emptyListPlugin());
         const container = document.querySelector('.jhs-lp-batch-side') as HTMLElement;
-        ensureBatchSideBar(container);
-
-        // 模拟 auto-page 原生挂载到组内第一位
-        const loadAll = document.createElement('button');
-        loadAll.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
-        loadAll.textContent = '加载全部';
-        container.prepend(loadAll);
-
-        ensureBatchSideBar(container);
-        ensureBatchSideBar(container);
-
-        expect(container.querySelector('.jhs-load-all-btn')).toBe(loadAll);
-        expect(loadAll.isConnected).toBe(true);
-        expect(container.firstElementChild).toBe(loadAll); // 组内第一位
-        expect(container.querySelectorAll('button')).toHaveLength(5);
+        expect(container).not.toBeNull();
+        expect(container.querySelector('[data-act="request-list"]')).toBeNull();
+        expect(
+            Array.from(container.querySelectorAll('button')).map((b) => b.dataset.act)
+        ).toEqual(['select-all', 'invert', 'clear']);
+        expect((container.querySelector('[data-act="clear"]') as HTMLButtonElement).disabled).toBe(true);
     });
 
-    it('选择组被外部清空时才会重建（不会丢停靠按钮以外的状态）', () => {
-        document.body.innerHTML = '<div class="jhs-lp-batch-side"></div>';
-        const container = document.querySelector('.jhs-lp-batch-side') as HTMLElement;
-        ensureBatchSideBar(container);
-        container.querySelector('[data-act="request-list"]')?.remove();
-        ensureBatchSideBar(container);
-        expect(container.querySelector('[data-act="request-list"]')).not.toBeNull();
+    it('destroyBatchToolbar 注销自己申报的按钮并自动清理空容器', () => {
+        document.body.innerHTML = '<div class="movie-list"></div>';
+        initBatchToolbar(emptyListPlugin());
+        expect(document.querySelector('.jhs-lp-batch-side')).not.toBeNull();
+        destroyBatchToolbar();
+        expect(document.querySelector('.jhs-lp-batch-side')).toBeNull();
     });
 
     it('原生加载全部按钮仍属白名单（它与选择组同容器）', () => {

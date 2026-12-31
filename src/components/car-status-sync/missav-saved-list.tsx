@@ -1,12 +1,16 @@
 /**
  * 本地「MissAV 收藏清单」页面组件（React 函数组件，经 `jsxToString` 输出 HTML）。
  *
- * 视觉沿用 JavDB 原生 Bulma 风格：
- * - 无分页：全量条目在内存管理，配合控制器按视口窗口懒加载挂载 DOM；
- * - 命中卡片输出标准 `.item` + `<a class="box" href="/v/<id>">`，可直接接入列表页状态/清单/筛选生态；
- * - 占位卡使用独立 `.jhs-msl-placeholder` 类（不含 `.item`、封面、标题 strong 或 `a.box`），
- *   避免被列表插件误当成真实影片卡片处理。
+ * 视觉方案 A（原版同构）：
+ * - 去除多余白底控制大框，标题与影片数量直接透贴宿主画布；
+ * - 单行工具栏：左侧放基础顺序（如有 `order`）、补查/重试按钮与行内状态胶囊（点击展开详情气泡，零遮挡零抖动），
+ *   右侧放 6 项排序按钮组（名称/评分/时间升降序）；
+ * - `视口渲染 X/Y`、随机间隔与配额等调试参数收进标题副行 `ⓘ` 气泡；
+ * - 占位卡保持独立 `.jhs-msl-placeholder` 类（不含 `.item`、`.cover`、`.video-title strong` 或 `a.box`），
+ *   同时对齐封面比例（67%）、状态图标、标题/说明/底栏操作及左上角 `.jhs-lp-batch-item` 批量勾选框。
  */
+
+import { PAGE_SORT_OPTIONS, type PageSortKey } from '@kernel/util-sort';
 
 import { siteSelector } from '@platform/site/selectors';
 import { jsxToString } from '@platform/ui/jsx-to-string';
@@ -33,10 +37,18 @@ export interface MissavSavedListHeaderProps {
     pendingCount: number;
     errorCount: number;
     running: boolean;
+    /** 是否因正在执行批量操作而暂缓后台补查。 */
+    batchPaused?: boolean;
     blockedReason: string;
     cooldownMessage?: string;
     paceLabel?: string;
+    /** 调试参数气泡（`ⓘ`）展开态。 */
+    infoPopoverOpen?: boolean;
+    /** 异常/限流状态气泡展开态。 */
+    statusPopoverOpen?: boolean;
     sort: MissavSavedListSort;
+    /** 当前激活的内容排序（名称/评分/时间升降序），null 表示恢复基础顺序。 */
+    pageSort?: PageSortKey | null;
     hasOrderMetadata: boolean;
     hasSnapshot: boolean;
 }
@@ -54,7 +66,7 @@ export function MissavSavedNavLink() {
     );
 }
 
-/** 渲染顶部标题、统计、操作栏与限流/熔断提示。 */
+/** 渲染方案 A 原版同构头部：轻标题 + 细分割线 + 单行左右工具栏。 */
 export function MissavSavedListHeader({
     totalCars,
     renderedCount,
@@ -63,10 +75,14 @@ export function MissavSavedListHeader({
     pendingCount,
     errorCount,
     running,
+    batchPaused = false,
     blockedReason,
     cooldownMessage,
     paceLabel,
+    infoPopoverOpen = false,
+    statusPopoverOpen = false,
     sort,
+    pageSort = null,
     hasOrderMetadata,
     hasSnapshot
 }: MissavSavedListHeaderProps) {
@@ -77,19 +93,108 @@ export function MissavSavedListHeader({
     const errPct =
         totalCars > 0 ? Math.min(100 - hitPct - missPct, (errorCount / totalCars) * 100) : 0;
     const coveredPct = totalCars > 0 ? Math.round((hitCount / totalCars) * 100) : 0;
+    const busyOrIncomplete = running || pendingCount > 0 || errorCount > 0;
+    const hasStatusChip = Boolean(blockedReason || cooldownMessage || batchPaused);
+    const chipLabel = batchPaused
+        ? '批量处理中 · 已暂停补查'
+        : blockedReason
+          ? '已自动暂停'
+          : cooldownMessage
+            ? extractCooldownChipLabel(cooldownMessage)
+            : '';
 
     return (
-        <header className="jhs-msl-header">
-            <div className="jhs-msl-head-top">
-                <div className="jhs-msl-title-group">
+        <>
+            <header className="jhs-msl-header">
+                <div className="jhs-msl-title-row">
                     <h2 className="jhs-msl-title">MissAV 收藏本地清单</h2>
-                    <span className="jhs-msl-local-badge">仅本地 · 不同步 JavDB</span>
+                    <span className="jhs-msl-local-note">仅本地镜像 · 不同步 JavDB</span>
                 </div>
 
-                <div className="jhs-msl-controls">
-                    {hasOrderMetadata ? (
+                <div className="jhs-msl-subtitle">
+                    {!hasSnapshot ? (
+                        <span className="jhs-msl-empty-hint">
+                            尚未读取到 MissAV 收藏镜像（<code>jhs_missav_saved_data</code>）。请先登录 MissAV，在油猴菜单执行一次「同步 MissAV 自身收藏」。
+                        </span>
+                    ) : totalCars === 0 ? (
+                        <span>0部影片</span>
+                    ) : busyOrIncomplete ? (
                         <>
-                            <div className="jhs-msl-sort-group" role="group" aria-label="排序方式">
+                            <span>{totalCars}部影片</span>
+                            <span
+                                className="jhs-msl-progress"
+                                role="progressbar"
+                                aria-label="缓存命中进度"
+                                aria-valuenow={coveredPct}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                            >
+                                <span className="jhs-msl-progress-hit" style={{ width: `${hitPct}%` }} />
+                                <span className="jhs-msl-progress-err" style={{ width: `${errPct}%` }} />
+                                <span className="jhs-msl-progress-miss" style={{ width: `${missPct}%` }} />
+                            </span>
+                            <span className="jhs-msl-sub-detail">
+                                {`${coveredPct}%（命中 ${hitCount} · 待查 ${pendingCount}`}
+                                {missCount > 0 ? ` · 未命中 ${missCount}` : ''}
+                                {errorCount > 0 ? (
+                                    <>
+                                        {' · '}
+                                        <strong className="is-err">失败 {errorCount}</strong>
+                                    </>
+                                ) : null}
+                                ）
+                            </span>
+                        </>
+                    ) : (
+                        <span>
+                            {totalCars}部影片{missCount > 0 ? ` · 未命中 ${missCount}` : ''}
+                        </span>
+                    )}
+
+                    {totalCars > 0 ? (
+                        <span className="jhs-msl-pop-wrap">
+                            <button
+                                type="button"
+                                className="jhs-msl-info-btn"
+                                data-jhs-msl-action="toggle-info"
+                                aria-expanded={infoPopoverOpen ? 'true' : 'false'}
+                                aria-label="查看视口渲染与限流参数"
+                                title="查看运行与限流参数"
+                            >
+                                i
+                            </button>
+                            {infoPopoverOpen ? (
+                                <div className="jhs-msl-popover" role="dialog" aria-label="运行参数">
+                                    <div className="jhs-msl-pop-row">
+                                        <span>视口渲染</span>
+                                        <strong className="jhs-msl-stat-rendered">
+                                            视口渲染 {renderedCount}/{totalCars}
+                                        </strong>
+                                    </div>
+                                    {paceLabel ? (
+                                        <div className="jhs-msl-pop-row">
+                                            <span>限流节奏</span>
+                                            <strong>{paceLabel}</strong>
+                                        </div>
+                                    ) : null}
+                                    <div className="jhs-msl-pop-row">
+                                        <span>数据范围</span>
+                                        <strong>仅本地 · 不同步 JavDB</strong>
+                                    </div>
+                                </div>
+                            ) : null}
+                        </span>
+                    ) : null}
+                </div>
+            </header>
+
+            <hr className="jhs-msl-divider" />
+
+            {totalCars > 0 ? (
+                <div className="jhs-msl-toolbar">
+                    <div className="jhs-msl-toolbar-left">
+                        {hasOrderMetadata ? (
+                            <div className="jhs-msl-sort-group" role="group" aria-label="基础顺序">
                                 <a
                                     className={`jhs-msl-seg-btn${sort === 'order' ? ' is-active' : ''}`}
                                     href={sortOrderHref}
@@ -106,133 +211,91 @@ export function MissavSavedListHeader({
                                     按番号
                                 </a>
                             </div>
-
-                            <span className="jhs-msl-ctrl-divider" aria-hidden="true" />
-                        </>
-                    ) : null}
-
-                    <div className="jhs-msl-actions">
-                        {running ? (
-                            <button
-                                type="button"
-                                className="jhs-msl-btn jhs-msl-btn-warning"
-                                data-jhs-msl-action="stop"
-                            >
-                                暂停补查
-                            </button>
-                        ) : pendingCount > 0 || blockedReason ? (
-                            <button
-                                type="button"
-                                className="jhs-msl-btn jhs-msl-btn-primary"
-                                data-jhs-msl-action="resume"
-                            >
-                                {blockedReason ? '继续补查' : '开始补查'}
-                            </button>
                         ) : null}
-                        <button
-                            type="button"
-                            className="jhs-msl-btn"
-                            data-jhs-msl-action="retry-miss"
-                            disabled={totalCars === 0}
-                        >
-                            重试未命中
-                        </button>
-                    </div>
-                </div>
-            </div>
 
-            {totalCars > 0 ? (
-                <div className="jhs-msl-telemetry">
-                    <div className="jhs-msl-stats">
-                        <span className="jhs-msl-stat-total">
-                            共 <strong>{totalCars}</strong> 部
-                        </span>
-                        <span
-                            className="jhs-msl-progress"
-                            role="progressbar"
-                            aria-label="缓存命中进度"
-                            aria-valuenow={coveredPct}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                        >
-                            <span className="jhs-msl-progress-hit" style={{ width: `${hitPct}%` }} />
-                            <span className="jhs-msl-progress-err" style={{ width: `${errPct}%` }} />
-                            <span className="jhs-msl-progress-miss" style={{ width: `${missPct}%` }} />
-                        </span>
-                        <span className="jhs-msl-progress-pct">{coveredPct}%</span>
-                        <span className="jhs-msl-stat-sep" aria-hidden="true" />
-                        <span className="jhs-msl-stat-item is-hit">
-                            <span className="jhs-msl-dot" aria-hidden="true" />
-                            命中 <strong>{hitCount}</strong>
-                        </span>
-                        <span className="jhs-msl-stat-item">
-                            <span className="jhs-msl-dot is-pending" aria-hidden="true" />
-                            待查 <strong>{pendingCount}</strong>
-                        </span>
-                        <span className={`jhs-msl-stat-item${missCount === 0 ? ' is-muted' : ''}`}>
-                            <span className="jhs-msl-dot is-miss" aria-hidden="true" />
-                            未命中 <strong>{missCount}</strong>
-                        </span>
-                        {errorCount > 0 ? (
-                            <span className="jhs-msl-stat-item is-err">
-                                <span className="jhs-msl-dot" aria-hidden="true" />
-                                失败 <strong>{errorCount}</strong>
+                        <div className="jhs-msl-actions">
+                            {running ? (
+                                <button
+                                    type="button"
+                                    className="jhs-msl-btn jhs-msl-btn-warning"
+                                    data-jhs-msl-action="stop"
+                                >
+                                    暂停补查
+                                </button>
+                            ) : pendingCount > 0 || blockedReason ? (
+                                <button
+                                    type="button"
+                                    className="jhs-msl-btn jhs-msl-btn-primary"
+                                    data-jhs-msl-action="resume"
+                                    disabled={batchPaused}
+                                >
+                                    {blockedReason ? '继续补查' : '开始补查'}
+                                </button>
+                            ) : null}
+                            <button
+                                type="button"
+                                className="jhs-msl-btn"
+                                data-jhs-msl-action="retry-miss"
+                                disabled={totalCars === 0 || batchPaused}
+                            >
+                                重试未命中
+                            </button>
+                        </div>
+
+                        {hasStatusChip ? (
+                            <span className="jhs-msl-pop-wrap">
+                                <button
+                                    type="button"
+                                    className={`jhs-msl-status-chip${blockedReason && !batchPaused ? ' is-warning' : ' is-info'}`}
+                                    data-jhs-msl-action="toggle-status"
+                                    aria-expanded={statusPopoverOpen ? 'true' : 'false'}
+                                >
+                                    <span className="jhs-msl-chip-dot" aria-hidden="true" />
+                                    {chipLabel}
+                                </button>
+                                {statusPopoverOpen ? (
+                                    <div
+                                        className={`jhs-msl-popover${blockedReason && !batchPaused ? ' is-warning' : ''}`}
+                                        role={blockedReason ? 'alert' : 'status'}
+                                    >
+                                        {batchPaused
+                                            ? '正在执行批量操作，已暂停后台自动补查；未加载的选中番号会按限流顺手补查，完成后自动恢复。'
+                                            : blockedReason
+                                              ? `已自动暂停查询：${blockedReason}。请确认登录态或冷却结束后再点击「继续补查」。`
+                                              : `限流保护：${cooldownMessage}`}
+                                    </div>
+                                ) : null}
                             </span>
                         ) : null}
                     </div>
 
-                    <div className="jhs-msl-meta-right">
-                        <span className="jhs-msl-stat-pace jhs-msl-stat-rendered">
-                            视口渲染 {renderedCount}/{totalCars}
-                        </span>
-                        {paceLabel ? (
-                            <>
-                                <span className="jhs-msl-stat-sep" aria-hidden="true" />
-                                <span className="jhs-msl-stat-pace">{paceLabel}</span>
-                            </>
-                        ) : null}
+                    <div className="jhs-msl-sort-toolbar" role="group" aria-label="列表排序">
+                        <div className="buttons has-addons">
+                            {PAGE_SORT_OPTIONS.map((opt) => {
+                                const active = pageSort === opt.key;
+                                return (
+                                    <button
+                                        type="button"
+                                        className={`button is-small${active ? ' selected-method' : ''}`}
+                                        data-jhs-msl-action="page-sort"
+                                        data-jhs-msl-sort={opt.key}
+                                        aria-pressed={active ? 'true' : 'false'}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                );
+                            })}
+                        </div>
                     </div>
-                </div>
-            ) : (
-                <div className="jhs-msl-telemetry">
-                    <div className="jhs-msl-stats">
-                        <span className="jhs-msl-stat-total">
-                            共 <strong>0</strong> 部
-                        </span>
-                        {paceLabel ? <span className="jhs-msl-stat-pace">{paceLabel}</span> : null}
-                    </div>
-                </div>
-            )}
-
-            {blockedReason || cooldownMessage || !hasSnapshot || (!hasOrderMetadata && totalCars > 0) ? (
-                <div className="jhs-msl-notices">
-                    {blockedReason ? (
-                        <div className="jhs-msl-notice is-warning" role="alert">
-                            <strong>已自动暂停查询：</strong>
-                            {blockedReason}。请确认登录态或冷却结束后再点击「继续补查」。
-                        </div>
-                    ) : null}
-
-                    {cooldownMessage ? (
-                        <div className="jhs-msl-notice is-info" role="status">
-                            <strong>限流保护：</strong>
-                            {cooldownMessage}
-                        </div>
-                    ) : null}
-
-                    {!hasSnapshot ? (
-                        <div className="jhs-msl-notice is-info">
-                            尚未读取到 MissAV 收藏镜像（<code>jhs_missav_saved_data</code>）。请先登录 MissAV，在油猴菜单执行一次「同步 MissAV 自身收藏」。
-                        </div>
-                    ) : !hasOrderMetadata && totalCars > 0 ? (
-                        <div className="jhs-msl-notice is-neutral">
-                            跨站镜像为旧版格式，尚未记录收藏页顺序（暂按番号排序）；到 MissAV 执行一次全量同步即可恢复收藏页顺序。
-                        </div>
-                    ) : null}
                 </div>
             ) : null}
-        </header>
+        </>
     );
+}
+
+function extractCooldownChipLabel(message: string): string {
+    const match = /(\d+(?:s|m))/.exec(message);
+    return match ? `限流等待 ${match[1]}` : '限流等待中';
 }
 
 /** 构造清单排序 URL（瀑布流模式无分页参数）。 */
@@ -319,8 +382,25 @@ const PLACEHOLDER_LABEL: Record<PlaceholderState, string> = {
     error: '查询失败'
 };
 
+const PLACEHOLDER_BADGE: Record<PlaceholderState, string> = {
+    pending: '待查',
+    loading: '查询中',
+    miss: '未命中',
+    blocked: '受限',
+    error: '失败'
+};
+
+const PLACEHOLDER_HINT: Record<PlaceholderState, string> = {
+    pending: '勾选批量操作时将自动补查',
+    loading: '正在按限流规则查询详情…',
+    miss: '未在 JavDB 找到同名番号',
+    blocked: '请求受限，请确认登录态后重试',
+    error: '网络或页面结构异常，可重试'
+};
+
 /**
- * 占位卡片（独立类名，不含 `.item`、封面、标题 strong 或 `a.box`，避免污染列表插件扫描）。
+ * 占位卡片（独立类名，不含 `.item`、`.cover`、`.video-title strong` 或 `a.box`，避免污染列表插件扫描），
+ * 同时对齐已加载卡片封面比例（67%）、内容层次、操作底栏与 `.jhs-lp-batch-item` 勾选框。
  */
 export function MissavSavedPlaceholderCard({
     carNum,
@@ -330,6 +410,7 @@ export function MissavSavedPlaceholderCard({
     searchUrl,
     reason
 }: MissavSavedPlaceholderCardProps) {
+    const hintText = reason && (state === 'error' || state === 'blocked') ? reason : PLACEHOLDER_HINT[state];
     return (
         <div
             className={`jhs-msl-placeholder is-${state}`}
@@ -337,46 +418,68 @@ export function MissavSavedPlaceholderCard({
             data-jhs-msl-car={carNum}
         >
             <div className="jhs-msl-placeholder-box">
-                <div className="jhs-msl-placeholder-head">
-                    <span className="jhs-msl-placeholder-code">{carNum}</span>
+                <label className="jhs-lp-batch-item" data-car-num={carNum} title={`选择 ${carNum}`}>
+                    <input
+                        type="checkbox"
+                        className="jhs-lp-batch-checkbox"
+                        aria-label={`选择 ${carNum}`}
+                        tabIndex={0}
+                    />
+                </label>
+
+                <div className="jhs-msl-placeholder-cover">
+                    <span className={`jhs-msl-placeholder-pill is-${state}`}>{PLACEHOLDER_BADGE[state]}</span>
                     {variantCount > 1 ? (
-                        <span className="tag is-light is-small">{`${variantCount} 版`}</span>
+                        <span className="jhs-msl-placeholder-variant">{`${variantCount} 版`}</span>
                     ) : null}
+                    <div className="jhs-msl-placeholder-center">
+                        <span className="jhs-msl-placeholder-watermark">{carNum}</span>
+                        <span className="jhs-msl-placeholder-sub">{PLACEHOLDER_LABEL[state]}</span>
+                    </div>
                 </div>
-                <div className="jhs-msl-placeholder-status" title={reason || undefined}>
-                    {PLACEHOLDER_LABEL[state]}
-                </div>
-                {reason && (state === 'error' || state === 'blocked') ? (
-                    <div className="jhs-msl-placeholder-reason">{reason}</div>
-                ) : null}
-                <div className="jhs-msl-placeholder-actions">
-                    <a
-                        className="button is-small is-light"
-                        href={searchUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+
+                <div className="jhs-msl-placeholder-body">
+                    <div className="jhs-msl-placeholder-title-row">
+                        <span className="jhs-msl-placeholder-code">{carNum}</span>
+                        {missavUrl ? (
+                            <span className="jhs-msl-placeholder-missav-tag">MissAV</span>
+                        ) : null}
+                    </div>
+                    <div
+                        className={`jhs-msl-placeholder-reason${state === 'error' || state === 'blocked' ? ' is-err' : ''}`}
+                        title={hintText}
                     >
-                        搜 JavDB ↗
-                    </a>
-                    {missavUrl ? (
+                        {hintText}
+                    </div>
+                    <div className="jhs-msl-placeholder-actions">
                         <a
-                            className="button is-small is-danger is-light"
-                            href={missavUrl}
+                            className="jhs-msl-ph-btn"
+                            href={searchUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                         >
-                            MissAV ↗
+                            搜 JavDB ↗
                         </a>
-                    ) : null}
-                    {state !== 'loading' ? (
-                        <button
-                            type="button"
-                            className="button is-small is-light"
-                            data-jhs-msl-retry={carNum}
-                        >
-                            重试
-                        </button>
-                    ) : null}
+                        {missavUrl ? (
+                            <a
+                                className="jhs-msl-ph-btn is-missav"
+                                href={missavUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                MissAV ↗
+                            </a>
+                        ) : null}
+                        {state !== 'loading' ? (
+                            <button
+                                type="button"
+                                className="jhs-msl-ph-btn is-retry"
+                                data-jhs-msl-retry={carNum}
+                            >
+                                重试
+                            </button>
+                        ) : null}
+                    </div>
                 </div>
             </div>
         </div>

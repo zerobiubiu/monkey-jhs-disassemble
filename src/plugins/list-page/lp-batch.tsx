@@ -12,11 +12,21 @@
  * 状态为模块级（单页单列表）：勾选集合 + 卡片信息表；`destroyBatchToolbar` 负责清理。
  */
 
+import { BATCH_SIDE_CLASS } from '@constants/list-page';
+
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { isShortcutTypingTarget } from '@platform/ui/shortcut-keys';
 import { getActressNames } from '@platform/site/actress-links';
-import { ensureSideBarContainer } from '@platform/site/list-mount';
+import {
+    SIDE_BAR_ORDER,
+    registerSideBarButton,
+    type SideBarButtonHandle
+} from '@platform/site/side-bar-registry';
 import { siteSelector } from '@platform/site/selectors';
+import {
+    getMissavSavedBatchBridge,
+    type MissavSavedBatchBridge
+} from '@platform/sync/missav-saved-batch-bridge';
 import { injectStatusTag } from '@platform/ui/util-status-tag';
 
 import type { BatchListItem } from '@types-app/batch-lists';
@@ -30,28 +40,20 @@ import { openBatchListDialog } from '@plugins/list-page/batch-lists/dialog';
 import { startBatchListRecovery } from '@plugins/list-page/batch-lists/recovery';
 import { extractVideoId } from '@platform/net/javdb-sync-api';
 
-import { LpBatchCheckbox, LpBatchSideBar, LpBatchToolbar } from '@components/list-page/lp-batch-bar';
+import { LpBatchCheckbox, LpBatchToolbar } from '@components/list-page/lp-batch-bar';
 
 /** 日志前缀。 */
 const BATCH_LOG = '[列表页批量操作]';
 
-/**
- * 「请求列表」开关事件名：由左侧常驻竖排栏派发，OtherSitePlugin 监听后开关面板。
- * 用 DOM 自定义事件解耦，避免跨插件 import 循环。
- */
-export const PRELOAD_QUEUE_TOGGLE_EVENT = 'jhs:toggle-preload-queue';
-
 /** 勾选框类名（注入到卡片，复用 status-tag 的注入点）。 */
 const ITEM_CLASS = 'jhs-lp-batch-item';
 
+/** 虚拟清单页未加载占位卡选择器（无 `.item` 类，单独纳入选择体系）。 */
+const PLACEHOLDER_SELECTOR = '[data-jhs-msl-placeholder="1"]';
+
 /** 工具栏外层类名（固定定位容器）。 */
 const BAR_LAYER_CLASS = 'jhs-lp-batch-layer';
-/**
- * 左侧常驻竖排栏容器类名 —— 导出供其它插件直接挂载自己的按钮到同一组
- * （首页「每周推荐」居首，其后为 AutoPagePlugin 的「加载全部」及选择组）。
- */
-// 定义已下沉至 @constants/list-page（跨域共享的纯布局常量）；此处 re-export 保持既有对外入口。
-import { BATCH_SIDE_CLASS } from '@constants/list-page';
+/** 左侧常驻竖排栏容器类名（re-export 保持既有对外入口）。 */
 export { BATCH_SIDE_CLASS };
 
 /** 内部简写（保持既有引用不变）。 */
@@ -72,6 +74,11 @@ let filterConfirmOpen = false;
 /** 工具栏容器（勾选数为 0 时移除）。 */
 let barEl: HTMLElement | null = null;
 
+/** 左侧选择组按钮句柄（通过 `side-bar-registry` 申报）。 */
+let selectAllHandle: SideBarButtonHandle | null = null;
+let invertHandle: SideBarButtonHandle | null = null;
+let clearHandle: SideBarButtonHandle | null = null;
+
 /** 是否已绑定全局委托监听。 */
 let listenerBound = false;
 
@@ -80,16 +87,26 @@ let activePlugin: ListPagePlugin | null = null;
 let stopRecovery: (() => void) | null = null;
 
 /**
- * 初始化批量操作 UI：绑定委托 + 注入勾选框 + 渲染工具栏。
+ * 同步挂载左侧常驻操作栏与委托监听（零 await，供 `ListPagePlugin.handle()` 在 `doFilter` 前调用）。
+ * 幂等：后续 `initBatchToolbar()` 再调用不会重建已有按钮或重复绑监听。
+ *
+ * @param plugin ListPagePlugin 实例
+ */
+export function mountBatchSideBar(plugin: ListPagePlugin): void {
+    activePlugin = plugin;
+    bindBatchEvents();
+    renderBatchToolbar();
+}
+
+/**
+ * 初始化批量操作 UI：确保侧栏与委托已挂载 + 注入卡片勾选框 + 启动批量清单恢复。
  * 幂等（重复调用只刷新卡片态）。
  *
  * @param plugin ListPagePlugin 实例
  */
 export function initBatchToolbar(plugin: ListPagePlugin): void {
-    activePlugin = plugin;
-    bindBatchEvents();
+    mountBatchSideBar(plugin);
     syncBatchCheckboxes(plugin);
-    renderBatchToolbar();
     stopRecovery ??= startBatchListRecovery();
 }
 
@@ -110,7 +127,8 @@ export function syncBatchCheckboxes(plugin: ListPagePlugin): void {
         }
         if (!info.carNum) return;
         const key = info.carNum.trim().toLowerCase();
-        if (!infoByCarNum.has(key)) {
+        const prev = infoByCarNum.get(key);
+        if (!prev || (!prev.url && info.url)) {
             infoByCarNum.set(key, {
                 carNum: info.carNum,
                 url: info.url,
@@ -134,6 +152,22 @@ export function syncBatchCheckboxes(plugin: ListPagePlugin): void {
         $item.find('.' + ITEM_CLASS).toggleClass('is-checked', checked);
         $item.find('.' + ITEM_CLASS + ' .jhs-lp-batch-checkbox').prop('checked', checked);
     });
+    // 同步虚拟清单页未加载占位卡的勾选态与番号索引（url 暂空，批量执行时按需顺手补查）
+    document.querySelectorAll<HTMLElement>(PLACEHOLDER_SELECTOR).forEach((el) => {
+        const carNum = el.dataset.jhsMslCar?.trim() ?? '';
+        if (!carNum) return;
+        const key = carNum.toLowerCase();
+        if (!infoByCarNum.has(key)) {
+            infoByCarNum.set(key, { carNum, url: '' });
+        }
+        const checked = selection.has(carNum);
+        const box = el.querySelector<HTMLElement>('.' + ITEM_CLASS);
+        if (box) {
+            box.classList.toggle('is-checked', checked);
+            const input = box.querySelector<HTMLInputElement>('.jhs-lp-batch-checkbox');
+            if (input) input.checked = checked;
+        }
+    });
 }
 
 /** 销毁批量操作 UI（清监听 + 移除工具栏 + 清状态）。 */
@@ -148,6 +182,12 @@ export function destroyBatchToolbar(): void {
     stopBatchSync();
     stopRecovery?.();
     stopRecovery = null;
+    selectAllHandle?.dispose();
+    selectAllHandle = null;
+    invertHandle?.dispose();
+    invertHandle = null;
+    clearHandle?.dispose();
+    clearHandle = null;
     barEl?.remove();
     barEl = null;
     selection.clear();
@@ -166,10 +206,10 @@ function bindBatchEvents(): void {
 
 /** 右键卡片切换选中态时放行的内部控件（避免误拦截输入或外链菜单）。 */
 const CONTEXTMENU_SKIP_SELECTOR =
-    'input, textarea, select, button, .jhs-vlt-tag-link, .jhs-javdb-missav-inline-tag, .jhs-copy-carnum-btn';
+    'input, textarea, select, button, .jhs-vlt-tag-link, .jhs-javdb-missav-inline-tag, .jhs-copy-carnum-btn, .jhs-msl-ph-btn';
 
 /**
- * 鼠标右键点击列表卡片（.movie-list .item）快速切换选中/取消选中；
+ * 鼠标右键点击列表卡片（.movie-list .item 或虚拟占位卡）快速切换选中/取消选中；
  * 按住 Shift + 右键放行浏览器原生右键菜单。
  */
 function onDocumentContextMenu(event: MouseEvent): void {
@@ -177,7 +217,7 @@ function onDocumentContextMenu(event: MouseEvent): void {
     const target = event.target as HTMLElement | null;
     if (!target) return;
     if (target.closest(CONTEXTMENU_SKIP_SELECTOR)) return;
-    const item = target.closest<HTMLElement>(siteSelector('listItem'));
+    const item = target.closest<HTMLElement>(`${siteSelector('listItem')}, ${PLACEHOLDER_SELECTOR}`);
     if (!item) return;
     const boxEl = item.querySelector<HTMLElement>('.' + ITEM_CLASS);
     if (!boxEl) return;
@@ -299,7 +339,7 @@ function collectVisibleCheckboxCarNums(): string[] {
     for (const box of Array.from(document.querySelectorAll<HTMLElement>('.' + ITEM_CLASS))) {
         const carNum = box.dataset.carNum;
         if (!carNum) continue;
-        const item = box.closest('.item') as HTMLElement | null;
+        const item = box.closest<HTMLElement>(`.item, ${PLACEHOLDER_SELECTOR}`);
         if (item && (item.offsetParent === null || item.getClientRects().length === 0)) continue;
         if (
             item?.style.visibility === 'hidden' ||
@@ -312,6 +352,16 @@ function collectVisibleCheckboxCarNums(): string[] {
     return carNums;
 }
 
+/** 执行选择类侧栏动作（供注册表回调与委托监听共用）。 */
+function runSelectionAction(plugin: ListPagePlugin, act: 'clear' | 'select-all' | 'invert'): void {
+    if (busy) return;
+    if (act === 'clear') selection.clear();
+    else if (act === 'select-all') selection.selectAll(collectVisibleCheckboxCarNums());
+    else selection.invert(collectVisibleCheckboxCarNums());
+    syncBatchCheckboxes(plugin);
+    renderBatchToolbar();
+}
+
 /** 处理工具栏按钮动作。 */
 function handleBarAction(btn: HTMLElement): void {
     const plugin = activePlugin;
@@ -322,24 +372,14 @@ function handleBarAction(btn: HTMLElement): void {
         | 'select-all'
         | 'invert'
         | 'filter'
-        | 'lists'
-        | 'request-list';
+        | 'lists';
     if (busy) return;
     if (act === 'lists') {
         void runListBatch();
         return;
     }
-    if (act === 'request-list') {
-        // 请求列表属 other-site 预加载功能：经自定义事件解耦（避免跨插件 import）
-        document.dispatchEvent(new CustomEvent(PRELOAD_QUEUE_TOGGLE_EVENT));
-        return;
-    }
     if (act === 'clear' || act === 'select-all' || act === 'invert') {
-        if (act === 'clear') selection.clear();
-        else if (act === 'select-all') selection.selectAll(collectVisibleCheckboxCarNums());
-        else selection.invert(collectVisibleCheckboxCarNums());
-        syncBatchCheckboxes(plugin);
-        renderBatchToolbar();
+        runSelectionAction(plugin, act);
         return;
     }
     if (act !== 'favorite' && act !== 'watched' && act !== 'unwatch' && act !== 'filter') return;
@@ -348,49 +388,50 @@ function handleBarAction(btn: HTMLElement): void {
 }
 
 /**
- * 渲染两块批量操作 UI：
- * - **侧栏**（`.jhs-lp-batch-side`）：常驻竖排在视频流左侧、屏幕中部，不随视频流滚动 ——
- *   「请求列表 / 全选 / 反选 / 清空」这类**不依赖已选项**的操作；
- * - **浮出操作条**（`.jhs-lp-batch-bar`）：选中 > 0 时从底部浮出 —— 收藏 / 已读 / 拉黑 /
- *   五星这类**针对已选视频内容**的操作，随选择出现符合交互直觉。
+ * 申报并刷新左侧选择组（全选 / 反选 / 清空）与底部浮出操作条。
  */
 function renderBatchToolbar(): void {
-    ensureBatchSideBar(ensureBatchSideBarContainer());
-    renderActionBar();
-}
-
-/**
- * 获取／创建左侧常驻侧栏容器，供批量操作、首页推荐与加载全部共用。
- *
- * 选择组是**静态结构**（只有「清空」的可用性会变），因此**只首次渲染一次**，
- * 之后仅同步动态态 —— 刻意不再重写 innerHTML：否则其它插件挂载进本组的按钮
- * （如首页推荐和 AutoPagePlugin 的「加载全部」）会被每次刷新冲掉。
- */
-export function ensureBatchSideBarContainer(): HTMLElement {
-    return ensureSideBarContainer(BATCH_SIDE_CLASS);
-}
-
-/**
- * 确保侧栏容器已被渲染（只首次写入选择组「请求列表 / 全选 / 反选 / 清空」），
- * 并同步动态态（「清空」在无选择时禁用）。
- *
- * 已渲染时**不触碰其它子节点**，因此停靠进本组的按钮（首页推荐、加载全部等）
- * 可长期存活；相对顺序由停靠方维护。
- *
- * @param container 侧栏容器（`.jhs-lp-batch-side`）
- * @returns 容器本身
- */
-export function ensureBatchSideBar(container: HTMLElement): HTMLElement {
-    // 选择组缺失（首次/被外部清空）才重建；停靠按钮不在重建条件内
-    if (!container.querySelector('[data-act="request-list"]')) {
-        container.insertAdjacentHTML(
-            'beforeend',
-            jsxToString(<LpBatchSideBar hasSelection={selection.size > 0} />)
-        );
+    const plugin = activePlugin;
+    if (plugin) {
+        const onSelectionClick = (act: 'select-all' | 'invert' | 'clear') => (event: MouseEvent) => {
+            event.preventDefault();
+            if (activePlugin) runSelectionAction(activePlugin, act);
+        };
+        if (!selectAllHandle || !selectAllHandle.element.isConnected) {
+            selectAllHandle = registerSideBarButton({
+                id: 'select-all',
+                order: SIDE_BAR_ORDER.selectAll,
+                group: 'selection',
+                act: 'select-all',
+                label: '全选',
+                onClick: onSelectionClick('select-all')
+            });
+        }
+        if (!invertHandle || !invertHandle.element.isConnected) {
+            invertHandle = registerSideBarButton({
+                id: 'invert',
+                order: SIDE_BAR_ORDER.invert,
+                group: 'selection',
+                act: 'invert',
+                label: '反选',
+                onClick: onSelectionClick('invert')
+            });
+        }
+        if (!clearHandle || !clearHandle.element.isConnected) {
+            clearHandle = registerSideBarButton({
+                id: 'clear',
+                order: SIDE_BAR_ORDER.clear,
+                group: 'selection',
+                act: 'clear',
+                label: '清空',
+                disabled: selection.size === 0,
+                onClick: onSelectionClick('clear')
+            });
+        } else {
+            clearHandle.update({ disabled: selection.size === 0 });
+        }
     }
-    const clearBtn = container.querySelector<HTMLButtonElement>('[data-act="clear"]');
-    if (clearBtn) clearBtn.disabled = selection.size === 0;
-    return container;
+    renderActionBar();
 }
 
 /** 渲染／移除浮出操作条（勾选为 0 时移除）。 */
@@ -467,18 +508,67 @@ async function runBatch(plugin: ListPagePlugin, kind: BatchActionKind, score = 0
     await doRunBatch(plugin, kind, score);
 }
 
+/** 批量执行前顺手补查尚未拿到 `/v/<id>` 链接的选中番号（仅虚拟清单页启用）。 */
+async function resolveMissingSelectedItems(
+    selectedKeys: string[],
+    infoMap: Map<string, BatchItemInfo>,
+    bridge: MissavSavedBatchBridge | null
+): Promise<number> {
+    if (!bridge) return 0;
+    const targets = selectedKeys.filter((key) => !extractVideoId(infoMap.get(key)?.url));
+    if (targets.length === 0) return 0;
+    show.info(`正在补查 ${targets.length} 个未加载番号…`);
+    let unresolved = 0;
+    for (const key of targets) {
+        const info = infoMap.get(key);
+        const resolved = await bridge.resolveCarNum(info?.carNum ?? key);
+        if (resolved && extractVideoId(resolved.url)) {
+            infoMap.set(key, {
+                carNum: resolved.carNum,
+                url: resolved.url,
+                ...(resolved.publishTime ? { publishTime: resolved.publishTime } : {})
+            });
+        } else {
+            unresolved++;
+        }
+    }
+    if (unresolved > 0) {
+        show.info(`已顺手补查 ${targets.length - unresolved} 项，仍有 ${unresolved} 项未获取到 JavDB 详情`);
+    }
+    return unresolved;
+}
+
+/** 构造仅含有效 `/v/<id>` 链接的快照，防止空 URL 占位卡写入脏记录。 */
+function buildResolvedInfoMap(
+    selectedKeys: string[],
+    infoMap: Map<string, BatchItemInfo>
+): Map<string, BatchItemInfo> {
+    const resolved = new Map<string, BatchItemInfo>();
+    for (const key of selectedKeys) {
+        const info = infoMap.get(key);
+        if (info && extractVideoId(info.url)) resolved.set(key, info);
+    }
+    return resolved;
+}
+
 /** 执行批量写入选定视频（确认后的实际动作）。 */
 async function doRunBatch(plugin: ListPagePlugin, kind: BatchActionKind, score = 0): Promise<void> {
     if (busy || selection.size === 0) return;
     busy = true;
     renderBatchToolbar();
+    const bridge = getMissavSavedBatchBridge();
+    bridge?.pauseBackgroundLookup();
     try {
-        await executeBatchRating(selection.list(), infoByCarNum, kind, score);
+        const selectedKeys = selection.list();
+        await resolveMissingSelectedItems(selectedKeys, infoByCarNum, bridge);
+        const resolvedMap = buildResolvedInfoMap(selectedKeys, infoByCarNum);
+        await executeBatchRating(selectedKeys, resolvedMap, kind, score);
         await refreshAfterBatch(plugin);
     } catch (error: unknown) {
         show.error('批量操作失败: ' + (error instanceof Error ? error.message : String(error)));
         clog.error(`${BATCH_LOG} 批量操作失败`, error);
     } finally {
+        bridge?.resumeBackgroundLookup();
         busy = false;
         renderBatchToolbar();
     }
@@ -490,19 +580,36 @@ async function runListBatch(): Promise<void> {
     const plugin = activePlugin;
     busy = true;
     renderBatchToolbar();
+    const bridge = getMissavSavedBatchBridge();
+    bridge?.pauseBackgroundLookup();
     try {
-        const items: BatchListItem[] = selection.list().map((key) => {
+        const selectedKeys = selection.list();
+        await resolveMissingSelectedItems(selectedKeys, infoByCarNum, bridge);
+        const items: BatchListItem[] = [];
+        const skipped: string[] = [];
+        for (const key of selectedKeys) {
             const info = infoByCarNum.get(key);
             const videoId = extractVideoId(info?.url);
-            if (!info || !videoId) throw new Error(`无法定位视频 ${key}，请刷新卡片后重新选择`);
-            return { ...info, videoId };
-        });
+            if (!info || !videoId) {
+                skipped.push(info?.carNum ?? key);
+                continue;
+            }
+            items.push({ ...info, videoId });
+        }
+        if (items.length === 0) {
+            show.error(`所选 ${skipped.length} 项均未获取到 JavDB 详情，请稍后重试`);
+            return;
+        }
+        if (skipped.length > 0) {
+            show.info(`已跳过 ${skipped.length} 个未获取到详情的番号`);
+        }
         await openBatchListDialog(items);
         if (plugin && activePlugin === plugin) await refreshAfterBatch(plugin, false);
     } catch (error: unknown) {
         show.error('批量清单操作失败：' + (error instanceof Error ? error.message : String(error)));
         clog.error(`${BATCH_LOG} 批量清单操作失败`, error);
     } finally {
+        bridge?.resumeBackgroundLookup();
         busy = false;
         renderBatchToolbar();
     }

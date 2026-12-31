@@ -41,7 +41,12 @@ import { AsyncTaskQueue } from '@kernel/async-task-queue';
 import { readExternalVisitStat } from '@platform/storage/external-visit-ops';
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
 import { jsxToString } from '@platform/ui/jsx-to-string';
-import { pageContext, type PageType } from '@platform/runtime/page-context';
+import { isMissavSavedListPath, pageContext, type PageType } from '@platform/runtime/page-context';
+import {
+    SIDE_BAR_ORDER,
+    registerSideBarButton,
+    type SideBarButtonHandle
+} from '@platform/site/side-bar-registry';
 import { siteSelector } from '@platform/site/selectors';
 
 import { BasePlugin } from '@plugins/base-plugin';
@@ -54,7 +59,7 @@ import {
     startPreloadObserver,
     syncAllBadges
 } from '@plugins/other-site/osp-preload';
-import { destroyPreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
+import { destroyPreloadQueuePanel, togglePreloadQueuePanel } from '@plugins/other-site/osp-preload-panel';
 import { PreloadTaskRegistry } from '@plugins/other-site/osp-preload-tasks';
 import { probeSite } from '@plugins/other-site/osp-probe';
 import type { SiteConfig } from '@plugins/other-site/domain/osp-types';
@@ -141,6 +146,8 @@ export class OtherSitePlugin extends BasePlugin {
     preloadQueuePanelEl: HTMLElement | null = null;
     /** 请求列表面板刷新防抖计时器。 */
     preloadQueuePanelDebounce = 0;
+    /** 左侧常驻「请求列表」按钮句柄（通过 `side-bar-registry` 申报）。 */
+    preloadQueueSideBtn: SideBarButtonHandle | null = null;
 
     /** 返回插件名，供 PluginManager 注册去重。对应原 L4875-4877。 */
     getName(): string {
@@ -178,6 +185,10 @@ export class OtherSitePlugin extends BasePlugin {
         this.preloadFilterReady = false;
         // 每次页面加载重置 Cloudflare 拦截标记，重新尝试
         this.blockedSiteIds.clear();
+        // 本地「MissAV 收藏清单」条目本身全部来自 MissAV 收藏，无需外站探测、预加载与请求列表开销
+        if (isMissavSavedListPath()) {
+            return;
+        }
         // 外部网站预加载总开关：关闭则不渲染详情页按钮、不预加载、不挂筛选栏
         if ((await storageManager.getSetting('enableLoadOtherSite', YES)) !== YES) {
             return;
@@ -209,6 +220,18 @@ export class OtherSitePlugin extends BasePlugin {
             this.preloadCacheTTLDays =
                 Number(await storageManager.getSetting('preloadCacheTTL', 0)) || 0;
             this.preloadFilterReady = true;
+            // 由 OtherSitePlugin 自主向左侧操作栏申报「请求列表」；清单页或关闭预加载时不申报即自动隐藏
+            this.preloadQueueSideBtn = registerSideBarButton({
+                id: 'request-list',
+                order: SIDE_BAR_ORDER.requestList,
+                group: 'selection',
+                act: 'request-list',
+                label: '请求列表',
+                onClick: (event) => {
+                    event.preventDefault();
+                    togglePreloadQueuePanel(this);
+                }
+            });
             document.dispatchEvent(new Event(PRELOAD_FILTER_READY_EVENT));
             const preloadRecommendation = (): void => {
                 const hasVisibleRecommendation = Array.from(document.querySelectorAll(siteSelector('weeklyRecommendItem')))
@@ -433,6 +456,8 @@ export class OtherSitePlugin extends BasePlugin {
     /** 销毁插件：中止所有由 supervisor 管理的资源。 */
     destroy(): void {
         this.supervisor.abort();
+        this.preloadQueueSideBtn?.dispose();
+        this.preloadQueueSideBtn = null;
         destroyPreloadQueuePanel(this);
     }
 }

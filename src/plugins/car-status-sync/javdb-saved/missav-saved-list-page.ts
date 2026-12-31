@@ -7,9 +7,75 @@
  * - 只读消费 GM 键 `jhs_missav_saved_data`，绝不写入 `vlt_inventory` 或 JavDB 服务端；
  * - 命中卡片输出原生 `.item` + `<a class="box" href="/v/<id>">`，配合 `page-context.ts`
  *   对该精确路由的 `list` 判定与 `boot.ts` 同步建容器；
- * - 打开页面自动以严格串行 + 随机间隔（默认 1–3s）+ 滚动配额（20/分、每小时不限）补查未缓存项，
+ * - 打开页面自动以严格串行 + 随机间隔（默认 1–3s）+ 固定分钟窗口配额（20/分、每小时不限）补查未缓存项，
  *   视口内未缓存条目优先；所有等待结束后重新核对跨标签持久化的冷却/间隔/配额。
  */
+
+import { normalizeCarNum } from '@kernel/car-num';
+import {
+    isPageSortKey,
+    type PageSortKey
+} from '@kernel/util-sort';
+
+import type { TaskSupervisor } from '@platform/runtime/task-supervisor';
+import {
+    registerMissavSavedBatchBridge,
+    type ResolvedBatchMovie
+} from '@platform/sync/missav-saved-batch-bridge';
+
+import {
+    getOrderedMissavSavedCarNums,
+    type MissavSavedIndex
+} from '@plugins/car-status-sync/missav-saved-protocol';
+import {
+    deleteMissavSavedCacheEntries,
+    isCacheEntryFresh,
+    loadAllMissavSavedCache,
+    putMissavSavedCacheEntry,
+    type MissavSavedJavdbCacheEntry
+} from './missav-saved-list-cache';
+import { MissavSavedListFilterIndex } from './missav-saved-list-filter-index';
+import {
+    adjustStoredGap,
+    DEFAULT_MSL_TIMING,
+    formatPaceLabel,
+    formatSeconds,
+    inspectCrossTabGate,
+    markRequestLaunched,
+    MSL_COOLDOWN_UNTIL_KEY,
+    MSL_GAP_MS_KEY,
+    MSL_NEXT_LAUNCH_AT_KEY,
+    readStoredNumber,
+    writeStoredNumber,
+    type MissavSavedListTimingOptions
+} from './missav-saved-list-rate-limit';
+import { runMissavSavedSerialQueue } from './missav-saved-list-queue';
+import {
+    buildMissavSavedProgressSnapshot,
+    MissavSavedProgressController,
+    type ProgressSlotState
+} from './missav-saved-list-progress';
+import {
+    buildJavdbSearchUrl,
+    searchJavdbByCarNum,
+    type JavdbListMovie
+} from './missav-saved-list-search';
+import {
+    areCarListsEqual,
+    computeVisibleRange,
+    ensureMissavSavedListShell,
+    estimateColumns,
+    measureListLayout,
+    MSL_DEFAULT_ROW_HEIGHT_PX,
+    orderMissavSavedCars,
+    parseListRouteParams,
+    parseSingleElement,
+    reconcileWindowDom,
+    sleepAbortable,
+    summarizeSlotStates,
+    updateWaterfallStatusAndCount,
+    type MissavSavedListShell
+} from './missav-saved-list-window';
 
 import {
     buildMissavVideoUrl,
@@ -25,55 +91,6 @@ import {
     type PlaceholderState
 } from '@components/car-status-sync/missav-saved-list';
 
-import type { TaskSupervisor } from '@platform/runtime/task-supervisor';
-
-import {
-    getOrderedMissavSavedCarNums,
-    type MissavSavedIndex
-} from '@plugins/car-status-sync/missav-saved-protocol';
-import {
-    deleteMissavSavedCacheEntries,
-    isCacheEntryFresh,
-    loadAllMissavSavedCache,
-    putMissavSavedCacheEntry,
-    type MissavSavedJavdbCacheEntry
-} from './missav-saved-list-cache';
-import { MissavSavedListFilterIndex } from './missav-saved-list-filter-index';
-import {
-    computeGapMax,
-    computeQuotaState,
-    DEFAULT_MSL_TIMING,
-    formatSeconds,
-    MSL_COOLDOWN_UNTIL_KEY,
-    MSL_GAP_MS_KEY,
-    MSL_NEXT_LAUNCH_AT_KEY,
-    randomBetween,
-    randomJitter,
-    readStoredNumber,
-    recordRequestTimestamp,
-    writeStoredNumber,
-    type MissavSavedListTimingOptions
-} from './missav-saved-list-rate-limit';
-import {
-    buildJavdbSearchUrl,
-    searchJavdbByCarNum,
-    type JavdbListMovie
-} from './missav-saved-list-search';
-import {
-    areCarListsEqual,
-    computeVisibleRange,
-    ensureMissavSavedListShell,
-    estimateColumns,
-    measureListLayout,
-    MSL_DEFAULT_ROW_HEIGHT_PX,
-    parseListRouteParams,
-    parseSingleElement,
-    reconcileWindowDom,
-    sleepAbortable,
-    updateWaterfallStatusAndCount,
-    type MissavSavedListShell
-} from './missav-saved-list-window';
-
 export {
     MSL_BASE_GAP_MAX_MS,
     MSL_BASE_GAP_MS,
@@ -84,6 +101,7 @@ export {
     MSL_MAX_GAP_MS,
     MSL_MAX_REQUESTS_PER_HOUR,
     MSL_MAX_REQUESTS_PER_MINUTE,
+    MSL_MINUTE_WINDOW_KEY,
     MSL_NEXT_LAUNCH_AT_KEY,
     MSL_PAGE_SIZE,
     MSL_REQUEST_LOG_KEY,
@@ -102,13 +120,7 @@ export {
     type MissavSavedListShell
 } from './missav-saved-list-window';
 
-type SlotRuntimeState =
-    | { kind: 'hit'; movie: JavdbListMovie }
-    | { kind: 'miss' }
-    | { kind: 'pending' }
-    | { kind: 'loading' }
-    | { kind: 'blocked'; reason: string }
-    | { kind: 'error'; reason: string };
+type SlotRuntimeState = ProgressSlotState;
 
 /**
  * 虚拟瀑布流清单页控制器：内存维护全量状态，按视口增量挂载/卸载 DOM，配合平滑随机串行补查。
@@ -128,15 +140,21 @@ export class MissavSavedListPageController {
     private layoutCalibrated = false;
     private scrollRafId: number | null = null;
     private sort: MissavSavedListSort = 'order';
+    private pageSort: PageSortKey | null = null;
     private missAvBaseUrl = DEFAULT_MISSAV_ORIGIN;
     private running = false;
+    private batchPauseDepth = 0;
+    private resumeAfterBatch = false;
     private blockedReason = '';
     private cooldownMessage = '';
+    private infoPopoverOpen = false;
+    private statusPopoverOpen = false;
     private queueAbort: AbortController | null = null;
     private activeQueue: string[] | null = null;
     private nextLaunchAt = 0;
     private currentGapMs: number;
     private readonly timing: MissavSavedListTimingOptions;
+    private readonly progressCtrl: MissavSavedProgressController;
 
     constructor(
         private readonly supervisor: TaskSupervisor,
@@ -159,6 +177,23 @@ export class MissavSavedListPageController {
             this.syncVisibleWindow(true);
             this.renderHeader();
         });
+        this.progressCtrl = new MissavSavedProgressController({
+            getRows: () => ({
+                ...buildMissavSavedProgressSnapshot(
+                    this.orderedCars,
+                    this.slotStates,
+                    this.index,
+                    this.missAvBaseUrl
+                ),
+                running: this.running
+            }),
+            onRetry: (carNum) => this.retrySingle(carNum)
+        });
+    }
+
+    /** 同步挂载左侧「查询进度」按钮（幂等，可在异步读取快照/设置前提前调用）。 */
+    mountProgressButton(): void {
+        this.progressCtrl.mountButton();
     }
 
     async start(initialIndex: MissavSavedIndex | null): Promise<void> {
@@ -170,6 +205,12 @@ export class MissavSavedListPageController {
         this.index = initialIndex;
         // 先注册离屏全量元信息提供器，确保各筛选栏读取到全量集合而非仅视口窗口
         this.filterIndex.install();
+        registerMissavSavedBatchBridge({
+            pauseBackgroundLookup: () => this.pauseForBatch(),
+            resumeBackgroundLookup: () => this.resumeAfterBatchOp(),
+            resolveCarNum: (carNum) => this.resolveCarNumForBatch(carNum)
+        });
+        this.progressCtrl.mountButton();
 
         this.bindEvents();
         try {
@@ -179,20 +220,19 @@ export class MissavSavedListPageController {
         }
         if (this.supervisor.aborted) return;
 
-        const base = getOrderedMissavSavedCarNums(this.index);
-        this.orderedCars = this.sort === 'code' ? [...base].sort() : base;
+        this.orderedCars = this.computeOrderedCars();
         await this.filterIndex.loadExternalMetadata(this.orderedCars);
         if (this.supervisor.aborted) return;
 
         this.rebuildView(true);
     }
 
-    /** 收到跨站 GM 快照更新时刷新数据，仅在未运行且未硬停机时自动继续补查。 */
+    /** 收到跨站 GM 快照更新时刷新数据，仅在未运行、未硬停机且未因批量暂停时自动继续补查。 */
     updateIndex(next: MissavSavedIndex | null): void {
         if (!this.shell) return;
         this.index = next;
         this.missAvBaseUrl = this.getMissAvBaseUrl() || DEFAULT_MISSAV_ORIGIN;
-        this.rebuildView(!this.running && !this.blockedReason);
+        this.rebuildView(!this.running && !this.blockedReason && this.batchPauseDepth === 0);
     }
 
     destroy(): void {
@@ -201,6 +241,8 @@ export class MissavSavedListPageController {
             this.scrollRafId = null;
         }
         this.stopQueue();
+        registerMissavSavedBatchBridge(null);
+        this.progressCtrl.dispose();
         this.filterIndex.dispose();
     }
 
@@ -213,14 +255,35 @@ export class MissavSavedListPageController {
             if (!btn) return;
             const action = btn.dataset.jhsMslAction;
             if (action === 'stop') {
+                this.resumeAfterBatch = false;
                 this.stopQueue();
                 this.renderHeader();
             } else if (action === 'resume') {
                 this.blockedReason = '';
-                this.startQueue(this.getPrioritizedPendingCars());
+                this.statusPopoverOpen = false;
+                if (this.batchPauseDepth === 0) this.startQueue(this.getPrioritizedPendingCars());
+            } else if (action === 'toggle-info') {
+                this.infoPopoverOpen = !this.infoPopoverOpen;
+                this.statusPopoverOpen = false;
+                this.renderHeader();
+            } else if (action === 'toggle-status') {
+                this.statusPopoverOpen = !this.statusPopoverOpen;
+                this.infoPopoverOpen = false;
+                this.renderHeader();
+            } else if (action === 'page-sort') {
+                this.applyPageSort(btn.dataset.jhsMslSort ?? '');
             } else if (action === 'retry-miss') {
                 void this.retryMisses();
             }
+        });
+
+        this.supervisor.addEventListener(document, 'click', (event: Event) => {
+            if (!this.infoPopoverOpen && !this.statusPopoverOpen) return;
+            const target = event.target;
+            if (target instanceof Element && target.closest('.jhs-msl-pop-wrap')) return;
+            this.infoPopoverOpen = false;
+            this.statusPopoverOpen = false;
+            this.renderHeader();
         });
 
         this.supervisor.addEventListener(this.shell.list, 'click', (event: Event) => {
@@ -267,8 +330,7 @@ export class MissavSavedListPageController {
     private rebuildView(autoStartQueue: boolean): void {
         if (!this.shell) return;
         this.missAvBaseUrl = this.getMissAvBaseUrl() || DEFAULT_MISSAV_ORIGIN;
-        const base = getOrderedMissavSavedCarNums(this.index);
-        this.orderedCars = this.sort === 'code' ? [...base].sort() : base;
+        this.orderedCars = this.computeOrderedCars();
 
         this.slotStates.clear();
         for (const carNum of this.orderedCars) {
@@ -290,7 +352,7 @@ export class MissavSavedListPageController {
         this.renderHeader();
 
         const toQuery = this.getPrioritizedPendingCars();
-        if (autoStartQueue && toQuery.length > 0 && !this.blockedReason) {
+        if (autoStartQueue && toQuery.length > 0 && !this.blockedReason && this.batchPauseDepth === 0) {
             this.startQueue(toQuery);
         }
     }
@@ -400,36 +462,34 @@ export class MissavSavedListPageController {
         const next = parseSingleElement(this.renderSlotHtml(carNum, state));
         if (!next) return;
         if (existing) existing.replaceWith(next);
+        this.progressCtrl.refreshIfOpen();
+    }
+
+    private computeOrderedCars(): string[] {
+        return orderMissavSavedCars(
+            getOrderedMissavSavedCarNums(this.index),
+            this.sort,
+            this.pageSort,
+            this.cache
+        );
+    }
+
+    private applyPageSort(rawKey: string): void {
+        if (!isPageSortKey(rawKey)) return;
+        this.pageSort = this.pageSort === rawKey ? null : rawKey;
+        this.orderedCars = this.computeOrderedCars();
+        this.filteredCars = this.filterIndex.getVisibleCars(this.orderedCars);
+        this.syncVisibleWindow(true);
+        this.renderHeader();
     }
 
     private renderHeader(): void {
         if (!this.shell) return;
-        let hitCount = 0;
-        let missCount = 0;
-        let pendingCount = 0;
-        let errorCount = 0;
-        for (const carNum of this.filteredCars) {
-            const state = this.slotStates.get(carNum);
-            if (!state) pendingCount++;
-            else if (state.kind === 'hit') hitCount++;
-            else if (state.kind === 'miss') missCount++;
-            else if (state.kind === 'error' || state.kind === 'blocked') errorCount++;
-            else pendingCount++;
-        }
+        const { hitCount, missCount, pendingCount, errorCount } = summarizeSlotStates(
+            this.filteredCars,
+            this.slotStates
+        );
         const hasOrderMetadata = Boolean(this.index?.order && this.index.order.length > 0);
-        const gapMaxMs = computeGapMax(this.currentGapMs, this.timing);
-        const quota = computeQuotaState(this.timing);
-        const rangeText =
-            gapMaxMs > this.currentGapMs
-                ? `${Math.round(this.currentGapMs / 1000)}–${Math.round(gapMaxMs / 1000)}s`
-                : `${(this.currentGapMs / 1000).toFixed(1)}s`;
-        const quotaParts: string[] = [];
-        if (this.timing.maxRequestsPerMinute > 0) {
-            quotaParts.push(`近1分 ${quota.inLastMinute}/${this.timing.maxRequestsPerMinute}`);
-        }
-        if (this.timing.maxRequestsPerHour > 0) {
-            quotaParts.push(`近1时 ${quota.inLastHour}/${this.timing.maxRequestsPerHour}`);
-        }
         this.shell.header.innerHTML = missavSavedListHeaderHtml({
             totalCars: this.filteredCars.length,
             renderedCount: Math.max(0, this.windowEnd - this.windowStart),
@@ -438,13 +498,18 @@ export class MissavSavedListPageController {
             pendingCount,
             errorCount,
             running: this.running,
+            batchPaused: this.batchPauseDepth > 0,
             blockedReason: this.blockedReason,
             cooldownMessage: this.cooldownMessage || undefined,
-            paceLabel: [`串行 · 随机 ${rangeText}`, ...quotaParts].join(' · '),
+            paceLabel: formatPaceLabel(this.currentGapMs, this.timing),
+            infoPopoverOpen: this.infoPopoverOpen,
+            statusPopoverOpen: this.statusPopoverOpen,
             sort: this.sort,
+            pageSort: this.pageSort,
             hasOrderMetadata,
             hasSnapshot: Boolean(this.index && this.index.ready)
         });
+        this.progressCtrl.refreshIfOpen();
     }
 
     private stopQueue(): void {
@@ -499,19 +564,73 @@ export class MissavSavedListPageController {
     }
 
     private escalateGap(): void {
-        this.currentGapMs = Math.min(
-            this.timing.maxGapMs,
-            Math.max(this.timing.baseGapMs, Math.round(this.currentGapMs * 1.8))
-        );
-        writeStoredNumber(MSL_GAP_MS_KEY, this.currentGapMs);
+        this.currentGapMs = adjustStoredGap(this.currentGapMs, this.timing, 'escalate');
     }
 
     private decayGap(): void {
-        const next = Math.max(this.timing.baseGapMs, Math.round(this.currentGapMs * 0.85));
-        if (next < this.currentGapMs) {
-            this.currentGapMs = next;
-            writeStoredNumber(MSL_GAP_MS_KEY, this.currentGapMs);
+        this.currentGapMs = adjustStoredGap(this.currentGapMs, this.timing, 'decay');
+    }
+
+    private pauseForBatch(): void {
+        this.batchPauseDepth++;
+        if (this.running) {
+            this.resumeAfterBatch = true;
+            this.stopQueue();
         }
+        this.renderHeader();
+    }
+
+    private resumeAfterBatchOp(): void {
+        if (this.batchPauseDepth > 0) this.batchPauseDepth--;
+        if (this.batchPauseDepth > 0) return;
+        const shouldResume = this.resumeAfterBatch;
+        this.resumeAfterBatch = false;
+        if (shouldResume && !this.supervisor.aborted && !this.blockedReason) {
+            const pending = this.getPrioritizedPendingCars();
+            if (pending.length > 0) {
+                this.startQueue(pending);
+                return;
+            }
+        }
+        if (!this.supervisor.aborted) this.renderHeader();
+    }
+
+    /** 批量操作期间顺手单条补查未加载番号（遵循跨标签限流/配额，命中即落缓存并更新 DOM）。 */
+    private async resolveCarNumForBatch(rawCarNum: string): Promise<ResolvedBatchMovie | null> {
+        const carNum = normalizeCarNum(rawCarNum, 'upper');
+        if (!carNum || this.supervisor.aborted) return null;
+        const cached = this.cache.get(carNum);
+        if (isCacheEntryFresh(cached) && cached) {
+            return cached.status === 'hit'
+                ? { carNum, url: cached.movie.href, publishTime: cached.movie.releaseDate || undefined }
+                : null;
+        }
+        const gateAbort = new AbortController();
+        while (!this.supervisor.aborted) {
+            const gate = await this.awaitCrossTabGates(carNum, gateAbort.signal);
+            if (gate === 'ready') break;
+            if (gate === 'stop') return null;
+        }
+        if (this.supervisor.aborted) return null;
+        this.replaceSlotDom(carNum, { kind: 'loading' });
+        this.nextLaunchAt = markRequestLaunched(this.currentGapMs, this.timing);
+        const outcome = await searchJavdbByCarNum(carNum, gateAbort.signal);
+        if (outcome.status === 'hit') {
+            this.commitResolvedCache(carNum, outcome);
+            this.renderHeader();
+            return { carNum, url: outcome.movie.href, publishTime: outcome.movie.releaseDate || undefined };
+        }
+        if (outcome.status === 'miss') {
+            this.commitResolvedCache(carNum, outcome);
+        } else if (outcome.status === 'blocked' || outcome.status === 'rate-limited') {
+            if (outcome.status === 'rate-limited') this.escalateGap();
+            this.blockedReason = outcome.reason;
+            this.replaceSlotDom(carNum, { kind: 'blocked', reason: outcome.reason });
+        } else {
+            this.replaceSlotDom(carNum, { kind: 'error', reason: outcome.reason });
+        }
+        this.renderHeader();
+        return null;
     }
 
     /** 统一在发包前复查跨标签页可能更新的冷却 / 配额 / 下次发包时刻。 */
@@ -519,54 +638,32 @@ export class MissavSavedListPageController {
         carNum: string,
         signal: AbortSignal
     ): Promise<'ready' | 'recheck' | 'stop'> {
-        const storedCooldown = readStoredNumber(MSL_COOLDOWN_UNTIL_KEY);
-        const cooldownRemaining = storedCooldown - Date.now();
-        if (cooldownRemaining > 0) {
-            const ok = await this.waitWithCountdown(
-                cooldownRemaining,
-                signal,
-                (rem) => `限流冷却中，将在 ${formatSeconds(rem)} 后继续补查`
-            );
-            if (!ok) return 'stop';
-            // 仅当冷却确实已到期时才清零，防止覆盖另一标签页新写入的冷却窗口
-            if (readStoredNumber(MSL_COOLDOWN_UNTIL_KEY) <= Date.now()) {
-                writeStoredNumber(MSL_COOLDOWN_UNTIL_KEY, 0);
-            }
-            return 'recheck';
-        }
-        if (storedCooldown > 0) writeStoredNumber(MSL_COOLDOWN_UNTIL_KEY, 0);
-
-        const quota = computeQuotaState(this.timing);
-        if (quota.hourExceeded) {
-            this.blockedReason = `已达每小时安全配额（${quota.inLastHour}/${this.timing.maxRequestsPerHour} 次），已自动停止以保护账号`;
+        const state = inspectCrossTabGate(this.nextLaunchAt, this.timing);
+        if (state.kind === 'ready') return 'ready';
+        if (state.kind === 'hour-exceeded') {
+            this.blockedReason = state.reason;
             return 'stop';
         }
-        if (quota.minuteWaitMs > 0) {
-            const waitQuotaMs = quota.minuteWaitMs + randomJitter(Math.min(2000, this.timing.maxGapMs));
+        if (state.kind === 'cooldown') {
+            const ok = await this.waitWithCountdown(state.waitMs, signal, (rem) => `限流冷却中，将在 ${formatSeconds(rem)} 后继续补查`);
+            if (!ok) return 'stop';
+            if (readStoredNumber(MSL_COOLDOWN_UNTIL_KEY) <= Date.now()) writeStoredNumber(MSL_COOLDOWN_UNTIL_KEY, 0);
+            return 'recheck';
+        }
+        if (state.kind === 'minute-quota') {
             const ok = await this.waitWithCountdown(
-                waitQuotaMs,
+                state.waitMs,
                 signal,
-                (rem) =>
-                    `已达每分钟安全上限（${this.timing.maxRequestsPerMinute} 次/分），将在 ${formatSeconds(rem)} 后继续补查`
+                (rem) => `已达每分钟安全上限（${this.timing.maxRequestsPerMinute} 次/分），将在 ${formatSeconds(rem)} 后继续补查`
             );
             return ok ? 'recheck' : 'stop';
         }
-
-        const waitMs = Math.max(this.nextLaunchAt, readStoredNumber(MSL_NEXT_LAUNCH_AT_KEY)) - Date.now();
-        if (waitMs > 0) {
-            // 常规短间隔（<10s，如默认 1–3s）静默等待，避免每 2 秒显隐「限流保护」横幅闪烁并顶动下方瀑布流
-            if (waitMs >= 10_000) {
-                const ok = await this.waitWithCountdown(
-                    waitMs,
-                    signal,
-                    (rem) => `平滑限流间隔中，将在 ${formatSeconds(rem)} 后查询 ${carNum}`
-                );
-                return ok ? 'recheck' : 'stop';
-            }
-            await sleepAbortable(waitMs, signal);
-            return !signal.aborted && !this.supervisor.aborted ? 'recheck' : 'stop';
+        if (state.waitMs >= 10_000) {
+            const ok = await this.waitWithCountdown(state.waitMs, signal, (rem) => `平滑限流间隔中，将在 ${formatSeconds(rem)} 后查询 ${carNum}`);
+            return ok ? 'recheck' : 'stop';
         }
-        return 'ready';
+        await sleepAbortable(state.waitMs, signal);
+        return !signal.aborted && !this.supervisor.aborted ? 'recheck' : 'stop';
     }
 
     private startQueue(carNums: string[]): void {
@@ -583,138 +680,27 @@ export class MissavSavedListPageController {
         this.activeQueue = queue;
         this.renderHeader();
 
-        const rateLimitAttempts = new Map<string, number>();
-        const errorAttempts = new Map<string, number>();
-        let consecutiveRateLimits = 0;
-        let consecutiveSuccesses = 0;
-
         const runSerial = async (): Promise<void> => {
-            while (!controller.signal.aborted && !this.supervisor.aborted) {
-                const carNum = queue.shift();
-                if (!carNum) break;
-
-                const gate = await this.awaitCrossTabGates(carNum, controller.signal);
-                if (gate === 'recheck') {
-                    queue.unshift(carNum);
-                    continue;
-                }
-                if (gate === 'stop') {
-                    queue.unshift(carNum);
-                    controller.abort();
-                    break;
-                }
-
-                this.replaceSlotDom(carNum, { kind: 'loading' });
-                this.renderHeader();
-                recordRequestTimestamp();
-                const gapMaxMs = computeGapMax(this.currentGapMs, this.timing);
-                this.nextLaunchAt = Date.now() + randomBetween(this.currentGapMs, gapMaxMs);
-                writeStoredNumber(MSL_NEXT_LAUNCH_AT_KEY, this.nextLaunchAt);
-
-                const outcome = await searchJavdbByCarNum(carNum, controller.signal);
-                if (controller.signal.aborted || this.supervisor.aborted) break;
-
-                if (outcome.status === 'hit' || outcome.status === 'miss') {
-                    this.commitResolvedCache(carNum, outcome);
-                    consecutiveRateLimits = 0;
-                    consecutiveSuccesses++;
-                    if (consecutiveSuccesses >= this.timing.recoveryStreak) {
-                        consecutiveSuccesses = 0;
-                        this.decayGap();
-                    }
-                    this.renderHeader();
-                    continue;
-                }
-
-                if (outcome.status === 'rate-limited') {
-                    consecutiveSuccesses = 0;
-                    consecutiveRateLimits++;
-                    this.escalateGap();
-                    if (
-                        outcome.retryAfterMs !== undefined &&
-                        outcome.retryAfterMs > this.timing.maxRetryAfterMs
-                    ) {
-                        this.blockedReason = `${outcome.reason}（服务端要求等待 ${formatSeconds(outcome.retryAfterMs)}，已停止自动重试）`;
-                        writeStoredNumber(MSL_COOLDOWN_UNTIL_KEY, Date.now() + outcome.retryAfterMs);
-                        this.replaceSlotDom(carNum, { kind: 'blocked', reason: this.blockedReason });
-                        controller.abort();
-                        break;
-                    }
-                    const attempt = (rateLimitAttempts.get(carNum) ?? 0) + 1;
-                    rateLimitAttempts.set(carNum, attempt);
-                    if (
-                        attempt > this.timing.rateLimitBackoffMs.length ||
-                        consecutiveRateLimits >= this.timing.maxConsecutiveRateLimits
-                    ) {
-                        const cooldown = this.timing.stopCooldownMs;
-                        writeStoredNumber(MSL_COOLDOWN_UNTIL_KEY, Date.now() + cooldown);
-                        this.blockedReason = `连续触发限流（${outcome.reason}），已自动停机并进入 ${formatSeconds(cooldown)} 冷却保护`;
-                        this.replaceSlotDom(carNum, { kind: 'blocked', reason: this.blockedReason });
-                        controller.abort();
-                        break;
-                    }
-                    const baseBackoff =
-                        outcome.retryAfterMs !== undefined
-                            ? Math.max(this.timing.minRetryAfterMs, outcome.retryAfterMs)
-                            : (this.timing.rateLimitBackoffMs[attempt - 1] ?? 60_000);
-                    const waitBackoffMs =
-                        Math.min(this.timing.maxRetryAfterMs, baseBackoff) +
-                        randomJitter(this.timing.rateLimitJitterMs);
-                    writeStoredNumber(MSL_COOLDOWN_UNTIL_KEY, Date.now() + waitBackoffMs);
-                    this.replaceSlotDom(carNum, {
-                        kind: 'error',
-                        reason: `${outcome.reason}，等待 ${formatSeconds(waitBackoffMs)} 后重试（${attempt}/${this.timing.rateLimitBackoffMs.length}）`
-                    });
-                    const ok = await this.waitWithCountdown(
-                        waitBackoffMs,
-                        controller.signal,
-                        (rem) =>
-                            `命中 ${outcome.reason}，将在 ${formatSeconds(rem)} 后自动重试 ${carNum}（第 ${attempt}/${this.timing.rateLimitBackoffMs.length} 次）· 间隔已拉大`
-                    );
-                    if (!ok) {
-                        queue.unshift(carNum);
-                        break;
-                    }
-                    if (readStoredNumber(MSL_COOLDOWN_UNTIL_KEY) <= Date.now()) {
-                        writeStoredNumber(MSL_COOLDOWN_UNTIL_KEY, 0);
-                    }
-                    queue.unshift(carNum);
-                    continue;
-                }
-
-                if (outcome.status === 'blocked') {
-                    this.blockedReason = outcome.reason;
-                    this.replaceSlotDom(carNum, { kind: 'blocked', reason: outcome.reason });
-                    controller.abort();
-                    break;
-                }
-
-                const errAttempt = (errorAttempts.get(carNum) ?? 0) + 1;
-                errorAttempts.set(carNum, errAttempt);
-                if (errAttempt <= this.timing.errorBackoffMs.length) {
-                    const retryWaitMs =
-                        (this.timing.errorBackoffMs[errAttempt - 1] ?? 15_000) +
-                        randomJitter(Math.min(5000, this.timing.rateLimitJitterMs));
-                    this.replaceSlotDom(carNum, {
-                        kind: 'error',
-                        reason: `${outcome.reason}，${formatSeconds(retryWaitMs)} 后重试（${errAttempt}/${this.timing.errorBackoffMs.length}）`
-                    });
-                    const ok = await this.waitWithCountdown(
-                        retryWaitMs,
-                        controller.signal,
-                        (rem) =>
-                            `${carNum} 请求异常，将在 ${formatSeconds(rem)} 后自动重试（第 ${errAttempt}/${this.timing.errorBackoffMs.length} 次）`
-                    );
-                    if (!ok) {
-                        queue.unshift(carNum);
-                        break;
-                    }
-                    queue.unshift(carNum);
-                    continue;
-                }
-                this.replaceSlotDom(carNum, { kind: 'error', reason: outcome.reason });
-                this.renderHeader();
-            }
+            await runMissavSavedSerialQueue({
+                queue,
+                signal: controller.signal,
+                timing: this.timing,
+                isAborted: () => this.supervisor.aborted,
+                awaitGate: (carNum, sig) => this.awaitCrossTabGates(carNum, sig),
+                markLaunched: () => {
+                    this.nextLaunchAt = markRequestLaunched(this.currentGapMs, this.timing);
+                },
+                waitWithCountdown: (ms, sig, fmt) => this.waitWithCountdown(ms, sig, fmt),
+                commitOutcome: (carNum, outcome) => this.commitResolvedCache(carNum, outcome),
+                setSlotState: (carNum, state) => this.replaceSlotDom(carNum, state),
+                setBlockedReason: (reason) => {
+                    this.blockedReason = reason;
+                },
+                escalateGap: () => this.escalateGap(),
+                decayGap: () => this.decayGap(),
+                renderHeader: () => this.renderHeader()
+            });
+            controller.abort();
         };
 
         void runSerial().finally(() => {
@@ -741,6 +727,7 @@ export class MissavSavedListPageController {
             return;
         }
         this.blockedReason = '';
+        this.statusPopoverOpen = false;
         this.startQueue([carNum]);
     }
 
@@ -763,6 +750,7 @@ export class MissavSavedListPageController {
             return;
         }
         this.blockedReason = '';
+        this.statusPopoverOpen = false;
         for (const carNum of targets) {
             if (this.cache.get(carNum)?.status === 'miss') this.cache.delete(carNum);
             this.replaceSlotDom(carNum, { kind: 'pending' });

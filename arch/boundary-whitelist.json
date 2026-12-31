@@ -133,17 +133,6 @@
             ]
         },
         {
-            "from": "other-site",
-            "to": "list-page",
-            "count": 1,
-            "resolution": "keep-contract",
-            "reason": "P3 共享件下沉后仍存在的真实跨域依赖（1 条边 / 1 个目标文件）。",
-            "expires": "P4：改为只命中目标域 <domain>.contract.ts 的导出。",
-            "targets": [
-                "src/plugins/list-page/list-page.contract.ts"
-            ]
-        },
-        {
             "from": "list-reflow",
             "to": "video-lists-tag",
             "count": 1,

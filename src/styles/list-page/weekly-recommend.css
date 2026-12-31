@@ -1,28 +1,8 @@
-/* 首页推荐只在打开时浮于页面，不占用影片网格。 */
-.jhs-weekly-recommend-toggle {
-    position: relative;
-    margin-bottom: var(--jhs-space-md);
-}
-
-.jhs-weekly-recommend-toggle::after {
-    position: absolute;
-    right: 0;
-    bottom: calc(-1 * var(--jhs-space-sm));
-    left: 0;
-    height: 1px;
-    background: var(--jhs-color-border);
-    content: '';
-    pointer-events: none;
-}
+/* 首页推荐只在打开时浮于页面，不占用影片网格；入口按钮样式由 styles/site/side-bar-registry.css 统一管理。 */
 
 .jhs-weekly-recommend-close {
     min-height: var(--jhs-touch-target);
     font-size: var(--jhs-font-size-md);
-}
-
-.jhs-weekly-recommend-toggle[aria-expanded="true"] {
-    border-color: var(--jhs-color-primary);
-    font-weight: 600;
 }
 
 .jhs-weekly-recommend-panel {
@@ -88,8 +68,7 @@
     overscroll-behavior: contain;
 }
 
-.jhs-weekly-recommend-panel button:focus-visible,
-.jhs-weekly-recommend-toggle:focus-visible {
+.jhs-weekly-recommend-panel button:focus-visible {
     outline: 2px solid var(--jhs-color-primary);
     outline-offset: 2px;
 }
@@ -100,20 +79,6 @@
 }
 
 @media (width <= 768px) {
-    .jhs-weekly-recommend-toggle {
-        margin-right: var(--jhs-space-md);
-        margin-bottom: 0;
-    }
-
-    .jhs-weekly-recommend-toggle::after {
-        top: 0;
-        right: calc(-1 * var(--jhs-space-sm));
-        bottom: 0;
-        left: auto;
-        width: 1px;
-        height: auto;
-    }
-
     .jhs-weekly-recommend-panel {
         inset: 64px 8px auto;
         width: calc(100% - 16px);

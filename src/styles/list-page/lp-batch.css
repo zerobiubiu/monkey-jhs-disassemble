@@ -76,60 +76,7 @@
 
 /* 选中态外框交由 lp-card.css 直接作用于 a.box，避免 .item outline 错位 */
 
-/* ========== 视频流左侧常驻竖排选择栏 ========== */
-
-.jhs-lp-batch-side {
-    position: fixed;
-    z-index: var(--jhs-z-page);
-    top: 50%;
-    left: var(--jhs-space-sm);
-    display: flex;
-    flex-direction: column;
-    gap: var(--jhs-space-xs);
-    transform: translateY(-50%);
-}
-
-.jhs-lp-batch-side-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 32px;
-    padding: 4px 8px;
-    border: 1px solid var(--jhs-color-border);
-    border-radius: var(--jhs-radius-sm);
-    background-color: var(--jhs-color-bg);
-    color: var(--jhs-color-text-secondary);
-    font-size: var(--jhs-font-size-sm);
-    font-weight: 600;
-    line-height: 1;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-        background-color var(--jhs-transition-fast),
-        border-color var(--jhs-transition-fast),
-        color var(--jhs-transition-fast);
-}
-
-.jhs-lp-batch-side-btn:hover:not([disabled]) {
-    border-color: var(--jhs-color-primary);
-    background-color: var(--jhs-color-primary-light);
-    color: var(--jhs-color-primary);
-}
-
-.jhs-lp-batch-side-btn:active:not([disabled]) {
-    transform: scale(0.97);
-}
-
-.jhs-lp-batch-side-btn:focus-visible {
-    outline: 2px solid var(--jhs-color-primary);
-    outline-offset: 2px;
-}
-
-.jhs-lp-batch-side-btn[disabled] {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
+/* 左侧常驻操作栏（.jhs-lp-batch-side / .jhs-lp-batch-side-btn）样式已迁至 styles/site/side-bar-registry.css */
 
 /* ========== 浮窗操作条（选中 > 0 时出现） ========== */
 
@@ -274,28 +221,9 @@
 }
 
 
-/* ========== 响应式（≤768px：选择栏转底部横排，操作条上移让开） ========== */
+/* ========== 响应式（≤768px：操作条上移让开底部横排侧栏） ========== */
 
 @media (width <= 768px) {
-    .jhs-lp-batch-side {
-        top: auto;
-        right: var(--jhs-space-sm);
-        bottom: var(--jhs-space-sm);
-        left: var(--jhs-space-sm);
-        flex-direction: row;
-        max-width: calc(100vw - 16px);
-        overflow-x: auto;
-        transform: none;
-
-        /* 触控目标加大（DESIGN.md：移动端 ≥44px） */
-        scrollbar-width: thin;
-    }
-
-    .jhs-lp-batch-side-btn {
-        min-height: var(--jhs-touch-target);
-        flex: 0 0 auto;
-    }
-
     .jhs-lp-batch-layer {
         right: var(--jhs-space-sm);
         bottom: 60px; /* 让开底部横排的选择栏 */

@@ -6,6 +6,7 @@
  */
 
 export { withExclusiveLock } from '@platform/sync/sync-lock';
+export { withBatchConcurrencySlot } from '@platform/sync/batch-concurrency';
 export { KeyedQueue } from '@kernel/sync-queue';
 export { writeIntent, clearIntent, readPendingIntents, cleanStaleIntents } from '@platform/sync/sync-intent-journal';
 export type { PendingIntent } from '@platform/sync/sync-intent-journal';

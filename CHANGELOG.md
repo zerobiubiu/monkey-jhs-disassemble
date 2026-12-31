@@ -9,6 +9,129 @@
 
 ---
 
+## v2.25.24
+
+**左侧按钮栏样式收归 `side-bar-registry` 独立管理并统一跨页面外观**
+
+- **新增统一样式表**：`src/styles/site/side-bar-registry.css`，由 `src/platform/site/side-bar-registry.ts` 首次申报时幂等懒注入 `<style data-jhs-style="side-bar-registry">`，彻底脱离各业务插件的 `initCss()`。
+- **统一跨页面 UI**：容器固定 `min-width: 100px; align-items: stretch; gap: var(--jhs-space-xs)`（均匀 `4px`），按钮统一 `width: 100%; min-height: 32px; padding: 4px 10px; box-sizing: border-box`；收拢通用 `[aria-expanded='true']` / `.is-active` 激活态与 `.jhs-load-all-btn` 全套状态色/暗色/响应式/动效降级规则。
+- **清理各页面 CSS 私货**：
+  - `src/styles/list-page/lp-batch.css`：移除 `.jhs-lp-batch-side`、`.jhs-lp-batch-side-btn` 及移动端横排规则；
+  - `src/styles/list-page/weekly-recommend.css`：移除 `.jhs-weekly-recommend-toggle` 额外 `margin-bottom: 12px`、`::after` 灰线、`focus-visible` 及移动端外边距覆盖（消除首页「每周推荐」下方断层大空隙）；
+  - `src/styles/auto-page-plugin.css`：移除 `.jhs-load-all-btn` 整段规则与 `@keyframes jhs-load-all-spin`（消除有无「加载全部」导致的 ~72px vs 96px 列宽跳变）；
+  - `src/styles/car-status-sync/javdb-missav-saved.css`：移除 `.jhs-msl-progress-btn.is-active`。
+- **测试与文档**：更新 `tests/side-bar-registry.test.ts` 验证唯一 `<style>` 懒注入及权威宽度/间距规则；同步 `ARCHITECTURE.md` §3.6。
+- [变更记录](docs/changes/08-ui-redesign/45-side-bar-unified-styles.md)
+
+---
+
+## v2.25.23
+
+**重构左侧常驻操作栏为独立申报制注册中心（side-bar-registry），消除跨插件 DOM 抢占与 `other-site -> list-page` 跨域边**
+
+- **新增独立服务**：`src/platform/site/side-bar-registry.ts`（参照通知系统独立运行、按需调用，不依赖任何业务插件）。提供唯一顺序表 `SIDE_BAR_ORDER`（`weeklyRecommend 10` → `loadAll 20` → `mslProgress 30` → `requestList 40` → `selectAll 50` → `invert 60` → `clear 70`）与 `registerSideBarButton(spec) -> { element, update, dispose }`；按权重原位协调 `.jhs-lp-batch-side` 子节点（保留节点身份、焦点与监听），全部注销后自动清理空容器，完整兼容既有类名与 `ShortcutPlugin` 的 `[data-act]` 选择器。
+- **迁移全部 5 个申报方**：
+  - `src/plugins/list-page/lp-batch.tsx`、`src/components/list-page/lp-batch-bar.tsx`、`src/plugins/list-page/list-page.contract.ts`：仅申报 `select-all` / `invert` / `clear`；移除 `LpBatchSideBar`、`ensureBatchSideBar`、`ensureBatchSideBarContainer` 与 `PRELOAD_QUEUE_TOGGLE_EVENT`。
+  - `src/plugins/other-site-plugin.tsx`、`src/plugins/other-site/osp-filter-bar.ts`：由 `OtherSitePlugin` 在预加载开关开启时自主申报 `request-list`（清单页早退或关开关时不申报即自动隐藏），移除 `queueToggleBound` 自定义事件绕路；同时消除 `arch/boundary-whitelist.json` 中 `other-site -> list-page` 跨域边（`27 条 / 15 对 → 26 条 / 14 对`）。
+  - `src/plugins/auto-page-plugin.ts`、`src/plugins/auto-page/ap-scroll.ts`：改为申报 `load-all` 并通过句柄原地更新进度状态/禁用态；移除 `mountLoadAllBtn` 对 `.jhs-weekly-recommend-toggle` 的探测耦合。
+  - `src/plugins/list-page/weekly-recommend.tsx`、`src/components/list-page/weekly-recommend-panel.tsx`：改为申报 `weekly-recommend` 并通过句柄更新 `aria-expanded`；组件不再内嵌入口按钮。
+  - `src/plugins/car-status-sync/javdb-saved/missav-saved-list-progress.ts`：改为申报 `msl-progress` 并通过句柄维护 `is-active` 与卸载清理。
+- **移除旧容器创建器**：删除 `src/platform/site/list-mount.ts` 中已无调用方的 `ensureSideBarContainer`。
+- **测试与文档**：新增 `tests/side-bar-registry.test.ts`，同步迁移 `tests/lp-batch-delegation.test.ts`、`tests/weekly-recommend-panel.test.ts`、`tests/weekly-recommend-preload-filters.test.ts`、`tests/batch-concurrency-and-bridge.test.ts`；更新 `docs/reference/plugin-catalog.md`、`docs/modules/list-page.md` 与 `arch/boundary-whitelist.json`。
+- [变更记录](docs/changes/08-ui-redesign/44-side-bar-button-registry.md)
+
+---
+
+## v2.25.22
+
+**修复左侧常驻操作栏先出现「加载全部」再弹出其余按钮的异步竞态**
+
+- **根因**：左侧 `.jhs-lp-batch-side` 为多个插件共用的 DOM 容器，此前 `ListPagePlugin.handle()` 须等 `await this.doFilter()` 完成才调用 `initBatchToolbar()` 渲染选择组，而 `AutoPagePlugin.waterfall()` 仅等待轻量设置读取就先挂载了「加载全部」；`JavdbMissavSavedPlugin.handle()` 在虚拟清单页也须等 GM/设置读取后才挂载「查询进度」。叠加 `top: 50%; transform: translateY(-50%)` 垂直居中导致按钮分批出现且位置跳动。
+- **改动**：
+  - `src/plugins/list-page/lp-batch.tsx`、`src/plugins/list-page-plugin.tsx`：拆出零 `await` 的幂等 `mountBatchSideBar()`，在 `doFilter()` 前同步挂载侧栏选择组与委托监听；`syncBatchCheckboxes()` 与 `startBatchListRecovery()` 仍在 `doFilter()` 后执行。
+  - `src/plugins/auto-page-plugin.ts`：新增同步判定 `isPagingDisabled()`（`shouldDisablePaging()` 保留兼容包装），并将 `showLoadAllBtn()` 移到 `await storageManager.getSetting('autoPageLoadMode', 'auto')` 之前。
+  - `src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts`、`javdb-missav-saved-plugin.ts`：新增幂等 `mountProgressButton()`，在虚拟清单页首个异步读取前同步挂载「查询进度」按钮。
+- **测试**：`tests/batch-concurrency-and-bridge.test.ts` 新增回归用例，断言三处插件均在首个 `await` resolve 之前完成同轮同步挂载。
+- [变更记录](docs/changes/08-ui-redesign/43-sync-sidebar-mount-before-async.md)
+
+---
+
+## v2.25.21
+
+**重设计「预加载请求列表」浮层 UI；本地「MissAV 收藏清单」跳过外站预加载与请求列表**
+
+- **清单页跳过外站预加载与请求列表**：
+  - `src/plugins/other-site-plugin.tsx`：`handle()` 在 `isMissavSavedListPath()` 为真时直接返回，跳过 `syncAllBadges`、`preloadListPage`、`startPreloadObserver`、`initFilterBar` 与 `PRELOAD_QUEUE_TOGGLE_EVENT` 监听。
+  - `src/components/list-page/lp-batch-bar.tsx`、`src/plugins/list-page/lp-batch.tsx`：`LpBatchSideBar` 新增 `showRequestList = true`；本地清单页传 `false` 省略左侧「请求列表」按钮，并以 `anchorSelector` 保持幂等挂载。
+  - `src/plugins/car-status-sync/javdb-saved/missav-saved-list-filter-index.ts`：移除 `readPersistentEntries` 外站 `otherSite` 预加载缓存读取、`preloadByCar`、`.jhs-preload-status` stub 节点与 `.preload-filter-bar` 刷新选择器，减小页面打开时的 IDB 读取开销。
+- **重设计「预加载请求列表」浮层**：
+  - `src/components/other-site/preload-queue-panel.tsx`：改为两段式表头（`.jhs-pqp-head-top` 标题 + `并发 N` 胶囊 + 右对齐单行「全部重试 / 清空已结束 / ×」；`.jhs-pqp-stats` 语义圆点统计条，含条件显示的「已取消」），行内采用圆点状态胶囊与 `title` 截断提示，空态配内联 SVG（`EMPTY_QUEUE_ICON_SVG` kebab-case 属性），补齐 `role="dialog" aria-modal="false"` 与 `aria-label`。
+  - `src/styles/other-site/preload-queue-panel.css`：改为 CSS 变量驱动、宽 `480px`（`max-width: min(480px, 94vw)`）、`10px` 圆角、`--jhs-z-top`、亮/暗双主题实底（`:root[data-theme='dark'] .jhs-pqp-layer`）及 `prefers-reduced-motion` 保护。
+  - `src/plugins/other-site/osp-preload-panel.tsx`：新增模块级 `keydownTarget` 单次 `Escape` 关闭监听，在 `destroyPreloadQueuePanel()` 中精确卸除。
+- **测试**：更新 `tests/batch-concurrency-and-bridge.test.ts`、`tests/batch-ui-render.test.ts`、`tests/weekly-recommend-panel.test.ts`。
+- [变更记录](docs/changes/08-ui-redesign/42-preload-queue-panel-redesign-and-skip-on-missav-saved.md)
+
+---
+
+## v2.25.20
+
+**本地「MissAV 收藏清单」头部分割线改为 JavDB 蓝**
+
+- `src/styles/car-status-sync/javdb-missav-saved.css`：`.jhs-msl-divider` 的 `border-top` 颜色由 `var(--jhs-msl-border-bulma)` 改为 `var(--jhs-msl-accent)`（`#3e8ed0`，与原版清单页页签底线及主按钮同色）。
+- [变更记录](docs/changes/08-ui-redesign/41-missav-saved-divider-javdb-blue.md)
+
+---
+
+## v2.25.19
+
+**方案 A 原版同构头部、占位卡完整结构与选择修复、批量顺手补查与暂停恢复、全站跨标签并发池、清单查询进度表**
+
+- **头部方案 A（原版同构）**：移除外层白底控制卡片与左下角挡封面浮窗，标题与计数透贴画布；单行工具栏左放基础顺序/补查操作/状态胶囊（点击看详情气泡），右放 6 项排序栏；调试参数（`视口渲染 X/Y`、限流节奏）收进 `ⓘ` 气泡。
+- **修复已加载卡片选择失效 & 完善占位卡结构**：`ListPagePlugin.queueVirtualAddedItems()` 补调 `_syncBatchCheckboxes(this)`；`.jhs-msl-placeholder` 补齐 `67%` 封面比例、状态徽标、变体数、底栏按钮与 `.jhs-lp-batch-item` 勾选框（仍保持无 `.item`/`.cover`/`a.box`），支持点击/右键/全选/反选。
+- **批量暂停/顺手补查/恢复**：新增 `src/platform/sync/missav-saved-batch-bridge.ts` 反转依赖，批量收藏/已读/取消已读/拉黑/评价与清单执行期间暂停后台补查、按限流顺手补查未加载选中番号（空 URL 不落脏记录、未命中可跳过不崩溃），完成后自动恢复后台补查。
+- **全站跨标签并发统一管理**：审计确认 `batch-lists` 已有 `jhs:batch-lists:<origin>` Web Locks 排他锁，但独立 `lp-batch-sync.ts` 缺少跨标签全局并发上限。新增 `src/platform/sync/batch-concurrency.ts` Web Locks N 槽信号量并接入 `lp-batch-sync.ts`（含 `!slotAcquired` 取消保护）与 `batch-lists/executor.ts`，统一按 `batchOperationConcurrency` 限流。
+- **清单查询进度表**：左侧按钮栏新增「查询进度」按钮，打开浮层展示全量状态汇总、进度条、状态 Tab 筛选、番号/标题搜索、直达 JavDB/MissAV 与单条重试。
+- **模块拆分与文档/测试**：将串行队列执行器拆入 `missav-saved-list-queue.ts`；新增 `tests/batch-concurrency-and-bridge.test.ts` 并更新 `tests/missav-saved-list.test.ts`。
+- [变更记录](docs/changes/08-ui-redesign/40-missav-saved-scheme-a-batch-bridge-concurrency-and-progress.md)
+
+---
+
+## v2.25.18
+
+**本地「MissAV 收藏清单」接入 6 项全量排序栏（名称/评分/时间升降序）**
+
+- `src/kernel/util-sort.ts`：抽离共享权威定义 `PAGE_SORT_OPTIONS`、`isPageSortKey`、`parseSortScore`、`parseSortTimestamp`、`compareByPageSort` 与 `sortWithPageSort`，供 `PageSortPlugin` 与本地清单页复用（零新增跨域边）。
+- `src/plugins/page-sort-plugin.ts`：复用 `@kernel/util-sort` 去除重复比较器实现，行为不变（减少 78 行）。
+- `src/components/car-status-sync/missav-saved-list.tsx`、`src/styles/car-status-sync/javdb-missav-saved.css`：在 `<header>` 下方新增 `.jhs-msl-sort-toolbar` 6 项 Bulma `.buttons.has-addons` 按钮组（语义 `<button>` + `aria-pressed` + `.selected-method` 绿色高亮），不挂载 `.toolbar` 以免 `PageSortPlugin` 重复注入只排视口 DOM 的旧栏。
+- `src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts`、`missav-saved-list-window.ts`、`missav-saved-list-rate-limit.ts`：在内存全量数据集上排序并重协调虚拟窗口，再次点击当前项恢复基础顺序，筛选保留当前排序；同时将 `orderMissavSavedCars`、`summarizeSlotStates`、`formatPaceLabel` 拆出保持单文件 ≤ 800 行。
+- `tests/missav-saved-list.test.ts`：新增 60 条虚拟瀑布流全量排序、无日期置末尾与取消恢复基础顺序测试；复跑 `tests/page-sort-restore.test.ts` 全绿。
+- [变更记录](docs/changes/08-ui-redesign/39-missav-saved-page-sort-bar.md)
+
+---
+
+## v2.25.17
+
+**移除旧版快照顺序提示条，将暂停/限流通知改为左下角悬浮栈以消除布局抖动**
+
+- `src/components/car-status-sync/missav-saved-list.tsx`：移除「跨站镜像为旧版格式，尚未记录收藏页顺序……」提示条；将 `blockedReason`（已自动暂停查询）与 `cooldownMessage`（限流保护倒计时）移出 `<header className="jhs-msl-header">`，改在兄弟节点 `.jhs-msl-toast-dock` 中悬浮渲染，并为暂停警示卡增加关闭 `×` 按钮（仅收起提示，不清除「继续补查」入口）；空快照引导（`!hasSnapshot`）保留在头部内。
+- `src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts`：新增 `dismissedBlockedReason` 状态与 `dismiss-blocked` 处理，点击「继续补查」/「重试未命中」/ 单卡重试时重置，复现同类暂停会重新弹出。
+- `src/styles/car-status-sync/javdb-missav-saved.css`：新增左下角 `position: fixed` `.jhs-msl-toast-dock` 与不透明亮/暗色表面令牌（避开右下角回顶/日志按钮与底部居中批量栏），移除死样式 `.jhs-msl-notice.is-neutral`。
+- `tests/missav-saved-list.test.ts`：补充移除旧版提示及悬浮通知关闭/复现回归测试。
+- [变更记录](docs/changes/08-ui-redesign/38-missav-saved-floating-notices-and-remove-order-hint.md)
+
+---
+
+## v2.25.16
+
+**本地「MissAV 收藏清单」每分钟限流改为固定 60s 窗口**
+
+- `src/plugins/car-status-sync/javdb-saved/missav-saved-list-rate-limit.ts`：新增 `MSL_MINUTE_WINDOW_KEY`（`jhs_msl_minute_window`）与 `readMinuteWindow()`，从本轮首次真实查询开始计时 60s 固定窗口（兼容旧版仅存 `jhs_msl_request_log` 的平滑过渡）；到达 `20` 次上限后一次性暂停至本轮窗口结束并整轮重置，不再因滚动窗口逐条滑出而反复每 2 秒弹出「限流保护」横幅。
+- `src/plugins/car-status-sync/javdb-saved/missav-saved-list-page.ts`：分钟上限等待直接按剩余窗口时长倒计时（移除末尾随机抖动），发包前先写入计数并刷新头部，状态文案 `近1分` 改为 `本分`。
+- `tests/missav-saved-list.test.ts`：新增固定分钟窗口与控制器 22 条任务回归测试。
+- [变更记录](docs/changes/08-ui-redesign/37-missav-saved-fixed-minute-window.md)
+
+---
+
 ## v2.25.15
 
 **修复主栏预加载筛选误计入 `.movie-list` 外卡片导致的 CI 失败**

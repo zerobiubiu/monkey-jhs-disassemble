@@ -11,8 +11,7 @@
 import type { AutoPagePlugin } from '@plugins/auto-page-plugin';
 import { fillMissingFromDefaultSort } from '@plugins/auto-page/ap-cross-sort';
 import { markLoadAll } from '@plugins/auto-page/ap-marks';
-import { BATCH_SIDE_CLASS } from '@constants/list-page';
-import { ensureSideBarContainer } from '@platform/site/list-mount';
+import { SIDE_BAR_ORDER, registerSideBarButton } from '@platform/site/side-bar-registry';
 
 /** 用户点开视频预览后「加载全部」暂停时长；覆盖预览弹层打开与首屏渲染窗口。 */
 export const PREVIEW_INTERACTION_HOLD_MS = 2500;
@@ -228,46 +227,34 @@ export function showLoadAllBtn(plugin: AutoPagePlugin): void {
  * 正在 loadAllPages 时安全移除（后续 updateLoadAllBtn 对 null 跳过）。
  */
 export function hideLoadAllBtn(plugin: AutoPagePlugin): void {
+    plugin.loadAllBtnHandle?.dispose();
+    plugin.loadAllBtnHandle = null;
     if (!plugin.loadAllBtn) return;
     plugin.loadAllBtn.remove();
     plugin.loadAllBtn = null;
 }
 
 /**
- * 把「加载全部」按钮原生挂载进左侧常驻操作栏。
- *
- * 与批量选择组、首页推荐共用 `ensureSideBarContainer` 幂等创建容器；
- * 若首页推荐入口已存在则排在其后，否则排在第一位，避免先落左下角再搬移。
- *
- * @param btn 「加载全部」按钮元素
- * @returns 所在的左侧操作栏容器
- */
-export function mountLoadAllBtn(btn: HTMLButtonElement): HTMLElement {
-    const side = ensureSideBarContainer(BATCH_SIDE_CLASS);
-    if (btn.parentElement !== side) {
-        const recommend = side.querySelector('.jhs-weekly-recommend-toggle');
-        side.insertBefore(btn, recommend ? recommend.nextSibling : side.firstChild);
-    }
-    return side;
-}
-
-/**
- * 创建「加载全部」按钮并直接挂载进左侧常驻操作栏。
+ * 申报「加载全部」按钮至左侧常驻操作栏。
  * 瀑布流模式且有下一页时调用，点击后循环加载所有后续页。
  */
 export function createLoadAllBtn(plugin: AutoPagePlugin): void {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'jhs-load-all-btn jhs-lp-batch-side-btn';
-    btn.setAttribute('aria-live', 'polite');
-    plugin.supervisor.addEventListener(btn, 'click', () => {
-        if (!plugin.isLoadingAll) {
-            plugin.loadAllPages().then();
+    const handle = registerSideBarButton({
+        id: 'load-all',
+        order: SIDE_BAR_ORDER.loadAll,
+        group: 'page',
+        label: '加载全部',
+        className: 'jhs-load-all-btn',
+        attrs: { 'aria-live': 'polite' },
+        onClick: () => {
+            if (!plugin.isLoadingAll) {
+                plugin.loadAllPages().then();
+            }
         }
     });
-    plugin.loadAllBtn = btn;
+    plugin.loadAllBtnHandle = handle;
+    plugin.loadAllBtn = handle.element;
     updateLoadAllBtn(plugin, '加载全部', false, 'idle');
-    mountLoadAllBtn(btn);
 }
 
 /**
@@ -520,15 +507,28 @@ export function updateLoadAllBtn(
 ): void {
     const btn = plugin.loadAllBtn;
     if (!btn) return;
-    btn.textContent = text;
-    btn.disabled = disabled;
-    btn.dataset.state = state;
-
-    btn.classList.toggle('jhs-load-all-disabled', disabled);
-    btn.setAttribute('aria-busy', state === 'loading' || state === 'working' ? 'true' : 'false');
     const label = loadAllAriaLabel(state, text);
-    btn.setAttribute('aria-label', label);
-    btn.title = label;
+    if (plugin.loadAllBtnHandle) {
+        plugin.loadAllBtnHandle.update({
+            label: text,
+            disabled,
+            title: label,
+            attrs: {
+                'data-state': state,
+                'aria-busy': state === 'loading' || state === 'working' ? 'true' : 'false',
+                'aria-label': label,
+                'aria-live': 'polite'
+            }
+        });
+    } else {
+        btn.textContent = text;
+        btn.disabled = disabled;
+        btn.dataset.state = state;
+        btn.setAttribute('aria-busy', state === 'loading' || state === 'working' ? 'true' : 'false');
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+    }
+    btn.classList.toggle('jhs-load-all-disabled', disabled);
 }
 
 /**

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FilterScope } from '@types-app/filter-scope';
 import { TaskSupervisor } from '@platform/runtime/task-supervisor';
-import { PRELOAD_QUEUE_TOGGLE_EVENT } from '@plugins/list-page/lp-batch';
 import type { OtherSitePlugin } from '@plugins/other-site-plugin';
 import {
     buildFilterBar,
@@ -162,15 +161,15 @@ describe('推荐面板独立预加载筛选', () => {
         }
     );
 
-    it('推荐与主栏反复构建时请求列表事件只绑定一次', () => {
+    it('推荐与主栏反复构建不产生额外预加载筛选监听或侧栏副作用', () => {
         const { plugin, scope } = fixture();
         buildFilterBar(plugin, scope);
         const main = buildFilterBar(plugin)!;
         main.remove();
         buildFilterBar(plugin);
         buildFilterBar(plugin, scope);
-        document.dispatchEvent(new Event(PRELOAD_QUEUE_TOGGLE_EVENT));
-        expect(togglePreloadQueuePanel).toHaveBeenCalledExactlyOnceWith(plugin);
+        expect(document.querySelectorAll('.preload-filter-bar')).toHaveLength(2);
+        expect(togglePreloadQueuePanel).not.toHaveBeenCalled();
     });
 
     it('预加载配置未就绪或状态功能关闭时不构建推荐栏', () => {

@@ -28,6 +28,9 @@ export const PRELOAD_QUEUE_PANEL_CLASS = 'jhs-pqp-layer';
 /** 刷新防抖毫秒（合并批量状态变更）。 */
 const REFRESH_DEBOUNCE_MS = 120;
 
+/** 当前已挂载面板的 Escape 退订引用（防止反复开关叠加 document 监听）。 */
+let keydownTarget: { plugin: OtherSitePlugin; handler: (event: KeyboardEvent) => void } | null = null;
+
 /**
  * 开关请求列表面板：已打开则关闭，未打开则挂载。
  * @param plugin OtherSitePlugin 实例（提供队列、注册表与生命周期管理）
@@ -43,6 +46,14 @@ export function togglePreloadQueuePanel(plugin: OtherSitePlugin): void {
     plugin.supervisor.addEventListener(el, 'click', (event: Event) => {
         handlePanelClick(plugin, event);
     });
+    const onKeydown = (event: KeyboardEvent): void => {
+        if (event.key === 'Escape' && plugin.preloadQueuePanelEl) {
+            event.stopPropagation();
+            destroyPreloadQueuePanel(plugin);
+        }
+    };
+    document.addEventListener('keydown', onKeydown);
+    keydownTarget = { plugin, handler: onKeydown };
     document.body.appendChild(el);
     enablePanelDrag(plugin, el);
     renderPreloadQueuePanel(plugin);
@@ -68,6 +79,10 @@ export function refreshPreloadQueuePanel(plugin: OtherSitePlugin): void {
 export function destroyPreloadQueuePanel(plugin: OtherSitePlugin): void {
     clearTimeout(plugin.preloadQueuePanelDebounce);
     plugin.preloadQueuePanelDebounce = 0;
+    if (keydownTarget?.plugin === plugin) {
+        document.removeEventListener('keydown', keydownTarget.handler);
+        keydownTarget = null;
+    }
     plugin.preloadQueuePanelEl?.remove();
     plugin.preloadQueuePanelEl = null;
 }

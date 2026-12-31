@@ -1,12 +1,10 @@
 /**
- * LpBatchSideBar / LpBatchToolbar / LpBatchCheckbox —— 列表页勾选式批量操作 UI。
+ * LpBatchToolbar / LpBatchCheckbox —— 列表页勾选式批量操作 UI。
  *
- * 三件套，按操作性质分层（doc/33）：
+ * 两件套，按操作性质分层（doc/33；左侧常驻操作栏已迁入 `platform/site/side-bar-registry.ts` 申报制）：
  * - `LpBatchCheckbox`：卡片左上角勾选框。原生 checkbox 视觉隐藏但保留键盘可达与语义，
  *   勾选态由 `.is-checked` 绘制**白色对号**（形状表态，不只靠颜色 —— DESIGN.md
  *   「状态至少用两种手段表态」）；同时卡片本体由 CSS 加选中描边，让选择有明确的页面级响应。
- * - `LpBatchSideBar`：**常驻**竖排选择组（请求列表 / 全选 / 反选 / 清空），固定在
- *   **视频流左侧、屏幕中部**，不随视频流滚动 —— 这类操作不依赖「先选了什么」。
  * - `LpBatchToolbar`：**浮出**操作条（选中 > 0 时出现），与详情页快捷评分条同构：
  *   五颗星（点第 N 颗 = 已读 N 星）+ 收藏 / 已读(0星) / 拉黑 —— 这类操作针对
  *   「已选中的视频内容」，随选择出现符合交互直觉。
@@ -47,41 +45,6 @@ export function LpBatchCheckbox({ carNum, checked, label }: LpBatchCheckboxProps
                 tabIndex={0}
             />
         </label>
-    );
-}
-
-/**
- * 渲染视频流左侧常驻竖排选择组。
- *
- * @param props.hasSelection 是否已有勾选（决定「清空」禁用态）
- * 返回 **Fragment**：四枚按钮作为容器（`.jhs-lp-batch-side`，由控制器创建）的**直接子元素**。
- * 刻意不再自带一层同名容器 —— 否则会出现嵌套重复且内层再带一份列布局与固定定位
- * （实测反馈「显示结构还是错的」即此）。
- *
- * @param props.hasSelection 是否已有勾选（决定「清空」禁用态）
- * @returns 四枚按钮的 Fragment（按钮带 data-act）
- */
-export function LpBatchSideBar({ hasSelection }: { hasSelection: boolean }) {
-    return (
-        <>
-            <button type="button" className="jhs-lp-batch-side-btn" data-act="request-list">
-                请求列表
-            </button>
-            <button type="button" className="jhs-lp-batch-side-btn" data-act="select-all">
-                全选
-            </button>
-            <button type="button" className="jhs-lp-batch-side-btn" data-act="invert">
-                反选
-            </button>
-            <button
-                type="button"
-                className="jhs-lp-batch-side-btn"
-                data-act="clear"
-                disabled={!hasSelection}
-            >
-                清空
-            </button>
-        </>
     );
 }
 

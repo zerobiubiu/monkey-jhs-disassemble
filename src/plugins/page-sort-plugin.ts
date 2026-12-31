@@ -47,6 +47,12 @@
  * 6. 再次点击已选中项取消选中并恢复原始顺序
  * 7. waitForContainer 用 MutationObserver 等待 body > section > div 出现
  */
+import {
+    compareByPageSort,
+    PAGE_SORT_OPTIONS,
+    type PageSortKey
+} from '@kernel/util-sort';
+
 import { hasPrimaryFilterDatasetProvider } from '@platform/site/filter-scope';
 import { siteSelector } from '@platform/site/selectors';
 
@@ -65,82 +71,16 @@ interface SortConfig {
     sortFn: (items: HTMLElement[]) => HTMLElement[];
 }
 
-/**
- * 排序比较函数（番号对比）。
- * 从 item 的 `a > div.video-title > strong` 提取文本，localeCompare 对比。
- *
- * @param $itemA jQuery 包装的 item A
- * @param $itemB jQuery 包装的 item B
- * @returns 负/零/正
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object, used with .find()/.text()
-function compareItems($itemA: any, $itemB: any): number {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object, used with .find()/.length/.text()
-    const getStrongText = ($item: any): string => {
-        const $strong = $item.find(siteSelector('listTitleStrong'));
-        return $strong.length ? $strong.text().trim() : '';
-    };
-    const textA = getStrongText($itemA);
-    const textB = getStrongText($itemB);
-    return textA.localeCompare(textB);
-}
-
-/**
- * 从 item 节点提取评分。
- * 解析 `a > div.score > span` 中的浮点数。
- *
- * @param $item jQuery 包装的 item
- * @returns 评分浮点数；无评分返回 0
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- jQuery object, used with .find()/.length/.text()
-function getScore($item: any): number {
-    const $span = $item.find('a > div.score > span');
-    if (!$span.length) return 0;
-    const text = $span.text().trim();
-    const match = text.match(/(\d+\.\d+)/);
-    if (!match) return 0;
-    return parseFloat(match[1]) || 0;
-}
-
-/**
- * 从 item 节点提取发布时间戳。
- * 解析 `a > div.meta`，支持 `YYYY-MM-DD` 与可选的 `HH:mm[:ss]`；
- * 无日期/格式不匹配返回 null（排序时统一置末尾）。
- *
- * @param $item jQuery 包装的 item
- * @returns UTC 毫秒时间戳；无法解析返回 null
- */
-function getTime($item: JQuery<HTMLElement>): number | null {
+/** 提取用于排序比较的文本字段（番号、评分、发布日期）。 */
+function extractComparable($item: JQuery<HTMLElement>) {
+    const $strong = $item.find(siteSelector('listTitleStrong'));
+    const $score = $item.find('a > div.score > span');
     const $meta = $item.children('a').children(siteSelector('listMeta'));
-    if (!$meta.length) return null;
-    const text = $meta.first().text().trim();
-    const match = text.match(
-        /(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/
-    );
-    if (!match) return null;
-    const timestamp = Date.UTC(
-        Number(match[1]),
-        Number(match[2]) - 1,
-        Number(match[3]),
-        Number(match[4] || 0),
-        Number(match[5] || 0),
-        Number(match[6] || 0)
-    );
-    return Number.isNaN(timestamp) ? null : timestamp;
-}
-
-/** 按发布时间比较；无日期卡片无论升降序都排在末尾。 */
-function compareTime(
-    $itemA: JQuery<HTMLElement>,
-    $itemB: JQuery<HTMLElement>,
-    direction: 1 | -1
-): number {
-    const timeA = getTime($itemA);
-    const timeB = getTime($itemB);
-    if (timeA === null && timeB === null) return 0;
-    if (timeA === null) return 1;
-    if (timeB === null) return -1;
-    return (timeA - timeB) * direction;
+    return {
+        name: $strong.length ? $strong.text().trim() : '',
+        scoreText: $score.length ? $score.text() : '',
+        dateText: $meta.length ? $meta.first().text() : ''
+    };
 }
 
 /**
@@ -156,33 +96,15 @@ function newOption(text: string) {
     });
 }
 
-/** 排序配置表。新增排序方式只需在此数组追加一条，按钮和排序逻辑自动同步。 */
-const SORT_CONFIGS: SortConfig[] = [
-    {
-        label: '按照名称升序',
-        sortFn: (items) => items.sort((a, b) => compareItems($(a), $(b)))
-    },
-    {
-        label: '按照名称降序',
-        sortFn: (items) => items.sort((a, b) => compareItems($(b), $(a)))
-    },
-    {
-        label: '按照评分升序',
-        sortFn: (items) => items.sort((a, b) => getScore($(a)) - getScore($(b)))
-    },
-    {
-        label: '按照评分降序',
-        sortFn: (items) => items.sort((a, b) => getScore($(b)) - getScore($(a)))
-    },
-    {
-        label: '按照时间升序',
-        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), 1))
-    },
-    {
-        label: '按照时间降序',
-        sortFn: (items) => items.sort((a, b) => compareTime($(a), $(b), -1))
-    }
-];
+/** 排序配置表（与 `@kernel/util-sort` 的 `PAGE_SORT_OPTIONS` 同源）。 */
+const SORT_CONFIGS: SortConfig[] = PAGE_SORT_OPTIONS.map(({ key, label }) => ({
+    label,
+    sortFn: (items) => sortItemsByKey(items, key)
+}));
+
+function sortItemsByKey(items: HTMLElement[], key: PageSortKey): HTMLElement[] {
+    return items.sort((a, b) => compareByPageSort(extractComparable($(a)), extractComparable($(b)), key));
+}
 
 /**
  * 内容排序插件主类。

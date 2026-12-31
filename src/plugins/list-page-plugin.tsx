@@ -59,6 +59,7 @@ import { WeeklyRecommendController } from '@plugins/list-page/weekly-recommend';
 import {
     destroyBatchToolbar as _destroyBatchToolbar,
     initBatchToolbar as _initBatchToolbar,
+    mountBatchSideBar as _mountBatchSideBar,
     syncBatchCheckboxes as _syncBatchCheckboxes
 } from '@plugins/list-page/lp-batch';
 
@@ -169,6 +170,8 @@ export class ListPagePlugin extends BasePlugin {
         });
         this.replaceHdImg();
         this.addJumpPageControl();
+        // 先同步挂载左侧常驻操作栏，避免被异步 doFilter() 阻塞而晚于「加载全部」闪入
+        this.mountBatchSideBar();
         await this.doFilter();
         this.initBatchToolbar();
         this.bindClick().then();
@@ -277,8 +280,12 @@ export class ListPagePlugin extends BasePlugin {
             $(batch).find('a').attr('target', '_blank');
             _injectCopyCarNumButtons(batch);
             _injectCoverHoverZones(batch);
+            _syncBatchCheckboxes(this);
             // 虚拟增量路径传 trackCounts=false，避免滚屏覆盖 currentPage* 计数并刷屏 PageCountTable
-            void _filterMovieList(this, batch, false).then(() => collapseCardTags(batch));
+            void _filterMovieList(this, batch, false).then(() => {
+                collapseCardTags(batch);
+                _syncBatchCheckboxes(this);
+            });
         };
         if (typeof requestAnimationFrame === 'function') {
             this.virtualFlushRaf = requestAnimationFrame(flush);
@@ -423,6 +430,9 @@ export class ListPagePlugin extends BasePlugin {
     // ── 批量操作（lp-batch.tsx）──────────────────────────────────────────
 
     /** 初始化勾选式批量操作（勾选框 + 底部工具栏）。 */
+    mountBatchSideBar(): void {
+        return _mountBatchSideBar(this);
+    }
     initBatchToolbar(): void {
         return _initBatchToolbar(this);
     }

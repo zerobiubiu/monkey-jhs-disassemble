@@ -9,4 +9,3 @@
  */
 
 export { cancelOpSync, isOpSyncQueued, retryFailedOpSync, retryOpSync } from '@plugins/list-page/lp-batch-sync';
-export { PRELOAD_QUEUE_TOGGLE_EVENT } from '@plugins/list-page/lp-batch';

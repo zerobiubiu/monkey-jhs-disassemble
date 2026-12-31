@@ -6,8 +6,14 @@
  * - 增量协调仅新增入屏节点、移除屏外节点，保留仍在视口内的卡片 DOM（不重载图片与徽标）。
  */
 
+import {
+    sortWithPageSort,
+    type PageSortKey
+} from '@kernel/util-sort';
+
 import { siteSelector } from '@platform/site/selectors';
 import type { MissavSavedListSort } from '@components/car-status-sync/missav-saved-list';
+import type { MissavSavedJavdbCacheEntry } from './missav-saved-list-cache';
 
 export const MSL_HEADER_ID = 'jhs-msl-header';
 export const MSL_LIST_ID = 'jhs-msl-list';
@@ -159,6 +165,42 @@ export function updateWaterfallStatusAndCount(
         const renderedEl = headerEl.querySelector('.jhs-msl-stat-rendered');
         if (renderedEl) renderedEl.textContent = `视口渲染 ${renderedCount}/${total}`;
     }
+}
+
+/** 依据基础排序与可选内容排序（名称/评分/时间）计算全量有序番号列表。 */
+export function orderMissavSavedCars(
+    baseCars: readonly string[],
+    sort: MissavSavedListSort,
+    pageSort: PageSortKey | null,
+    cache: ReadonlyMap<string, MissavSavedJavdbCacheEntry>
+): string[] {
+    const ordered = sort === 'code' ? [...baseCars].sort() : [...baseCars];
+    if (!pageSort) return ordered;
+    return sortWithPageSort(ordered, pageSort, (carNum) => {
+        const entry = cache.get(carNum);
+        return entry?.status === 'hit'
+            ? { name: carNum, scoreText: entry.movie.scoreText, dateText: entry.movie.releaseDate }
+            : { name: carNum, scoreText: '', dateText: '' };
+    });
+}
+
+/** 汇总当前可见列表中各槽位状态计数（供头部进度条与统计展示）。 */
+export function summarizeSlotStates(
+    cars: readonly string[],
+    slotStates: ReadonlyMap<string, { kind: string }>
+): { hitCount: number; missCount: number; pendingCount: number; errorCount: number } {
+    let hitCount = 0;
+    let missCount = 0;
+    let pendingCount = 0;
+    let errorCount = 0;
+    for (const carNum of cars) {
+        const kind = slotStates.get(carNum)?.kind;
+        if (kind === 'hit') hitCount++;
+        else if (kind === 'miss') missCount++;
+        else if (kind === 'error' || kind === 'blocked') errorCount++;
+        else pendingCount++;
+    }
+    return { hitCount, missCount, pendingCount, errorCount };
 }
 
 /** 依据真实已挂载节点校准列数与行高（不可测量时返回 null）。 */

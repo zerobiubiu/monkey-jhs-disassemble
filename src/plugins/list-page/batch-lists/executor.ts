@@ -1,4 +1,5 @@
 import { normalizeBatchOperationConcurrency } from '@constants/batch-operations';
+import { withBatchConcurrencySlot } from '@platform/sync/batch-concurrency';
 import type { BatchListFailure, BatchListJob, BatchListJournalItem, BatchListProgress } from '@types-app/batch-lists';
 import { drainBatchRatings } from '@plugins/list-page/lp-batch-sync';
 import { finishBatchRatings, prepareBatchRatings } from '@plugins/list-page/batch-lists/ratings';
@@ -150,13 +151,18 @@ async function runWorkers(jobs: BatchListJob[], videos: Video[], notify: (progre
             progress.current = `${item.carNum} → ${list.name}（${job.desiredChecked ? '加入' : '移出'}）`;
             publish();
             try {
-                const outcome = await applyBatchListItem(item, list, job.desiredChecked, job.id, {
-                    createdAt: job.createdAt, route: operation.route, signal,
-                    saveRoute: async (route) => {
-                        operation.route = { ...route, listIds: [...route.listIds] };
-                        await persist();
-                    }
-                });
+                const outcome = await withBatchConcurrencySlot(
+                    concurrency,
+                    () =>
+                        applyBatchListItem(item, list, job.desiredChecked, job.id, {
+                            createdAt: job.createdAt, route: operation.route, signal,
+                            saveRoute: async (route) => {
+                                operation.route = { ...route, listIds: [...route.listIds] };
+                                await persist();
+                            }
+                        }),
+                    signal
+                );
                 if (outcome === 'stopped') { controller.abort(); return; }
                 operation.state = outcome === 'superseded' ? 'superseded' : 'success';
                 operation.error = '';

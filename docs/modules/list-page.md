@@ -51,7 +51,6 @@
 跨上下文只能通过这些导出通信（R4 门禁强制）：
 
 - `@plugins/list-page/lp-batch-sync`：`cancelOpSync`、`isOpSyncQueued`、`retryFailedOpSync`、`retryOpSync`
-- `@plugins/list-page/lp-batch`：`PRELOAD_QUEUE_TOGGLE_EVENT`
 
 ## 4. 上下文关系（实际协作边）
 
@@ -66,7 +65,6 @@
 **入边（依赖本域）**：
 
 - ← `setting`（2 条，处置：`lift-composition`）
-- ← `other-site`（1 条，处置：`keep-contract`）
 
 权威登记：[`arch/boundary-whitelist.json`](../../arch/boundary-whitelist.json)。
 

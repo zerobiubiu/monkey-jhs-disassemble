@@ -10,10 +10,7 @@ import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { PreloadQueuePanel } from '@components/other-site/preload-queue-panel';
-import {
-    LpBatchSideBar,
-    LpBatchToolbar
-} from '@components/list-page/lp-batch-bar';
+import { LpBatchToolbar } from '@components/list-page/lp-batch-bar';
 
 describe('PreloadQueuePanel 渲染契约', () => {
     it('渲染行（番号/站点/状态）与按状态给出的动作按钮', () => {
@@ -50,8 +47,9 @@ describe('PreloadQueuePanel 渲染契约', () => {
             })
         );
         expect(html).toContain('预加载请求列表');
-        expect(html).toContain('执行中 1'); // 摘要
-        expect(html).toContain('执行中 1 · 排队 1 · 失败 1');
+        expect(html).toContain('执行中 <strong>1</strong>');
+        expect(html).toContain('排队 <strong>1</strong>');
+        expect(html).toContain('失败 <strong>1</strong>');
         expect(html).toContain('DAZD-314');
         expect(html).toContain('ABC-1');
         expect(html).toContain('XYZ-9');
@@ -74,7 +72,7 @@ describe('PreloadQueuePanel 渲染契约', () => {
                 concurrency: 2
             })
         );
-        expect(html).toContain('队列为空');
+        expect(html).toContain('当前页暂无预加载请求');
         expect(html).toContain('并发 2');
         expect(html).toContain('disabled');
     });
@@ -136,25 +134,5 @@ describe('操作条与详情页评分条的类名契约', () => {
         expect(html).toContain('♥ 收藏');
         expect(html).toContain('已读');
         expect(html).toContain('🚫 拉黑');
-    });
-});
-
-describe('LpBatchSideBar 渲染契约（常驻竖排选择组）', () => {
-    it('含请求列表 / 全选 / 反选 / 清空四枚竖排按钮', () => {
-        const html = jsxToString(createElement(LpBatchSideBar, { hasSelection: true }));
-        expect(html).toContain('data-act="clear"');
-        expect(html).toContain('请求列表');
-        // 不得自带容器类：容器由控制器创建，自带会形成同名嵌套（实测反馈的结构错误）
-        expect(html).not.toContain('jhs-lp-batch-side"');
-        expect(html).not.toContain('<div');
-    });
-
-    it('有选择时「清空」可用；无选择时禁用（全选/反选不受限）', () => {
-        const withSel = jsxToString(createElement(LpBatchSideBar, { hasSelection: true }));
-        const empty = jsxToString(createElement(LpBatchSideBar, { hasSelection: false }));
-        expect(withSel).not.toMatch(/data-act="clear"[^>]*disabled/);
-        expect(empty).toMatch(/data-act="clear"[^>]*disabled/);
-        expect(empty).not.toMatch(/data-act="select-all"[^>]*disabled/);
-        expect(empty).not.toMatch(/data-act="invert"[^>]*disabled/);
     });
 });

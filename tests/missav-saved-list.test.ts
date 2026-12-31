@@ -434,6 +434,7 @@ describe('MissavSavedListPageController 无分页虚拟瀑布流、自动补查�
         expect(Number.parseInt(listEl.style.paddingBottom, 10)).toBeGreaterThan(0);
         expect(document.querySelector('.pagination-link')).toBeNull();
         expect(document.body.textContent).toContain('懒加载瀑布流');
+        document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-info"]')?.click();
         expect(document.body.textContent).toContain('视口渲染 44/120');
         expect(fetchMock).not.toHaveBeenCalled();
 
@@ -551,6 +552,7 @@ describe('MissavSavedListPageController 无分页虚拟瀑布流、自动补查�
             // 900px / 220px = ceil 5 行 + overscan 8 行 = 13 行 × 5 列 = 65 条；剩余 7 行 × 220px = 1540px
             expect(listEl.children).toHaveLength(65);
             expect(listEl.style.paddingBottom).toBe('1540px');
+            document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-info"]')?.click();
             expect(document.body.textContent).toContain('视口渲染 65/100');
             expect(document.body.textContent).toContain('第 1–65 条');
             supervisor.abort();
@@ -618,8 +620,10 @@ describe('MissavSavedListPageController 无分页虚拟瀑布流、自动补查�
         localStorage.setItem(MSL_COOLDOWN_UNTIL_KEY, String(otherTabUntil));
 
         await vi.waitFor(() => {
-            expect(document.body.textContent).toContain('限流冷却中');
+            expect(document.querySelector('[data-jhs-msl-action="toggle-status"]')).not.toBeNull();
         });
+        document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-status"]')?.click();
+        expect(document.body.textContent).toContain('限流冷却中');
         // 等待原本 40ms 窗口过去，验证新冷却未被抹掉且 fetch 未被调用
         await new Promise<void>((resolve) => {
             setTimeout(resolve, 60);
@@ -674,8 +678,10 @@ describe('MissavSavedListPageController 无分页虚拟瀑布流、自动补查�
         await ctrl.start(makeIndex({ 'H-001': ['h-001'] }, ['H-001']));
 
         await vi.waitFor(() => {
-            expect(document.body.textContent).toContain('已达每小时安全配额');
+            expect(document.querySelector('[data-jhs-msl-action="toggle-status"]')).not.toBeNull();
         });
+        document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-status"]')?.click();
+        expect(document.body.textContent).toContain('已达每小时安全配额');
         expect(fetchMock).not.toHaveBeenCalled();
         supervisor.abort();
     });
@@ -691,8 +697,10 @@ describe('MissavSavedListPageController 无分页虚拟瀑布流、自动补查�
         await ctrl.start(makeIndex({ 'LONG-001': ['long-001'] }, ['LONG-001']));
 
         await vi.waitFor(() => {
-            expect(document.body.textContent).toContain('10m');
+            expect(document.querySelector('[data-jhs-msl-action="toggle-status"]')).not.toBeNull();
         });
+        document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-status"]')?.click();
+        expect(document.body.textContent).toContain('10m');
         expect(document.body.textContent).toContain('已自动暂停查询');
         supervisor.abort();
     });
@@ -726,8 +734,10 @@ describe('MissavSavedListPageController 无分页虚拟瀑布流、自动补查�
         );
 
         await vi.waitFor(() => {
-            expect(document.body.textContent).toContain('已自动暂停查询');
+            expect(document.querySelector('[data-jhs-msl-action="toggle-status"]')).not.toBeNull();
         });
+        document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-status"]')?.click();
+        expect(document.body.textContent).toContain('已自动暂停查询');
         expect(calls).toEqual(['AAA-001', 'BBB-002']);
         expect(putSpy).toHaveBeenCalledTimes(1);
         expect(putSpy.mock.calls[0][0].carNum).toBe('AAA-001');
@@ -1031,8 +1041,105 @@ describe('实时采集缓存、备份命名空间与设置页缓存管理', () =
         localStorage.setItem(rateMod.MSL_REQUEST_LOG_KEY, JSON.stringify(pastMinuteLog));
         const minState = rateMod.computeQuotaState(rateMod.DEFAULT_MSL_TIMING, now);
         expect(minState.inLastMinute).toBe(20);
-        expect(minState.minuteWaitMs).toBeGreaterThan(0);
+        expect(minState.minuteWaitMs).toBe(30_000);
         expect(minState.hourExceeded).toBe(false);
+    });
+
+    it('固定分钟窗口从首条查询开始计时，满 20 次暂停至窗口到期后整轮重置，不再每 2 秒闪烁暂停', async () => {
+        const t0 = 1_700_000_000_000;
+        for (let i = 0; i < 20; i++) {
+            rateMod.recordRequestTimestamp(t0 + i * 1_900);
+        }
+        // 第 20 次在 t0 + 36.1s 发出：仍在同一 60s 窗口内，需一次等满剩余时长
+        const hitAt = t0 + 38_000;
+        expect(rateMod.computeQuotaState(rateMod.DEFAULT_MSL_TIMING, hitAt)).toMatchObject({
+            inLastMinute: 20,
+            minuteWaitMs: 22_000,
+            hourExceeded: false
+        });
+        expect(rateMod.computeQuotaState(rateMod.DEFAULT_MSL_TIMING, t0 + 59_999)).toMatchObject({
+            inLastMinute: 20,
+            minuteWaitMs: 1
+        });
+        // 到 t0 + 60s 整轮窗口清零，不会再卡在 19/20 → 20/20 的滚动循环
+        expect(rateMod.computeQuotaState(rateMod.DEFAULT_MSL_TIMING, t0 + 60_000)).toMatchObject({
+            inLastMinute: 0,
+            minuteWaitMs: 0
+        });
+        // 新一轮首条与次条查询连续放行，均不触发暂停
+        rateMod.recordRequestTimestamp(t0 + 60_000);
+        expect(rateMod.computeQuotaState(rateMod.DEFAULT_MSL_TIMING, t0 + 61_000)).toMatchObject({
+            inLastMinute: 1,
+            minuteWaitMs: 0
+        });
+        rateMod.recordRequestTimestamp(t0 + 62_000);
+        expect(rateMod.computeQuotaState(rateMod.DEFAULT_MSL_TIMING, t0 + 63_000)).toMatchObject({
+            inLastMinute: 2,
+            minuteWaitMs: 0
+        });
+        expect(JSON.parse(localStorage.getItem(rateMod.MSL_MINUTE_WINDOW_KEY) ?? '{}')).toEqual({
+            start: t0 + 60_000,
+            count: 2
+        });
+
+        // 控制器集成验证：22 条任务在 20 条后暂停一次，到期后连续补完 #21 和 #22
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date(t0));
+            memoryStorage.clear();
+            document.body.innerHTML = '<section class="section"><div class="container"></div></section>';
+            window.history.replaceState({}, '', '/about?handleMissavSaved=1');
+            vi.spyOn(cacheMod, 'loadAllMissavSavedCache').mockResolvedValue(new Map());
+            vi.spyOn(cacheMod, 'putMissavSavedCacheEntry').mockResolvedValue();
+
+            const byCarNum: Record<string, string[]> = {};
+            const order: string[] = [];
+            for (let i = 1; i <= 22; i++) {
+                const code = `FW-${String(i).padStart(3, '0')}`;
+                byCarNum[code] = [code.toLowerCase()];
+                order.push(code);
+            }
+            const queried: string[] = [];
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(async (input: RequestInfo | URL) => {
+                    const q = new URL(String(input), 'https://javdb.com').searchParams.get('q') ?? '';
+                    queried.push(q);
+                    return makeResponse('<html><body><div class="empty-message">empty</div></body></html>');
+                })
+            );
+
+            const supervisor = new TaskSupervisor();
+            const ctrl = new MissavSavedListPageController(supervisor, () => 'https://missav.ws', {
+                ...FAST_TIMING,
+                maxRequestsPerMinute: 20,
+                countdownTickMs: 1_000
+            });
+            await ctrl.start(makeIndex(byCarNum, order));
+            await vi.advanceTimersByTimeAsync(1_000);
+
+            expect(queried).toHaveLength(20);
+            document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-status"]')?.click();
+            expect(document.body.textContent).toContain('已达每分钟安全上限（20 次/分）');
+            document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-info"]')?.click();
+            expect(document.body.textContent).toContain('本分 20/20');
+
+            // 未到 60s 之前保持暂停，不提前发第 21 条
+            await vi.advanceTimersByTimeAsync(58_000);
+            expect(queried).toHaveLength(20);
+
+            // 满 60s 后窗口重置，第 21、22 条连续完成且不再显示限流保护状态胶囊
+            await vi.advanceTimersByTimeAsync(2_000);
+            expect(queried).toHaveLength(22);
+            expect(document.querySelector('[data-jhs-msl-action="toggle-status"]')).toBeNull();
+            expect(document.body.textContent).toContain('本分 2/20');
+            expect(document.body.textContent).not.toContain('已达每分钟安全上限');
+
+            ctrl.destroy();
+            supervisor.abort();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('常规短间隔（<10s）静默等待，不反复挂载「限流保护」提示条导致闪烁与列表抖动', async () => {
@@ -1252,10 +1359,152 @@ describe('全量离屏筛选元信息池（筛选栏全量计数与联动虚拟�
         const withoutOrder = missavSavedListHeaderHtml({ ...baseProps, hasOrderMetadata: false });
         expect(withoutOrder).not.toContain('jhs-msl-sort-group');
         expect(withoutOrder).not.toContain('默认顺序');
+        expect(withoutOrder).not.toContain('跨站镜像为旧版格式');
 
         const withOrder = missavSavedListHeaderHtml({ ...baseProps, hasOrderMetadata: true });
         expect(withOrder).toContain('jhs-msl-sort-group');
         expect(withOrder).toContain('收藏页顺序');
         expect(withOrder).toContain('按番号');
+    });
+
+    it('方案 A：暂停状态收敛为工具栏行内胶囊，点击展开详情气泡且无左下角浮窗，点击外部关闭', async () => {
+        document.body.innerHTML = '<section class="section"><div class="container"></div></section>';
+        window.history.replaceState({}, '', '/about?handleMissavSaved=1');
+        vi.spyOn(cacheMod, 'loadAllMissavSavedCache').mockResolvedValue(new Map());
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => makeResponse('<!doctype html><html><body><p>维护中</p></body></html>', 200))
+        );
+
+        const supervisor = new TaskSupervisor();
+        const ctrl = new MissavSavedListPageController(supervisor, () => 'https://missav.ws', FAST_TIMING);
+        await ctrl.start(makeIndex({ 'FLT-001': ['flt-001'] }, ['FLT-001']));
+
+        await vi.waitFor(() => {
+            expect(document.querySelector('[data-jhs-msl-action="toggle-status"]')).not.toBeNull();
+        });
+        expect(document.querySelector('.jhs-msl-toast-dock')).toBeNull();
+        expect(document.querySelector('.jhs-msl-popover')).toBeNull();
+
+        // 展开异常气泡
+        document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="toggle-status"]')?.click();
+        expect(document.querySelector('.jhs-msl-popover')?.textContent).toContain('已自动暂停查询');
+        expect(document.querySelector('[data-jhs-msl-action="resume"]')?.textContent).toBe('继续补查');
+
+        // 点击气泡外部自动收起
+        document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(document.querySelector('.jhs-msl-popover')).toBeNull();
+
+        // 点击「继续补查」再次触发暂停时状态胶囊仍在
+        document.querySelector<HTMLButtonElement>('[data-jhs-msl-action="resume"]')?.click();
+        await vi.waitFor(() => {
+            expect(document.querySelector('[data-jhs-msl-action="toggle-status"]')).not.toBeNull();
+        });
+
+        ctrl.destroy();
+        supervisor.abort();
+    });
+
+    it('6 项排序栏在全量数据集上排序并同步虚拟窗口，再次点击恢复基础顺序，且不依赖 .toolbar', async () => {
+        document.body.innerHTML = '<section class="section"><div class="container"></div></section>';
+        window.history.replaceState({}, '', '/about?handleMissavSaved=1');
+        vi.stubGlobal('indexedDB', {});
+
+        const makeHit = (carNum: string, scoreText: string, releaseDate: string): cacheMod.MissavSavedJavdbCacheEntry => ({
+            carNum,
+            status: 'hit',
+            movie: {
+                id: carNum,
+                href: `/v/${carNum}`,
+                carNum,
+                title: carNum,
+                coverUrl: '',
+                scoreText,
+                stars: [],
+                releaseDate,
+                playableText: '',
+                playableClass: '',
+                tags: []
+            },
+            fetchedAt: Date.now()
+        });
+        const cached = new Map<string, cacheMod.MissavSavedJavdbCacheEntry>([
+            ['MID-001', makeHit('MID-001', '3.50分', '2024-05-10')],
+            ['TOP-001', makeHit('TOP-001', '4.80分', '2025-01-20')],
+            ['OLD-001', makeHit('OLD-001', '2.10分', '2021-03-04')],
+            ['MISS-001', { carNum: 'MISS-001', status: 'miss', fetchedAt: Date.now() }]
+        ]);
+        // 额外塞入 56 条占位条目，使总数 60 > 视口渲染窗口 44，验证是对全量而非仅当前视口排序
+        const byCarNum: Record<string, string[]> = {
+            'MID-001': ['mid-001'],
+            'TOP-001': ['top-001'],
+            'OLD-001': ['old-001'],
+            'MISS-001': ['miss-001']
+        };
+        const order = ['MISS-001', 'MID-001', 'OLD-001', 'TOP-001'];
+        for (let i = 1; i <= 56; i++) {
+            const code = `MZZ-${String(i).padStart(3, '0')}`;
+            byCarNum[code] = [code.toLowerCase()];
+            order.push(code);
+            cached.set(code, makeHit(code, '3.00分', '2023-01-01'));
+        }
+        vi.spyOn(cacheMod, 'loadAllMissavSavedCache').mockResolvedValue(cached);
+
+        const supervisor = new TaskSupervisor();
+        const ctrl = new MissavSavedListPageController(supervisor, () => 'https://missav.ws', FAST_TIMING);
+        await ctrl.start(makeIndex(byCarNum, order));
+
+        const listEl = document.getElementById(MSL_LIST_ID)!;
+        const buttons = document.querySelectorAll<HTMLButtonElement>('.jhs-msl-sort-toolbar [data-jhs-msl-action="page-sort"]');
+        expect(buttons).toHaveLength(6);
+        expect(Array.from(buttons).map((b) => b.textContent)).toEqual([
+            '按照名称升序',
+            '按照名称降序',
+            '按照评分升序',
+            '按照评分降序',
+            '按照时间升序',
+            '按照时间降序'
+        ]);
+        // 不提供 .toolbar，避免 PageSortPlugin 重复挂载仅排视口的旧按钮组
+        expect(document.querySelector('.toolbar')).toBeNull();
+
+        const clickSort = (key: string): void => {
+            document.querySelector<HTMLButtonElement>(`[data-jhs-msl-sort="${key}"]`)?.click();
+        };
+        const topCars = (n: number): string[] =>
+            Array.from(listEl.children)
+                .slice(0, n)
+                .map((el) => (el as HTMLElement).dataset.jhsMslCar ?? '');
+
+        clickSort('name-asc');
+        expect(topCars(3)).toEqual(['MID-001', 'MISS-001', 'MZZ-001']);
+        expect(document.querySelector('[data-jhs-msl-sort="name-asc"]')?.classList.contains('selected-method')).toBe(true);
+
+        clickSort('name-desc');
+        expect(topCars(3)).toEqual(['TOP-001', 'OLD-001', 'MZZ-056']);
+
+        clickSort('score-desc');
+        expect(topCars(2)).toEqual(['TOP-001', 'MID-001']);
+
+        // 评分升序：无评分未命中项（score=0）排最前
+        clickSort('score-asc');
+        expect(topCars(2)).toEqual(['MISS-001', 'OLD-001']);
+
+        // 时间升序：最老命中项排最前；无日期 MISS-001 置全量末尾（不在前 44 条视口内）
+        clickSort('time-asc');
+        expect(topCars(2)).toEqual(['OLD-001', 'MZZ-001']);
+        expect(listEl.querySelector('[data-jhs-msl-car="MISS-001"]')).toBeNull();
+
+        // 时间降序：最新命中项排最前
+        clickSort('time-desc');
+        expect(topCars(2)).toEqual(['TOP-001', 'MID-001']);
+
+        // 再次点击当前选中项恢复基础收藏页顺序
+        clickSort('time-desc');
+        expect(topCars(4)).toEqual(['MISS-001', 'MID-001', 'OLD-001', 'TOP-001']);
+        expect(document.querySelector('.jhs-msl-sort-toolbar .selected-method')).toBeNull();
+
+        ctrl.destroy();
+        supervisor.abort();
     });
 });
