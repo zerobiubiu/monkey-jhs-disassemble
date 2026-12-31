@@ -1,8 +1,9 @@
 # 自动打包并发布用户脚本到 GitHub Releases
 #
-# 触发条件：每次推送到仓库任意分支
-# 流程：检出 → 安装 Bun → 安装依赖 → 构建 → 提取版本号与最新更新日志
-#       → 重命名产物 → 创建/更新对应版本号的 Release（并上传 .user.js）
+# 触发条件：推送到 main / master 分支
+# 流程：先执行质量门禁（quality.yml）→ 全部通过后才检出 → 安装 Bun → 安装依赖
+#       → 构建 → 校验 Greasy Fork 字符上限（超限仅告警，不阻断 GitHub Release）
+#       → 提取版本号与最新更新日志 → 重命名产物 → 创建/更新对应版本号的 Release
 # 产物：javdb-power-tools.user.js（稳定文件名，便于 latest 永久安装链接）
 # 发布说明：自动提取根目录 CHANGELOG.md 中最新版本条目
 
@@ -12,13 +13,28 @@ on:
     push:
         branches: ['main', 'master']
 
-# 创建 Release 需要写权限（写 tag、写 release 资产）
+# 同一分支按顺序发布，避免并发推送乱序覆盖 latest Release
+concurrency:
+    group: release-${{ github.ref }}
+    cancel-in-progress: false
+
 permissions:
-    contents: write
+    contents: read
 
 jobs:
+    quality:
+        name: 质量门禁
+        uses: ./.github/workflows/quality.yml
+        permissions:
+            contents: read
+
     build-and-release:
+        name: 构建与发布
+        needs: quality
         runs-on: ubuntu-latest
+        # 创建 Release 需要写权限（写 tag、写 release 资产）
+        permissions:
+            contents: write
         steps:
             - name: 检出代码
               uses: actions/checkout@v4
@@ -31,6 +47,37 @@ jobs:
 
             - name: 构建用户脚本
               run: bun run build
+
+            - name: 检查 Greasy Fork / Sleazy Fork 字符数上限
+              run: |
+                  bun - <<'EOF'
+                  import { appendFileSync, readFileSync } from 'node:fs';
+                  const file = 'dist/monkey-jhs-disassemble.user.js';
+                  const text = readFileSync(file, 'utf8');
+                  const bytes = Buffer.byteLength(text, 'utf8');
+                  const codePoints = [...text].length;
+                  const limit = 2097152;
+                  const summary = [
+                      '### 产物体积检查',
+                      '',
+                      `- UTF-8 字节数：\`${bytes}\``,
+                      `- Unicode 字符数：\`${codePoints}\`（UTF-16 length: \`${text.length}\`）`,
+                      `- Greasy Fork / Sleazy Fork 上限：\`${limit}\` 字符`
+                  ];
+                  if (codePoints > limit) {
+                      const over = codePoints - limit;
+                      const msg = `产物为 ${codePoints} 字符（${bytes} B），超出 Greasy Fork / Sleazy Fork 2,097,152 字符上限 ${over} 字符；GitHub Release 仍会发布，但 Webhook 自动同步会返回 200 并在 updated_failed 中拒绝更新。`;
+                      console.log(`::warning title=Greasy Fork 体积超限::${msg}`);
+                      summary.push(`- 状态：⚠️ 超出上限 \`+${over}\` 字符（Webhook 同步将被拒）`);
+                  } else {
+                      const left = limit - codePoints;
+                      console.log(`产物体积符合 Greasy Fork / Sleazy Fork 上限，剩余 ${left} 字符。`);
+                      summary.push(`- 状态：✅ 符合上限（剩余 \`${left}\` 字符）`);
+                  }
+                  if (process.env.GITHUB_STEP_SUMMARY) {
+                      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary.join('\n')}\n`);
+                  }
+                  EOF
 
             - name: 提取版本号与最新更新日志
               id: meta

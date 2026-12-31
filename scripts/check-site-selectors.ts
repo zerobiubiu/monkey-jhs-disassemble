@@ -119,14 +119,30 @@ function collectFiles(dir: string, out: string[] = []): string[] {
     return out;
 }
 
-/** 统计每个文件的站点选择器字面量数（豁免文件记 0）。 */
+/**
+ * 剥离 JS/TS 注释（保留字符串字面量与换行数），避免 JSDoc/行注释中反引号包裹的类名触发误报。
+ * 注意：按单遍词法扫描跳过引号/模板字符串内的 `//` 与 `/*`（例如 URL 字面量）。
+ */
+function stripComments(text: string): string {
+    return text.replace(
+        /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+        (match) => {
+            if (match.startsWith("/*") || match.startsWith("//")) {
+                return match.replace(/[^\n]/g, " ");
+            }
+            return match;
+        }
+    );
+}
+
+/** 统计每个文件的站点选择器字面量数（豁免文件记 0，忽略注释）。 */
 function countByFile(): Record<string, number> {
     const counts: Record<string, number> = {};
     for (const file of collectFiles(SRC)) {
         if (EXEMPT_FILES.includes(file)) {
             continue;
         }
-        const text = readFileSync(file, "utf8");
+        const text = stripComments(readFileSync(file, "utf8"));
         const hits = text.match(SIGNATURE_RE);
         if (hits && hits.length > 0) {
             counts[file] = hits.length;
@@ -169,7 +185,7 @@ const violations: string[] = [];
 for (const [file, n] of Object.entries(current)) {
     const allowed = baseline[file];
     if (allowed === undefined) {
-        violations.push(`${file}: NEW site-selector literal(s) (${n}) — 请先加入 core/util/site/selectors.ts 注册表`);
+        violations.push(`${file}: NEW site-selector literal(s) (${n}) — 请先加入 src/platform/site/selectors.ts 注册表`);
     } else if (n > allowed) {
         violations.push(`${file}: ${n} > ${allowed} — 新增了站点选择器字面量，请改用注册表`);
     }
@@ -180,7 +196,7 @@ if (violations.length > 0) {
     for (const v of violations) {
         console.error(`  ${v}`);
     }
-    console.error("  （站点选择器请统一走 src/core/util/site/selectors.ts）");
+    console.error("  （站点选择器请统一走 src/platform/site/selectors.ts）");
     process.exit(1);
 }
 

@@ -9,13 +9,15 @@
 #   规范 10.1 基础项要求「CI 已接入依赖检查与环检测，失败阻断合并」。
 #   在此之前门禁只在开发机本地生效，破坏契约或引入依赖环的提交仍能发布。
 #
-# 触发：推送到任意分支 + 所有 PR。
+# 触发：非主分支推送 + 所有 PR + 被 release.yml 通过 workflow_call 复用。
+# （main / master 推送统一由 release.yml 先调用本工作流再执行发布，避免重复跑两遍。）
 name: 质量门禁
 
 on:
   push:
-    branches: ['**']
+    branches-ignore: ['main', 'master']
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
