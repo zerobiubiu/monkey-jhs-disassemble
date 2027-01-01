@@ -9,6 +9,18 @@
 
 ---
 
+## v2.25.26
+
+**紧急修复 `v2.25.25` 全站样式丢失：56 份自有 CSS 改走 jsDelivr `text/css` `@resource`**
+
+- **根因**：GitHub Releases 对 `javdb-power-tools-styles.json` 强制返回 `302` 跳转、`Content-Type: application/octet-stream` 与 `Content-Disposition: attachment`，Tampermonkey `GM_getResourceText` 读取失败返回空串，且旧版 `cachedStyles = {}` 导致全站样式永久失效。
+- **修复**：`arch/external-styles-plugin.ts` 移除 Release JSON 输出，改为给 56 份 `src/styles/**/*.css` 生成 `jhs_s_*` `@resource`（指向 `https://cdn.jsdelivr.net/gh/zerobiubiu/monkey-jhs-disassemble@v2.25.26/src/styles/...`，实测 `HTTP 200`、`Content-Type: text/css; charset=utf-8`、`immutable`）。
+- **容错与诊断**：`src/platform/runtime/style-resources.ts` 移除 JSON 解析及空缓存锁死，读取失败按资源名仅 `console.error` 报错一次。
+- **同步更新**：`scripts/check-version-sync.ts`、`.github/workflows/release.yml`、`scripts/dev-sandbox.ts`、`tests/e2e/run-userscript-smoke.ts` 与 `tests/style-resources.test.ts`。
+- [变更记录](docs/changes/08-ui-redesign/47-fix-style-resources-jsdelivr.md)
+
+---
+
 ## v2.25.25
 
 **将全部 CSS 外置为 `@resource`，产物降至 1,968,149 字符以恢复 Greasy Fork / Sleazy Fork 同步**

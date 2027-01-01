@@ -18,6 +18,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { listStyleRelKeys, styleResourceName } from '../arch/external-styles-plugin';
+
 /* --------------------------------------------------------------------------
  * Bun 运行时不随仓库提供类型定义（tsc -p scripts/tsconfig.json 的 types 只有 node），
  * 这里显式声明本文件用到的最小形态，避免引入任何新依赖。
@@ -720,7 +722,6 @@ async function serveDist(): Promise<Response> {
 
 async function serveGmShim(): Promise<Response> {
     const initial = Object.fromEntries(gmStore);
-    const stylesFile = path.join(ROOT, 'dist/javdb-power-tools-styles.json');
     const readLib = async (name: string): Promise<string> => {
         const rel = LIB_FILES[name];
         if (!rel) return '';
@@ -728,7 +729,6 @@ async function serveGmShim(): Promise<Response> {
         return (await Bun.file(abs).exists()) ? Bun.file(abs).text() : '';
     };
     const resources: Record<string, string> = {
-        jhs_styles: (await Bun.file(stylesFile).exists()) ? await Bun.file(stylesFile).text() : '{}',
         // layer.css 已由 STYLE_ORDER 通过本地 /__libs/layer.css 加载，避免相对图片回源 CDN
         jhs_css_layer: '',
         jhs_css_toastify: await readLib('toastify.css'),
@@ -737,6 +737,13 @@ async function serveGmShim(): Promise<Response> {
         jhs_css_shoelace_light: await readLib('shoelace-light.css'),
         jhs_css_shoelace_dark: await readLib('shoelace-dark.css')
     };
+    const stylesRoot = path.join(ROOT, 'src/styles');
+    for (const relKey of listStyleRelKeys(stylesRoot)) {
+        const abs = path.join(stylesRoot, relKey);
+        if (await Bun.file(abs).exists()) {
+            resources[styleResourceName(relKey)] = await Bun.file(abs).text();
+        }
+    }
     const boot = { clientId: randomUUID(), initial, port: PORT, resources };
     const body = `window.__SANDBOX_BOOT__ = ${JSON.stringify(boot)};\n${GM_SHIM_SOURCE}`;
     return new Response(body, {

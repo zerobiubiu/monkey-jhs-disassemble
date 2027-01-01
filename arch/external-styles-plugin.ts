@@ -1,34 +1,69 @@
 /**
- * external-styles-plugin.ts —— 构建期外置 `src/styles/**\/*.css?raw` 至独立 JSON 资源。
+ * external-styles-plugin.ts —— 构建期将 `src/styles/**\/*.css?raw` 映射为 jsDelivr `@resource`。
  *
- * 背景：Greasy Fork / Sleazy Fork 严格限制用户脚本本体不超过 2,097,152 字符，
- * 且禁止通过 minify/混淆代码绕过上限。本插件仅在 `vite build` 阶段把所有
- * `src/styles/**\/*.css?raw` 抽离为单个可读 JSON 资产 `javdb-power-tools-styles.json`，
- * 由用户脚本 `@resource jhs_styles` + `GM_getResourceText` 运行时按需读取，
- * 零功能变更、零样式顺序变更、零额外页面请求（安装/更新时由脚本管理器预缓存）。
+ * 背景：
+ * 1. Greasy Fork / Sleazy Fork 限制用户脚本本体不超过 2,097,152 字符，禁止靠 minify 绕过；
+ * 2. v2.25.25 曾将样式打包为 GitHub Release JSON，但 GitHub Releases 强制返回
+ *    `Content-Type: application/octet-stream` 与 `Content-Disposition: attachment`（且含 302 跳转），
+ *    导致 Tampermonkey `GM_getResourceText` 读取失败、全站样式丢失。
  *
+ * 本插件改为让每张 `src/styles/**\/*.css` 直接走 `cdn.jsdelivr.net/gh/<repo>@v<version>/src/styles/...`
+ * （实测 `HTTP 200`、`Content-Type: text/css; charset=utf-8`、`immutable`），
  * 非 build 场景（`vite dev` / `vitest`）不启用，保持原有 `?raw` 内联行为。
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
-export const STYLES_ASSET_NAME = 'javdb-power-tools-styles.json';
+const STYLE_REPO_BASE = 'https://cdn.jsdelivr.net/gh/zerobiubiu/monkey-jhs-disassemble';
+
+/** 由相对 `src/styles/` 的 POSIX 路径生成稳定、无冲突的 `@resource` 键名。 */
+export function styleResourceName(relKey: string): string {
+    return `jhs_s_${relKey
+        .replace(/\.css$/, '')
+        .replace(/\//g, '__')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
+/** 递归收集 `src/styles/` 下全部 `.css` 相对 POSIX 路径。 */
+export function listStyleRelKeys(stylesDir = path.resolve('src/styles')): string[] {
+    const out: string[] = [];
+    const walk = (rel: string): void => {
+        for (const entry of readdirSync(path.join(stylesDir, rel), { withFileTypes: true })) {
+            const next = rel ? `${rel}/${entry.name}` : entry.name;
+            if (entry.isDirectory()) walk(next);
+            else if (entry.name.endsWith('.css')) out.push(next);
+        }
+    };
+    walk('');
+    return out.sort((a, b) => a.localeCompare(b));
+}
+
+/** 生成 `vite-plugin-monkey` `userscript.resource` 所需的全部自有样式映射。 */
+export function collectStyleResources(version: string): Record<string, string> {
+    const entries: Record<string, string> = {};
+    const seen = new Set<string>();
+    for (const relKey of listStyleRelKeys()) {
+        const name = styleResourceName(relKey);
+        if (seen.has(name)) {
+            throw new Error(`external-styles-plugin: @resource 名称冲突 (${name} <- ${relKey})`);
+        }
+        seen.add(name);
+        entries[name] = `${STYLE_REPO_BASE}@v${version}/src/styles/${relKey}`;
+    }
+    return entries;
+}
 
 /**
- * 仅处理 `src/styles/` 下的 `.css?raw` 导入（不含 Shoelace 等 node_modules 主题 CSS）。
+ * 仅在 `vite build` 阶段把 `src/styles/**\/*.css?raw` 替换为 `getExternalCssResource('<name>')`。
  */
 export function externalStylesPlugin(): Plugin {
     const stylesDir = path.resolve('src/styles').replace(/\\/g, '/') + '/';
-    const collected = new Map<string, string>();
 
     return {
         name: 'jhs-external-styles',
         apply: 'build',
         enforce: 'pre',
-        buildStart() {
-            collected.clear();
-        },
         load(id: string) {
             if (!id.endsWith('.css?raw')) return null;
             const rawPath = id.slice(0, -'?raw'.length);
@@ -36,27 +71,13 @@ export function externalStylesPlugin(): Plugin {
             if (!normalized.startsWith(stylesDir)) return null;
 
             const relKey = normalized.slice(stylesDir.length);
-            const cssText = readFileSync(rawPath, 'utf8').replace(/\r\n/g, '\n');
-            collected.set(relKey, cssText);
+            const resourceName = styleResourceName(relKey);
             this.addWatchFile(rawPath);
 
             return [
-                "import { getStyleResource } from '@platform/runtime/style-resources';",
-                `export default getStyleResource(${JSON.stringify(relKey)});`
+                "import { getExternalCssResource } from '@platform/runtime/style-resources';",
+                `export default getExternalCssResource(${JSON.stringify(resourceName)});`
             ].join('\n');
-        },
-        generateBundle() {
-            if (collected.size === 0) {
-                this.error('jhs-external-styles: 未收集到任何 src/styles/*.css?raw 资源');
-            }
-            const sorted = Object.fromEntries(
-                [...collected.entries()].sort(([a], [b]) => a.localeCompare(b))
-            );
-            this.emitFile({
-                type: 'asset',
-                fileName: STYLES_ASSET_NAME,
-                source: `${JSON.stringify(sorted, null, 2)}\n`
-            });
         }
     };
 }

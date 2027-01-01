@@ -1,22 +1,28 @@
 /**
  * 外部 `@resource` 样式读取与注入（配合 `arch/external-styles-plugin.ts` 与 `vite.config.ts`）。
  *
- * 将第三方库 CSS（jsDelivr CDN）与项目自有 `src/styles/**\/*.css`（版本化 Release JSON）
+ * 将第三方库 CSS（jsDelivr npm CDN）与项目自有 `src/styles/**\/*.css`（jsDelivr gh `@v<version>`）
  * 移出用户脚本本体，避免超过 Greasy Fork / Sleazy Fork 的 2,097,152 字符上限；
- * 安装或更新时由脚本管理器预缓存，运行时同步读取、零页面额外请求。
+ * 安装或更新时由脚本管理器按 `text/css; charset=utf-8` 预缓存，运行时同步读取。
  */
 import { injectCss } from '@platform/ui/style-injector';
 
-/** 项目自有样式表 JSON 的 `@resource` 键名（与 `vite.config.ts` 保持一致）。 */
-export const STYLE_RESOURCE_NAME = 'jhs_styles';
-
-let cachedStyles: Record<string, string> | null = null;
+const loggedMissing = new Set<string>();
 
 function readRawResource(name: string): string {
     if (typeof GM_getResourceText !== 'function') return '';
     try {
-        return GM_getResourceText(name) || '';
-    } catch {
+        const text = GM_getResourceText(name);
+        if (!text && !loggedMissing.has(name)) {
+            loggedMissing.add(name);
+            console.error(`[JPT] @resource 样式读取为空: ${name}`);
+        }
+        return text || '';
+    } catch (err) {
+        if (!loggedMissing.has(name)) {
+            loggedMissing.add(name);
+            console.error(`[JPT] @resource 样式读取异常: ${name}`, err);
+        }
         return '';
     }
 }
@@ -36,27 +42,6 @@ export function rewriteRelativeCssUrls(css: string, baseUrl: string): string {
         }
         return `url(${quote}${normalizedBase}${trimmed}${quote})`;
     });
-}
-
-/** 读取并缓存 `@resource` 中的单张项目样式表（键为相对 `src/styles/` 的 POSIX 路径）。 */
-export function getStyleResource(key: string): string {
-    if (cachedStyles === null) {
-        const raw = readRawResource(STYLE_RESOURCE_NAME);
-        if (!raw) {
-            cachedStyles = {};
-        } else {
-            try {
-                const parsed = JSON.parse(raw) as unknown;
-                cachedStyles =
-                    parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-                        ? (parsed as Record<string, string>)
-                        : {};
-            } catch {
-                cachedStyles = {};
-            }
-        }
-    }
-    return cachedStyles[key] ?? '';
 }
 
 /** 读取单个外部 CSS `@resource` 文本，可选改写其中的相对 `url(...)`。 */

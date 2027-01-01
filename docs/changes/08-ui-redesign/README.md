@@ -54,7 +54,8 @@
 | [`43-sync-sidebar-mount-before-async.md`](43-sync-sidebar-mount-before-async.md) | 修复 | v2.25.22 | 消除左侧常驻操作栏先出现「加载全部」再弹出其余按钮的异步竞态，三类按钮全部提前到首个 `await` 前同步同轮挂载 |
 | [`44-side-bar-button-registry.md`](44-side-bar-button-registry.md) | 架构重构 / 变更 | v2.25.23 | 重构左侧常驻操作栏为独立申报制注册中心 `side-bar-registry.ts`，全量迁移 5 个插件并消除 `other-site -> list-page` 跨域边 |
 | [`45-side-bar-unified-styles.md`](45-side-bar-unified-styles.md) | 重构 / 优化 | v2.25.24 | 左侧按钮栏统一样式收归 `styles/site/side-bar-registry.css` 并由注册中心独立懒注入，清理各页面 CSS 中的侧栏宽距与状态覆盖 |
-| [`46-externalize-css-resources.md`](46-externalize-css-resources.md) | 优化 / 修复 | v2.25.25 | 将 6 份库 CSS（jsDelivr CDN）与 56 份 `src/styles/**/*.css?raw`（Release JSON）经 `@resource` + `GM_getResourceText` 外置，产物降至 `1,968,149` 字符（低于 Greasy Fork 上限 `129,003` 字符） |
+| [`46-externalize-css-resources.md`](46-externalize-css-resources.md) | 优化 / 修复 | v2.25.25 | （已由 47 替代自有样式托管方式）将 6 份库 CSS 与 56 份自有 CSS 经 `@resource` + `GM_getResourceText` 外置，产物降至 `1,968,149` 字符 |
+| [`47-fix-style-resources-jsdelivr.md`](47-fix-style-resources-jsdelivr.md) | 紧急修复 | v2.25.26 | 修复 GitHub Release `application/octet-stream` 导致 `GM_getResourceText` 读取为空与全站样式丢失；自有 CSS 改走 jsDelivr `@v<version>` `text/css` `@resource`，移除静默 `{}` 缓存并改为缺失报错一次 |
 
 ## 替代与废弃说明
 

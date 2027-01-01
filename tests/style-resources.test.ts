@@ -5,6 +5,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 
 describe('style-resources', () => {
     afterEach(() => {
+        vi.restoreAllMocks();
         vi.unstubAllGlobals();
         vi.resetModules();
     });
@@ -28,19 +29,22 @@ describe('style-resources', () => {
         expect(out).toContain('url(#grad)');
     });
 
-    it('getStyleResource 只解析一次 JSON 并在无 GM API 时安全返回空串', async () => {
-        const { getStyleResource: missingFn } = await import('@platform/runtime/style-resources');
-        expect(missingFn('a.css')).toBe('');
+    it('getExternalCssResource 读取正常资源，且缺失时仅报错一次不永久锁死', async () => {
+        const { getExternalCssResource: withoutGm } = await import('@platform/runtime/style-resources');
+        expect(withoutGm('jhs_s_a')).toBe('');
 
         vi.resetModules();
-        const mockGet = vi.fn((name: string) =>
-            name === 'jhs_styles' ? JSON.stringify({ 'a.css': '.a{color:red}' }) : ''
-        );
+        const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        let ready = false;
+        const mockGet = vi.fn((name: string) => (ready && name === 'jhs_s_a' ? '.a{color:red}' : ''));
         vi.stubGlobal('GM_getResourceText', mockGet);
-        const { getStyleResource, getExternalCssResource } = await import('@platform/runtime/style-resources');
-        expect(getStyleResource('a.css')).toBe('.a{color:red}');
-        expect(getStyleResource('missing.css')).toBe('');
-        expect(mockGet).toHaveBeenCalledTimes(1);
-        expect(getExternalCssResource('jhs_css_other')).toBe('');
+
+        const { getExternalCssResource } = await import('@platform/runtime/style-resources');
+        expect(getExternalCssResource('jhs_s_a')).toBe('');
+        expect(getExternalCssResource('jhs_s_a')).toBe('');
+        expect(errSpy).toHaveBeenCalledTimes(1);
+
+        ready = true;
+        expect(getExternalCssResource('jhs_s_a')).toBe('.a{color:red}');
     });
 });

@@ -33,6 +33,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { listStyleRelKeys, styleResourceName } from '../../arch/external-styles-plugin';
+
 const repoRoot = path.resolve(import.meta.dir, '../..');
 const USER_SCRIPT = process.env.JHS_USER_SCRIPT
     ? path.resolve(process.env.JHS_USER_SCRIPT)
@@ -293,11 +295,7 @@ try {
     );
 
     const userscript = await readFile(USER_SCRIPT, 'utf8');
-    const stylesJsonPath = path.join(path.dirname(USER_SCRIPT), 'javdb-power-tools-styles.json');
     const e2eResources: Record<string, string> = {
-        jhs_styles: (await Bun.file(stylesJsonPath).exists())
-            ? await readFile(stylesJsonPath, 'utf8')
-            : '{}',
         jhs_css_layer: await readFile(path.join(repoRoot, 'node_modules/layui-layer/layer.css'), 'utf8'),
         jhs_css_toastify: await readFile(path.join(repoRoot, 'node_modules/toastify-js/src/toastify.css'), 'utf8'),
         jhs_css_viewer: await readFile(path.join(repoRoot, 'node_modules/viewerjs/dist/viewer.min.css'), 'utf8'),
@@ -314,6 +312,10 @@ try {
             'utf8'
         )
     };
+    const stylesRoot = path.join(repoRoot, 'src/styles');
+    for (const relKey of listStyleRelKeys(stylesRoot)) {
+        e2eResources[styleResourceName(relKey)] = await readFile(path.join(stylesRoot, relKey), 'utf8');
+    }
     await send(
         'Page.addScriptToEvaluateOnNewDocument',
         { source: `globalThis.__jhsResources = ${JSON.stringify(e2eResources)};` },

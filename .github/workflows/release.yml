@@ -110,10 +110,6 @@ jobs:
                   # 改名 javdb-power-tools.user.js，配合 make_latest 可形成永久安装链接：
                   #   https://github.com/<owner>/<repo>/releases/latest/download/javdb-power-tools.user.js
                   cp dist/monkey-jhs-disassemble.user.js dist/javdb-power-tools.user.js
-                  test -f dist/javdb-power-tools-styles.json || {
-                    echo "::error::缺少样式资源资产 dist/javdb-power-tools-styles.json"
-                    exit 1
-                  }
                   echo "::group::产物文件"
                   ls -la dist/
                   echo "::endgroup::"
@@ -126,10 +122,8 @@ jobs:
                   name: JavDB Power Tools ${{ steps.meta.outputs.version }}
                   # 发布说明取自最新更新日志
                   body_path: release_notes.md
-                  # 上传用户脚本（稳定文件名）及其外置样式表资源
-                  files: |
-                      dist/javdb-power-tools.user.js
-                      dist/javdb-power-tools-styles.json
+                  # 上传用户脚本（稳定文件名）
+                  files: dist/javdb-power-tools.user.js
                   # 每次发布都置为 latest，保证 latest 链接指向最新构建
                   make_latest: true
                   prerelease: false
