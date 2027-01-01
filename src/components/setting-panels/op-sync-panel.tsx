@@ -45,15 +45,15 @@ export function OpSyncPanel({ panelName }: OpSyncPanelProps) {
                 </p>
                 <div id="op-sync-summary" className="op-sync-summary" />
                 <div className="op-sync-toolbar">
-                    <sl-button id="op-sync-refresh-btn" variant="primary" size="small">
+                    <button type="button" id="op-sync-refresh-btn" className="jhs-set-btn jhs-set-btn--primary">
                         刷新
-                    </sl-button>
-                    <sl-button id="op-sync-retry-all-btn" variant="default" size="small">
+                    </button>
+                    <button type="button" id="op-sync-retry-all-btn" className="jhs-set-btn">
                         重试全部失败
-                    </sl-button>
-                    <sl-button id="op-sync-clear-btn" variant="default" size="small">
+                    </button>
+                    <button type="button" id="op-sync-clear-btn" className="jhs-set-btn">
                         清理已结束
-                    </sl-button>
+                    </button>
                 </div>
                 <div id="op-sync-content" className="op-sync-content" />
                 <div id="op-sync-status" className="op-sync-status" />

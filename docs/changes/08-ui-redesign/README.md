@@ -56,6 +56,7 @@
 | [`45-side-bar-unified-styles.md`](45-side-bar-unified-styles.md) | 重构 / 优化 | v2.25.24 | 左侧按钮栏统一样式收归 `styles/site/side-bar-registry.css` 并由注册中心独立懒注入，清理各页面 CSS 中的侧栏宽距与状态覆盖 |
 | [`46-externalize-css-resources.md`](46-externalize-css-resources.md) | 优化 / 修复 | v2.25.25 | （已由 47 替代自有样式托管方式）将 6 份库 CSS 与 56 份自有 CSS 经 `@resource` + `GM_getResourceText` 外置，产物降至 `1,968,149` 字符 |
 | [`47-fix-style-resources-jsdelivr.md`](47-fix-style-resources-jsdelivr.md) | 紧急修复 | v2.25.26 | 修复 GitHub Release `application/octet-stream` 导致 `GM_getResourceText` 读取为空与全站样式丢失；自有 CSS 改走 jsDelivr `@v<version>` `text/css` `@resource`，移除静默 `{}` 缓存并改为缺失报错一次 |
+| [`48-remove-shoelace-native-controls.md`](48-remove-shoelace-native-controls.md) | 优化 / 依赖清理 | v2.25.27 | 移除 `@shoelace-style/shoelace` 与全部 8 个控件注册，替换为原生 HTML + CSS 控件（保留密码显隐与搜索清空），发布版再降 `247,608` 字符至 `1,730,617`（余量 `366,535`） |
 
 ## 替代与废弃说明
 

@@ -1,8 +1,7 @@
 /**
- * SettingToggle —— 开关设置行（Shoelace `<sl-switch>`）。
+ * SettingToggle —— 开关设置行（原生 `<input type="checkbox" role="switch">` + 纯 CSS 滑动条）。
  *
- * 标签与开关的联动由 `setting-shell.ts` 的点击委托负责（自定义元素内部的
- * 表单控件位于 shadow DOM，原生 `label[for]` 不跨影子边界生效）。
+ * 原生 `htmlFor` 直接联动标签，无需跨 Shadow DOM 事件委托。
  */
 
 import { SettingRow } from '@components/setting/setting-row';
@@ -23,7 +22,7 @@ export interface SettingToggleProps {
 
 /**
  * 渲染开关设置行。
- * @returns SettingRow 包裹的 `<sl-switch>` JSX。
+ * @returns SettingRow 包裹的原生开关 JSX。
  */
 export function SettingToggle({ id, label, description, tooltip, className }: SettingToggleProps) {
     return (
@@ -34,7 +33,13 @@ export function SettingToggle({ id, label, description, tooltip, className }: Se
             className={className}
             controlId={id}
         >
-            <sl-switch id={id} className="jhs-set-switch" size="small" aria-label={label} />
+            <input
+                id={id}
+                type="checkbox"
+                role="switch"
+                className="jhs-set-switch"
+                aria-label={label}
+            />
         </SettingRow>
     );
 }

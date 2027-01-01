@@ -9,6 +9,19 @@
 
 ---
 
+## v2.25.27
+
+**移除 `@shoelace-style/shoelace`，设置中心全量替换为原生 HTML + CSS 控件（再降 247,608 字符）**
+
+- **依赖与冗余清理**：移除 `@shoelace-style/shoelace` 及其 8 个组件静态注册（其中 `sl-textarea` / `sl-badge` / `sl-tooltip` 0 处渲染），删除 `src/platform/ui/shoelace/setup.ts` 与 `src/types/shoelace.d.ts`，`@resource` 由 62 条减为 60 条。
+- **原生控件替换**：设置中心 13 个面板全部改用原生 `<button>`、`<input type="checkbox" role="switch">`（纯 CSS 滑动开关）、`<input>`（保留密码显隐按钮）、`<input type="search">`（保留清空按钮）与 `<select>` / `<option>`；移除 `::part(...)` 与全部 `--sl-*` 变量，统一走 `--jhs-set-*` 亮/暗主题令牌。
+- **简化壳层与适配层**：去掉 `sl-change` / `sl-input`、跨 Shadow DOM `label[for]` 委托、`setSelectedOptions` 与异步 `hydrating` 延迟一帧屏蔽逻辑，消除 `Lit is in dev mode` 运行时提示。
+- **样式权重修复**：提升原生文本框/密码框/下拉框/颜色选择器权重并锁定密码框包装宽 `280px`，旧复选框规则排除 `.jhs-set-switch`，修复输入框未对齐、9 个开关被压成 `16×16` 及颜色选择器高出 `4px` 问题。
+- **体积结果**：发布版 `dist/monkey-jhs-disassemble.user.js` 降至 **`1,730,617` 字符（`1,782.11 kB` / gzip `431.11 kB`）**，距离上限 **`366,535` 字符**（累计较 `v2.25.24` 减少 `673,770` 字符 / `-28.0%`）；本地内联版降至 `2,203.00 kB`（gzip `550.35 kB`）。
+- [变更记录](docs/changes/08-ui-redesign/48-remove-shoelace-native-controls.md)
+
+---
+
 ## v2.25.26
 
 **紧急修复 `v2.25.25` 全站样式丢失：56 份自有 CSS 改走 jsDelivr `text/css` `@resource`**

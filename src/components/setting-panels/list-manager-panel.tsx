@@ -64,9 +64,9 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                             className="keyword-input"
                             placeholder="输入清单名或前缀后按回车添加"
                         />
-                        <sl-button className="add-tag-btn" variant="primary" size="small">
+                        <button type="button" className="jhs-set-btn jhs-set-btn--primary add-tag-btn">
                             添加
-                        </sl-button>
+                        </button>
                     </div>
                 </div>
             </SettingSection>
@@ -77,12 +77,12 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                     tooltip="详情页清单面板打开时的默认排序（字段+方向，仍可在面板内临时切换）"
                 >
                     <SettingSelect id="listDefaultSort">
-                        <sl-option value="name-desc">名称降序</sl-option>
-                        <sl-option value="name-asc">名称升序</sl-option>
-                        <sl-option value="count-desc">数量降序</sl-option>
-                        <sl-option value="count-asc">数量升序</sl-option>
-                        <sl-option value="num-desc">序号降序</sl-option>
-                        <sl-option value="num-asc">序号升序</sl-option>
+                        <option value="name-desc">名称降序</option>
+                        <option value="name-asc">名称升序</option>
+                        <option value="count-desc">数量降序</option>
+                        <option value="count-asc">数量升序</option>
+                        <option value="num-desc">序号降序</option>
+                        <option value="num-asc">序号升序</option>
                     </SettingSelect>
                 </SettingRow>
             </SettingSection>
@@ -139,9 +139,9 @@ export function ListManagerPanel({ panelName }: ListManagerPanelProps) {
                             className="keyword-input"
                             placeholder="输入关键词后按回车添加（包含匹配）"
                         />
-                        <sl-button className="add-tag-btn" variant="primary" size="small">
+                        <button type="button" className="jhs-set-btn jhs-set-btn--primary add-tag-btn">
                             添加
-                        </sl-button>
+                        </button>
                     </div>
                 </div>
             </SettingSection>

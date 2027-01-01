@@ -217,8 +217,7 @@ export function bindClick(plugin: SettingPlugin): void {
         const color = getControlValue('highlightedTagColor');
         $tagLabel.css('border', `${number}px solid ${color}`);
     }
-    // Shoelace 自定义事件 + 原生事件都驱动预览（兼容 sl-input 与原生 color）。
-    $tagNumber.on('input sl-input', updateBorder);
+    $tagNumber.on('input change', updateBorder);
     $tagColor.on('input change', updateBorder);
 
     // 收藏清单关系面板：导入/导出按钮

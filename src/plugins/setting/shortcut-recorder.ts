@@ -192,26 +192,10 @@ export function bindShortcutRecorder(): void {
         refreshShortcutPanelState();
     });
 
-    // 总开关：关闭时列表降权（保留可浏览性）；兼容 sl-switch 与原生 change
-    $panel.on('change.shortcut-recorder sl-change.shortcut-recorder', '#shortcutEnabled', () => {
+    // 总开关：关闭时列表降权（保留可浏览性）
+    $panel.on('change.shortcut-recorder', '#shortcutEnabled', () => {
         refreshShortcutPanelState();
     });
-
-    // 兼容旧 checkbox 的 `el.click()` 语义：真实点击落在 sl-switch 影子内部的
-    // input 上（composedPath 首项不是宿主），由组件自身处理；只有直接点在宿主
-    // 上的程序化点击才在这里补一次切换。
-    $panel.on(
-        'click.shortcut-recorder',
-        '#shortcutEnabled',
-        function (this: HTMLElement, event: Event) {
-            const first = event.composedPath?.()[0];
-            if (first !== this) return;
-            const control = this as HTMLElement & { checked: boolean };
-            control.checked = !control.checked;
-            markSettingsDirty();
-            refreshShortcutPanelState();
-        }
-    );
 
     // 范围筛选
     $panel.on(

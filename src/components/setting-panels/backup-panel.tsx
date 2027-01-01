@@ -124,9 +124,9 @@ export function BackupPanel({ panelName }: BackupPanelProps) {
                 </SettingRow>
                 <SettingRow label="备份频率">
                     <SettingSelect id="autoBackupFrequency">
-                        <sl-option value="daily">每天第一次打开（推荐）</sl-option>
-                        <sl-option value="everyOpen">每次打开</sl-option>
-                        <sl-option value="disabled">不自动备份</sl-option>
+                        <option value="daily">每天第一次打开（推荐）</option>
+                        <option value="everyOpen">每次打开</option>
+                        <option value="disabled">不自动备份</option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingRow label="本机凭证" description="标识本机备份来源，只读且不进入备份系统。">

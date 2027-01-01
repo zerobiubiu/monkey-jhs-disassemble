@@ -218,7 +218,7 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 - 版本权威：`vite.config.ts` 的 `userscript.version` 是唯一版本来源，`package.json` 的 `version` 仅作镜像；`bun run check:version` 校验两者一致（递增规则见 `AGENTS.md` §4）
 - `grant`：GM_xmlhttpRequest/GM_openInTab/GM_setValue/GM_getValue/GM_getResourceText/GM_deleteValue/GM_addValueChangeListener/GM_registerMenuCommand/GM_info/unsafeWindow
 - `@require`：7 库 CDN 引入（build.externalGlobals 自动生成，URL 与原始脚本一致）；parallel_GM_xmlhttpRequest URL 失效不引入
-- `@resource`：6 份第三方库 CSS（jsDelivr npm 固定版本）+ 56 份自有 `src/styles/**/*.css`（`arch/external-styles-plugin.ts` 生成 jsDelivr gh `@v<version>` `text/css` `@resource`，运行时经 `platform/runtime/style-resources.ts` 同步读取；`check:version` 校验 `collectStyleResources` 版本与 `userscript.version` 一致），保证未压缩 `.user.js` 低于 Greasy Fork / Sleazy Fork 的 2,097,152 字符上限；`bun run build` 同时执行 `vite build --mode standalone` 生成自包含内联 CSS 的 `dist/monkey-jhs-disassemble.local.user.js`（未压缩、无 `@resource` / `GM_getResourceText`），供本地 `@require file:///...` 调试使用
+- `@resource`：4 份第三方库 CSS（jsDelivr npm 固定版本：layer / toastify / viewer / tabulator）+ 56 份自有 `src/styles/**/*.css`（`arch/external-styles-plugin.ts` 生成 jsDelivr gh `@v<version>` `text/css` `@resource`，运行时经 `platform/runtime/style-resources.ts` 同步读取；`check:version` 校验 `collectStyleResources` 版本与 `userscript.version` 一致），保证未压缩 `.user.js` 低于 Greasy Fork / Sleazy Fork 的 2,097,152 字符上限；`bun run build` 同时执行 `vite build --mode standalone` 生成自包含内联 CSS 的 `dist/monkey-jhs-disassemble.local.user.js`（未压缩、无 `@resource` / `GM_getResourceText`），供本地 `@require file:///...` 调试使用
 - `css.lightningcss.errorRecovery: true`（历史 CSS 容错）；`build.minify` 未显式设置：vite-plugin-monkey 会把 Vite 默认值覆盖为 `false`（产物保持未压缩），需要压缩时必须显式设 `minify: true`/`'oxc'`（terser 可选已回退）
 - 路径别名与 `arch/path-aliases.ts` 共享，保证 vite/vitest/tsconfig 三处一致
 

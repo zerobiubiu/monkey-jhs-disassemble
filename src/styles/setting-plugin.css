@@ -787,8 +787,8 @@ __CSS_TEXT__
 
 /* 表单控件统一样式已收敛至「设置项布局」区块的 .setting-item 作用域规则 */
 
-/* ===== 复选框美化（已排除 .jhs-toggle 开关；mini-switch 已废弃，无需再排除） ===== */
-.content-panel input[type='checkbox']:not(.jhs-toggle) {
+/* ===== 复选框美化（已排除 .jhs-toggle 与 .jhs-set-switch 开关） ===== */
+.content-panel input[type='checkbox']:not(.jhs-toggle, .jhs-set-switch) {
     width: 16px;
     height: 16px;
     accent-color: #5d87c2;
@@ -1025,17 +1025,15 @@ input[type='checkbox']:disabled {
     gap: 10px 12px;
 }
 
-.shortcut-switch {
+.shortcut-switch-label {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
     color: var(--jhs-set-text);
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
-
-    --sl-input-font-size-small: 13px;
-    --sl-input-label-color: var(--jhs-set-text);
 }
 
 .shortcut-summary {
@@ -1555,11 +1553,10 @@ input[type='checkbox']:disabled {
 }
 
 /* ==========================================================================
- * 设置中心（Shoelace + 双主题）—— 语义令牌与布局覆写
+ * 设置中心（原生控件 + 双主题）—— 语义令牌与布局覆写
  *
  * 层级：`.jhs-settings-shell`（主题变量容器）> 侧栏 + 主区（内容 / 底栏）。
  * 全部颜色、边框、卡片面、悬停态走 `--jhs-set-*`，不在 JSX 内联写死色值。
- * Shoelace 主题变量由 `platform/ui/shoelace/setup.ts` 注入，作用域同为壳层。
  * ========================================================================== */
 
 .jhs-settings-shell,
@@ -1617,17 +1614,72 @@ input[type='checkbox']:disabled {
     padding: 0 3px 2px;
 }
 
-.jhs-set-search sl-input {
+.jhs-set-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
     width: 100%;
-
-    --sl-input-font-size: 12.5px;
-    --sl-input-height-small: 30px;
 }
 
 .jhs-set-search-icon {
+    position: absolute;
+    left: 9px;
     display: inline-flex;
     align-items: center;
     color: var(--jhs-set-muted);
+    pointer-events: none;
+}
+
+.jhs-settings-shell .jhs-set-search-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 26px 0 30px;
+    border: 1px solid var(--jhs-set-border);
+    border-radius: 6px;
+    background: var(--jhs-set-surface);
+    color: var(--jhs-set-text);
+    font-size: 12.5px;
+    box-sizing: border-box;
+    outline: none;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.jhs-settings-shell .jhs-set-search-input:focus {
+    border-color: var(--jhs-set-brand);
+    box-shadow: 0 0 0 2px rgb(93 135 194 / 18%);
+}
+
+.jhs-settings-shell .jhs-set-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.jhs-set-search-clear {
+    position: absolute;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--jhs-set-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.jhs-set-search-clear:hover {
+    background: var(--jhs-set-hover);
+    color: var(--jhs-set-text);
+}
+
+.jhs-set-search-clear[hidden] {
+    display: none;
 }
 
 .jhs-set-nav {
@@ -1869,59 +1921,241 @@ input[type='checkbox']:disabled {
     width: 100%;
 }
 
-/* ---------- 控件宽度与 Shoelace 细节 ---------- */
-.jhs-settings-shell .jhs-set-control {
-    --sl-input-font-size: 13px;
-    --sl-input-height-small: 32px;
-    --sl-input-border-radius-small: 6px;
+/* ---------- 控件宽度与原生控件样式 ---------- */
+
+/* 说明：使用 `.jhs-settings-shell .setting-item ...`（权重 0,3,0），压过文件前段
+   旧版 `.setting-item input[type='...']`（0,2,1）的 `width: 100%` / `height: 34px`，
+   避免文本/密码框塌缩回浏览器默认 size=20 宽度且因 `padding-right: 32px` 错位。 */
+.jhs-settings-shell .setting-item .jhs-set-control {
+    height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--jhs-set-border);
+    border-radius: 6px;
+    background: var(--jhs-set-surface);
+    color: var(--jhs-set-text);
+    font-size: 13px;
+    box-sizing: border-box;
+    outline: none;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
 }
 
-.jhs-settings-shell .jhs-set-control--number {
+.jhs-settings-shell .setting-item .jhs-set-control:focus {
+    border-color: var(--jhs-set-brand);
+    box-shadow: 0 0 0 2px rgb(93 135 194 / 18%);
+}
+
+.jhs-settings-shell .setting-item .jhs-set-control[readonly] {
+    background: var(--jhs-set-sidebar);
+    color: var(--jhs-set-muted);
+    cursor: default;
+}
+
+.jhs-settings-shell .setting-item .jhs-set-control--number {
     width: 112px;
 }
 
-.jhs-settings-shell .jhs-set-control--select {
+.jhs-settings-shell .setting-item .jhs-set-control--select {
     width: 196px;
+    cursor: pointer;
 }
 
-.jhs-settings-shell .jhs-set-control--text,
-.jhs-settings-shell .jhs-set-control--secret {
+.jhs-settings-shell .setting-item .jhs-set-control--text,
+.jhs-settings-shell .jhs-set-password-wrap {
     width: 280px;
     max-width: 100%;
 }
 
-.jhs-settings-shell .jhs-set-control.input--flex,
+.jhs-settings-shell .jhs-set-password-wrap .jhs-set-control--secret {
+    width: 100%;
+    padding-right: 32px;
+}
+
+.jhs-settings-shell .setting-item .jhs-set-control.input--flex,
 .jhs-settings-shell .setting-item--stacked .jhs-set-control {
     width: 100%;
 }
 
-.jhs-settings-shell sl-switch {
-    flex: 0 0 auto;
-
-    --sl-toggle-size-small: 14px;
+.jhs-set-password-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
 }
 
-/* Shoelace 内部 label：保留在无障碍树中提供可访问名称，仅视觉隐藏。 */
-.jhs-settings-shell .jhs-set-switch::part(label),
-.jhs-settings-shell sl-input::part(form-control-label),
-.jhs-settings-shell sl-select::part(form-control-label),
-.jhs-settings-shell sl-textarea::part(form-control-label) {
+.jhs-set-password-toggle {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
     padding: 0;
-    overflow: hidden;
     border: 0;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--jhs-set-muted);
+    cursor: pointer;
 }
 
-.jhs-settings-shell .jhs-set-mono {
-    width: 280px;
+.jhs-set-password-toggle:hover,
+.jhs-set-password-toggle.is-revealed {
+    background: var(--jhs-set-hover);
+    color: var(--jhs-set-brand);
+}
 
-    --sl-input-font-family: ui-monospace, sfmono-regular, menlo, monospace;
-    --sl-input-font-size: 11px;
+.jhs-settings-shell .jhs-set-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 18px;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #cbd5e1;
+    appearance: none;
+    cursor: pointer;
+    transition: background-color 0.16s ease;
+}
+
+.jhs-settings-shell--dark .jhs-set-switch {
+    background: #475569;
+}
+
+.jhs-settings-shell .jhs-set-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 20%);
+    transition: transform 0.16s ease;
+}
+
+.jhs-settings-shell .jhs-set-switch:checked {
+    background: var(--jhs-set-brand);
+}
+
+.jhs-settings-shell .jhs-set-switch:checked::after {
+    transform: translateX(14px);
+}
+
+.jhs-settings-shell .jhs-set-switch:focus-visible {
+    outline: 2px solid var(--jhs-set-brand);
+    outline-offset: 2px;
+}
+
+/* ---------- 原生按钮语义色 ---------- */
+.jhs-settings-shell .jhs-set-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--jhs-set-border);
+    border-radius: 6px;
+    background: var(--jhs-set-surface);
+    color: var(--jhs-set-text);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        opacity 0.15s ease;
+}
+
+.jhs-settings-shell .jhs-set-btn:hover {
+    background: var(--jhs-set-hover);
+    border-color: var(--jhs-set-brand);
+}
+
+.jhs-settings-shell .jhs-set-btn:focus-visible {
+    outline: 2px solid var(--jhs-set-brand);
+    outline-offset: 2px;
+}
+
+.jhs-settings-shell .jhs-set-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.jhs-settings-shell .jhs-set-btn--primary,
+.jhs-settings-shell .jhs-set-action--primary {
+    border-color: #4f7ab8;
+    background: #5d87c2;
+    color: #fff;
+}
+
+.jhs-settings-shell .jhs-set-btn--primary:hover,
+.jhs-settings-shell .jhs-set-action--primary:hover {
+    background: #4a73b0;
+    border-color: #4a73b0;
+}
+
+.jhs-settings-shell .jhs-set-action--success {
+    border-color: #16a34a;
+    background: #16a34a;
+    color: #fff;
+}
+
+.jhs-settings-shell .jhs-set-action--success:hover {
+    background: #15803d;
+    border-color: #15803d;
+}
+
+.jhs-settings-shell .jhs-set-action--danger {
+    border-color: #dc2626;
+    background: #dc2626;
+    color: #fff;
+}
+
+.jhs-settings-shell .jhs-set-action--danger:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}
+
+.jhs-settings-shell .jhs-set-action--pink {
+    border-color: #ec4899;
+    background: rgb(236 72 153 / 10%);
+    color: #be185d;
+}
+
+.jhs-settings-shell--dark .jhs-set-action--pink {
+    color: #f9a8d4;
+}
+
+.jhs-settings-shell .jhs-set-action--mint {
+    border-color: #14b8a6;
+    background: rgb(20 184 166 / 10%);
+    color: #0f766e;
+}
+
+.jhs-settings-shell--dark .jhs-set-action--mint {
+    color: #5eead4;
+}
+
+.jhs-settings-shell .setting-item .jhs-set-mono {
+    width: 280px;
+    font-family: ui-monospace, sfmono-regular, menlo, monospace;
+    font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .jhs-settings-shell .jhs-set-switch,
+    .jhs-settings-shell .jhs-set-switch::after,
+    .jhs-settings-shell .jhs-set-btn,
+    .jhs-settings-shell .jhs-set-control,
+    .jhs-settings-shell .jhs-set-search-input {
+        transition: none;
+    }
 }
 
 .jhs-settings-shell .jhs-set-color-row {
@@ -1934,9 +2168,9 @@ input[type='checkbox']:disabled {
     width: 80px;
 }
 
-.jhs-settings-shell .jhs-set-color-picker {
+.jhs-settings-shell .setting-item .jhs-set-color-picker {
     flex-shrink: 0;
-    width: 34px;
+    width: 36px;
     height: 32px;
     padding: 2px;
     border: 1px solid var(--jhs-set-border);
@@ -2230,11 +2464,12 @@ input[type='checkbox']:disabled {
         width: 100%;
     }
 
-    .jhs-settings-shell .jhs-set-control--text,
-    .jhs-settings-shell .jhs-set-control--secret,
-    .jhs-settings-shell .jhs-set-control--select,
-    .jhs-settings-shell .jhs-set-control--number,
-    .jhs-settings-shell .jhs-set-mono {
+    .jhs-settings-shell .setting-item .jhs-set-control--text,
+    .jhs-settings-shell .setting-item .jhs-set-control--secret,
+    .jhs-settings-shell .setting-item .jhs-set-control--select,
+    .jhs-settings-shell .setting-item .jhs-set-control--number,
+    .jhs-settings-shell .setting-item .jhs-set-mono,
+    .jhs-settings-shell .jhs-set-password-wrap {
         width: 100%;
     }
 

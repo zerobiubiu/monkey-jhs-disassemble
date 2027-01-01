@@ -46,8 +46,8 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                 </SettingRow>
                 <SettingRow label="已鉴定标签展示位置:">
                     <SettingSelect id="tagPosition">
-                        <sl-option value="rightTop">右上</sl-option>
-                        <sl-option value="leftTop">左上</sl-option>
+                        <option value="rightTop">右上</option>
+                        <option value="leftTop">左上</option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingRow
@@ -55,8 +55,8 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                     description="hide 直接隐藏；visibility 透明占位以保留布局。"
                 >
                     <SettingSelect id="movieShowType">
-                        <sl-option value="hide">隐藏 (hide)</sl-option>
-                        <sl-option value="visibility">透明占位 (visibility)</sl-option>
+                        <option value="hide">隐藏 (hide)</option>
+                        <option value="visibility">透明占位 (visibility)</option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingToggle
@@ -78,11 +78,11 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
                 </SettingRow>
                 <SettingRow label="评论区条数">
                     <SettingSelect id="reviewCount">
-                        <sl-option value="10">10条</sl-option>
-                        <sl-option value="20">20条</sl-option>
-                        <sl-option value="30">30条</sl-option>
-                        <sl-option value="40">40条</sl-option>
-                        <sl-option value="50">50条</sl-option>
+                        <option value="10">10条</option>
+                        <option value="20">20条</option>
+                        <option value="30">30条</option>
+                        <option value="40">40条</option>
+                        <option value="50">50条</option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingToggle
@@ -120,8 +120,8 @@ export function BasePanel({ panelName, qualityOptionsHtml, isJavdbSite }: BasePa
             <SettingSection title="日志">
                 <SettingRow label="启用控制台日志">
                     <SettingSelect id="enableClog">
-                        <sl-option value="no">禁用</sl-option>
-                        <sl-option value="yes">开启</sl-option>
+                        <option value="no">禁用</option>
+                        <option value="yes">开启</option>
                     </SettingSelect>
                 </SettingRow>
                 <SettingRow label="日志最大行数">

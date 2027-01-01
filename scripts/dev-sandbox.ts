@@ -58,9 +58,7 @@ const LIB_FILES: Record<string, string> = {
     'layer.css': 'node_modules/layui-layer/layer.css',
     'toastify.css': 'node_modules/toastify-js/src/toastify.css',
     'viewer.css': 'node_modules/viewerjs/dist/viewer.min.css',
-    'tabulator.css': 'node_modules/tabulator-tables/dist/css/tabulator_semanticui.min.css',
-    'shoelace-light.css': 'node_modules/@shoelace-style/shoelace/dist/themes/light.css',
-    'shoelace-dark.css': 'node_modules/@shoelace-style/shoelace/dist/themes/dark.css'
+    'tabulator.css': 'node_modules/tabulator-tables/dist/css/tabulator_semanticui.min.css'
 };
 
 /** 按顺序插入的脚本（与冒烟测试的 @require 顺序一致）。 */
@@ -733,9 +731,7 @@ async function serveGmShim(): Promise<Response> {
         jhs_css_layer: '',
         jhs_css_toastify: await readLib('toastify.css'),
         jhs_css_viewer: await readLib('viewer.css'),
-        jhs_css_tabulator: await readLib('tabulator.css'),
-        jhs_css_shoelace_light: await readLib('shoelace-light.css'),
-        jhs_css_shoelace_dark: await readLib('shoelace-dark.css')
+        jhs_css_tabulator: await readLib('tabulator.css')
     };
     const stylesRoot = path.join(ROOT, 'src/styles');
     for (const relKey of listStyleRelKeys(stylesRoot)) {

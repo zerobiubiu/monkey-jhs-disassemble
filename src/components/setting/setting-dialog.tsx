@@ -7,7 +7,7 @@
  * - 底部操作栏：未保存脏态指示器 + 「保存设置」。
  *
  * 壳层根节点 `.jhs-settings-shell` 由 `setting-shell.ts` 在弹层打开后挂
- * `sl-theme-light` / `sl-theme-dark`，所有颜色走语义变量，不写死色值。
+ * `jhs-settings-shell--dark` / `jhs-settings-shell--light`，所有颜色走语义变量，不写死色值。
  *
  * 渲染方式：返回 JSX，供 openSettingDialog 中 `jsxToString` 转 HTML 字符串后
  * 交给 `layer.open({ content })`；事件绑定仍由 openSettingDialog 持有。
@@ -101,14 +101,8 @@ export function SettingDialog({
         <div className="jhs-settings-shell">
             <aside className="jhs-settings-sidebar">
                 <div className="jhs-set-search">
-                    <sl-input
-                        id="jhs-setting-search"
-                        size="small"
-                        clearable
-                        placeholder="搜索设置项..."
-                        aria-label="搜索设置项"
-                    >
-                        <span slot="prefix" className="jhs-set-search-icon">
+                    <div className="jhs-set-search-wrap">
+                        <span className="jhs-set-search-icon" aria-hidden="true">
                             <svg
                                 width="14"
                                 height="14"
@@ -125,7 +119,24 @@ export function SettingDialog({
                                 <path d="m20 20-3.2-3.2" />
                             </svg>
                         </span>
-                    </sl-input>
+                        <input
+                            id="jhs-setting-search"
+                            type="search"
+                            className="jhs-set-search-input"
+                            placeholder="搜索设置项..."
+                            aria-label="搜索设置项"
+                            autoComplete="off"
+                        />
+                        <button
+                            type="button"
+                            className="jhs-set-search-clear"
+                            data-jhs-search-clear="1"
+                            aria-label="清空搜索"
+                            hidden
+                        >
+                            ×
+                        </button>
+                    </div>
                 </div>
                 <div
                     className="jhs-set-nav"
@@ -214,9 +225,9 @@ export function SettingDialog({
                         <span className="jhs-set-dirty-dot" aria-hidden="true" />
                         有未保存的更改
                     </div>
-                    <sl-button id="saveBtn" variant="primary" size="small">
+                    <button type="button" id="saveBtn" className="jhs-set-btn jhs-set-btn--primary">
                         保存设置
-                    </sl-button>
+                    </button>
                 </div>
             </div>
         </div>

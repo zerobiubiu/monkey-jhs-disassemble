@@ -35,12 +35,12 @@ export function DiagnosticsPanel({ panelName }: DiagnosticsPanelProps) {
             <SettingSection title="插件执行状态">
                 <div id="diagnostics-content" />
                 <div style={{ marginTop: '12px' }}>
-                    <sl-button id="copy-diagnostics-btn" variant="primary" size="small">
+                    <button type="button" id="copy-diagnostics-btn" className="jhs-set-btn jhs-set-btn--primary">
                         复制诊断报告
-                    </sl-button>
-                    <sl-button id="refresh-diagnostics-btn" variant="default" size="small">
+                    </button>
+                    <button type="button" id="refresh-diagnostics-btn" className="jhs-set-btn">
                         刷新诊断
-                    </sl-button>
+                    </button>
                 </div>
             </SettingSection>
         </div>

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 /**
- * 设置中心重构测试（Shoelace 壳层）。
+ * 设置中心重构测试（原生 HTML/CSS 壳层）。
  *
  * 锁住四类用户可感知契约：
- * 1. `SettingDialog` 输出新壳层（shell / 搜索 / 13 个带图标的 tab / sl-button）；
+ * 1. `SettingDialog` 输出新壳层（shell / 搜索 + 清空钮 / 13 个带图标的 tab / 原生按钮）；
  * 2. 明暗主题类切换；
- * 3. 全局设置搜索过滤、未保存脏态指示、标签点击切换 sl-switch；
- * 4. 控件读写适配（sl-select 数字强制字符串、sl-switch / checkbox 双兼容）。
+ * 3. 全局设置搜索过滤、清空按钮、密码显隐切换、未保存脏态指示、原生标签点击切换开关；
+ * 4. 控件读写适配（select 数字强制字符串、checkbox / switch 兼容）。
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -43,12 +43,13 @@ function renderDialog(): string {
     );
 }
 
-/** 最小壳层夹具：搜索 + 两组侧栏 + 两个面板 + 开关 + 脏态指示器。 */
+/** 最小壳层夹具：搜索 + 清空钮 + 两组侧栏 + 两个面板 + 开关 + 密码框 + 脏态指示器。 */
 function mountShell(): HTMLElement {
     document.body.innerHTML = `
         <div class="jhs-settings-shell">
             <aside class="jhs-settings-sidebar">
-                <sl-input id="jhs-setting-search"></sl-input>
+                <input id="jhs-setting-search" type="search" />
+                <button type="button" data-jhs-search-clear="1" hidden>×</button>
                 <div class="side-menu-group">
                     <button class="side-menu-item active" data-panel="base-panel">基础配置</button>
                 </div>
@@ -59,11 +60,13 @@ function mountShell(): HTMLElement {
             <div class="jhs-settings-main">
                 <div class="content-panel" id="base-panel">
                     <div class="setting-item">页面展示方式</div>
+                    <input id="probePwd" type="password" value="secret" />
+                    <button type="button" data-toggle-password="probePwd" aria-pressed="false">显隐</button>
                 </div>
                 <div class="content-panel" id="cache-panel">
                     <div class="setting-item">清理缓存条目</div>
                 </div>
-                <sl-switch id="probeSwitch"></sl-switch>
+                <input id="probeSwitch" type="checkbox" role="switch" class="jhs-set-switch" />
                 <label for="probeSwitch">模拟标签</label>
                 <div id="jhs-setting-dirty-indicator" class="jhs-set-dirty"></div>
             </div>
@@ -77,16 +80,18 @@ afterEach(() => {
 });
 
 describe('SettingDialog 新壳层', () => {
-    it('渲染壳层、搜索框、13 个带图标的 tab 与 sl-button 保存按钮', () => {
+    it('渲染壳层、搜索框、13 个带图标的 tab 与原生保存按钮（不含任何 sl-* 标签）', () => {
         const html = renderDialog();
         expect(html).toContain('class="jhs-settings-shell"');
         expect(html).toContain('id="jhs-setting-search"');
-        expect(html).toContain('slot="prefix"');
+        expect(html).toContain('class="jhs-set-search-icon"');
+        expect(html).toContain('data-jhs-search-clear="1"');
         expect(html.match(/<button[^>]*data-panel="/g)).toHaveLength(13);
         expect(html.match(/jhs-set-nav-icon/g)).toHaveLength(13);
-        expect(html).toContain('<sl-button id="saveBtn" variant="primary" size="small">');
+        expect(html).toContain('<button type="button" id="saveBtn" class="jhs-set-btn jhs-set-btn--primary">');
         expect(html).toContain('id="jhs-setting-dirty-indicator"');
         expect(html).toContain('class="jhs-set-footer"');
+        expect(html).not.toMatch(/<sl-[a-z-]+/i);
     });
 
     it('壳层不再写死列表底色内联样式', () => {
@@ -99,21 +104,13 @@ describe('SettingDialog 新壳层', () => {
 describe('layer 回调 jQuery 包装对象兼容', () => {
     it('success 传入 jQuery 包装对象时解包并完成壳层绑定', () => {
         const shell = mountShell();
-        shell.insertAdjacentHTML(
-            'beforeend',
-            '<div class="setting-item"><span class="setting-label">' +
-                '<label for="probeInput">请求超时</label></span><sl-input id="probeInput"></sl-input></div>'
-        );
-        // layui 的 success(layero) 首参是 jQuery 包装对象，真实节点在 [0]
         const layero = { 0: shell, length: 1 };
         expect(() => initSettingShell(layero, true)).not.toThrow();
 
-        expect(shell.classList.contains('sl-theme-dark')).toBe(true);
-        expect(document.getElementById('probeInput')!.getAttribute('label')).toBe('请求超时');
+        expect(shell.classList.contains('jhs-settings-shell--dark')).toBe(true);
+        expect(shell.classList.contains('jhs-settings-shell--light')).toBe(false);
 
-        const search = document.getElementById('jhs-setting-search') as HTMLElement & {
-            value: string;
-        };
+        const search = document.getElementById('jhs-setting-search') as HTMLInputElement;
         search.value = '缓存';
         search.dispatchEvent(new Event('input', { bubbles: true }));
         expect(document.querySelector<HTMLElement>('[data-panel="base-panel"]')!.style.display).toBe(
@@ -122,7 +119,7 @@ describe('layer 回调 jQuery 包装对象兼容', () => {
 
         document
             .getElementById('probeSwitch')!
-            .dispatchEvent(new Event('sl-change', { bubbles: true }));
+            .dispatchEvent(new Event('change', { bubbles: true }));
         expect(
             document.getElementById('jhs-setting-dirty-indicator')!.classList.contains('is-visible')
         ).toBe(true);
@@ -135,33 +132,30 @@ describe('layer 回调 jQuery 包装对象兼容', () => {
 });
 
 describe('双主题切换', () => {
-    it('暗色挂 sl-theme-dark，亮色只挂 sl-theme-light', () => {
+    it('暗色挂 jhs-settings-shell--dark，亮色挂 jhs-settings-shell--light', () => {
         const shell = mountShell();
         applyShellTheme(shell, true);
-        expect(shell.classList.contains('sl-theme-dark')).toBe(true);
         expect(shell.classList.contains('jhs-settings-shell--dark')).toBe(true);
-        expect(shell.classList.contains('sl-theme-light')).toBe(false);
+        expect(shell.classList.contains('jhs-settings-shell--light')).toBe(false);
 
         applyShellTheme(shell, false);
-        expect(shell.classList.contains('sl-theme-dark')).toBe(false);
-        expect(shell.classList.contains('sl-theme-light')).toBe(true);
+        expect(shell.classList.contains('jhs-settings-shell--dark')).toBe(false);
+        expect(shell.classList.contains('jhs-settings-shell--light')).toBe(true);
     });
 });
 
 describe('全局设置搜索', () => {
-    it('关键词过滤侧栏并高亮命中设置行', () => {
+    it('关键词过滤侧栏、显示清空按钮并高亮命中设置行', () => {
         const shell = mountShell();
         initSettingShell(shell, false);
-        const search = document.getElementById('jhs-setting-search') as HTMLElement & {
-            value: string;
-        };
+        const search = document.getElementById('jhs-setting-search') as HTMLInputElement;
+        const clearBtn = shell.querySelector<HTMLButtonElement>('[data-jhs-search-clear]')!;
         search.value = '缓存';
         search.dispatchEvent(new Event('input', { bubbles: true }));
 
-        const baseTab = document.querySelector<HTMLElement>('[data-panel="base-panel"]')!;
-        const cacheTab = document.querySelector<HTMLElement>('[data-panel="cache-panel"]')!;
-        expect(baseTab.style.display).toBe('none');
-        expect(cacheTab.style.display).toBe('');
+        expect(clearBtn.hidden).toBe(false);
+        expect(document.querySelector<HTMLElement>('[data-panel="base-panel"]')!.style.display).toBe('none');
+        expect(document.querySelector<HTMLElement>('[data-panel="cache-panel"]')!.style.display).toBe('');
         expect(document.querySelector('#base-panel .setting-item')!.classList).not.toContain(
             'jhs-set-row-hit'
         );
@@ -175,7 +169,6 @@ describe('全局设置搜索', () => {
         const basePanel = document.getElementById('base-panel')!;
         const cachePanel = document.getElementById('cache-panel')!;
         cachePanel.style.display = 'none';
-        // 模拟真实 tab 点击：同步切换 content-panel 显隐
         document
             .querySelector<HTMLElement>('[data-panel="cache-panel"]')!
             .addEventListener('click', () => {
@@ -188,9 +181,7 @@ describe('全局设置搜索', () => {
             scrollIntoView;
         initSettingShell(shell, false);
 
-        const search = document.getElementById('jhs-setting-search') as HTMLElement & {
-            value: string;
-        };
+        const search = document.getElementById('jhs-setting-search') as HTMLInputElement;
         search.value = '缓存';
         search.dispatchEvent(new Event('input', { bubbles: true }));
 
@@ -198,17 +189,17 @@ describe('全局设置搜索', () => {
         expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     });
 
-    it('清空关键词恢复全部侧栏项', () => {
+    it('点击清空按钮恢复全部侧栏项', () => {
         const shell = mountShell();
         initSettingShell(shell, false);
-        const search = document.getElementById('jhs-setting-search') as HTMLElement & {
-            value: string;
-        };
+        const search = document.getElementById('jhs-setting-search') as HTMLInputElement;
+        const clearBtn = shell.querySelector<HTMLButtonElement>('[data-jhs-search-clear]')!;
         search.value = '缓存';
         search.dispatchEvent(new Event('input', { bubbles: true }));
-        search.value = '';
-        search.dispatchEvent(new Event('sl-clear', { bubbles: true }));
+        clearBtn.click();
 
+        expect(search.value).toBe('');
+        expect(clearBtn.hidden).toBe(true);
         for (const tab of document.querySelectorAll<HTMLElement>('.side-menu-item')) {
             expect(tab.style.display).toBe('');
         }
@@ -220,21 +211,36 @@ describe('全局设置搜索', () => {
     });
 });
 
-describe('基础面板画质下拉', () => {
-    it('画质下拉带空值占位提示（空串时展示默认自动最高画质）', () => {
+describe('基础面板画质下拉与密码切换', () => {
+    it('画质下拉带默认空值 option（默认自动最高画质）', () => {
         const html = jsxToString(
             createElement(BasePanel, {
                 panelName: 'base-panel',
-                qualityOptionsHtml: '',
+                qualityOptionsHtml: '<option value="720">720P</option>',
                 isJavdbSite: true
             })
         );
         expect(html).toContain('id="videoQuality"');
-        expect(html).toContain('placeholder="默认（自动最高画质）"');
+        expect(html).toContain('<option value="">默认（自动最高画质）</option>');
+        expect(html).toContain('<option value="720">720P</option>');
+    });
+
+    it('点击密码显隐按钮切换 input type 与 aria-pressed', () => {
+        const shell = mountShell();
+        initSettingShell(shell, false);
+        const pwd = document.getElementById('probePwd') as HTMLInputElement;
+        const btn = shell.querySelector<HTMLButtonElement>('[data-toggle-password="probePwd"]')!;
+        expect(pwd.type).toBe('password');
+        btn.click();
+        expect(pwd.type).toBe('text');
+        expect(btn.getAttribute('aria-pressed')).toBe('true');
+        btn.click();
+        expect(pwd.type).toBe('password');
+        expect(btn.getAttribute('aria-pressed')).toBe('false');
     });
 });
 
-describe('脏态与标签联动', () => {
+describe('脏态与原生开关联动', () => {
     it('控件编辑点亮未保存指示器，保存成功后清除', () => {
         const shell = mountShell();
         initSettingShell(shell, false);
@@ -243,7 +249,7 @@ describe('脏态与标签联动', () => {
 
         document
             .getElementById('probeSwitch')!
-            .dispatchEvent(new Event('sl-change', { bubbles: true }));
+            .dispatchEvent(new Event('change', { bubbles: true }));
         expect(indicator.classList.contains('is-visible')).toBe(true);
 
         clearSettingsDirty();
@@ -262,80 +268,27 @@ describe('脏态与标签联动', () => {
         ).toBe(false);
     });
 
-    it('点标签切换 sl-switch', () => {
+    it('原生 label[for] 点击切换 checkbox 开关', () => {
         const shell = mountShell();
         initSettingShell(shell, false);
-        const sw = document.getElementById('probeSwitch') as HTMLElement & {
-            checked: boolean;
-        };
-        sw.checked = false;
-        document.querySelector('label[for="probeSwitch"]')!.dispatchEvent(
-            new MouseEvent('click', { bubbles: true })
-        );
+        const sw = document.getElementById('probeSwitch') as HTMLInputElement;
+        expect(sw.checked).toBe(false);
+        document.querySelector<HTMLLabelElement>('label[for="probeSwitch"]')!.click();
         expect(sw.checked).toBe(true);
-    });
-
-    it('把行标签文案写入 Shoelace label 属性（跨 shadow 可访问名称）', () => {
-        document.body.innerHTML = `
-            <div class="jhs-settings-shell">
-                <div class="content-panel" id="base-panel">
-                    <div class="setting-item">
-                        <div class="setting-meta">
-                            <span class="setting-label"><label for="probeInput">请求超时</label></span>
-                        </div>
-                        <div class="form-content">
-                            <sl-input id="probeInput"></sl-input>
-                        </div>
-                    </div>
-                    <sl-switch id="probeSwitch"></sl-switch>
-                </div>
-            </div>
-        `;
-        const shell = document.querySelector<HTMLElement>('.jhs-settings-shell')!;
-        initSettingShell(shell, false);
-        expect(document.getElementById('probeInput')!.getAttribute('label')).toBe('请求超时');
-        // 无对应标签的控件不注入空 label
-        expect(document.getElementById('probeSwitch')!.hasAttribute('label')).toBe(false);
     });
 });
 
 describe('控件读写适配', () => {
-    it('sl-select 写入数字时强制转字符串', () => {
+    it('select 写入数字时强制转字符串并自动同步选中项', () => {
         document.body.innerHTML =
-            '<sl-select id="probeSelect"><sl-option value="20">20</sl-option></sl-select>';
+            '<select id="probeSelect"><option value="10">10</option><option value="20">20</option></select>';
         setControlValue('probeSelect', 20);
         expect(getControlValue('probeSelect')).toBe('20');
-        expect(typeof getControlValue('probeSelect')).toBe('string');
+        expect((document.getElementById('probeSelect') as HTMLSelectElement).selectedIndex).toBe(1);
     });
 
-    it('sl-select 写入时同步 option 的可视选中态', () => {
-        document.body.innerHTML =
-            '<sl-select id="probeSelect">' +
-            '<sl-option value="10">10</sl-option>' +
-            '<sl-option value="20">20</sl-option>' +
-            '</sl-select>';
-        const select = document.getElementById('probeSelect') as HTMLElement & {
-            setSelectedOptions?: (options: HTMLElement[]) => void;
-        };
-        const options = [...document.querySelectorAll<HTMLElement>('sl-option')];
-        for (const option of options) {
-            (option as HTMLElement & { value: string }).value =
-                option.getAttribute('value') ?? '';
-        }
-        let received: HTMLElement[] = [];
-        select.setSelectedOptions = (selected) => {
-            received = selected;
-        };
-        setControlValue('probeSelect', 20);
-        expect(received).toHaveLength(1);
-        expect((received[0] as HTMLElement & { value: string }).value).toBe('20');
-    });
-
-    it('开关读写兼容 sl-switch 与原生 checkbox', () => {
-        document.body.innerHTML =
-            '<sl-switch id="probeSwitch"></sl-switch><input id="probeBox" type="checkbox" />';
-        setSwitchChecked('probeSwitch', true);
-        expect(getSwitchChecked('probeSwitch')).toBe(true);
+    it('开关读写兼容原生 checkbox', () => {
+        document.body.innerHTML = '<input id="probeBox" type="checkbox" role="switch" />';
         setSwitchChecked('probeBox', true);
         expect(getSwitchChecked('probeBox')).toBe(true);
         setSwitchChecked('probeBox', false);
@@ -358,13 +311,12 @@ function cssRule(css: string, selector: string): string {
 }
 
 describe('快捷键面板', () => {
-    it('总开关使用 sl-switch，不再渲染 input.jhs-toggle', () => {
+    it('总开关使用原生 role=switch checkbox', () => {
         const html = jsxToString(createElement(ShortcutPanel, { panelName: 'shortcut-panel' }));
         expect(html).toMatch(
-            /<sl-switch[^>]*id="shortcutEnabled"[^>]*class="shortcut-switch"[^>]*size="small"/
+            /<input[^>]*id="shortcutEnabled"[^>]*type="checkbox"[^>]*role="switch"/
         );
-        expect(html).not.toContain('jhs-toggle');
-        expect(html).not.toContain('type="checkbox"');
+        expect(html).not.toContain('sl-switch');
     });
 
     it('标题栏铺满并与其他面板 720px 内容宽对齐；工具栏与键帽走语义令牌', () => {
@@ -385,7 +337,7 @@ describe('快捷键面板', () => {
         expect(darkKeys).toContain('color: #e2e8f0');
     });
 
-    it('回填期间的 sl-change 不点亮脏态，结束后用户编辑才点亮', () => {
+    it('回填期间的 change 不点亮脏态，结束后用户编辑才点亮', () => {
         const shell = mountShell();
         initSettingShell(shell, false);
         const indicator = document.getElementById('jhs-setting-dirty-indicator')!;
@@ -393,14 +345,14 @@ describe('快捷键面板', () => {
 
         setSettingsHydrating(shell, true);
         expect(shell.dataset.hydrating).toBe('1');
-        probe.dispatchEvent(new Event('sl-change', { bubbles: true }));
+        probe.dispatchEvent(new Event('change', { bubbles: true }));
         expect(indicator.classList.contains('is-visible')).toBe(false);
 
         setSettingsHydrating(shell, false);
         expect(shell.dataset.hydrating).toBeUndefined();
         expect(indicator.classList.contains('is-visible')).toBe(false);
 
-        probe.dispatchEvent(new Event('sl-change', { bubbles: true }));
+        probe.dispatchEvent(new Event('change', { bubbles: true }));
         expect(indicator.classList.contains('is-visible')).toBe(true);
     });
 });

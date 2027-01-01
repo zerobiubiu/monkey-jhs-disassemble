@@ -64,12 +64,13 @@ bun install
 # 构建
 bun run build    # = tsc -b && vite build
 
-# 产物在 dist/monkey-jhs-disassemble.user.js（约 2.02 MB / gzip 约 484 KB；样式走 jsDelivr @resource）
+# 产物在 dist/monkey-jhs-disassemble.user.js（发布版约 1.78 MB / gzip 约 431 KB，60 条 jsDelivr @resource）
+# 与 dist/monkey-jhs-disassemble.local.user.js（本地自包含内联 CSS 版，约 2.20 MB / gzip 约 550 KB）
 ```
 
 ## ⚙️ 配置
 
-安装后在 JavDB 页面点击导航栏的设置按钮打开设置面板（Shoelace 设置中心，三组共 **13 个面板**）：
+安装后在 JavDB 页面点击导航栏的设置按钮打开设置面板（原生 HTML/CSS 双主题设置中心，三组共 **13 个面板**）：
 
 - **数据与配置**
   - **💾 数据备份**：WebDav 地址/用户名/密码 + Git 备份 + 备份/恢复 + 自动备份策略

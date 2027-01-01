@@ -26,9 +26,8 @@ const ROW_HIT_CLASS = 'jhs-set-row-hit';
  * @param isDark 是否暗色（JavDB dataset.theme=dark 或 MissAV 原生 Nord）
  */
 export function applyShellTheme(shell: HTMLElement, isDark: boolean): void {
-    shell.classList.toggle('sl-theme-dark', isDark);
     shell.classList.toggle('jhs-settings-shell--dark', isDark);
-    shell.classList.toggle('sl-theme-light', !isDark);
+    shell.classList.toggle('jhs-settings-shell--light', !isDark);
 }
 
 
@@ -50,11 +49,8 @@ export function clearSettingsDirty(): void {
 }
 
 /**
- * 标记设置壳层正在回填初始值。
- *
- * 回填期间 Shoelace 控件初始化会异步发出 `sl-change`，这些事件不代表用户
- * 编辑；`markSettingsDirty` 与壳层脏态监听据此跳过。结束回填时顺带清除
- * 指示器，保证打开弹层不会一进来就显示「有未保存的更改」。
+ * 标记设置壳层正在回填初始值，避免异步 `loadForm()` 期间触发脏态误亮。
+ * 结束回填时顺带清除指示器。
  * @param layerEl 壳层根元素，或包含它的 layer 根元素，或两者的 jQuery 包装对象
  * @param hydrating 是否处于回填中
  */
@@ -85,9 +81,10 @@ export function setSettingsHydrating(layerEl: LayerElementLike, hydrating: boole
  * @param root 设置壳层根元素
  */
 function filterSettings(root: HTMLElement): void {
-    const searchInput = root.querySelector<HTMLElement>(`#${SEARCH_INPUT_ID}`);
-    const rawTerm = (searchInput as { value?: unknown } | null)?.value;
-    const term = (typeof rawTerm === 'string' ? rawTerm : '').trim().toLowerCase();
+    const searchInput = root.querySelector<HTMLInputElement>(`#${SEARCH_INPUT_ID}`);
+    const term = (searchInput?.value ?? '').trim().toLowerCase();
+    const clearBtn = root.querySelector<HTMLButtonElement>('[data-jhs-search-clear]');
+    if (clearBtn) clearBtn.hidden = term === '';
     const tabs = [...root.querySelectorAll<HTMLElement>('.side-menu-item')];
     let firstVisible: HTMLElement | null = null;
     let activeVisible = false;
@@ -140,9 +137,9 @@ function bindShellEvents(shell: HTMLElement): void {
     if (shell.dataset.shellBound === '1') return;
     shell.dataset.shellBound = '1';
 
-    const search = shell.querySelector<HTMLElement>(`#${SEARCH_INPUT_ID}`);
+    const search = shell.querySelector<HTMLInputElement>(`#${SEARCH_INPUT_ID}`);
     if (search) {
-        for (const eventName of ['sl-input', 'input', 'sl-clear', 'change']) {
+        for (const eventName of ['input', 'search', 'change']) {
             search.addEventListener(eventName, () => filterSettings(shell));
         }
     }
@@ -161,36 +158,32 @@ function bindShellEvents(shell: HTMLElement): void {
         );
     }
 
-    // 点标签切换 sl-switch（跨 shadow DOM 的 label[for] 不会原生联动）。
+    // 搜索清空钮与密码显隐切换（原生 `<label for>` 与开关点击已由浏览器直接处理）。
     shell.addEventListener('click', (event: Event) => {
         const target = event.target as HTMLElement | null;
-        const label = target?.closest<HTMLLabelElement>('label[for]');
-        if (!label) return;
-        const control = document.getElementById(label.htmlFor);
-        if (!control) return;
-        if (control.tagName === 'SL-SWITCH') {
-            const switchControl = control as HTMLElement & { checked: boolean };
-            switchControl.checked = !switchControl.checked;
-            shell.querySelector(`#${DIRTY_INDICATOR_ID}`)?.classList.add('is-visible');
+        if (!target) return;
+
+        const clearBtn = target.closest<HTMLButtonElement>('[data-jhs-search-clear]');
+        if (clearBtn && search) {
+            search.value = '';
+            filterSettings(shell);
+            search.focus();
             return;
         }
-        // 自定义元素的宿主不可聚焦；调用其 focus() 转交内部 shadow 控件。
-        if (control.tagName.startsWith('SL-')) {
-            (control as HTMLElement & { focus?: () => void }).focus?.();
+
+        const pwdBtn = target.closest<HTMLButtonElement>('[data-toggle-password]');
+        if (pwdBtn) {
+            const inputId = pwdBtn.dataset.togglePassword ?? '';
+            const input = inputId ? document.getElementById(inputId) : null;
+            if (input instanceof HTMLInputElement) {
+                const reveal = input.type === 'password';
+                input.type = reveal ? 'text' : 'password';
+                pwdBtn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+                pwdBtn.setAttribute('aria-label', reveal ? '隐藏密码' : '显示密码');
+                pwdBtn.classList.toggle('is-revealed', reveal);
+            }
         }
     });
-
-    // 可访问名称：`<label for>` 对自定义元素宿主无效（非 labelable），
-    // 把文案写入 Shoelace 的 `label` 属性，由内部表单控件获得名称；
-    // 内部 label 元素在 CSS 中视觉隐藏，不产生重复文案。
-    for (const label of shell.querySelectorAll<HTMLLabelElement>('.setting-label > label[for]')) {
-        const control = document.getElementById(label.htmlFor);
-        if (!control || !control.tagName.startsWith('SL-') || control.hasAttribute('label')) {
-            continue;
-        }
-        const text = (label.textContent ?? '').trim();
-        if (text) control.setAttribute('label', text);
-    }
 }
 
 /**

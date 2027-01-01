@@ -75,7 +75,7 @@ describe('开关标签联动', () => {
         expect((document.getElementById('showAllItem') as HTMLInputElement).checked).toBe(false);
     });
 
-    it('设置弹层原子行（SettingToggle）渲染 sl-switch 且标签/提示结构不变', () => {
+    it('设置弹层原子行（SettingToggle）渲染原生 role=switch 开关且标签可直接联动', () => {
         mount(
             jsxToString(
                 createElement(SettingToggle, { id: 'probeToggle', label: '测试开关' })
@@ -86,10 +86,14 @@ describe('开关标签联动', () => {
         expect(label.textContent).toBe('测试开关');
         // 问号提示也在 label 外
         expect(label.querySelector('.jhs-tip-icon')).toBeNull();
-        const sw = document.getElementById('probeToggle')!;
-        expect(sw.tagName.toLowerCase()).toBe('sl-switch');
-        expect(sw.getAttribute('size')).toBe('small');
-        // 标签点击联动由 setting-shell 的委托负责（见 setting-redesign.test.ts）。
+        const sw = document.getElementById('probeToggle') as HTMLInputElement;
+        expect(sw.tagName.toLowerCase()).toBe('input');
+        expect(sw.getAttribute('type')).toBe('checkbox');
+        expect(sw.getAttribute('role')).toBe('switch');
+        expect(sw.classList.contains('jhs-set-switch')).toBe(true);
+        expect(sw.checked).toBe(false);
+        label.click();
+        expect(sw.checked).toBe(true);
     });
 });
 

@@ -181,13 +181,15 @@ export function ShortcutPanel({ panelName }: ShortcutPanelProps) {
             />
             <div className="shortcut-toolbar">
                 <div className="shortcut-toolbar-main">
-                    <sl-switch
-                        id="shortcutEnabled"
-                        className="shortcut-switch"
-                        size="small"
-                    >
+                    <label className="shortcut-switch-label" htmlFor="shortcutEnabled">
+                        <input
+                            id="shortcutEnabled"
+                            type="checkbox"
+                            role="switch"
+                            className="jhs-set-switch shortcut-switch"
+                        />
                         启用快捷键
-                    </sl-switch>
+                    </label>
                     <span
                         id="shortcut-status-summary"
                         className="shortcut-summary"

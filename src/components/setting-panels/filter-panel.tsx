@@ -40,9 +40,9 @@ export function FilterPanel({ panelName }: FilterPanelProps) {
                             className="keyword-input"
                             placeholder="输入关键词后按回车添加"
                         />
-                        <sl-button className="add-tag-btn" variant="primary" size="small">
+                        <button type="button" className="jhs-set-btn jhs-set-btn--primary add-tag-btn">
                             添加
-                        </sl-button>
+                        </button>
                     </div>
                 </div>
             </SettingSection>

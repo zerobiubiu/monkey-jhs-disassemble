@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => {
             userscript: {
                 name: isLocalInline ? 'JavDB Power Tools (Local Inline)' : 'JavDB Power Tools',
                 namespace: 'zerobiubiu.top',
-                version: '2.25.26',
+                version: '2.25.27',
                                 author: 'zerobiubiu',
                 copyright: '2024-2026 zerobiubiu (https://github.com/zerobiubiu) — 基于 JAV-JHS 3.3.6 (MIT) 二次开发',
                 license: 'MIT',
@@ -87,11 +87,7 @@ export default defineConfig(({ mode }) => {
                               jhs_css_viewer: 'https://cdn.jsdelivr.net/npm/viewerjs@1.11.8/dist/viewer.min.css',
                               jhs_css_tabulator:
                                   'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/css/tabulator_semanticui.min.css',
-                              jhs_css_shoelace_light:
-                                  'https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/light.css',
-                              jhs_css_shoelace_dark:
-                                  'https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/dark.css',
-                              ...collectStyleResources('2.25.26')
+                              ...collectStyleResources('2.25.27')
                           }
                       }),
                 grant: [

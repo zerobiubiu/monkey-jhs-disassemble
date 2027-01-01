@@ -51,7 +51,7 @@ function asElementLike(target: EventTarget | null): HTMLElement | null {
  * 解析键盘事件真实目标（穿透 Shadow DOM，取 composedPath 首项）。
  *
  * Shoelace 等组件内部 `<input>` 位于 ShadowRoot 内，`event.target` 会被重定向为
- * 宿主（如 `<sl-input>`），导致文本输入让路失效；取 `composedPath()[0]` 可命中真实控件。
+ * 宿主自定义元素，取 `composedPath()[0]` 可命中真实输入控件。
  */
 export function resolveEventTarget(event: {
     target: EventTarget | null;

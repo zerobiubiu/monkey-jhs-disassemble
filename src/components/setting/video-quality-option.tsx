@@ -32,5 +32,5 @@ export interface VideoQualityOptionProps {
  * @returns option JSX，经 jsxToString 转 HTML 字符串后供循环拼接注入 SettingDialog。
  */
 export function VideoQualityOption({ quality, text }: VideoQualityOptionProps) {
-    return <sl-option value={quality}>{text}</sl-option>;
+    return <option value={quality}>{text}</option>;
 }

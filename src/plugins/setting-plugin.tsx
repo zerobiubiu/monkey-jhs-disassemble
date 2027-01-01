@@ -33,7 +33,6 @@ import { VIDEO_QUALITY_LIST } from '@constants/video-quality';
 
 import { jsxToString } from '@platform/ui/jsx-to-string';
 import { siteSelector } from '@platform/site/selectors';
-import { ensureShoelaceComponents, SHOELACE_THEMES_CSS } from '@platform/ui/shoelace/setup';
 import {
     initSettingShell,
     clearSettingsDirty,
@@ -174,7 +173,7 @@ export class SettingPlugin extends BasePlugin {
                 : ((settings == null ? undefined : settings.containerColumns) ?? 4);
         const listSel = siteSelector('list');
         const cssText = `\n            section .container{\n                max-width: 1000px !important;\n                min-width: ${containerWidth}%;\n            }\n            ${listSel}, .movie-list.v{\n                grid-template-columns: repeat(${containerColumns}, minmax(0, 1fr));\n            }\n        `;
-        return `${SHOELACE_THEMES_CSS}\n${settingCssRaw.replace('__CSS_TEXT__', cssText)}\n${cacheCssRaw}\n${horizontalImgCssRaw}`;
+        return `${settingCssRaw.replace('__CSS_TEXT__', cssText)}\n${cacheCssRaw}\n${horizontalImgCssRaw}`;
     }
 
     /** 取消快捷设置延迟关闭。 */
@@ -284,8 +283,6 @@ export class SettingPlugin extends BasePlugin {
         panelName: string = 'backup-panel',
         callback?: () => void
     ): Promise<void> {
-        // Shoelace 组件注册必须在 layer 注入 HTML 之前完成（自定义元素升级）。
-        await ensureShoelaceComponents();
         await prepareCacheStats().catch((error: unknown) => {
             clog.warn('加载缓存统计失败:', error);
         });
@@ -328,8 +325,6 @@ export class SettingPlugin extends BasePlugin {
                     if (isDark) $(layerEl).addClass('jhs-settings-layer--dark');
                 }
                 initSettingShell(layero, isDark);
-                // 回填期间 Shoelace 初始化会异步发 sl-change：标记 hydrating，
-                // 避免一打开弹层就误亮「有未保存的更改」。
                 setSettingsHydrating(layero, true);
                 // 加载失败必须吞掉：否则 formReady 成为 rejected Promise，之后每次保存都会静默失败（复检 r3 P2）
                 this.formReady = this.loadForm()
@@ -337,12 +332,7 @@ export class SettingPlugin extends BasePlugin {
                         clog.error('设置表单加载失败', error);
                     })
                     .finally(() => {
-                        // 等一帧，让初始化回填产生的异步 sl-change 先落地再解除屏蔽。
-                        if (typeof requestAnimationFrame === 'function') {
-                            requestAnimationFrame(() => setSettingsHydrating(layero, false));
-                        } else {
-                            setTimeout(() => setSettingsHydrating(layero, false), 0);
-                        }
+                        setSettingsHydrating(layero, false);
                     });
                 this.bindClick();
                 utils.setupEscClose(layerIndex);

@@ -25,12 +25,12 @@ export function BatchTasksPanel({ panelName }: BatchTasksPanelProps) {
             <SettingSection title="任务状态">
                 <div id="batch-tasks-summary" className="batch-tasks-summary" />
                 <div className="batch-tasks-toolbar">
-                    <sl-button id="batch-tasks-repair-btn" variant="default" size="small">
+                    <button type="button" id="batch-tasks-repair-btn" className="jhs-set-btn">
                         修复评价未确认
-                    </sl-button>
-                    <sl-button id="batch-tasks-refresh-btn" variant="primary" size="small">
+                    </button>
+                    <button type="button" id="batch-tasks-refresh-btn" className="jhs-set-btn jhs-set-btn--primary">
                         刷新
-                    </sl-button>
+                    </button>
                 </div>
                 <div id="batch-tasks-content" className="batch-tasks-content" />
                 <div id="batch-tasks-status" className="batch-tasks-status" />

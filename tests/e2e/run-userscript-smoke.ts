@@ -302,14 +302,6 @@ try {
         jhs_css_tabulator: await readFile(
             path.join(repoRoot, 'node_modules/tabulator-tables/dist/css/tabulator_semanticui.min.css'),
             'utf8'
-        ),
-        jhs_css_shoelace_light: await readFile(
-            path.join(repoRoot, 'node_modules/@shoelace-style/shoelace/dist/themes/light.css'),
-            'utf8'
-        ),
-        jhs_css_shoelace_dark: await readFile(
-            path.join(repoRoot, 'node_modules/@shoelace-style/shoelace/dist/themes/dark.css'),
-            'utf8'
         )
     };
     const stylesRoot = path.join(repoRoot, 'src/styles');
