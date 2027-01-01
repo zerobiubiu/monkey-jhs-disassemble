@@ -9,6 +9,16 @@
 
 ---
 
+## v2.25.28
+
+**修复诊断面板横向溢出并更新 E2E 中 `471ae22` 遗留的 4 条旧断言**
+
+- **诊断表格内部横滑**：`src/platform/ui/diagnostics/diagnostics-table.tsx` 为 `.jhs-diag-table` 外包 `overflowX: auto` / `maxWidth: 100%` 滚动容器，避免九列表格在设置中心「插件诊断」面板（原 `759 > 734`）与 `600px` 弹窗中撑宽父级。
+- **单测与端到端断言**：`tests/diagnostics-table.test.ts` 新增滚动容器回归测试；`tests/e2e/run-userscript-smoke.ts` 将 `471ae22` 改版后遗留的 4 条旧断言（「面板分区为卡片」「窄容器表单切单列」「快捷键输入框可点击」「宽屏表单两列」）对齐当前 `.jhs-setting-section-body` 卡片、Flex 响应式布局与透明覆盖录制框结构，并补上窄/宽屏诊断面板无横向溢出断言（8 页面 / 93 项全过）。
+- [变更记录](docs/changes/08-ui-redesign/49-diagnostics-overflow-and-e2e-assertions.md)
+
+---
+
 ## v2.25.27
 
 **移除 `@shoelace-style/shoelace`，设置中心全量替换为原生 HTML + CSS 控件（再降 247,608 字符）**

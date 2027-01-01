@@ -58,4 +58,14 @@ describe('DiagnosticsTable 状态徽章', () => {
 
         expect(html).toContain('完成 12ms');
     });
+
+    it('明细表格外包横向滚动容器，避免窄面板溢出', () => {
+        const html = jsxToString(
+            createElement(DiagnosticsTable, {
+                data: [diagnostic({ name: '长错误插件', handleError: 'E'.repeat(120) })]
+            })
+        );
+
+        expect(html).toMatch(/overflow-x:\s*auto[^>]*><table class="jhs-diag-table"/);
+    });
 });

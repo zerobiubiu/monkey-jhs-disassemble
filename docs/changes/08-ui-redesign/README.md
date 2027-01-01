@@ -1,8 +1,8 @@
 # 变更档案 · UI 重设计与跨站收藏
 
 > **分类**：历史变更档案（不可变正文）
-> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`45`（本目录自主维护，共 45 篇）
-> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.25.24）
+> **目录序号**：08（`changes/` 层一套序号） · **文档序号**：本目录 `01`–`49`（本目录自主维护，共 49 篇）
+> **主题**：跨站收藏、Shoelace 设置中心与筛选栈视觉（v2.8.0–v2.9.6；v2.22.10–v2.25.28）
 > **上级索引**：[changes/README.md](../README.md)；写作与新增流程见 [guides/writing-docs.md](../../guides/writing-docs.md)
 
 ## 文档清单
@@ -57,6 +57,7 @@
 | [`46-externalize-css-resources.md`](46-externalize-css-resources.md) | 优化 / 修复 | v2.25.25 | （已由 47 替代自有样式托管方式）将 6 份库 CSS 与 56 份自有 CSS 经 `@resource` + `GM_getResourceText` 外置，产物降至 `1,968,149` 字符 |
 | [`47-fix-style-resources-jsdelivr.md`](47-fix-style-resources-jsdelivr.md) | 紧急修复 | v2.25.26 | 修复 GitHub Release `application/octet-stream` 导致 `GM_getResourceText` 读取为空与全站样式丢失；自有 CSS 改走 jsDelivr `@v<version>` `text/css` `@resource`，移除静默 `{}` 缓存并改为缺失报错一次 |
 | [`48-remove-shoelace-native-controls.md`](48-remove-shoelace-native-controls.md) | 优化 / 依赖清理 | v2.25.27 | 移除 `@shoelace-style/shoelace` 与全部 8 个控件注册，替换为原生 HTML + CSS 控件（保留密码显隐与搜索清空），发布版再降 `247,608` 字符至 `1,730,617`（余量 `366,535`） |
+| [`49-diagnostics-overflow-and-e2e-assertions.md`](49-diagnostics-overflow-and-e2e-assertions.md) | 修复 / 测试维护 | v2.25.28 | 为 `.jhs-diag-table` 外包横向滚动容器消除诊断面板 `25px` 溢出；对齐 `471ae22` 遗留的 4 条 E2E 旧断言并补窄/宽屏溢出断言（8 页面 / 93 项全过） |
 
 ## 替代与废弃说明
 

@@ -168,7 +168,8 @@ export function DiagnosticsTable({ data }: DiagnosticsTableProps) {
                     | 跳过: {summary.skipped} 个插件 | Feature Flag: {summary.flagged} 个
                 </div>
             </div>
-            <table className="jhs-diag-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+            <div style={{ width: '100%', maxWidth: '100%', overflowX: 'auto' }}>
+                <table className="jhs-diag-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                 <thead>
                     <tr>
                         <th style={th}>#</th>
@@ -240,7 +241,8 @@ export function DiagnosticsTable({ data }: DiagnosticsTableProps) {
                         );
                     })}
                 </tbody>
-            </table>
+                </table>
+            </div>
         </div>
     );
 }

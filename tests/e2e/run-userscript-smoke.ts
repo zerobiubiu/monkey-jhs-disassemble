@@ -627,16 +627,23 @@ try {
                 setTimeout(resolveBaseSwitchDelay, 100);
                 await baseSwitchDelay;
                 const baseSection = document.querySelector('#base-panel .jhs-setting-section');
+                const baseSectionBody = document.querySelector('#base-panel .jhs-setting-section-body');
                 const baseSectionStyle = baseSection ? getComputedStyle(baseSection) : null;
+                const baseBodyStyle = baseSectionBody ? getComputedStyle(baseSectionBody) : null;
                 add('面板分区为卡片',
-                    baseSectionStyle?.borderTopWidth === '1px' &&
-                    baseSectionStyle?.borderTopLeftRadius === '6px');
+                    baseSectionStyle?.borderTopWidth === '0px' &&
+                    baseBodyStyle?.borderTopWidth === '1px' &&
+                    baseBodyStyle?.borderTopLeftRadius === '10px' &&
+                    baseBodyStyle?.backgroundColor === 'rgb(255, 255, 255)',
+                    'sectionBorder=' + baseSectionStyle?.borderTopWidth +
+                    ' bodyBorder=' + baseBodyStyle?.borderTopWidth +
+                    ' bodyRadius=' + baseBodyStyle?.borderTopLeftRadius +
+                    ' bodyBg=' + baseBodyStyle?.backgroundColor);
                 const baseRow = document.querySelector('#base-panel .setting-item');
-                const baseColumns = baseRow
-                    ? getComputedStyle(baseRow).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean)
-                    : [];
-                add('窄容器表单切单列', baseColumns.length === 1,
-                    'columns=' + baseColumns.join(' '));
+                const baseRowStyle = baseRow ? getComputedStyle(baseRow) : null;
+                add('窄容器表单切单列',
+                    baseRowStyle?.display === 'flex' && baseRowStyle?.flexDirection === 'column',
+                    'display=' + baseRowStyle?.display + ' flexDirection=' + baseRowStyle?.flexDirection);
                 const basePanel = document.querySelector('#base-panel');
                 add('基础配置无横向溢出',
                     !!basePanel && basePanel.scrollWidth <= basePanel.clientWidth + 1,
@@ -706,6 +713,10 @@ try {
                 document.querySelector('#tab-diagnostics-panel')?.click();
                 await panelDelay();
                 const diagnosticsNoEmoji = panelHasNoEmoji('diagnostics-panel');
+                const diagnosticsPanel = document.getElementById('diagnostics-panel');
+                add('诊断面板无横向溢出',
+                    !!diagnosticsPanel && diagnosticsPanel.scrollWidth <= diagnosticsPanel.clientWidth + 1,
+                    'scroll=' + diagnosticsPanel?.scrollWidth + ' client=' + diagnosticsPanel?.clientWidth);
                 document.querySelector('#tab-op-sync-panel')?.click();
                 await panelDelay();
                 add('备份/诊断/操作同步无 emoji 图标',
@@ -792,11 +803,16 @@ try {
                 const shortcutInputStyle = shortcutInput
                     ? getComputedStyle(shortcutInput)
                     : null;
+                const shortcutSlotStyle = shortcutSlot ? getComputedStyle(shortcutSlot) : null;
                 add('快捷键输入框可点击（非禁用外观）',
                     shortcutInputStyle?.cursor === 'pointer' &&
-                    shortcutInputStyle?.backgroundColor === 'rgb(255, 255, 255)',
+                    shortcutInputStyle?.opacity === '0' &&
+                    shortcutSlotStyle?.backgroundColor === 'rgb(248, 250, 252)' &&
+                    shortcutSlotStyle?.borderTopWidth === '1px',
                     'cursor=' + shortcutInputStyle?.cursor +
-                    ' bg=' + shortcutInputStyle?.backgroundColor);
+                    ' opacity=' + shortcutInputStyle?.opacity +
+                    ' slotBg=' + shortcutSlotStyle?.backgroundColor +
+                    ' slotBorder=' + shortcutSlotStyle?.borderTopWidth);
                 if (shortcutInput) {
                     shortcutInput.click();
                     shortcutInput.dispatchEvent(new KeyboardEvent('keydown', {
@@ -984,17 +1000,28 @@ try {
                 add('宽屏面板无横向溢出',
                     !!body && body.scrollWidth <= body.clientWidth + 1,
                     'scroll=' + body?.scrollWidth + ' client=' + body?.clientWidth);
-                // 宽屏表单：内容区足够宽时恢复两列
+                // 宽屏表单：内容区足够宽时恢复左右横排
                 document.querySelector('#tab-base-panel')?.click();
                 const { promise: wideBaseDelay, resolve: resolveWideBaseDelay } = Promise.withResolvers();
                 setTimeout(resolveWideBaseDelay, 100);
                 await wideBaseDelay;
                 const wideBaseRow = document.querySelector('#base-panel .setting-item');
-                const wideBaseColumns = wideBaseRow
-                    ? getComputedStyle(wideBaseRow).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean)
-                    : [];
-                add('宽屏表单两列', wideBaseColumns.length === 2,
-                    'columns=' + wideBaseColumns.join(' '));
+                const wideBaseStyle = wideBaseRow ? getComputedStyle(wideBaseRow) : null;
+                add('宽屏表单两列',
+                    wideBaseStyle?.display === 'flex' &&
+                    wideBaseStyle?.flexDirection === 'row' &&
+                    wideBaseStyle?.justifyContent === 'space-between',
+                    'display=' + wideBaseStyle?.display +
+                    ' flexDirection=' + wideBaseStyle?.flexDirection +
+                    ' justify=' + wideBaseStyle?.justifyContent);
+                document.querySelector('#tab-diagnostics-panel')?.click();
+                const { promise: wideDiagDelay, resolve: resolveWideDiagDelay } = Promise.withResolvers();
+                setTimeout(resolveWideDiagDelay, 100);
+                await wideDiagDelay;
+                const wideDiagPanel = document.querySelector('#diagnostics-panel');
+                add('宽屏诊断面板无横向溢出',
+                    !!wideDiagPanel && wideDiagPanel.scrollWidth <= wideDiagPanel.clientWidth + 1,
+                    'scroll=' + wideDiagPanel?.scrollWidth + ' client=' + wideDiagPanel?.clientWidth);
                 window.layer.closeAll();
                 add('无启动异常', (globalThis.__jhsE2EErrors || []).length === 0,
                     (globalThis.__jhsE2EErrors || []).join(' | '));
