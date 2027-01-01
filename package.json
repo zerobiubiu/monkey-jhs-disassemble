@@ -8,7 +8,8 @@
     "scripts": {
         "dev": "vite",
         "dev:sandbox": "bun run scripts/dev-sandbox.ts",
-        "build": "tsc -b && vite build",
+        "build": "tsc -b && vite build && vite build --mode standalone",
+        "build:local": "vite build --mode standalone",
         "preview": "vite preview",
         "lint": "eslint src/",
         "lint:css": "stylelint \"src/styles/**/*.css\"",

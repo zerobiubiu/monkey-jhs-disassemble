@@ -1,14 +1,14 @@
 /**
- * external-styles-plugin.ts —— 构建期将 `src/styles/**\/*.css?raw` 映射为 jsDelivr `@resource`。
+ * external-styles-plugin.ts —— 构建期样式外置/内联双模式插件。
  *
  * 背景：
- * 1. Greasy Fork / Sleazy Fork 限制用户脚本本体不超过 2,097,152 字符，禁止靠 minify 绕过；
- * 2. v2.25.25 曾将样式打包为 GitHub Release JSON，但 GitHub Releases 强制返回
- *    `Content-Type: application/octet-stream` 与 `Content-Disposition: attachment`（且含 302 跳转），
- *    导致 Tampermonkey `GM_getResourceText` 读取失败、全站样式丢失。
+ * 1. 默认构建（release / CI）：将 56 份 `src/styles/**\/*.css?raw` 映射为 jsDelivr `@resource`
+ *    （`HTTP 200`、`Content-Type: text/css; charset=utf-8`），配合 `vite.config.ts` 的 6 份库 CSS
+ *    `@resource`，让发布产物保持未压缩且低于 Greasy Fork / Sleazy Fork 2,097,152 字符上限。
+ * 2. 本地内联构建（`vite build --mode standalone`）：输出 `dist/monkey-jhs-disassemble.local.user.js`，
+ *    把全部 56 份自有 CSS 与 6 份第三方库 CSS 一并内联进产物，供 `@require file:///...`
+ *    本地开发壳使用（无需在包装脚本中维护 `@resource` 与 `GM_getResourceText`）。
  *
- * 本插件改为让每张 `src/styles/**\/*.css` 直接走 `cdn.jsdelivr.net/gh/<repo>@v<version>/src/styles/...`
- * （实测 `HTTP 200`、`Content-Type: text/css; charset=utf-8`、`immutable`），
  * 非 build 场景（`vite dev` / `vitest`）不启用，保持原有 `?raw` 内联行为。
  */
 import { readdirSync } from 'node:fs';
@@ -77,6 +77,57 @@ export function externalStylesPlugin(): Plugin {
             return [
                 "import { getExternalCssResource } from '@platform/runtime/style-resources';",
                 `export default getExternalCssResource(${JSON.stringify(resourceName)});`
+            ].join('\n');
+        }
+    };
+}
+
+/**
+ * 本地内联模式插件：将 `@platform/runtime/style-resources` 替换为直接内联 6 份库 CSS 的实现，
+ * 让 `dist/monkey-jhs-disassemble.local.user.js` 完全脱离 `@resource` 与 `GM_getResourceText`。
+ */
+export function inlineStyleResourcesPlugin(): Plugin {
+    const targetFile = path.resolve('src/platform/runtime/style-resources.ts').replace(/\\/g, '/');
+
+    return {
+        name: 'jhs-inline-style-resources',
+        apply: 'build',
+        enforce: 'pre',
+        load(id: string) {
+            const cleanId = id.split('?')[0].replace(/\\/g, '/');
+            if (cleanId !== targetFile) return null;
+            return [
+                "import layerCss from 'layui-layer/layer.css?inline';",
+                "import toastifyCss from 'toastify-js/src/toastify.css?inline';",
+                "import viewerCss from 'viewerjs/dist/viewer.min.css?inline';",
+                "import tabulatorCss from 'tabulator-tables/dist/css/tabulator_semanticui.min.css?inline';",
+                "import shoelaceLightCss from '@shoelace-style/shoelace/dist/themes/light.css?raw';",
+                "import shoelaceDarkCss from '@shoelace-style/shoelace/dist/themes/dark.css?raw';",
+                "import { injectCss } from '@platform/ui/style-injector';",
+                'const INLINE_CSS = {',
+                '    jhs_css_layer: layerCss,',
+                '    jhs_css_toastify: toastifyCss,',
+                '    jhs_css_viewer: viewerCss,',
+                '    jhs_css_tabulator: tabulatorCss,',
+                '    jhs_css_shoelace_light: shoelaceLightCss,',
+                '    jhs_css_shoelace_dark: shoelaceDarkCss',
+                '};',
+                'export function rewriteRelativeCssUrls(css, baseUrl) {',
+                "    const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;",
+                '    return css.replace(/url\\(\\s*([\'"]?)([^\'")]+)\\1\\s*\\)/gi, (full, quote, rawUrl) => {',
+                '        const trimmed = rawUrl.trim();',
+                '        if (!trimmed || /^(?:data:|https?:|\\/\\/|\\/|#)/i.test(trimmed)) return full;',
+                '        return `url(${quote}${normalizedBase}${trimmed}${quote})`;',
+                '    });',
+                '}',
+                'export function getExternalCssResource(name, relativeBaseUrl) {',
+                "    const raw = INLINE_CSS[name] || '';",
+                "    if (!raw) return '';",
+                '    return relativeBaseUrl ? rewriteRelativeCssUrls(raw, relativeBaseUrl) : raw;',
+                '}',
+                'export function injectExternalCssResource(name, relativeBaseUrl) {',
+                '    injectCss(getExternalCssResource(name, relativeBaseUrl));',
+                '}'
             ].join('\n');
         }
     };
