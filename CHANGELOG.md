@@ -9,6 +9,18 @@
 
 ---
 
+## v2.25.25
+
+**将全部 CSS 外置为 `@resource`，产物降至 1,968,149 字符以恢复 Greasy Fork / Sleazy Fork 同步**
+
+- **6 份第三方库 CSS 迁至 jsDelivr `@resource`**：`src/platform/runtime/libs.ts` 与 `src/platform/ui/shoelace/setup.ts` 移除 `layer.css`、`toastify.css`、`viewer.min.css`、`tabulator_semanticui.min.css` 及 Shoelace `light/dark.css` 内联引入，改由 `GM_getResourceText` 读取（`layer.css` 自动改写相对 `url(...)` 为 jsDelivr 绝对路径）。
+- **56 份 `src/styles/**/*.css?raw` 构建期抽离**：新增 `arch/external-styles-plugin.ts`（仅 `apply: 'build'` 生效），输出可读资产 `dist/javdb-power-tools-styles.json`（56 张样式表，332.63 kB / gzip 69.53 kB），脚本内经新增 `src/platform/runtime/style-resources.ts` 按键同步读取，保持注入顺序、`data-jhs-style` 与占位符逻辑不变。
+- **体积结果**：未压缩 JS 下本地产物从 `2,410,573` 字符（`2,483,026 B`）降至 **`1,968,149` 字符（`2,019,576 B` / gzip `483.30 kB`）**，低于 `2,097,152` 字符上限 **`129,003` 字符**，且消除 lightningcss 对 `layer.css` 的 IE hack 警告。
+- **门禁、发布与测试**：`scripts/check-version-sync.ts` 增加 `resource.jhs_styles` 版本路径校验；`.github/workflows/release.yml` 同步上传 `javdb-power-tools-styles.json`；`tests/e2e/run-userscript-smoke.ts` 与 `scripts/dev-sandbox.ts` 补齐离线 `GM_getResourceText` 垫片；新增 `tests/style-resources.test.ts`。
+- [变更记录](docs/changes/08-ui-redesign/46-externalize-css-resources.md)
+
+---
+
 ## v2.25.24
 
 **左侧按钮栏样式收归 `side-bar-registry` 独立管理并统一跨页面外观**

@@ -107,6 +107,7 @@ const GM_SHIM = `
   globalThis.GM_info = { script: { version: 'e2e' } };
   globalThis.GM_setValue = (k, v) => { store.set(k, v); };
   globalThis.GM_getValue = (k, d) => (store.has(k) ? store.get(k) : d);
+  globalThis.GM_getResourceText = (name) => (globalThis.__jhsResources && globalThis.__jhsResources[name]) || '';
   globalThis.GM_deleteValue = (k) => { store.delete(k); };
   globalThis.GM_listValues = () => [...store.keys()];
   globalThis.GM_addValueChangeListener = () => 1;
@@ -292,6 +293,32 @@ try {
     );
 
     const userscript = await readFile(USER_SCRIPT, 'utf8');
+    const stylesJsonPath = path.join(path.dirname(USER_SCRIPT), 'javdb-power-tools-styles.json');
+    const e2eResources: Record<string, string> = {
+        jhs_styles: (await Bun.file(stylesJsonPath).exists())
+            ? await readFile(stylesJsonPath, 'utf8')
+            : '{}',
+        jhs_css_layer: await readFile(path.join(repoRoot, 'node_modules/layui-layer/layer.css'), 'utf8'),
+        jhs_css_toastify: await readFile(path.join(repoRoot, 'node_modules/toastify-js/src/toastify.css'), 'utf8'),
+        jhs_css_viewer: await readFile(path.join(repoRoot, 'node_modules/viewerjs/dist/viewer.min.css'), 'utf8'),
+        jhs_css_tabulator: await readFile(
+            path.join(repoRoot, 'node_modules/tabulator-tables/dist/css/tabulator_semanticui.min.css'),
+            'utf8'
+        ),
+        jhs_css_shoelace_light: await readFile(
+            path.join(repoRoot, 'node_modules/@shoelace-style/shoelace/dist/themes/light.css'),
+            'utf8'
+        ),
+        jhs_css_shoelace_dark: await readFile(
+            path.join(repoRoot, 'node_modules/@shoelace-style/shoelace/dist/themes/dark.css'),
+            'utf8'
+        )
+    };
+    await send(
+        'Page.addScriptToEvaluateOnNewDocument',
+        { source: `globalThis.__jhsResources = ${JSON.stringify(e2eResources)};` },
+        sessionId
+    );
 
     /** 跑一个页面：导航 → 注入脚本 → 等待 → 断言。 */
     async function runPage(

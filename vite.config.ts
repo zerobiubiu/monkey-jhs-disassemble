@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
+import { externalStylesPlugin, STYLES_ASSET_NAME } from './arch/external-styles-plugin';
 import { ARCH_ALIASES } from './arch/path-aliases';
 
 // https://vitejs.dev/config/
@@ -21,13 +22,14 @@ export default defineConfig({
         }
     },
     plugins: [
+        externalStylesPlugin(),
         react(),
         monkey({
             entry: 'src/main.tsx',
             userscript: {
                 name: 'JavDB Power Tools',
                 namespace: 'zerobiubiu.top',
-                version: '2.25.24',
+                version: '2.25.25',
                                 author: 'zerobiubiu',
                 copyright: '2024-2026 zerobiubiu (https://github.com/zerobiubiu) — 基于 JAV-JHS 3.3.6 (MIT) 二次开发',
                 license: 'MIT',
@@ -62,12 +64,26 @@ export default defineConfig({
                 // layer/md5/toastify/localforage/viewer）JS 不打包，改从 CDN 运行时注入
                 //（见 doc/239，反转 doc/24 的 ESM 打包方案）。qrcodejs 全项目未使用，
                 // parallel_GM_xmlhttpRequest 的 GreasyFork URL 已失效（410 Gone），均不引入。
-                // 库 CSS（layer/toastify/viewer/tabulator）仍由 src/core/libs.ts 打包进产物。
+                // 库 CSS 与 src/styles/**/*.css?raw 均经 `@resource` 外置（见 arch/external-styles-plugin.ts
+                // 与 src/platform/runtime/style-resources.ts），避免脚本本体超出 Greasy Fork 2,097,152 字符上限。
+                resource: {
+                    jhs_styles: `https://github.com/zerobiubiu/monkey-jhs-disassemble/releases/download/v2.25.25/${STYLES_ASSET_NAME}`,
+                    jhs_css_layer: 'https://cdn.jsdelivr.net/npm/layui-layer@1.0.9/layer.css',
+                    jhs_css_toastify: 'https://cdn.jsdelivr.net/npm/toastify-js@1.12.0/src/toastify.css',
+                    jhs_css_viewer: 'https://cdn.jsdelivr.net/npm/viewerjs@1.11.8/dist/viewer.min.css',
+                    jhs_css_tabulator:
+                        'https://cdn.jsdelivr.net/npm/tabulator-tables@6.5.2/dist/css/tabulator_semanticui.min.css',
+                    jhs_css_shoelace_light:
+                        'https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/light.css',
+                    jhs_css_shoelace_dark:
+                        'https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.20.1/cdn/themes/dark.css'
+                },
                 grant: [
                     'GM_xmlhttpRequest',
                     'GM_openInTab',
                     'GM_setValue',
                     'GM_getValue',
+                    'GM_getResourceText',
                     'GM_deleteValue',
                     'GM_addValueChangeListener',
                     'GM_registerMenuCommand',

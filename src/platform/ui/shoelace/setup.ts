@@ -20,8 +20,8 @@ import '@shoelace-style/shoelace/dist/components/textarea/textarea.js';
 import '@shoelace-style/shoelace/dist/components/button/button.js';
 import '@shoelace-style/shoelace/dist/components/badge/badge.js';
 import '@shoelace-style/shoelace/dist/components/tooltip/tooltip.js';
-import lightThemeRaw from '@shoelace-style/shoelace/dist/themes/light.css?raw';
-import darkThemeRaw from '@shoelace-style/shoelace/dist/themes/dark.css?raw';
+
+import { getExternalCssResource } from '@platform/runtime/style-resources';
 
 /** 设置壳层根类名（主题变量的作用域锚点）。 */
 export const SETTINGS_SHELL_CLASS = 'jhs-settings-shell';
@@ -59,11 +59,11 @@ const BRAND_OVERRIDES = `
 }
 `;
 
-/** 供设置样式注入的完整 Shoelace 主题 CSS（亮/暗 + 品牌覆写）。 */
-export const SHOELACE_THEMES_CSS = `${scopeTheme(lightThemeRaw, false)}\n${scopeTheme(
-    darkThemeRaw,
-    true
-)}\n${BRAND_OVERRIDES}`;
+/** 供设置样式注入的完整 Shoelace 主题 CSS（亮/暗主题经 `@resource` 外置 + 品牌覆写）。 */
+export const SHOELACE_THEMES_CSS = `${scopeTheme(
+    getExternalCssResource('jhs_css_shoelace_light'),
+    false
+)}\n${scopeTheme(getExternalCssResource('jhs_css_shoelace_dark'), true)}\n${BRAND_OVERRIDES}`;
 
 /** 注册结果缓存（幂等：组件在模块求值时已由静态 import 注册）。 */
 let registration: Promise<void> | null = null;

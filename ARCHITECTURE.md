@@ -216,9 +216,10 @@ GM API 已类型化，应用全局仍为 `any`（后续逐步消除）。
 
 - `entry: 'src/main.tsx'`；`userscript`：name/namespace/version/match/include/grant/connect/run-at（`document-start`，早注抢占快捷键捕获权，DOM 启动延迟至 `DOMContentLoaded`）
 - 版本权威：`vite.config.ts` 的 `userscript.version` 是唯一版本来源，`package.json` 的 `version` 仅作镜像；`bun run check:version` 校验两者一致（递增规则见 `AGENTS.md` §4）
-- `grant`：GM_xmlhttpRequest/GM_openInTab/GM_setValue/GM_getValue/GM_deleteValue/GM_addValueChangeListener/GM_registerMenuCommand/GM_info/unsafeWindow
+- `grant`：GM_xmlhttpRequest/GM_openInTab/GM_setValue/GM_getValue/GM_getResourceText/GM_deleteValue/GM_addValueChangeListener/GM_registerMenuCommand/GM_info/unsafeWindow
 - `@require`：7 库 CDN 引入（build.externalGlobals 自动生成，URL 与原始脚本一致）；parallel_GM_xmlhttpRequest URL 失效不引入
-- `css.lightningcss.errorRecovery: true`（layer.css IE hack 容错）；`build.minify` 未显式设置：vite-plugin-monkey 会把 Vite 默认值覆盖为 `false`（产物保持未压缩），需要压缩时必须显式设 `minify: true`/`'oxc'`（terser 可选已回退）
+- `@resource`：6 份第三方库 CSS（jsDelivr 固定版本）+ 1 份版本化 `javdb-power-tools-styles.json`（由 `arch/external-styles-plugin.ts` 在 build 阶段抽离全部 `src/styles/**/*.css?raw` 生成，运行时经 `platform/runtime/style-resources.ts` 同步读取；`check:version` 校验 URL 版本与 `userscript.version` 一致），保证未压缩 `.user.js` 低于 Greasy Fork / Sleazy Fork 的 2,097,152 字符上限
+- `css.lightningcss.errorRecovery: true`（历史 CSS 容错）；`build.minify` 未显式设置：vite-plugin-monkey 会把 Vite 默认值覆盖为 `false`（产物保持未压缩），需要压缩时必须显式设 `minify: true`/`'oxc'`（terser 可选已回退）
 - 路径别名与 `arch/path-aliases.ts` 共享，保证 vite/vitest/tsconfig 三处一致
 
 ### 5.2 tsconfig.app.json

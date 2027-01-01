@@ -22,6 +22,7 @@
 
 // 1. 先挂 window.jQuery/$（@require 的 jquery 全局已存在，此处为沙箱 window 显式赋值）
 import '@platform/runtime/jquery-global';
+import { injectExternalCssResource } from '@platform/runtime/style-resources';
 // 2. 7 库 JS（externalGlobals 外部化，运行时取 CDN 全局值）
 import layer from 'layui-layer';
 import Tabulator from 'tabulator-tables';
@@ -30,12 +31,12 @@ import localforage from 'localforage';
 import Viewer from 'viewerjs';
 import md5 from 'blueimp-md5';
 
-// 3. 库 CSS（仍打包进产物，运行时注入 <style>）。layer.css 原先由 layer.js 的
-//    require('./layer.css') 自动带入，外部化后 layer.js 不再打包，需显式引入。
-import 'layui-layer/layer.css';
-import 'toastify-js/src/toastify.css';
-import 'viewerjs/dist/viewer.min.css';
-import 'tabulator-tables/dist/css/tabulator_semanticui.min.css';
+// 3. 库 CSS 改为 `@resource` 外部资源加载（移出脚本本体以符合 Greasy Fork 2MB 字符上限）。
+//    layer.css 含同目录图片相对 url(...)，按 CDN 基地址改写为绝对 URL。
+injectExternalCssResource('jhs_css_layer', 'https://cdn.jsdelivr.net/npm/layui-layer@1.0.9/');
+injectExternalCssResource('jhs_css_toastify');
+injectExternalCssResource('jhs_css_viewer');
+injectExternalCssResource('jhs_css_tabulator');
 
 // 4. 挂全局（供历史全局引用；Window 接口已在 globals.d.ts 声明这些字段）
 window.layer = layer;

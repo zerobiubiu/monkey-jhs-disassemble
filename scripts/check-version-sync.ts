@@ -30,7 +30,16 @@ if (userscriptVersion !== packageVersion) {
   process.exit(1);
 }
 
+const styleResMatch = vite.match(/jhs_styles:[^\n]*\/releases\/download\/v([^/]+)\//);
+if (!styleResMatch || styleResMatch[1] !== userscriptVersion) {
+  console.log(
+    `check-version-sync: FAIL（vite.config.ts resource.jhs_styles 版本=${styleResMatch?.[1] ?? '缺失'} != ` +
+      `userscript.version=${userscriptVersion}）`
+  );
+  process.exit(1);
+}
+
 console.log(
-  `check-version-sync: OK (userscript ${userscriptVersion} = package.json ${packageVersion})`
+  `check-version-sync: OK (userscript ${userscriptVersion} = package.json ${packageVersion} = jhs_styles v${styleResMatch[1]})`
 );
 process.exit(0);

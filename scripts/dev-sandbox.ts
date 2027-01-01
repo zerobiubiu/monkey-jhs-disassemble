@@ -55,7 +55,10 @@ const LIB_FILES: Record<string, string> = {
     'viewer.min.js': 'node_modules/viewerjs/dist/viewer.min.js',
     'layer.css': 'node_modules/layui-layer/layer.css',
     'toastify.css': 'node_modules/toastify-js/src/toastify.css',
-    'viewer.css': 'node_modules/viewerjs/dist/viewer.min.css'
+    'viewer.css': 'node_modules/viewerjs/dist/viewer.min.css',
+    'tabulator.css': 'node_modules/tabulator-tables/dist/css/tabulator_semanticui.min.css',
+    'shoelace-light.css': 'node_modules/@shoelace-style/shoelace/dist/themes/light.css',
+    'shoelace-dark.css': 'node_modules/@shoelace-style/shoelace/dist/themes/dark.css'
 };
 
 /** 按顺序插入的脚本（与冒烟测试的 @require 顺序一致）。 */
@@ -296,6 +299,10 @@ const GM_SHIM_SOURCE = `(function () {
     script: { name: 'JavDB Power Tools (sandbox)', version: 'sandbox', namespace: 'sandbox' },
     scriptHandler: 'sandbox',
     version: 'sandbox'
+  };
+  globalThis.GM_getResourceText = function (name) {
+    var resources = (window.__SANDBOX_BOOT__ && window.__SANDBOX_BOOT__.resources) || {};
+    return resources[name] || '';
   };
   globalThis.unsafeWindow = globalThis;
 
@@ -711,9 +718,26 @@ async function serveDist(): Promise<Response> {
     });
 }
 
-function serveGmShim(): Response {
+async function serveGmShim(): Promise<Response> {
     const initial = Object.fromEntries(gmStore);
-    const boot = { clientId: randomUUID(), initial, port: PORT };
+    const stylesFile = path.join(ROOT, 'dist/javdb-power-tools-styles.json');
+    const readLib = async (name: string): Promise<string> => {
+        const rel = LIB_FILES[name];
+        if (!rel) return '';
+        const abs = path.join(ROOT, rel);
+        return (await Bun.file(abs).exists()) ? Bun.file(abs).text() : '';
+    };
+    const resources: Record<string, string> = {
+        jhs_styles: (await Bun.file(stylesFile).exists()) ? await Bun.file(stylesFile).text() : '{}',
+        // layer.css 已由 STYLE_ORDER 通过本地 /__libs/layer.css 加载，避免相对图片回源 CDN
+        jhs_css_layer: '',
+        jhs_css_toastify: await readLib('toastify.css'),
+        jhs_css_viewer: await readLib('viewer.css'),
+        jhs_css_tabulator: await readLib('tabulator.css'),
+        jhs_css_shoelace_light: await readLib('shoelace-light.css'),
+        jhs_css_shoelace_dark: await readLib('shoelace-dark.css')
+    };
+    const boot = { clientId: randomUUID(), initial, port: PORT, resources };
     const body = `window.__SANDBOX_BOOT__ = ${JSON.stringify(boot)};\n${GM_SHIM_SOURCE}`;
     return new Response(body, {
         headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', ...corsHeaders() }
@@ -812,7 +836,7 @@ const server = Bun.serve({
         const url = new URL(req.url);
 
         if (url.pathname.startsWith('/__gm/')) return handleGm(req, url);
-        if (url.pathname === '/__sandbox/gm-shim.js') return serveGmShim();
+        if (url.pathname === '/__sandbox/gm-shim.js') return await serveGmShim();
         if (url.pathname === '/__sandbox/console.js') return serveConsole();
         if (url.pathname === '/__dist/monkey-jhs-disassemble.user.js') return serveDist();
         if (url.pathname.startsWith('/__libs/')) {

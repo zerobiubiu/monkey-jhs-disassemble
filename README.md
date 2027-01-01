@@ -64,7 +64,7 @@ bun install
 # 构建
 bun run build    # = tsc -b && vite build
 
-# 产物在 dist/monkey-jhs-disassemble.user.js（约 2.48 MB / gzip 约 609 KB）
+# 产物在 dist/monkey-jhs-disassemble.user.js（约 2.02 MB / gzip 约 483 KB；外置样式资源 dist/javdb-power-tools-styles.json）
 ```
 
 ## ⚙️ 配置
