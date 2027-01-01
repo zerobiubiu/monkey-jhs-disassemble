@@ -7,7 +7,7 @@
 >
 > - 仓库：https://github.com/zerobiubiu/monkey-jhs-disassemble
 > - 安装脚本（最新）：https://github.com/zerobiubiu/monkey-jhs-disassemble/releases/latest/download/javdb-power-tools.user.js
-> - Sleazy Fork 页面：https://sleazyfork.org/scripts/586120-javdb-power-tools（注：当前产物体积超出平台 `2,097,152` 字符上限，自动同步停在 `v2.19.0`，新版请使用上方 GitHub Releases 直链）
+> - Sleazy Fork 页面：https://sleazyfork.org/scripts/586120-javdb-power-tools（已于 `v2.25.25` 恢复 Webhook 自动同步）
 
 ---
 
@@ -242,6 +242,7 @@ A：先打开设置 → 📊 插件诊断，查看各插件执行状态并「复
 
 | 版本 | 内容 |
 |------|------|
+| v2.25.25 | 将 6 份库 CSS 与 56 份项目样式表经 `@resource` + `GM_getResourceText` 外置，产物体积降至 `1,968,149` 字符，恢复 Sleazy Fork Webhook 自动同步 |
 | v2.25.23–v2.25.24 | 左侧常驻操作栏重构为独立申报制注册中心（`side-bar-registry`），样式收归独立表消除宽度与间距跳变 |
 | v2.25.16–v2.25.22 | 本地清单方案 A 头部、固定 60s 限流窗口、6 项全量排序、批量顺手补查、全站跨标签并发池、查询进度表；预加载请求列表浮层重设计（本地清单页跳过外站预加载） |
 | v2.25.0–v2.25.15 | 虚拟瀑布流接入离屏全量筛选池与永久缓存；缓存管理重设计（对齐列表、有界截断预览、居中后果确认弹窗） |

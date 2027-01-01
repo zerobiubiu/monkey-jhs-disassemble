@@ -49,7 +49,7 @@
 3. 或从 [Releases 页面](https://github.com/zerobiubiu/monkey-jhs-disassemble/releases/latest) 下载安装
 
 > 当前产物头部未声明 `@updateURL` / `@downloadURL`，更新请重新打开上面的 latest 直链覆盖安装。
-> Sleazy Fork 镜像（[`586120`](https://sleazyfork.org/scripts/586120-javdb-power-tools)）当前因产物体积超过平台 `2,097,152` 字符上限，自动同步停留在 `v2.19.0`；获取最新版本请使用上方 GitHub Releases 直链。
+> Sleazy Fork 镜像（[`586120`](https://sleazyfork.org/scripts/586120-javdb-power-tools)）已于 `v2.25.25` 恢复 Webhook 自动同步（脚本内全部 CSS 已外置为 `@resource`）；如遇镜像同步延迟，也可直接使用上方 GitHub Releases 直链。
 
 ### 方式二：从源码构建
 
